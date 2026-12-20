@@ -73,18 +73,18 @@ extension Viewer: NSMenuItemValidation {
   }
 
   /// The page showing can go back, or its tab took the start page's place.
-  var canGoBack: Bool { isVisible && (shownPage?.webView.canGoBack == true || selectedId.map(tabs.fromHome.contains) == true) }
+  var canGoBack: Bool { isVisible && (shown?.canGoBack == true || selectedId.map(tabs.fromHome.contains) == true) }
 
   /// The page showing can go forward, or the start page can open again the tab Back left.
-  var canGoForward: Bool { isVisible && (shownPage?.webView.canGoForward == true || (tabs.isHomeSelected && tabs.homeForward != nil)) }
+  var canGoForward: Bool { isVisible && (shown?.canGoForward == true || (tabs.isHomeSelected && tabs.homeForward != nil)) }
 
   /// Follows a two-finger swipe to and from the start page, with what shows sliding over it. A page's own history leaves the swipe
   /// to its web view.
   func trackSwipe(_ event: NSEvent) -> Bool {
-    let webView = shownPage?.webView
-    let back = selectedId.map(tabs.fromHome.contains) == true && webView?.canGoBack != true
+    let pageGoesBack = shown?.canGoBack == true
+    let back = selectedId.map(tabs.fromHome.contains) == true && !pageGoesBack
     let forward = canGoForward
-    guard back || forward, webView?.canGoBack != true else { return false }
+    guard back || forward, !pageGoesBack else { return false }
 
     viewController.beginSwipe(toHome: back)
     event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: forward ? -1 : 0, max: back ? 1 : 0) { [weak self] amount, _, isComplete, _ in
@@ -113,10 +113,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func viewerBack(_ sender: Any?) {
     guard canGoBack else { return }
 
-    if let webView = shownPage?.webView, webView.canGoBack {
-      webView.goBack()
-      return
-    }
+    if let page = shown, page.canGoBack { return page.goBack() }
 
     guard let selectedId, tabs.fromHome.contains(selectedId) else { return }
 
@@ -131,10 +128,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func viewerForward(_ sender: Any?) {
     guard canGoForward else { return }
 
-    if let webView = shownPage?.webView, webView.canGoForward {
-      webView.goForward()
-      return
-    }
+    if let page = shown, page.canGoForward { return page.goForward() }
 
     if tabs.isHomeSelected, let id = tabs.homeForward { present(id) }
   }
@@ -143,7 +137,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func reloadViewerPage(_ sender: Any?) {
     guard isVisible, let selected, supportsReload(selected) else { return }
 
-    if let webView = shownPage?.webView, webView.isLoading { return webView.stopLoading() }
+    if let page = shown, page.isLoading { return page.stopLoading() }
 
     reload(selected.id)
   }
@@ -164,25 +158,11 @@ extension Viewer: NSMenuItemValidation {
 
   // MARK: Context menus
 
-  /// A live page's context menu: its address, which cannot be picked, the page's navigation, then its item's menu.
-  func menuItems(for page: LivePage) -> [NSMenuItem] {
-    var entries: [NSMenuItem] = []
+  /// A page's context menu: the page's own items, then its item's menu.
+  func menuItems(for page: any ViewerTabPage) -> [NSMenuItem] {
+    let own = page.menuItems
 
-    if !page.isBlank, let address = page.url?.absoluteString {
-      let shown = NSMenuItem(title: address, action: nil, keyEquivalent: "")
-
-      shown.isEnabled = false
-      entries += [shown, .separator()]
-    }
-
-    for (title, action) in [(LocalizedStringResource.menuViewerBack, #selector(viewerBack(_:))), (.menuViewerForward, #selector(viewerForward(_:))), (.menuViewerReloadPage, #selector(reloadViewerPage(_:)))] {
-      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
-
-      entry.target = self
-      entries.append(entry)
-    }
-
-    return entries + [.separator()] + menuItems(for: page.itemId)
+    return own.isEmpty ? menuItems(for: page.itemId) : own + [.separator()] + menuItems(for: page.itemId)
   }
 
   /// An item's context menu, the same on its tab, on its icon on the start page and on the item showing. A file's starts with the
@@ -192,7 +172,7 @@ extension Viewer: NSMenuItemValidation {
 
     var entries: [(LocalizedStringResource, Selector)] = [(.viewerItemShowInConversation, #selector(showItemInConversation(_:)))]
 
-    if item.kind == .page { entries.insert(contentsOf: [(.viewerItemCopyAddress, #selector(copyItemAddress(_:))), (.viewerItemOpenInBrowser, #selector(openItemInBrowser(_:)))], at: 0) }
+    if item.kind != .file { entries.insert(contentsOf: [(.viewerItemCopyAddress, #selector(copyItemAddress(_:))), (.viewerItemOpenInBrowser, #selector(openItemInBrowser(_:)))], at: 0) }
 
     let own = entries.map { title, action in
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
@@ -391,15 +371,14 @@ extension Viewer: NSMenuItemValidation {
         return isVisible
       }
 
-      menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
+      menuItem.title = String(localized: shown?.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
       return isVisible && selected.map(supportsReload) == true
     case #selector(saveViewerFile(_:)):
       return canSaveViewerFile
     case #selector(copyItemAddress(_:)):
-      return target(menuItem)?.kind == .page && (isVisible || menuItem.representedObject != nil)
+      return target(menuItem).map { $0.kind != .file } == true && (isVisible || menuItem.representedObject != nil)
     case #selector(openItemInBrowser(_:)):
-      // An artifact's, extension's or mod pane's address only resolves inside the app.
-      return target(menuItem).map { $0.kind == .page && ![LocalArtifact.scheme, MountAddress.scheme, ModAddress.scheme].contains(URL(string: $0.address)?.scheme) } == true && (isVisible || menuItem.representedObject != nil)
+      return target(menuItem)?.kind.canOpenInBrowser == true && (isVisible || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
     case #selector(keepAsApp(_:)):

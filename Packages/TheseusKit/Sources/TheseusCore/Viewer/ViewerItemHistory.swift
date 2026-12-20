@@ -35,7 +35,7 @@ public struct ViewerItemHistory {
     let place = places[id]
 
     guard var item = kept(in: transcript(), folder: folder()).first(where: { $0.id == id }) else {
-      return place.map { ViewerItem(id: id, kind: ViewerItems.kind(of: id), origin: .browser, address: $0.address, title: $0.title) }
+      return place.map { ViewerItem(id: id, origin: .browser, address: $0.address, title: $0.title) }
     }
 
     if let place, !place.address.isEmpty {
@@ -51,7 +51,7 @@ public struct ViewerItemHistory {
     guard !kept(in: transcript(), folder: folder()).contains(where: { $0.id == entry.id }) else { return false }
 
     opened.append(entry)
-    keptItems.append(ViewerItem(id: entry.id, kind: ViewerItems.kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title))
+    keptItems.append(ViewerItem(id: entry.id, origin: .opened, address: entry.address, title: entry.title))
     return true
   }
 

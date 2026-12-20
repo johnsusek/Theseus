@@ -6,7 +6,7 @@ import TheseusCore
 /// view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do
 /// a web page.
 @MainActor
-final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
+final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   let id: String
   let itemId: String
   var lastUsed = 0
@@ -31,6 +31,9 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   var onGone: () -> Void = {}
   var title: String { label().flatMap { $0.isEmpty ? nil : $0 } ?? loaded.name }
   var toolLabel: String { loader.isVouched(loaded.folder) ? "\(title)  \(url.absoluteString)" : "App \(loaded.id)" }
+  var pageView: NSView { view }
+  var focusView: NSView { view.remote }
+  let layout = ViewerPageLayout.belowToolbar
 
   init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ExtensionLoader, window: @escaping () -> ProjectWindowController?) {
     self.id = id
@@ -74,6 +77,9 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     presentationChanged()
     refresh()
   }
+
+  /// Builds the artifact again, which the runner swaps in.
+  func reload() { loaded.build.rebuild() }
 
   /// Stops following the extension and lets go of the scene, as when the tab closes or goes cold.
   func stop() {

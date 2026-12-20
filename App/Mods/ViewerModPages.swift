@@ -10,6 +10,7 @@ final class ViewerModPages {
 
   private unowned let viewer: Viewer
   private var pages: [String: ModPanePage] = [:]
+  private var pageCount = 0
   private var surface: ModSurface?
   private var observation: Observation?
   /// The pane last shown by the mods, so the roster selects a tab only when that changes.
@@ -79,10 +80,12 @@ final class ViewerModPages {
   func activate(_ item: ViewerItem, address: ModAddress) {
     if pages[item.id] == nil {
       viewer.prepareToShowPage()
-      let page = ModPanePage(itemId: item.id, address: address)
+      pageCount += 1
+      let page = ModPanePage(id: "mod-\(pageCount)", itemId: item.id, address: address)
 
       page.follow(surface)
       pages[item.id] = page
+      viewer.viewController.add(page)
     }
 
     if contains(address), address.pane != lastShown { surface?.show(address.pane) }
@@ -96,7 +99,7 @@ final class ViewerModPages {
   func close(for id: String? = nil) {
     for (itemId, page) in pages where id == nil || itemId == id {
       page.stop()
-      page.view.removeFromSuperview()
+      viewer.viewController.remove(page)
       pages[itemId] = nil
     }
   }

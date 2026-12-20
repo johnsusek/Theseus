@@ -32,7 +32,7 @@ import TheseusCore
     let items = try kept(frames)
 
     #expect(items.map(\.id) == ["page:localhost:5173", "file:/work/app/notes/plan.md", "file:/work/app/out/chart.png", "file:/tmp/report.pdf"])
-    #expect(items.map(\.kind) == [.page, .file, .file, .file])
+    #expect(items.map(\.kind) == [.web, .file, .file, .file])
     #expect(items.map(\.turn) == [turns[0], turns[0], turns[1], turns[1]])
     #expect(items.map(\.origin) == [.preview, .showFile, .sendFile, .sendFile])
     #expect(items.map(\.label) == ["localhost:5173", "plan.md", "chart.png", "report.pdf"])
@@ -106,7 +106,7 @@ import TheseusCore
     let items = try kept(frames, opened: opened)
 
     #expect(items.map(\.id) == ["page:later.example", "file:/work/b.md", "page:docs.example", "page:localhost:5173", "file:/work/app/a.md"])
-    #expect(items.map(\.kind) == [.page, .file, .page, .page, .file])
+    #expect(items.map(\.kind) == [.web, .file, .web, .web, .file])
     #expect(items.map(\.isFromClaude) == [false, false, false, true, true])
     #expect(items[0].turn == nil)
     #expect(items[2].label == "Docs")
@@ -171,5 +171,29 @@ import TheseusCore
     #expect(ViewerItems.pageId(URL(string: "about:blank")!) == nil)
     #expect(ViewerItems.pageId(URL(string: "https://Example.com:8443/a?b#c")!) == "page:example.com:8443")
     #expect(ViewerItems.fileId(URL(filePath: "/work/app/docs/../a.md")) == "file:/work/app/a.md")
+  }
+
+  @Test func anItemsKindComesFromItsAddressOrItsFileId() {
+    let addresses = ["https://example.com/", "", "file:///work/app/index.html", "artifact://abc/index.html", "mount://abc/", "mod://plugin/pane"]
+
+    #expect(addresses.map(ViewerItem.Kind.init(pageAddress:)) == [.web, .web, .web, .webArtifact, .native, .mod])
+    #expect(addresses.map(ViewerItem.Kind.init(pageAddress:)).map(\.isInternal) == [false, false, false, true, true, true])
+    #expect(ViewerItem(id: "file:/work/app/a.md", origin: .opened, address: "/work/app/a.md").kind == .file)
+  }
+
+  @Test func aPageThatMovesToAnotherSchemeTakesItsKind() {
+    var item = ViewerItem(id: "page:example.com", origin: .opened, address: "https://example.com/")
+
+    item.address = "artifact://abc/index.html"
+
+    #expect(item.kind == .webArtifact)
+    #expect(item.kind.isInternal)
+    #expect(!item.kind.canOpenInBrowser)
+  }
+
+  @Test func aNativeTabOrModPaneIsItsWholeAddress() {
+    #expect(ViewerItems.pageId(URL(string: "mount://abc/notes")!) == "page:mount://abc/notes")
+    #expect(ViewerItems.pageId(URL(string: "mod://plugin/pane")!) == "page:mod://plugin/pane")
+    #expect(ViewerItems.pageId(URL(string: "artifact://abc/index.html")!) == "page:abc")
   }
 }

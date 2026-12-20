@@ -34,10 +34,10 @@ final class ViewerExtensionPages {
       page.onGone = { [weak viewer] in viewer?.closeTab(itemId) }
       page.view.onCancel = { [weak viewer] in viewer?.closeTab(itemId) }
       page.view.onOpen = { [weak viewer] file, line in viewer?.show(.file(file, place: line.map(FilePlace.line))) }
-      page.view.menuItems = { [weak viewer] in viewer?.menuItems(for: itemId) ?? [] }
+      page.view.menuItems = { [weak viewer, weak page] in page.flatMap { viewer?.menuItems(for: $0) } ?? [] }
       page.start()
       return page
-    }, attach: viewer.viewController.add)
+    }, attach: { viewer.viewController.add($0) })
   }
 
   func finishDriving() {

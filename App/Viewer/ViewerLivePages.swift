@@ -24,7 +24,7 @@ final class ViewerLivePages {
       page.isUsers = isUsers
       viewer.prepareToShowPage()
       return page
-    }, attach: viewer.viewController.add)
+    }, attach: { viewer.viewController.add($0) })
   }
 
   /// Makes the chosen tab's page the most recent, loading it again if it has gone cold.
@@ -173,8 +173,6 @@ final class ViewerLivePages {
   }
 
   func close(for id: String? = nil) {
-    pages.removeAll(for: id, beforeRemoving: viewer.viewController.remove)
+    pages.removeAll(for: id) { viewer.viewController.remove($0) }
   }
 }
-
-extension LivePage: ViewerPage {}
