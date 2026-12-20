@@ -50,6 +50,8 @@ private final class ProjectsSidebarCell: NSTableCellView {
     textField?.stringValue = title
     imageView?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
     self.count.stringValue = count?.formatted() ?? ""
+    // Zero shows no count, as in Mail.
+    self.count.isHidden = (count ?? 0) == 0
     toolTip = tip
   }
 }

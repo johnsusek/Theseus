@@ -35,6 +35,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
 
       storeSetting(style, Self.styleKey)
       previewItem.isCollapsed = !style.showsPreview
+      pane?.detailItem?.isCollapsed = !style.showsPreview
 
       // The selection carries over to the other view.
       if style.showsTiles != oldValue.showsTiles {
@@ -138,11 +139,11 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       toolbar?.refresh()
     }
     tiles.onSelect = table.onSelect
-    table.onOpen = { [unowned self] sessions in
+    table.onOpen = { [unowned app] sessions in
       for session in sessions { app.showConversation(session) }
     }
     tiles.onOpen = table.onOpen
-    tiles.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
+    tiles.onAnswer = { [unowned app, weak window] in app.answer($0, with: $1, in: window) }
     sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
     showPick()
   }
@@ -165,6 +166,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
 
     for other in panes.values where other.parent != nil { other.view.isHidden = other !== shown }
 
+    shown?.detailItem?.isCollapsed = !style.showsPreview
     shown?.find(search)
     toolbar?.refresh()
   }

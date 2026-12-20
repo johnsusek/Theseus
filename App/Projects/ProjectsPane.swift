@@ -47,6 +47,12 @@ protocol ProjectsPane: NSViewController {
   var subtitle: String { get }
   /// The toolbar field's text, which the pane's list matches.
   func find(_ text: String)
+  /// What sits under the list, which Show Preview collapses as it does the conversations' preview.
+  var detailItem: NSSplitViewItem? { get }
+}
+
+extension ProjectsPane where Self: NSSplitViewController {
+  var detailItem: NSSplitViewItem? { splitViewItems.last }
 }
 
 extension ProjectsWindowController {

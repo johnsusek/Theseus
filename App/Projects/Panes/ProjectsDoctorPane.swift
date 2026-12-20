@@ -21,6 +21,7 @@ final class ProjectsDoctorPane: NSViewController, ProjectsPane {
   private let table = DoctorTable()
   private let detail = DoctorDetail()
   private var term = ""
+  private(set) var detailItem: NSSplitViewItem?
 
   init(app: AppDelegate) {
     self.app = app
@@ -41,6 +42,7 @@ final class ProjectsDoctorPane: NSViewController, ProjectsPane {
     detailItem.minimumThickness = 160
     split.addSplitViewItem(listItem)
     split.addSplitViewItem(detailItem)
+    self.detailItem = detailItem
     split.splitView.autosaveName = "ProjectsDoctor"
 
     let root = DoctorPaneView()

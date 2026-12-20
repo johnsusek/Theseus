@@ -299,7 +299,9 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(toggleShowArchived(_:)): menuItem.state = style.showsArchived ? .on : .off
     case #selector(showAsTable(_:)): menuItem.state = style.showsTiles ? .off : .on
     case #selector(showAsTiles(_:)): menuItem.state = style.showsTiles ? .on : .off
-    case #selector(togglePreview(_:)): menuItem.title = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
+    case #selector(togglePreview(_:)):
+      menuItem.title = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
+      return true
     default: return true
     }
 

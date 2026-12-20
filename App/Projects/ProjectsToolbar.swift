@@ -20,7 +20,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     .toggleSidebar, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .nextNeedingAttention, .projectsFilter, .projectsGroupBy, .projectsSortBy,
     .projectsView, .flexibleSpace, .projectsPreview, .search
   ]
-  private static let conversationItems: [NSToolbarItem.Identifier] = [.projectsFilter, .projectsGroupBy, .projectsSortBy, .projectsView, .projectsPreview]
+  private static let conversationItems: [NSToolbarItem.Identifier] = [.projectsFilter, .projectsGroupBy, .projectsSortBy, .projectsView]
   private unowned let host: ProjectsWindowController
   private let toolbar = NSToolbar(identifier: "ProjectsWindowToolbar")
   /// The items in the toolbar, which `refresh()` keeps current.

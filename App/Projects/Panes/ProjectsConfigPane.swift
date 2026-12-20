@@ -25,6 +25,7 @@ final class ProjectsConfigPane: NSViewController, ProjectsPane {
   @ObservationIgnored private var query = ""
   @ObservationIgnored private let table: ConfigTable
   @ObservationIgnored private let detail = ConfigDetail()
+  @ObservationIgnored private(set) var detailItem: NSSplitViewItem?
   /// The read in progress, cancelled by a newer one so an older read never lands last.
   @ObservationIgnored private var reading: Task<Void, Never>?
 
@@ -56,6 +57,7 @@ final class ProjectsConfigPane: NSViewController, ProjectsPane {
     detailItem.minimumThickness = 160
     split.addSplitViewItem(tableItem)
     split.addSplitViewItem(detailItem)
+    self.detailItem = detailItem
     split.splitView.autosaveName = "ProjectsConfigSplit.\(section.rawValue)"
     addChild(split)
     split.view.translatesAutoresizingMaskIntoConstraints = false
