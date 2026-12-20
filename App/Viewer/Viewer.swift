@@ -870,6 +870,8 @@ final class Viewer: NSObject {
   func close(discarding: Bool) {
     isClosed = true
     homeObservation = nil
+    cooling?.cancel()
+    cooling = nil
     // Something can keep the Viewer alive past its unowned conversation, so a later sidebar or store post must not reach it.
     NotificationCenter.default.removeObserver(self)
 
