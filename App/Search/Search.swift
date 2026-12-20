@@ -27,7 +27,7 @@ final class Search {
     // left out, since a subagent's reads its root's whole transcript.
     keepCurrent(self) { search in
       // A session started here gets its `transcriptFile` after its first turn may already have ended.
-      for session in search.app.workspace.projects.flatMap(\.sessions) {
+      for session in search.app.workspace.listedProjects.flatMap(\.sessions) {
         _ = (session.updatedAt, session.rowTitle, session.transcriptFile, session.children)
 
         if session.agent == nil { _ = session.live?.state }
@@ -40,7 +40,7 @@ final class Search {
   }
 
   private func updateProjectFiles() {
-    let projects = app.workspace.projects.map { app.files(in: $0.path) }.sorted {
+    let projects = app.workspace.listedProjects.map { app.files(in: $0.path) }.sorted {
       ($0.project.path.count, $0.project.path) > ($1.project.path.count, $1.project.path)
     }
     let artifacts = projects.compactMap { project in project.artifacts.map { (project.project, $0) } }
@@ -83,7 +83,7 @@ final class Search {
 
       scheduled = nil
 
-      for project in app.workspace.projects { app.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
+      for project in app.workspace.listedProjects { app.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
 
       await indexer.update(sources(), artifacts: artifacts, triggers: triggers)
     }
@@ -97,7 +97,7 @@ final class Search {
       }
     }
 
-    return app.workspace.projects.flatMap { project in
+    return app.workspace.listedProjects.flatMap { project in
       project.sessions.compactMap { session in
         guard session.agent == nil, let file = session.transcriptFile, session.activityState == .idle else { return nil }
 
