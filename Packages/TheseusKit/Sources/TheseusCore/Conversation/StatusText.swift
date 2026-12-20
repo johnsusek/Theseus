@@ -38,7 +38,8 @@ public func shortCount(_ count: Int, locale: Locale) -> String {
 
   if count < 1000 { return "\(count)" }
 
-  if count < 1_000_000 { return (Double(count) / 1000).formatted(style) + "k" }
+  // From 999,950 the thousands round to 1,000, so the count reads in millions.
+  if count < 999_950 { return (Double(count) / 1000).formatted(style) + "k" }
 
   return (Double(count) / 1_000_000).formatted(style) + "M"
 }
