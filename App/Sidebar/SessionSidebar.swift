@@ -18,7 +18,8 @@ final class SidebarFolderItem {
 }
 
 /// A conversation window's sidebar, with folders after Pinned and subsessions under their parent. A plain click or Return opens a
-/// single selection. Top-level conversations drag onto a folder to file them, or anywhere outside the folders to take them out.
+/// single selection. Conversations drag onto another conversation to nest under it, onto a folder to file them, or anywhere outside
+/// the folders to take them out of folders and parents.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private static let sessionType = NSPasteboard.PasteboardType("net.johnsolo.theseus.session")
   private let links: LinkStore
@@ -29,6 +30,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var onRenameFolder: (String, String) -> Void = { _, _ in }
   /// Sessions dropped on a folder, by its id, or outside the folders, nil.
   var onFile: ([Session], String?) -> Void = { _, _ in }
+  /// Sessions dropped on a conversation to nest under it, or nil to take them out of their parents.
+  var onNest: ([Session], Session?) -> Void = { _, _ in }
   /// A choice picked with a row's button for the question that row shows.
   var onAnswer: (Session, String) -> Void = { _, _ in }
   /// The question each session row had when the outline last asked its height.
@@ -502,10 +505,11 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if let folder = item as? SidebarFolderItem { collapsedFolders.insert(folder.folder.id) }
   }
 
-  // MARK: Dragging into folders
+  // MARK: Dragging into folders and under conversations
 
+  /// Subagents keep their caller, and a subsession the Claude app started keeps its parent, so neither drags.
   func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-    guard let session = item as? Session, !(outlineView.parent(forItem: session) is Session) else { return nil }
+    guard let session = item as? Session, session.agent == nil, session.desktop?.parentId == nil else { return nil }
 
     let writer = NSPasteboardItem()
     writer.setString(session.id, forType: Self.sessionType)
@@ -520,9 +524,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     dragged = []
   }
 
-  /// A drop anywhere in a folder, on its row or among its sessions, lands on the folder; anywhere else takes sessions out of folders.
+  /// A drop on a conversation's row nests under it. Any other drop in a folder, on its row or among its sessions, lands on the folder;
+  /// anywhere else takes sessions out of folders and parents.
   func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
     guard info.draggingSource as? NSOutlineView === outline, !dragged.isEmpty else { return [] }
+
+    if let parent = item as? Session, index == NSOutlineViewDropOnItemIndex { return canNest(under: parent) ? .move : [] }
 
     var target = item as AnyObject?
 
@@ -530,13 +537,35 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     let folder = target as? SidebarFolderItem
 
-    guard dragged.contains(where: { $0.folderId != folder?.folder.id }) else { return [] }
+    guard dragged.contains(where: { $0.parent != nil || $0.folderId != folder?.folder.id }) else { return [] }
 
     outline.setDropItem(folder, dropChildIndex: NSOutlineViewDropOnItemIndex)
     return .move
   }
 
+  /// Agents take no children, and no conversation nests under itself or its own subsessions.
+  private func canNest(under parent: Session) -> Bool {
+    guard parent.agent == nil, dragged.contains(where: { $0.parent !== parent }) else { return false }
+
+    var ancestor: Session? = parent
+
+    while let row = ancestor {
+      if dragged.contains(where: { $0 === row }) { return false }
+
+      ancestor = row.parent
+    }
+
+    return true
+  }
+
   func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+    if let parent = item as? Session {
+      expanded.insert(parent.id)
+      onNest(dragged, parent)
+      return true
+    }
+
+    onNest(dragged.filter { $0.parent != nil }, nil)
     onFile(dragged, (item as? SidebarFolderItem)?.folder.id)
     return true
   }

@@ -363,6 +363,35 @@ extension ProjectWindowController: NSMenuItemValidation {
     restoreFolders(moving.map { ($0, folderId, folderId == nil && $0.isPinned) })
   }
 
+  /// Nests `sessions` under `parent`, or makes them top-level conversations when nil. Undo puts each back under its old parent.
+  func nestSessions(_ sessions: [Session], under parent: Session?) {
+    let moving = sessions.filter { $0.parent !== parent }
+
+    guard !moving.isEmpty else { return }
+
+    restoreParents(moving.map { ($0, parent, parent == nil && $0.isPinned) })
+  }
+
+  /// Puts each session under its parent and pins it back when `isPinned`, since nesting unpins.
+  private func restoreParents(_ moves: [(Session, Session?, Bool)]) {
+    let before = moves.map { ($0.0, $0.0.parent, $0.0.isPinned) }
+
+    perform(String(localized: .sidebarNestFailed)) {
+      for (session, parent, isPinned) in moves {
+        try app.workspace.setParent(parent, for: [session])
+        if isPinned != session.isPinned { try app.workspace.setPinned(session, isPinned) }
+      }
+    }
+
+    guard let undo = window?.undoManager else { return }
+
+    undo.registerUndo(withTarget: self) { $0.restoreParents(before) }
+
+    guard !undo.isUndoing, !undo.isRedoing else { return }
+
+    undo.setActionName(String(localized: .sidebarNest))
+  }
+
   /// A row's button: picks the option of the one question the session waits on, or sends the choice as the reply to its `wrap_up`
   /// question, opening its process first, as the transcript card's buttons do.
   func answer(_ session: Session, with choice: String) {

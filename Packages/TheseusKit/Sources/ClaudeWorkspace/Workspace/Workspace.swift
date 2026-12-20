@@ -725,6 +725,23 @@ public final class Workspace {
     }
   }
 
+  /// Nests `sessions` under `parent`, unpinning them so they list under it, or makes them top-level conversations when nil. A link
+  /// from the Claude app or an Agent call still applies when nil.
+  public func setParent(_ parent: Session?, for sessions: [Session]) throws {
+    guard !sessions.isEmpty else { return }
+
+    var proposed = records
+
+    for session in sessions {
+      proposed[session.id, default: Record()].parentId = parent?.id
+      if parent != nil { proposed[session.id, default: Record()].isPinned = false }
+    }
+
+    try save(proposed)
+    records = proposed
+    rebuild()
+  }
+
   /// Saves `folders.json` with the project's folders changed, and keeps the change only once the save succeeds.
   private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
     loadFolders()

@@ -148,6 +148,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onRename = { [unowned self] in commitRename($0, to: $1) }
     sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
     sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
+    sidebar.onNest = { [unowned self] in nestSessions($0, under: $1) }
     sidebar.onAnswer = { [unowned self] in answer($0, with: $1) }
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in

@@ -3499,6 +3499,28 @@
         }
       }
     },
+    "sidebar.nest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Conversation"
+          }
+        }
+      }
+    },
+    "sidebar.nestFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Move Conversation"
+          }
+        }
+      }
+    },
     "sidebar.folder.untitled": {
       "extractionState": "manual",
       "localizations": {
