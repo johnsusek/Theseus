@@ -110,7 +110,12 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       panes[section] = pane
     }
 
-    sidebar.badge = { [unowned self] in panes[$0]?.badge }
+    sidebar.badge = { [unowned self] section in
+      guard section == .bookmarks else { return panes[section]?.badge }
+
+      let count = bookmarkedSessions.count
+      return count == 0 ? nil : count
+    }
     sidebar.onPick = { [unowned self] in
       showPick()
       watchRows()
@@ -179,6 +184,15 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     pane.find(text)
   }
 
+  /// Every listed conversation the Bookmarks row holds, subagents included. Reading it inside `keepCurrent` follows the bookmarks.
+  private var bookmarkedSessions: [Session] {
+    let ids = bookmarkedIds
+    return (layout.projects.flatMap(\.sessions) + layout.children.values.joined()).filter { ids.contains($0.id) }
+  }
+
+  /// The session ids of the bookmarked conversations.
+  private var bookmarkedIds: Set<String> { Set(app.linkStore.bookmarks.filter { $0.kind == .conversation }.map(\.key)) }
+
   private func embed(_ child: NSViewController, in parent: NSViewController) {
     parent.addChild(child)
     child.view.translatesAutoresizingMaskIntoConstraints = false
@@ -227,7 +241,8 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       let style = controller.style
       let layout = projectsLayout(controller.app.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
       let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
-      let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, now: .now)
+      let bookmarks = controller.sidebar.section == .bookmarks ? controller.bookmarkedIds : nil
+      let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, only: { bookmarks?.contains($0.id) ?? true }, now: .now)
       // Outside this observation, so the cells it configures are not observed with the rows.
       Task { @MainActor [weak controller] in
         guard let controller, controller.rowsWatch == generation else { return }
@@ -281,7 +296,8 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       top = shown
     }
 
-    table.show(top, nested: nested, listing: "\(scope?.path ?? "")|\(style.grouping)")
+    let listed = sidebar.section == .bookmarks ? ProjectsSection.bookmarks.rawValue : scope?.path ?? ""
+    table.show(top, nested: nested, listing: "\(listed)|\(style.grouping)")
     table.show(style, spansProjects: scope == nil)
     tiles.show(top, nested: nested, showsProject: scope == nil && style.grouping != .project)
     showTitle()
@@ -296,9 +312,10 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     }
 
     let scope = sidebar.scope
+    let sessions = sidebar.section == .bookmarks ? bookmarkedSessions : scope?.conversations.sessions ?? layout.projects.flatMap { $0.sessions }
 
     window?.title = sidebar.section?.title ?? scope?.conversations.project.name ?? String(localized: .projectsConversations)
-    window?.subtitle = ConversationTally(scope?.conversations.sessions ?? layout.projects.flatMap { $0.sessions }).text
+    window?.subtitle = ConversationTally(sessions).text
   }
 
   func allowRow(_ sender: NSControl) {

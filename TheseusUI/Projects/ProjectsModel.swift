@@ -140,11 +140,11 @@ func projectsOrder(_ sessions: [Session], _ style: ProjectsStyle) -> [Session] {
   return pinnedFirst.filter(needsLook) + pinnedFirst.filter { !needsLook($0) }
 }
 
-/// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it and its title
-/// or project name holds `search`, or while any subagent under it stays. Project groups list only across projects and follow the order
-/// by their conversations; status and date groups keep their own order.
+/// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it, `only` takes
+/// it and its title or project name holds `search`, or while any subagent under it stays. Project groups list only across projects
+/// and follow the order by their conversations; status and date groups keep their own order.
 @MainActor
-package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, search: String = "", now: Date, calendar: Calendar = .current) -> ProjectsTable {
+package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, search: String = "", only: (Session) -> Bool = { _ in true }, now: Date, calendar: Calendar = .current) -> ProjectsTable {
   var children: [ObjectIdentifier: [Session]] = [:]
   let text = search.trimmingCharacters(in: .whitespaces)
 
@@ -157,7 +157,7 @@ package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: Project
 
     if !shown.isEmpty { children[ObjectIdentifier(session)] = shown }
 
-    return (style.filter.keeps(session) && matches(session)) || !shown.isEmpty
+    return (style.filter.keeps(session) && only(session) && matches(session)) || !shown.isEmpty
   }
 
   let projects = layout.projects.filter { scope == nil || $0.project.path == scope }

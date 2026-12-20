@@ -30,10 +30,10 @@ struct ProjectsModelTests {
     }
   }
 
-  func table(_ projects: [Project], scope: URL? = nil, search: String = "", _ change: (inout ProjectsStyle) -> Void = { _ in }) -> ProjectsTable {
+  func table(_ projects: [Project], scope: URL? = nil, search: String = "", _ change: (inout ProjectsStyle) -> Void = { _ in }, only: (Session) -> Bool = { _ in true }) -> ProjectsTable {
     var style = ProjectsStyle()
     change(&style)
-    return projectsTable(projectsLayout(projects, showsArchived: style.showsArchived) { _ in true }, scope: scope, style: style, search: search, now: now)
+    return projectsTable(projectsLayout(projects, showsArchived: style.showsArchived) { _ in true }, scope: scope, style: style, search: search, only: only, now: now)
   }
 
   @Test func listsProjectsByNameInTheSidebar() {
@@ -126,6 +126,14 @@ struct ProjectsModelTests {
     #expect(found.children[ObjectIdentifier(app.sessions[2])]?.map(\.id) == ["Login tests"])
     #expect(rows(table([app, other], search: "OTHER")) == ["other: o"])
     #expect(rows(table([app, other], search: "  ")) == ["app: Fix login Write docs parent", "other: o"])
+  }
+
+  @Test func narrowsToTheConversationsOnlyTakes() {
+    let app = project("app", [("a", 1), ("b", 2)])
+    let other = project("other", [("c", 3)])
+
+    #expect(rows(table([app, other], only: { ["b", "c"].contains($0.id) })) == ["app: b", "other: c"])
+    #expect(rows(table([app, other], only: { _ in false })).isEmpty)
   }
 
   @Test func leavesOutArchivedConversationsUnlessShownEmptyProjectsAndMissingFolders() {
