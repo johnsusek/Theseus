@@ -461,6 +461,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
     var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
+    input.switchBack = modelFallback.map { ($0.fallback.itemId, $0.title) }
     let cut = edit ?? rewinding
 
     // A prompt being edited hides its turn and the ones after it, which run on until the edit is sent.
@@ -805,6 +806,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if let url = link as? URL, url.scheme == turnLinkScheme {
       if let turn = Int(url.absoluteString.dropFirst(turnLinkScheme.count + 1)) { showTurn(turn) }
 
+      return true
+    }
+
+    if let url = link as? URL, url.absoluteString == switchBackLink {
+      switchBackModel(nil)
       return true
     }
 

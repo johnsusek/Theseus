@@ -257,14 +257,15 @@ public enum TranscriptStyle {
     NSAttributedString(string: string, attributes: [.font: font, .foregroundColor: color])
   }
 
-  /// A gray SF Symbol set in a line of `font`. The attachment is shared, so re-rendered text compares equal to what the view holds.
-  public static func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight = .regular, in font: NSFont = font) -> NSAttributedString {
-    let key = "\(name) \(pointSize) \(weight.rawValue) \(font.fontName) \(font.pointSize)"
+  /// An SF Symbol set in a line of `font`, gray unless given a color. The attachment is shared, so re-rendered text compares equal to what
+  /// the view holds.
+  public static func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight = .regular, in font: NSFont = font, color: NSColor = .secondaryLabelColor) -> NSAttributedString {
+    let key = "\(name) \(pointSize) \(weight.rawValue) \(font.fontName) \(font.pointSize) \(color)"
 
     if let attachment = symbols[key] { return NSAttributedString(attachment: attachment) }
 
     let attachment = NSTextAttachment()
-    let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight).applying(NSImage.SymbolConfiguration(hierarchicalColor: .secondaryLabelColor))
+    let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight).applying(NSImage.SymbolConfiguration(hierarchicalColor: color))
 
     if let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) {
       attachment.image = image

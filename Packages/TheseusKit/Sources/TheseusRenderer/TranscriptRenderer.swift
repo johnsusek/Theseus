@@ -91,11 +91,15 @@ public struct TranscriptRenderer {
       if !bubble.isEmpty { bubble[0].restyle { $0.paragraphSpacingBefore += 6 } }
 
       return [promptAttachments(images, files: files)] + bubble
-    case .notice(let symbol, let text, _, let link):
-      let content = NSMutableAttributedString(attributedString: TranscriptStyle.symbol(symbol, pointSize: 11, in: TranscriptStyle.callout))
-      content.append(TranscriptStyle.text("  " + text, font: TranscriptStyle.callout, color: .secondaryLabelColor))
+    case .notice(let symbol, let text, _, let link, let action, let isWarning):
+      let content = NSMutableAttributedString(attributedString: TranscriptStyle.symbol(symbol, pointSize: 11, in: TranscriptStyle.callout, color: isWarning ? .systemOrange : .secondaryLabelColor))
+      content.append(TranscriptStyle.text("  " + text, font: TranscriptStyle.callout, color: isWarning ? .labelColor : .secondaryLabelColor))
 
-      if let link { content.addAttributes(Markdown.linkAttributes(link), range: NSRange(location: content.length - (text as NSString).length, length: (text as NSString).length)) }
+      if let action { content.append(TranscriptStyle.text("  " + action, font: TranscriptStyle.callout)) }
+
+      let linked = action ?? text
+
+      if let link { content.addAttributes(Markdown.linkAttributes(link), range: NSRange(location: content.length - (linked as NSString).length, length: (linked as NSString).length)) }
 
       return [line(content)]
     case .reply(let text), .thought(let text):

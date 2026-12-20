@@ -51,7 +51,7 @@ public enum SearchText {
     switch kind {
     case .prompt(let text, _, let files, _, _):
       return ([text] + files.map(\.lastPathComponent)).filter { !$0.isEmpty }.joined(separator: "\n")
-    case .notice(_, let text, _, _):
+    case .notice(_, let text, _, _, _, _):
       return text
     case .reply(let markdown), .thought(let markdown):
       return plain(markdown)

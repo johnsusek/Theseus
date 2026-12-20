@@ -27,6 +27,7 @@ extension TranscriptBuilder {
     let attachedPaths: [String: [String]]
     let isLive: Bool
     let isOnLocalNetwork: Bool
+    let switchBack: (itemId: String, title: String)?
     let outcomes: [String: String]
     let handedBack: Set<String>
     let files: ActivityFileCache.Index
@@ -93,7 +94,7 @@ extension TranscriptBuilder {
       let shownInCard = tasks.contains { $0.state == .waiting }
       let currentStep = plan.steps.firstIndex { $0.status == .inProgress }
 
-      context = Context(transcript: transcript, pending: input.pending, agents: agents, folder: input.folder, attachedPaths: input.attachedPaths, isLive: input.isLive, isOnLocalNetwork: input.isOnLocalNetwork, outcomes: outcomes, handedBack: handedBack, files: files)
+      context = Context(transcript: transcript, pending: input.pending, agents: agents, folder: input.folder, attachedPaths: input.attachedPaths, isLive: input.isLive, isOnLocalNetwork: input.isOnLocalNetwork, switchBack: input.switchBack, outcomes: outcomes, handedBack: handedBack, files: files)
       self.isLastRunning = isLastRunning
       self.tasks = tasks
       self.runs = runs

@@ -152,7 +152,7 @@ extension TranscriptBuilder {
     switch promptKind(prompt, images: [], paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: "", folder: context.folder) {
     case .prompt(let text, _, _, _, _)?:
       return text.split(whereSeparator: \.isNewline).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
-    case .notice(_, let text, _, _)?:
+    case .notice(_, let text, _, _, _, _)?:
       return text
     default:
       let row = messages(id: "", text: prompt, handback: turn.handback, context: context).first?.row

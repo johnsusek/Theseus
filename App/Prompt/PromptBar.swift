@@ -11,6 +11,8 @@ struct PromptPicks: Equatable {
   var isFast = false
   /// Fable tints the Model pull-down yellow.
   var isFable = false
+  /// The CLI's words on its switch to another model, which mark the Model pull-down while the switch holds.
+  var fallback: String?
   var canPick = false
   /// A started custom-model conversation keeps its model.
   var locksModel = false
@@ -262,8 +264,13 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     title(mode, picks.mode, color: color)
     var modelColor = picks.isFable ? NSColor.systemYellow : label
 
+    if picks.fallback != nil { modelColor = .systemOrange }
+
     if pulsing.contains(model) { modelColor = .controlAccentColor }
 
+    let warning = String(localized: .promptModelSwitched)
+    model.itemArray.first?.image = picks.fallback == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: warning)?.withSymbolConfiguration(.init(pointSize: NSFont.smallSystemFontSize, weight: .medium))
+    model.toolTip = picks.fallback ?? String(localized: .menuConversationModel)
     title(model, picks.model, color: modelColor)
     title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     fast.isHidden = !picks.isFast

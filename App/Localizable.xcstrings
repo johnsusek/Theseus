@@ -3873,6 +3873,30 @@
         }
       }
     },
+    "prompt.modelSwitched": {
+      "comment": "Accessibility description of the warning on the Model pull-down after the CLI switched models on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model Switched"
+          }
+        }
+      }
+    },
+    "notification.warning": {
+      "comment": "Title of a notification for a warning in a conversation with no title yet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning"
+          }
+        }
+      }
+    },
     "prompt.planUsage": {
       "extractionState": "manual",
       "localizations": {

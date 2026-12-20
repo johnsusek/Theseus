@@ -507,6 +507,18 @@
         }
       }
     },
+    "model.switchBack": {
+      "comment": "Menu item and transcript link that undoes the CLI's switch to another model; model reads like Fable 5.2.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Back to %(model)@"
+          }
+        }
+      }
+    },
     "model.unknown": {
       "extractionState": "manual",
       "localizations": {

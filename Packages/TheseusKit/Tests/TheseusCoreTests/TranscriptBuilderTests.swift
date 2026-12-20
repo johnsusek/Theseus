@@ -265,7 +265,7 @@ struct TranscriptBuilderTests {
     let local = builder.elements(for: input).map(\.shape)
 
     #expect(local.contains("notice(network.slash, Can't reach the model server. Allow Theseus in System Settings \u{203A} Privacy & Security \u{203A} Local Network., x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork)"))
-    #expect(shapes(frames).contains("reply(\(text))"))
+    #expect(shapes(frames).contains("warning(exclamationmark.triangle.fill, \(text))"))
   }
 
   @Test func commandTagsReadAsTypedAndNotificationsHide() throws {
@@ -814,14 +814,31 @@ struct TranscriptBuilderTests {
       system("session_writes_lost", ["error_code": "ENOSPC", "lost": ["transcript"]])
     ]
     var builder = makeBuilder()
-    let notices = builder.elements(for: TranscriptInput(transcript: try transcript(frames))).map(\.shape).filter { $0.hasPrefix("notice(") }
+    let built = try transcript(frames)
+    let notices = builder.elements(for: TranscriptInput(transcript: built)).map(\.shape).filter { $0.hasPrefix("warning(") }
 
     #expect(notices == [
-      "notice(exclamationmark.triangle, Opus is overloaded, so Sonnet answered)",
-      "notice(exclamationmark.triangle, The model declined this request)",
-      "notice(exclamationmark.triangle, Fast mode is off: extra usage is disabled)",
-      "notice(externaldrive.badge.exclamationmark, The disk is full, so this conversation's transcript is missing recent messages)"
+      "warning(exclamationmark.triangle.fill, Opus is overloaded, so Sonnet answered)",
+      "warning(exclamationmark.triangle.fill, The model declined this request)",
+      "warning(exclamationmark.triangle.fill, Fast mode is off: extra usage is disabled)",
+      "warning(externaldrive.badge.exclamationmark, The disk is full, so this conversation's transcript is missing recent messages)"
     ])
+    #expect(built.turns.map { turn in warnings(in: turn, of: built).map(\.text) } == [["Opus is overloaded, so Sonnet answered", "The model declined this request", "Fast mode is off: extra usage is disabled", "The disk is full, so this conversation's transcript is missing recent messages"]])
+  }
+
+  @Test func aModelSwitchThatHoldsLinksBackInFull() throws {
+    let reason = "Fable 5.2's safeguards flagged this message.\nSwitched to Opus 4.8."
+    let fallback: JSONValue = ["type": "system", "subtype": "model_refusal_fallback", "uuid": "f1", "content": .string(reason), "original_model": "claude-fable-5-2", "fallback_model": "claude-opus-4-8", "parent_tool_use_id": nil]
+    let built = try transcript([prompt("Go"), fallback, said("Done."), finished()])
+    let item = try #require(built.turns.last?.items.first { if case .notice = $0.content { true } else { false } })
+    var builder = makeBuilder()
+    var input = TranscriptInput(transcript: built)
+
+    #expect(builder.elements(for: input).map(\.shape).contains("warning(exclamationmark.triangle.fill, Fable 5.2's safeguards flagged this message. Switched to Opus 4.8.)"))
+
+    input.switchBack = (item.id, "Switch Back to Fable 5.2")
+
+    #expect(builder.elements(for: input).map(\.shape).contains("warning(exclamationmark.triangle.fill, Fable 5.2's safeguards flagged this message. Switched to Opus 4.8., \(switchBackLink), Switch Back to Fable 5.2)"))
   }
 
   @Test func aTurnSentInAnotherModeOpensWithTheSwitch() throws {

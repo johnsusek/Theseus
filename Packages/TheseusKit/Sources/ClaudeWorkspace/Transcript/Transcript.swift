@@ -207,7 +207,9 @@ public struct Transcript: Sendable {
   /// The `system` subtypes and record types that become `TurnItem.Content.notice`: a failed API request the CLI retried, a note such as
   /// an idle compaction, what a local slash command printed, a pull request the session opened, a switch to another model, the CLI's
   /// own notifications, and transcript writes a full disk lost.
-  public static let noticeTypes: Set = ["api_error", "informational", "local_command", "pr-link", "model_fallback", "model_consent_fallback", "model_refusal_fallback", "model_refusal_no_fallback", "notification", "session_writes_lost"]
+  public static let noticeTypes = modelFallbackTypes.union(["api_error", "informational", "local_command", "pr-link", "notification", "session_writes_lost", "model_refusal_no_fallback"])
+  /// The notices of a switch the CLI made to another model on its own.
+  public static let modelFallbackTypes: Set = ["model_fallback", "model_consent_fallback", "model_refusal_fallback"]
 
   public private(set) var messages: [Message] = []
   public private(set) var turns: [Turn] = []

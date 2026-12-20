@@ -5,7 +5,8 @@ import TheseusCore
 import UserNotifications
 
 /// Posts a notification for each permission request, question and `wrap_up` question a running session waits on, with buttons and a
-/// reply field that answer it from the banner, and withdraws it once it is answered anywhere. Plan approvals get none.
+/// reply field that answer it from the banner, and withdraws it once it is answered anywhere. Plan approvals get none. Also posts each
+/// warning a running session's turn gets, such as the CLI's switch to another model.
 @MainActor final class RequestNotifications {
   private static let permissionCategory = "request.permission"
   private static let replyAction = "reply"
@@ -20,6 +21,9 @@ import UserNotifications
   /// Last turns seen running, so a `wrap_up` question posts only for a turn that ends while Theseus watches it.
   private var runningTurns: Set<String> = []
   private var categories: [String: UNNotificationCategory] = [:]
+  /// Identifiers of the warnings seen, posted or not, and the sessions whose warnings are followed.
+  private var seenWarnings: Set<String> = []
+  private var watchedSessions: Set<String> = []
 
   init(workspace: Workspace) {
     self.workspace = workspace
@@ -53,6 +57,15 @@ import UserNotifications
       }
 
       guard let turn = session.transcript.turns.last else { continue }
+
+      let found = warnings(in: turn, of: session.transcript).map { (id: "warning.\(session.id).\($0.id)", text: $0.text) }
+
+      // The warnings a session had when Theseus started following it were shown before, or came while nobody watched.
+      if watchedSessions.insert(session.id).inserted {
+        seenWarnings.formUnion(found.map(\.id))
+      } else {
+        for warning in found where seenWarnings.insert(warning.id).inserted { post(warning: warning.text, in: session, id: warning.id) }
+      }
 
       let key = "ask.\(session.id).\(turn.id)"
 
@@ -115,6 +128,23 @@ import UserNotifications
         if self?.posted.contains(id) != true { center.removeDeliveredNotifications(withIdentifiers: [id]) }
       } catch {
         log.error("Request notification not posted: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+  }
+
+  /// A warning stays in Notification Center after its turn moves on, unlike a request.
+  private func post(warning: String, in session: Session, id: String) {
+    let content = UNMutableNotificationContent()
+    content.title = session.title ?? String(localized: .notificationWarning)
+    content.body = warning
+    content.sound = .default
+    content.userInfo = ["session": session.id]
+
+    Task {
+      do {
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+      } catch {
+        log.error("Warning notification not posted: \(error.localizedDescription, privacy: .public)")
       }
     }
   }

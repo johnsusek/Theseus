@@ -19,6 +19,29 @@ public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
   return wrapUp.map { NextStep(input: $0.input) }
 }
 
+/// The uuids of a turn's replies the CLI wrote for requests that failed after their retries, apart from a usage limit's.
+func failedRequests(in turn: Turn, of transcript: Transcript) -> Set<String> {
+  Set(transcript.messages[turn.messageRange].filter { $0.raw["error"] != nil && $0.raw["error"]?.string != "rate_limit" }.compactMap(\.uuid))
+}
+
+/// The lines of a turn the user should not miss, by item id: the CLI's warning notices, and its replies for requests that failed.
+public func warnings(in turn: Turn, of transcript: Transcript) -> [(id: String, text: String)] {
+  let failed = failedRequests(in: turn, of: transcript)
+
+  return turn.items.compactMap { item in
+    switch item.content {
+    case .notice(let type, let line):
+      guard let notice = TranscriptBuilder.notice(type, line), notice.isWarning else { return nil }
+
+      return (item.id, notice.text)
+    case .text(let text) where failed.contains(String(item.id.prefix { $0 != "#" })):
+      return (item.id, text.trimmingCharacters(in: .whitespacesAndNewlines))
+    default:
+      return nil
+    }
+  }
+}
+
 /// The images among a prompt's or a result's blocks, with the ids their rows use.
 public func thumbnails(_ blocks: [ContentBlock], id: String) -> [Thumbnail] {
   blocks.enumerated().compactMap { index, block in
@@ -43,7 +66,7 @@ extension TranscriptBuilder {
     /// The CLI's own message that a usage limit stopped the turn.
     case limit(id: String, text: String)
     /// A line the CLI wrote for the user, as `notice(_:_:)` words it.
-    case notice(id: String, symbol: String, text: String, source: String, link: URL?)
+    case notice(id: String, symbol: String, text: String, source: String, link: URL?, action: String? = nil, isWarning: Bool = false)
     case tool(id: String, name: String, input: JSONValue, call: ToolCall?)
     /// An answered AskUserQuestion.
     case question(id: String, call: ToolCall)
@@ -101,11 +124,12 @@ extension TranscriptBuilder {
 
     if case .entry(let entry) = opening { leading.append(entry) }
 
-    // The CLI writes its message that a usage limit was hit as an assistant reply.
+    // The CLI writes a request that failed after its retries as an assistant reply, and its message that a usage limit was hit too.
     let limits = Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"]?.string == "rate_limit" }.compactMap(\.uuid))
+    let failed = failedRequests(in: turn, of: context.transcript)
     // On a local network server, the CLI's "no route" errors usually mean macOS denied Theseus Local Network access.
-    let blocked = !context.isOnLocalNetwork ? [] : Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"] != nil }.compactMap(\.uuid))
-    var built = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, blocked: blocked, context: context), context: context, groups: groups)
+    let blocked = context.isOnLocalNetwork ? limits.union(failed) : []
+    var built = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, failed: failed, blocked: blocked, context: context), context: context, groups: groups)
 
     if case .element(let promptElement) = opening {
       // The desktop app leaves more room under a prompt than between a turn's own blocks.
@@ -147,7 +171,7 @@ extension TranscriptBuilder {
 
   func buildStream(_ streaming: [StreamingMessage.Block], context: Context) -> [TranscriptElement] {
     runningProse.prepare(.init(turn: nil, runs: context.layout.runs, toggled: toggled))
-    return blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], blocked: [], context: context), context: context).elements
+    return blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], failed: [], blocked: [], context: context), context: context).elements
   }
 
   /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
@@ -160,7 +184,7 @@ extension TranscriptBuilder {
 
     if let run = ShellRun(prompt: prompt) { return .shell(command: run.command, output: run.output) }
 
-    if let output = commandOutput(prompt) {
+    if let output = Self.commandOutput(prompt) {
       guard !output.isEmpty else { return nil }
 
       return .notice(symbol: "terminal", text: oneLine(output, limit: 120), source: output)
@@ -196,7 +220,7 @@ extension TranscriptBuilder {
 
   /// What a local slash command printed, without its color codes. Nil for text that holds no output; a CLI before the `local_command`
   /// line wrote it as a prompt.
-  private func commandOutput(_ text: String) -> String? {
+  private static func commandOutput(_ text: String) -> String? {
     guard let output = text.firstMatch(of: /<local-command-(stdout|stderr)>([\s\S]*?)<\/local-command-\1>/) else { return nil }
 
     return String(output.2).replacing(/\u{1B}\[[0-9;]*[A-Za-z]/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -205,42 +229,46 @@ extension TranscriptBuilder {
   /// How a line the CLI wrote for the user reads: "Connection lost while your computer was asleep · retry 2 of 10", a note such as an idle
   /// compaction, a local command's output, "Pull request owner/repo#12", which links to it, the CLI's own words on a switch to another
   /// model, one of its notifications, or that a full disk kept the transcript from being saved. Nil for a line with nothing to show.
-  private func notice(_ type: String, _ line: JSONValue) -> (symbol: String, text: String, source: String, link: URL?)? {
+  /// A warning, which the user should not miss, keeps its whole text on one line.
+  static func notice(_ type: String, _ line: JSONValue) -> (symbol: String, text: String, source: String, link: URL?, isWarning: Bool)? {
+    func warning(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ") }
+
     switch type {
     case "api_error":
       guard let error = line["error"]?["formatted"]?.string ?? line["error"]?["message"]?.string else { return nil }
 
       let retry = line["retryAttempt"]?.int.flatMap { attempt in line["maxRetries"]?.int.map { "retry \(attempt) of \($0)" } }
-      return ("exclamationmark.triangle", [error, retry].compactMap { $0 }.joined(separator: " \u{B7} "), "", nil)
+      return ("exclamationmark.triangle", [error, retry].compactMap { $0 }.joined(separator: " \u{B7} "), "", nil, false)
     case "informational":
       guard let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
 
-      return ("info.circle", oneLine(text, limit: 120), text, nil)
+      return ("info.circle", oneLine(text, limit: 120), text, nil, false)
     case "local_command":
       guard let output = commandOutput(line["content"]?.string ?? ""), !output.isEmpty else { return nil }
 
-      return ("terminal", oneLine(output, limit: 120), output, nil)
+      return ("terminal", oneLine(output, limit: 120), output, nil, false)
     case "pr-link":
       guard let number = line["prNumber"]?.int, let repository = line["prRepository"]?.string, let link = line["prUrl"]?.string.flatMap(URL.init(string:)) else { return nil }
 
-      return ("arrow.triangle.pull", String(localized: .transcriptPullRequest(reference: "\(repository)#\(number)")), link.absoluteString, link)
+      return ("arrow.triangle.pull", String(localized: .transcriptPullRequest(reference: "\(repository)#\(number)")), link.absoluteString, link, false)
     case "model_fallback", "model_consent_fallback", "model_refusal_fallback":
       guard let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
 
-      return ("exclamationmark.triangle", oneLine(text, limit: 120), text, nil)
+      return ("exclamationmark.triangle.fill", warning(text), text, nil, true)
     case "model_refusal_no_fallback":
       let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      guard text.isEmpty else { return ("exclamationmark.triangle", oneLine(text, limit: 120), text, nil) }
+      guard text.isEmpty else { return ("exclamationmark.triangle.fill", warning(text), text, nil, true) }
 
-      return ("exclamationmark.triangle", String(localized: .transcriptModelDeclined), "", nil)
+      return ("exclamationmark.triangle.fill", String(localized: .transcriptModelDeclined), "", nil, true)
     case "notification":
       guard let text = line["text"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+      guard ["error", "warning"].contains(line["color"]?.string) else { return ("bell", oneLine(text, limit: 120), text, nil, false) }
 
-      return (["error", "warning"].contains(line["color"]?.string) ? "exclamationmark.triangle" : "bell", oneLine(text, limit: 120), text, nil)
+      return ("exclamationmark.triangle.fill", warning(text), text, nil, true)
     case "session_writes_lost":
       guard line["lost"]?.array?.contains(.string("transcript")) == true else { return nil }
 
-      return ("externaldrive.badge.exclamationmark", String(localized: .transcriptWritesLost), "", nil)
+      return ("externaldrive.badge.exclamationmark", String(localized: .transcriptWritesLost), "", nil, true)
     default:
       return nil
     }
@@ -248,8 +276,9 @@ extension TranscriptBuilder {
 
   /// A turn's items, then the blocks still streaming. An item's id is its place in the turn,
   /// so a streamed block keeps its id, and its text in the view, when its frame arrives.
-  /// Text from a message in `limits` shows as a notice, and so does a "no route" error from a message in `blocked`, naming Local Network access.
-  private func entries(turnId: String, items: [TurnItem], streaming: [StreamingMessage.Block], limits: Set<String>, blocked: Set<String>, context: Context) -> [Entry] {
+  /// Text from a message in `limits` shows as a notice, text from one in `failed` as a warning, and a "no route" error from a message in
+  /// `blocked` as a notice naming Local Network access.
+  private func entries(turnId: String, items: [TurnItem], streaming: [StreamingMessage.Block], limits: Set<String>, failed: Set<String>, blocked: Set<String>, context: Context) -> [Entry] {
     var entries: [Entry] = []
     var retryId: String?
 
@@ -260,12 +289,20 @@ extension TranscriptBuilder {
       case .text(let text):
         guard !text.allSatisfy(\.isWhitespace) else { break }
 
-        if blocked.contains(String(item.id.prefix { $0 != "#" })), text.contains(/\((EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|FailedToOpenSocket)\)/) {
+        let uuid = String(item.id.prefix { $0 != "#" })
+
+        if blocked.contains(uuid), text.contains(/\((EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|FailedToOpenSocket)\)/) {
           entries.append(.notice(id: id, symbol: "network.slash", text: String(localized: .transcriptLocalNetworkDenied), source: text, link: URL(string: localNetworkSettingsLink)))
           break
         }
 
-        entries.append(limits.contains(String(item.id.prefix { $0 != "#" })) ? .limit(id: id, text: text) : .reply(id: id, text: text))
+        if failed.contains(uuid) {
+          let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+          entries.append(.notice(id: id, symbol: "exclamationmark.triangle.fill", text: trimmed.split(whereSeparator: \.isNewline).joined(separator: " "), source: trimmed, link: nil, isWarning: true))
+          break
+        }
+
+        entries.append(limits.contains(uuid) ? .limit(id: id, text: text) : .reply(id: id, text: text))
       case .thinking(let text):
         if !text.allSatisfy(\.isWhitespace) { entries.append(.thought(id: id, text: text)) }
       case .toolCall(let callId):
@@ -295,14 +332,20 @@ extension TranscriptBuilder {
       case .compaction(let trigger):
         entries.append(.compaction(id: id, trigger: trigger))
       case .notice(let type, let line):
-        guard let notice = notice(type, line) else { break }
+        guard let notice = Self.notice(type, line) else { break }
 
         // A request retried several times reads as its last retry.
-        if type == "api_error", case .notice(let lastId, _, _, _, _)? = entries.last, lastId == retryId { entries.removeLast() }
+        if type == "api_error", case .notice(let lastId, _, _, _, _, _, _)? = entries.last, lastId == retryId { entries.removeLast() }
 
         if type == "api_error" { retryId = id }
 
-        entries.append(.notice(id: id, symbol: notice.symbol, text: notice.text, source: notice.source, link: notice.link))
+        // While the CLI's switch to another model holds, its notice ends with a link that switches back.
+        if let back = context.switchBack, back.itemId == item.id {
+          entries.append(.notice(id: id, symbol: notice.symbol, text: notice.text, source: notice.source, link: URL(string: switchBackLink), action: back.title, isWarning: true))
+          break
+        }
+
+        entries.append(.notice(id: id, symbol: notice.symbol, text: notice.text, source: notice.source, link: notice.link, isWarning: notice.isWarning))
       }
     }
 
@@ -514,8 +557,8 @@ extension TranscriptBuilder {
       built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: String(localized: trigger == "auto" ? .transcriptCompactedAutomatically : .transcriptCompacted), source: "")))
     case .limit(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "hourglass", text: text.trimmingCharacters(in: .whitespacesAndNewlines), source: "")))
-    case .notice(let id, let symbol, let text, let source, let link):
-      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: symbol, text: text, source: source, link: link)))
+    case .notice(let id, let symbol, let text, let source, let link, let action, let isWarning):
+      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: symbol, text: text, source: source, link: link, action: action, isWarning: isWarning)))
     case .question(let id, let call):
       question(id: id, call: call, into: &built, context: context)
     case .review(let id, let call):

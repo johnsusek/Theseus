@@ -939,7 +939,7 @@ final class TranscriptView: NSView {
     case .prompt(let text, _, _, let sent, _):
       source = CopySource(title: String(localized: .transcriptCopyPrompt), text: sent ?? text)
       promptItems = element.map { self.promptItems(for: $0, prompt: sent ?? text) } ?? []
-    case .notice(_, _, let text, _) where !text.isEmpty: source = CopySource(title: String(localized: .transcriptCopyPrompt), text: text)
+    case .notice(_, _, let text, _, _, _) where !text.isEmpty: source = CopySource(title: String(localized: .transcriptCopyPrompt), text: text)
     case .reply(let text): source = CopySource(title: String(localized: .transcriptCopyReply), text: element?.source ?? text)
     case .tool(let row):
       source = row.copy
