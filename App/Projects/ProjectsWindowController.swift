@@ -13,6 +13,11 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   private let tiles = ConversationTiles()
   private let preview: ConversationPreview
   private let previewItem: NSSplitViewItem
+  /// The conversations over the preview.
+  private let lower = NSSplitViewController()
+  /// The conversations, or the picked section's pane in their place.
+  private let body = NSViewController()
+  private var panes: [ProjectsSection: ProjectsPane] = [:]
   private(set) var layout = projectsLayout([]) { _ in true }
   private var projectRows: [URL: ProjectRow] = [:]
   private var groupRows: [String: GroupRow] = [:]
@@ -54,23 +59,11 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     // The table or the tiles, over the selected conversation's transcript.
     let lists = NSViewController()
     lists.view = NSView()
-
-    for shown in [table, tiles] as [NSViewController] {
-      lists.addChild(shown)
-      shown.view.translatesAutoresizingMaskIntoConstraints = false
-      lists.view.addSubview(shown.view)
-      NSLayoutConstraint.activate([
-        shown.view.topAnchor.constraint(equalTo: lists.view.topAnchor),
-        shown.view.bottomAnchor.constraint(equalTo: lists.view.bottomAnchor),
-        shown.view.leadingAnchor.constraint(equalTo: lists.view.leadingAnchor),
-        shown.view.trailingAnchor.constraint(equalTo: lists.view.trailingAnchor)
-      ])
-    }
-
+    embed(table, in: lists)
+    embed(tiles, in: lists)
     tiles.view.isHidden = !style.showsTiles
     table.view.isHidden = style.showsTiles
 
-    let lower = NSSplitViewController()
     let listItem = NSSplitViewItem(viewController: lists)
     lower.splitView.isVertical = false
     lower.splitView.dividerStyle = .thin
@@ -82,9 +75,12 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     lower.addSplitViewItem(previewItem)
     lower.splitView.autosaveName = "ProjectsPreview"
 
+    body.view = NSView()
+    embed(lower, in: body)
+
     let split = NSSplitViewController()
     let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
-    let content = NSSplitViewItem(viewController: lower)
+    let content = NSSplitViewItem(viewController: body)
     sidebarItem.minimumThickness = 220
     sidebarItem.maximumThickness = 360
     content.minimumThickness = 540
@@ -104,7 +100,18 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     window.center()
     window.setFrameAutosaveName("Projects")
     window.delegate = self
-    sidebar.onPick = { [unowned self] in watchRows() }
+
+    for section in ProjectsSection.allCases {
+      guard let pane = makePane(section) else { continue }
+
+      panes[section] = pane
+    }
+
+    sidebar.badge = { [unowned self] in panes[$0]?.badge }
+    sidebar.onPick = { [unowned self] in
+      showPick()
+      watchRows()
+    }
     table.onScroll = { [unowned self] in watchCells() }
     table.onSort = { [unowned self] order, isReversed in
       style.order = order
@@ -123,10 +130,38 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     tiles.onOpen = table.onOpen
     tiles.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
     sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
+    showPick()
   }
 
   private func showPreview() {
     preview.show(list.selectedSessions, rows: list.selectedItems.count)
+  }
+
+  /// The pane of the section picked, nil while the conversations show.
+  var pane: ProjectsPane? { sidebar.section.flatMap { panes[$0] } }
+
+  /// Shows the picked section's pane in place of the conversations, which show for Conversations, a project and Bookmarks. A pane's
+  /// view loads the first time it shows.
+  private func showPick() {
+    let shown = pane
+
+    if let shown, shown.parent == nil { embed(shown, in: body) }
+
+    lower.view.isHidden = shown != nil
+
+    for other in panes.values where other.parent != nil { other.view.isHidden = other !== shown }
+  }
+
+  private func embed(_ child: NSViewController, in parent: NSViewController) {
+    parent.addChild(child)
+    child.view.translatesAutoresizingMaskIntoConstraints = false
+    parent.view.addSubview(child.view)
+    NSLayoutConstraint.activate([
+      child.view.topAnchor.constraint(equalTo: parent.view.topAnchor),
+      child.view.bottomAnchor.constraint(equalTo: parent.view.bottomAnchor),
+      child.view.leadingAnchor.constraint(equalTo: parent.view.leadingAnchor),
+      child.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor)
+    ])
   }
 
   @available(*, unavailable)
@@ -184,6 +219,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       guard controller.cellsWatch == generation else { return }
 
       controller.list.refreshCells()
+      controller.sidebar.refreshCells()
       controller.showTitle()
     }
   }
@@ -224,9 +260,15 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   }
 
   private func showTitle() {
+    if let section = sidebar.section, let pane {
+      window?.title = section.title
+      window?.subtitle = pane.subtitle
+      return
+    }
+
     let scope = sidebar.scope
 
-    window?.title = scope?.conversations.project.name ?? String(localized: .projectsConversations)
+    window?.title = sidebar.section?.title ?? scope?.conversations.project.name ?? String(localized: .projectsConversations)
     window?.subtitle = ConversationTally(scope?.conversations.sessions ?? layout.projects.flatMap { $0.sessions }).text
   }
 

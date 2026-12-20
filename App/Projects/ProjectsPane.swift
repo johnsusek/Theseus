@@ -1,0 +1,68 @@
+import AppKit
+
+/// The sidebar rows under Conversations. Bookmarks narrows the conversations; every other row shows its own pane in their place.
+enum ProjectsSection: String, CaseIterable {
+  case bookmarks, search, artifacts, servers, triggers, skills, memories, instructions, plugins, mcpServers, doctor
+
+  var title: String {
+    switch self {
+    case .bookmarks: String(localized: .projectsSectionBookmarks)
+    case .search: String(localized: .projectsSectionSearch)
+    case .artifacts: String(localized: .projectsSectionArtifacts)
+    case .servers: String(localized: .projectsSectionServers)
+    case .triggers: String(localized: .projectsSectionTriggers)
+    case .skills: String(localized: .projectsSectionSkills)
+    case .memories: String(localized: .projectsSectionMemories)
+    case .instructions: String(localized: .projectsSectionInstructions)
+    case .plugins: String(localized: .projectsSectionPlugins)
+    case .mcpServers: String(localized: .projectsSectionMcpServers)
+    case .doctor: String(localized: .projectsSectionDoctor)
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .bookmarks: "bookmark"
+    case .search: "magnifyingglass"
+    case .artifacts: "fossil.shell"
+    case .servers: "play"
+    case .triggers: "bolt"
+    case .skills: "graduationcap"
+    case .memories: "brain"
+    case .instructions: "doc.plaintext"
+    case .plugins: "puzzlepiece.extension"
+    case .mcpServers: "point.3.connected.trianglepath.dotted"
+    case .doctor: "stethoscope"
+    }
+  }
+}
+
+/// A sidebar row's own list over the selected item's detail, shown in place of the conversations while the row is picked.
+@MainActor
+protocol ProjectsPane: NSViewController {
+  /// The count beside the row in the sidebar, nil for none. The window reads it while observing, so an `@Observable` source keeps
+  /// the badge current.
+  var badge: Int? { get }
+  /// The window's subtitle while the pane shows, read while observing like `badge`.
+  var subtitle: String { get }
+  /// The toolbar field's text, which the pane's list matches.
+  func find(_ text: String)
+}
+
+extension ProjectsWindowController {
+  /// The pane for `section`, nil for Bookmarks, which shows the conversations.
+  func makePane(_ section: ProjectsSection) -> ProjectsPane? {
+    switch section {
+    case .bookmarks: return nil
+    case .search: return ProjectsSearchPane(app: app)
+    case .artifacts: return ProjectsArtifactsPane(app: app)
+    case .servers: return ProjectsServersPane(app: app)
+    case .triggers: return ProjectsTriggersPane(app: app)
+    case .skills, .memories, .instructions, .plugins, .mcpServers: return ProjectsConfigPane(app: app, section: section)
+    case .doctor:
+      let doctor = ProjectsDoctorPane(app: app)
+      doctor.onShow = { [unowned self] in sidebar.pick($0) }
+      return doctor
+    }
+  }
+}

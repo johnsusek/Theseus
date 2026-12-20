@@ -309,6 +309,50 @@
         }
       }
     },
+    "projects.section.bookmarks": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Bookmarks" } } }
+    },
+    "projects.section.search": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Search" } } }
+    },
+    "projects.section.artifacts": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Artifacts" } } }
+    },
+    "projects.section.servers": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Servers" } } }
+    },
+    "projects.section.triggers": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Triggers" } } }
+    },
+    "projects.section.skills": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skills" } } }
+    },
+    "projects.section.memories": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Memories" } } }
+    },
+    "projects.section.instructions": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Instructions" } } }
+    },
+    "projects.section.plugins": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Plugins" } } }
+    },
+    "projects.section.mcpServers": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "MCP Servers" } } }
+    },
+    "projects.section.doctor": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Doctor" } } }
+    },
     "artifact.approval.sidebarKnown": {
       "extractionState": "manual",
       "localizations": {
