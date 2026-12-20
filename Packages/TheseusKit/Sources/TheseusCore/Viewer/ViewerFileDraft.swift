@@ -192,7 +192,9 @@ public final class ViewerFileDraft {
       let backup = staging.appending(path: "Original")
       try current.bytes.write(to: backup, options: .withoutOverwriting)
       let handle = try FileHandle(forWritingTo: destination)
-      defer { try? handle.close() }
+      defer {
+        do { try handle.close() } catch { log.error("Could not close \(destination.path, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+      }
       var opened = stat()
       guard fstat(handle.fileDescriptor, &opened) == 0, Identity(opened) == current.identity,
             current.matches(try currentSnapshot()) else { throw Failure.changedOnDisk }
