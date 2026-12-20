@@ -19,6 +19,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var worktree: String?
   /// The server and model a new conversation's process starts on; nil for Claude.
   var customModel: CustomModelRef?
+  /// Whether the custom model's server needs Local Network access, read once for each process, which reads the server list as it launches.
+  private var localNetwork: (session: String, process: ObjectIdentifier?, isLocal: Bool)?
   /// The project folder a new conversation's session is filed in when it starts.
   var folderId: String?
   /// Only a project in a git repository can start a conversation in a worktree.
@@ -444,11 +446,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     busySince = busy ? busySince ?? .now : nil
 
     if let custom = session.customModel {
-      do {
-        input.isOnLocalNetwork = try app.workspace.modelServers.server(custom.serverId)?.isOnLocalNetwork == true
-      } catch {
-        log.error("Reading model servers failed: \(error.localizedDescription)")
+      let process = session.live.map(ObjectIdentifier.init)
+
+      if localNetwork?.session != session.id || localNetwork?.process != process {
+        do {
+          localNetwork = (session.id, process, try app.workspace.modelServers.server(custom.serverId)?.isOnLocalNetwork == true)
+        } catch {
+          log.error("Reading model servers failed: \(error.localizedDescription)")
+        }
       }
+
+      input.isOnLocalNetwork = localNetwork?.isLocal == true
     }
 
     if let busySince {

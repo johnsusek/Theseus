@@ -37,6 +37,9 @@ extension ConversationController {
   /// stays in the draft for its send to apply. Until the first prompt, a code can also move the conversation between Claude and a
   /// custom model, starting its process over as the model menu does.
   func takeShortcode() {
+    // Runs on every keystroke, so the server lists are read only once the draft starts with a word ending in a colon.
+    guard content.prompt.draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return }
+
     let current = pickedCustomModel
     let switches = canSwitchProvider
     guard canPick || switches, current == nil || switches else { return }
