@@ -84,10 +84,20 @@ public final class ViewerFileDraft {
   public var discardCheck: DiscardCheck { DiscardCheck(self) }
   /// The last save or disk read found a version on disk that the unsaved edits could not take in.
   public var hasConflict = false
-  private var baseline: Snapshot
+  private var baseline: Snapshot {
+    didSet { dirtyCheck = nil }
+  }
+  /// `isDirty` at a revision of the text, since every editor and tab asks after each keystroke and a large file compares slowly.
+  private var dirtyCheck: (revision: Int, isDirty: Bool)?
 
-  // String equality ignores differences between canonically equivalent Unicode sequences. Saving must preserve the bytes.
-  public var isDirty: Bool { !text.utf8.elementsEqual(baseline.text.utf8) }
+  public var isDirty: Bool {
+    if let dirtyCheck, dirtyCheck.revision == revision { return dirtyCheck.isDirty }
+
+    // String equality ignores differences between canonically equivalent Unicode sequences. Saving must preserve the bytes.
+    let isDirty = !text.utf8.elementsEqual(baseline.text.utf8)
+    dirtyCheck = (revision, isDirty)
+    return isDirty
+  }
   public var isWritable: Bool {
     let manager = FileManager.default
     let destination = baseline.destination
