@@ -3,37 +3,31 @@ import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 
-/// The pane's root view, which reports when it shows again after another section's pane.
-private final class ConfigPaneView: NSView {
-  var onUnhide: () -> Void = {}
-
-  override func viewDidUnhide() {
-    super.viewDidUnhide()
-    onUnhide()
-  }
-}
-
 /// The pane of Skills, Memories, Instructions, Plugins or MCP Servers: a table of the section's items at user scope and in every project,
 /// over the selected item's file, read-only. It reads them again when it shows and when the window comes forward. An MCP server's status
 /// and tools come from a conversation running in its project.
 @Observable
-final class ProjectsConfigPane: NSViewController, ProjectsPane {
+final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   @ObservationIgnored unowned let app: AppDelegate
   let section: ProjectsSection
   /// Every item, before the search field narrows them.
   private var rows: [ConfigRow] = []
   @ObservationIgnored private var query = ""
-  @ObservationIgnored private let table: ConfigTable
+  @ObservationIgnored private let table: PaneTable<ConfigRow>
   @ObservationIgnored private let detail = ConfigDetail()
-  @ObservationIgnored private(set) var detailItem: NSSplitViewItem?
   /// The read in progress, cancelled by a newer one so an older read never lands last.
   @ObservationIgnored private var reading: Task<Void, Never>?
 
   init(app: AppDelegate, section: ProjectsSection) {
     self.app = app
     self.section = section
-    table = ConfigTable(section: section)
+    table = PaneTable.config(section)
     super.init(nibName: nil, bundle: nil)
+    stack(table, over: detail, autosaveName: "ProjectsConfigSplit.\(section.rawValue)")
+    table.onSelect = { [unowned self] in detail.show(table.selected) }
+    table.onOpen = { [unowned self] in open($0) }
+    table.onSort = { [unowned self] in relist() }
+    table.menuItems = { [unowned self] in menuItems($0) }
     NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
     reload()
   }
@@ -45,37 +39,7 @@ final class ProjectsConfigPane: NSViewController, ProjectsPane {
     reading?.cancel()
   }
 
-  override func loadView() {
-    let root = ConfigPaneView()
-    let split = NSSplitViewController()
-    let tableItem = NSSplitViewItem(viewController: table)
-    let detailItem = NSSplitViewItem(viewController: detail)
-
-    split.splitView.isVertical = false
-    split.splitView.dividerStyle = .thin
-    tableItem.minimumThickness = 120
-    detailItem.minimumThickness = 160
-    split.addSplitViewItem(tableItem)
-    split.addSplitViewItem(detailItem)
-    self.detailItem = detailItem
-    split.splitView.autosaveName = "ProjectsConfigSplit.\(section.rawValue)"
-    addChild(split)
-    split.view.translatesAutoresizingMaskIntoConstraints = false
-    root.addSubview(split.view)
-    NSLayoutConstraint.activate([
-      split.view.topAnchor.constraint(equalTo: root.topAnchor),
-      split.view.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-      split.view.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-      split.view.trailingAnchor.constraint(equalTo: root.trailingAnchor)
-    ])
-    view = root
-
-    root.onUnhide = { [unowned self] in reload() }
-    table.onSelect = { [unowned self] in detail.show(table.selected) }
-    table.onOpen = { [unowned self] in open($0) }
-    table.onReveal = { [unowned self] in reveal($0) }
-    relist()
-  }
+  func didShow() { reload() }
 
   var badge: Int? { rows.count }
 
@@ -126,12 +90,33 @@ final class ProjectsConfigPane: NSViewController, ProjectsPane {
     return reports
   }
 
-  /// Lists the items the search field leaves, matching name, detail or project.
+  /// Lists the items the search field leaves, matching name, detail or project, in the header's order.
   private func relist() {
-    guard isViewLoaded else { return }
+    let found = query.isEmpty ? rows : rows.filter { $0.name.localizedStandardContains(query) || $0.detail.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
+    table.show(ConfigRow.sorted(found, by: table.order))
 
-    table.show(query.isEmpty ? rows : rows.filter { $0.name.localizedStandardContains(query) || $0.detail.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) })
-    detail.show(table.selected)
+    if isViewLoaded { detail.show(table.selected) }
+  }
+
+  /// Show in Viewer, for an item of one project, and Reveal in Finder, acting on the row clicked.
+  private func menuItems(_ row: ConfigRow) -> [NSMenuItem] {
+    let show = NSMenuItem(title: String(localized: .transcriptShowInViewer), action: row.project == nil || row.file == nil ? nil : #selector(showInViewer(_:)), keyEquivalent: "")
+    let reveal = NSMenuItem(title: String(localized: .changesReveal), action: row.file == nil ? nil : #selector(revealInFinder(_:)), keyEquivalent: "")
+
+    for item in [show, reveal] {
+      item.target = self
+      item.representedObject = row
+    }
+
+    return [show, reveal]
+  }
+
+  @objc private func showInViewer(_ sender: NSMenuItem) {
+    if let row = sender.representedObject as? ConfigRow { open(row) }
+  }
+
+  @objc private func revealInFinder(_ sender: NSMenuItem) {
+    if let row = sender.representedObject as? ConfigRow { reveal(row) }
   }
 
   /// Shows the file in its project's Viewer; an item every project shares shows in Finder.

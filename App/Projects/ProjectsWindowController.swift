@@ -168,6 +168,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
 
     shown?.detailItem?.isCollapsed = !style.showsPreview
     shown?.find(search)
+    shown?.didShow()
     toolbar?.refresh()
   }
 

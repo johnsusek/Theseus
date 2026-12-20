@@ -6,7 +6,7 @@ import TheseusCore
 /// window becomes key.
 final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
   unowned let app: AppDelegate
-  private let table = ServerTable()
+  private let table = PaneTable.servers()
   private let output = ServerOutput()
   /// The launch.json of each project no window watches, by path, as last read.
   private var scanned: [String: PreviewServers.Offer] = [:]
@@ -23,15 +23,7 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    let tableItem = NSSplitViewItem(viewController: table)
-    let outputItem = NSSplitViewItem(viewController: output)
-    splitView.isVertical = false
-    splitView.dividerStyle = .thin
-    tableItem.minimumThickness = 120
-    outputItem.minimumThickness = 160
-    addSplitViewItem(tableItem)
-    addSplitViewItem(outputItem)
-    splitView.autosaveName = "ProjectsServersOutput"
+    stack(table, over: output, autosaveName: "ProjectsServersOutput")
     table.onSelect = { [unowned self] in output.show(table.selected) }
     table.onOpen = { [unowned self] in activate($0) }
     table.menuItems = { [unowned self] in menuItems($0) }

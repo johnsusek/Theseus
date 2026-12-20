@@ -112,15 +112,6 @@ final class SearchRun {
 
   func projectName(_ path: String) -> String { URL(filePath: path).lastPathComponent }
 
-  /// `text` with the typed words in bold.
-  func emphasized(_ text: String, size: CGFloat, color: NSColor = .labelColor) -> NSAttributedString {
-    let shown = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size), .foregroundColor: color])
-
-    for match in SearchResults.matches(of: words, in: text) { shown.addAttributes([.font: NSFont.boldSystemFont(ofSize: size), .foregroundColor: NSColor.labelColor], range: NSRange(match, in: text)) }
-
-    return shown
-  }
-
   /// A result's kind icon.
   static func icon(of target: SearchTarget) -> NSImage? {
     switch target {

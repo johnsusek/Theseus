@@ -1,0 +1,230 @@
+import AppKit
+
+/// A column of a section pane's table.
+@MainActor
+struct PaneColumn<Row> {
+  let id: String
+  let title: String
+  /// The width the column starts at.
+  let width: Double
+  /// The narrowest width, `width` when nil.
+  var minimum: Double?
+  /// Whether the column widens with the table.
+  var fills = false
+  /// The order a first click on the header sorts in; nil for a column that doesn't sort.
+  var sortsAscending: Bool?
+  let makeCell: @MainActor () -> NSTableCellView
+  let show: @MainActor (NSTableCellView, Row) -> Void
+}
+
+@MainActor
+extension PaneColumn {
+  /// A column of text, with a tip where `tip` gives one. `style` sets the label up once, as for a font or a truncation.
+  static func text(_ id: String, _ title: String, width: Double, minimum: Double? = nil, fills: Bool = false, sortsAscending: Bool? = nil, style: @escaping @MainActor (NSTextField) -> Void = { _ in }, tip: @escaping @MainActor (Row) -> String? = { _ in nil }, _ text: @escaping @MainActor (Row) -> String) -> PaneColumn {
+    PaneColumn(id: id, title: title, width: width, minimum: minimum, fills: fills, sortsAscending: sortsAscending, makeCell: {
+      let cell = TextCellView()
+
+      if let label = cell.textField { style(label) }
+
+      return cell
+    }, show: { cell, row in (cell as? TextCellView)?.show(text(row), tip: tip(row)) })
+  }
+
+  /// A column of names, each after its mark.
+  static func name(_ id: String, _ title: String, width: Double, minimum: Double? = nil, sortsAscending: Bool? = nil, _ name: @escaping @MainActor (Row) -> (title: String, mark: Mark?)) -> PaneColumn {
+    PaneColumn(id: id, title: title, width: width, minimum: minimum, fills: true, sortsAscending: sortsAscending, makeCell: { NameCellView() }, show: { cell, row in
+      let shown = name(row)
+      (cell as? NameCellView)?.show(title: shown.title, mark: shown.mark)
+    })
+  }
+}
+
+/// A section pane's table: its rows under the pane's columns, a centered line when it lists none, Return or a double-click to open a
+/// row, and a context menu for the row clicked, selected or not. The pane orders the rows; a header click asks it to again.
+final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+  private let table = ListTableView()
+  private let empty: NSTextField
+  private let columns: [String: PaneColumn<Row>]
+  private let id: (Row) -> AnyHashable
+  private let typeSelect: (Row) -> String
+  private var isReloading = false
+  private(set) var rows: [Row] = []
+  /// The selected row changed to another.
+  var onSelect: () -> Void = {}
+  /// Return or a double-click on a row.
+  var onOpen: (Row) -> Void = { _ in }
+  /// The context menu's items for the row clicked.
+  var menuItems: (Row) -> [NSMenuItem] = { _ in [] }
+  /// A header click picked another order.
+  var onSort: () -> Void = {}
+
+  var selected: Row? { rows.indices.contains(table.selectedRow) ? rows[table.selectedRow] : nil }
+
+  /// The order the header shows: a column's id as the key, and its direction.
+  var order: NSSortDescriptor? { table.sortDescriptors.first }
+
+  /// The line over an empty table.
+  var emptyText: String {
+    get { empty.stringValue }
+    set { empty.stringValue = newValue }
+  }
+
+  /// `order` is the header's first order, before any click; `typeSelect` is what typing a row's first letters matches.
+  init(_ columns: [PaneColumn<Row>], autosaveName: String, label: String, empty: String, order: NSSortDescriptor? = nil, id: @escaping (Row) -> AnyHashable, typeSelect: @escaping (Row) -> String) {
+    self.empty = NSTextField(labelWithString: empty)
+    self.columns = Dictionary(columns.map { ($0.id, $0) }) { first, _ in first }
+    self.id = id
+    self.typeSelect = typeSelect
+    super.init(nibName: nil, bundle: nil)
+
+    for column in columns {
+      let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(column.id))
+      tableColumn.title = column.title
+      tableColumn.minWidth = column.minimum ?? column.width
+      tableColumn.width = column.width
+      tableColumn.resizingMask = column.fills ? [.autoresizingMask, .userResizingMask] : .userResizingMask
+      tableColumn.sortDescriptorPrototype = column.sortsAscending.map { NSSortDescriptor(key: column.id, ascending: $0) }
+      table.addTableColumn(tableColumn)
+    }
+
+    // Before the delegate, which would take this for a header click.
+    table.sortDescriptors = order.map { [$0] } ?? []
+    table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+    table.autosaveName = autosaveName
+    table.autosaveTableColumns = true
+    table.style = .inset
+    table.usesAlternatingRowBackgroundColors = true
+    table.rowHeight = 26
+    table.dataSource = self
+    table.delegate = self
+    table.setAccessibilityLabel(label)
+    table.menu = NSMenu()
+    table.menu?.delegate = self
+    table.target = self
+    table.doubleAction = #selector(openClicked(_:))
+    table.onReturn = { [unowned self] in selected.map(onOpen) }
+    self.empty.font = .preferredFont(forTextStyle: .title3)
+    self.empty.textColor = .secondaryLabelColor
+    self.empty.isHidden = true
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("PaneTable is built in code") }
+
+  override func loadView() {
+    let scroll = NSScrollView()
+    let container = NSView()
+    scroll.documentView = table
+    scroll.hasVerticalScroller = true
+    scroll.autohidesScrollers = true
+
+    for shown in [scroll, empty] {
+      shown.translatesAutoresizingMaskIntoConstraints = false
+      container.addSubview(shown)
+    }
+
+    NSLayoutConstraint.activate([
+      scroll.topAnchor.constraint(equalTo: container.topAnchor),
+      scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+      scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      empty.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+      empty.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+    ])
+    view = container
+  }
+
+  /// Lists `rows`, keeping the selected row selected while it lists. The same rows show their values again in place.
+  func show(_ rows: [Row]) {
+    let kept = selected.map(id)
+    let isSame = rows.map(id) == self.rows.map(id)
+    self.rows = rows
+    empty.isHidden = !rows.isEmpty
+    guard !isSame else { return refreshCells() }
+
+    isReloading = true
+    table.reloadData()
+    let index = rows.firstIndex { id($0) == kept }
+    table.selectRowIndexes(index.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
+
+    if let index { table.scrollRowToVisible(index) }
+
+    isReloading = false
+
+    if selected.map(id) != kept { onSelect() }
+  }
+
+  /// Shows the rows on screen as they read now, as when their times are relative to it.
+  func refreshCells() {
+    let visible = table.rows(in: table.visibleRect)
+
+    for row in (visible.lowerBound..<visible.upperBound).clamped(to: rows.indices) {
+      for (index, tableColumn) in table.tableColumns.enumerated() {
+        guard let cell = table.view(atColumn: index, row: row, makeIfNecessary: false) as? NSTableCellView, let column = columns[tableColumn.identifier.rawValue] else { continue }
+
+        column.show(cell, rows[row])
+      }
+    }
+  }
+
+  /// Shows again the cells of the rows `changes` picks, in the columns with `columnIds`.
+  func reload(rowsWhere changes: (Row) -> Bool, columnIds: [String]) {
+    let indexes = IndexSet(rows.indices.filter { changes(rows[$0]) })
+    table.reloadData(forRowIndexes: indexes, columnIndexes: IndexSet(columnIds.map { table.column(withIdentifier: NSUserInterfaceItemIdentifier($0)) }.filter { $0 >= 0 }))
+  }
+
+  @objc private func openClicked(_ sender: Any?) {
+    if rows.indices.contains(table.clickedRow) { onOpen(rows[table.clickedRow]) }
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard rows.indices.contains(table.clickedRow) else { return menu.removeAllItems() }
+
+    menu.items = menuItems(rows[table.clickedRow])
+  }
+
+  func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+
+  func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+    guard let identifier = tableColumn?.identifier, let column = columns[identifier.rawValue], rows.indices.contains(row) else { return nil }
+
+    let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView ?? {
+      let made = column.makeCell()
+      made.identifier = identifier
+      return made
+    }()
+    column.show(cell, rows[row])
+    return cell
+  }
+
+  func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
+    rows.indices.contains(row) ? typeSelect(rows[row]) : nil
+  }
+
+  func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
+    guard !isReloading else { return }
+
+    onSort()
+  }
+
+  func tableViewSelectionDidChange(_ notification: Notification) {
+    guard !isReloading else { return }
+
+    onSelect()
+  }
+}
+
+extension NSSplitViewController {
+  /// Stacks a section pane's `list` over `detail`, which keeps their divider where it was left under `autosaveName`.
+  func stack(_ list: NSViewController, over detail: NSViewController, autosaveName: String) {
+    let listItem = NSSplitViewItem(viewController: list)
+    let detailItem = NSSplitViewItem(viewController: detail)
+    splitView.isVertical = false
+    splitView.dividerStyle = .thin
+    listItem.minimumThickness = 120
+    detailItem.minimumThickness = 160
+    addSplitViewItem(listItem)
+    addSplitViewItem(detailItem)
+    splitView.autosaveName = autosaveName
+  }
+}

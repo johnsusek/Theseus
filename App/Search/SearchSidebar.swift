@@ -30,13 +30,18 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   private let indexingBar = NSProgressIndicator()
   private let empty = NSTextField(labelWithString: String(localized: .searchNoResults))
   private var items: [Item] = []
-  /// The stored text of the turns fetched so far, for their snippets.
-  private var texts: [SearchTarget: String] = [:]
-  private var wanted: Set<SearchTarget> = []
-  private var fetching: Task<Void, Never>?
+  private let texts = SearchTexts()
   private var isTogglingAll = false
 
   override func loadView() {
+    texts.onFetch = { [unowned self] targets in
+      let rows = IndexSet((0..<outline.numberOfRows).filter { row in
+        guard case .turn(let hit) = (outline.item(atRow: row) as? Item)?.kind else { return false }
+
+        return targets.contains(hit.target)
+      })
+      outline.reloadData(forRowIndexes: rows, columnIndexes: [0])
+    }
     outline.configureSidebar(column: "result", for: self, label: String(localized: .sidebarSearch))
     outline.backgroundColor = .clear
     outline.rowSizeStyle = .default
@@ -150,10 +155,7 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       items = projects.map { path in Item(.header(run.projectName(path)), children: results(listed.filter { $0.project == path })) }
     }
 
-    texts = [:]
-    wanted = []
-    fetching?.cancel()
-    fetching = nil
+    texts.reset()
     outline.reloadData()
     outline.expandItem(nil, expandChildren: true)
     empty.isHidden = !items.isEmpty || state.found.typed.isEmpty
@@ -244,54 +246,11 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       let detail = [count, group.date.map(Self.date)].compactMap { $0 }.joined(separator: " \u{B7} ")
       cell.show(icon: SearchRun.icon(of: group.target), title: NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium), .foregroundColor: NSColor.labelColor]), detail: detail)
     case .turn(let hit):
-      if texts[hit.target] == nil { want(hit.target) }
-
-      let snippet = texts[hit.target].map { SearchResults.snippet($0, title: hit.title, words: run.words).text } ?? ""
-      cell.show(icon: nil, title: run.emphasized(snippet, size: NSFont.smallSystemFontSize, color: .secondaryLabelColor), detail: hit.date.map(Self.date) ?? "")
+      let snippet = texts.want(hit.target).map { SearchResults.snippet($0.text, title: hit.title, words: run.words) } ?? (text: "", matches: [])
+      cell.show(icon: nil, title: SearchTexts.emphasized(snippet.text, matches: snippet.matches, size: NSFont.smallSystemFontSize, color: .secondaryLabelColor), detail: hit.date.map(Self.date) ?? "")
     }
 
     return cell
-  }
-
-  /// Fetches the text of turns that came on screen, together once the outline has drawn them.
-  private func want(_ target: SearchTarget) {
-    wanted.insert(target)
-    guard fetching == nil else { return }
-
-    fetching = Task { [weak self] in
-      await Task.yield()
-
-      // Turns that come on screen during a fetch go in the next one.
-      while let self, !Task.isCancelled, !wanted.isEmpty {
-        let targets = wanted
-        var found: [SearchTarget: String] = [:]
-        wanted = []
-
-        do {
-          found = try await SearchSpotlight.texts(of: Array(targets))
-        } catch is CancellationError {
-          return
-        } catch {
-          log.error("Search snippets failed: \(error.localizedDescription, privacy: .public)")
-        }
-
-        guard !Task.isCancelled else { return }
-
-        // A turn whose text could not be fetched keeps empty text, so its row does not ask again on every draw.
-        for target in targets { texts[target] = found[target] ?? "" }
-
-        let rows = IndexSet((0..<outline.numberOfRows).filter { row in
-          guard case .turn(let hit) = (outline.item(atRow: row) as? Item)?.kind else { return false }
-
-          return targets.contains(hit.target)
-        })
-        outline.reloadData(forRowIndexes: rows, columnIndexes: [0])
-      }
-
-      guard !Task.isCancelled else { return }
-
-      self?.fetching = nil
-    }
   }
 }
 

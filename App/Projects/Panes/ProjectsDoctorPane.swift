@@ -1,74 +1,33 @@
 import AppKit
 import TheseusCore
 
-/// The pane's root view, which says when it shows again after the sidebar picked another row.
-private final class DoctorPaneView: NSView {
-  var onUnhide: () -> Void = {}
-
-  override func viewDidUnhide() {
-    super.viewDidUnhide()
-    onUnhide()
-  }
-}
-
 /// The Doctor row's pane: the problems in Claude's setup for the user and every project, errors first, over the selected one's
 /// explanation, actions and the file behind it. The checks run again when the window comes forward and when the row is picked.
-final class ProjectsDoctorPane: NSViewController, ProjectsPane {
+final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
   unowned let app: AppDelegate
   /// Show in <List>: picks the section that holds what a problem is about.
   var onShow: (ProjectsSection) -> Void = { _ in }
   private let findings = DoctorFindings()
-  private let table = DoctorTable()
+  private let table = PaneTable.problems()
   private let detail = DoctorDetail()
   private var term = ""
-  private(set) var detailItem: NSSplitViewItem?
 
   init(app: AppDelegate) {
     self.app = app
     super.init(nibName: nil, bundle: nil)
+    stack(table, over: detail, autosaveName: "ProjectsDoctor")
+    table.onSelect = { [unowned self] in detail.show(table.selected) }
+    table.menuItems = { [unowned self] in menuItems($0) }
+    detail.onShow = { [unowned self] in showList($0) }
+    detail.onFix = { [unowned self] in fix($0) }
+    keepCurrent(self) { pane in pane.showRows() }
     NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ProjectsDoctorPane is built in code") }
 
-  override func loadView() {
-    let split = NSSplitViewController()
-    let listItem = NSSplitViewItem(viewController: table)
-    let detailItem = NSSplitViewItem(viewController: detail)
-    split.splitView.isVertical = false
-    split.splitView.dividerStyle = .thin
-    listItem.minimumThickness = 120
-    detailItem.minimumThickness = 160
-    split.addSplitViewItem(listItem)
-    split.addSplitViewItem(detailItem)
-    self.detailItem = detailItem
-    split.splitView.autosaveName = "ProjectsDoctor"
-
-    let root = DoctorPaneView()
-    root.onUnhide = { [unowned self] in refresh() }
-    addChild(split)
-    split.view.translatesAutoresizingMaskIntoConstraints = false
-    root.addSubview(split.view)
-    NSLayoutConstraint.activate([
-      split.view.topAnchor.constraint(equalTo: root.topAnchor),
-      split.view.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-      split.view.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-      split.view.trailingAnchor.constraint(equalTo: root.trailingAnchor)
-    ])
-    view = root
-
-    table.onSelect = { [unowned self] in detail.show(table.selected) }
-    table.menuItems = { [unowned self] in menuItems($0) }
-    detail.onShow = { [unowned self] in showList($0) }
-    detail.onFix = { [unowned self] in fix($0) }
-    keepCurrent(self) { pane in pane.showRows() }
-  }
-
-  override func viewWillAppear() {
-    super.viewWillAppear()
-    refresh()
-  }
+  func didShow() { refresh() }
 
   var badge: Int? { findings.problems.isEmpty ? nil : findings.problems.count }
 
@@ -76,8 +35,7 @@ final class ProjectsDoctorPane: NSViewController, ProjectsPane {
 
   func find(_ text: String) {
     term = text
-
-    if isViewLoaded { showRows() }
+    showRows()
   }
 
   /// The problems the search field leaves, matched on what each column shows.

@@ -110,8 +110,8 @@ final class DoctorDetail: NSViewController {
     content.isHidden = problem == nil
     guard let problem else { return }
 
-    mark.image = problem.mark
-    mark.contentTintColor = problem.markColor
+    mark.image = NSImage(systemSymbolName: problem.mark.symbol, accessibilityDescription: problem.mark.label)
+    mark.contentTintColor = problem.mark.tint
     titleLabel.stringValue = problem.title
     explanation.stringValue = problem.explanation
     explanation.toolTip = problem.explanation

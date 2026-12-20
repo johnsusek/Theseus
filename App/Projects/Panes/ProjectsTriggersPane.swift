@@ -4,7 +4,7 @@ import TheseusCore
 /// The Triggers row's pane: every project's triggers over the conversation the selected one started last, read only.
 final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
   unowned let app: AppDelegate
-  private let table = TriggerTable()
+  private let table = PaneTable.triggers()
   private let detail: TriggerDetail
   private var query = ""
   private var clock: Timer?
@@ -20,15 +20,7 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    let tableItem = NSSplitViewItem(viewController: table)
-    let detailItem = NSSplitViewItem(viewController: detail)
-    splitView.isVertical = false
-    splitView.dividerStyle = .thin
-    tableItem.minimumThickness = 120
-    detailItem.minimumThickness = 160
-    addSplitViewItem(tableItem)
-    addSplitViewItem(detailItem)
-    splitView.autosaveName = "ProjectsTriggersConversation"
+    stack(table, over: detail, autosaveName: "ProjectsTriggersConversation")
     table.onSelect = { [unowned self] in showDetail() }
     table.onOpen = { [unowned self] in open($0) }
     table.menuItems = { [unowned self] in menuItems($0) }

@@ -99,12 +99,11 @@ extension DoctorProblem {
   }
 
   /// A red octagon for an error, a yellow triangle for a warning.
-  var mark: NSImage? {
-    let symbol = kind.isError ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
-    return NSImage(systemSymbolName: symbol, accessibilityDescription: kind.isError ? String(localized: .projectsDoctorError) : String(localized: .projectsDoctorWarning))
-  }
+  var mark: Mark {
+    guard kind.isError else { return Mark(symbol: "exclamationmark.triangle.fill", tint: .systemYellow, label: String(localized: .projectsDoctorWarning)) }
 
-  var markColor: NSColor { kind.isError ? .systemRed : .systemYellow }
+    return Mark(symbol: "xmark.octagon.fill", tint: .systemRed, label: String(localized: .projectsDoctorError))
+  }
 }
 
 /// "2 errors, 3 warnings", or nothing when there are no problems.

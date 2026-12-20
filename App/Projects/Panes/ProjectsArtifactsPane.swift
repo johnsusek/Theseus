@@ -4,29 +4,30 @@ import TheseusUI
 
 /// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page.
 final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
+  private static let orderKey = "ProjectsArtifactsOrder"
   unowned let app: AppDelegate
   private let listing: ArtifactsListing
-  private let table = ArtifactsTable()
+  private let table: PaneTable<ListedArtifact>
   private let page: ArtifactPage
+  private var order: ArtifactOrder
+  /// The toolbar field's text; only artifacts whose name or project contains it list.
+  private var query = ""
   private var clock: Timer?
 
   init(app: AppDelegate) {
+    let listing = ArtifactsListing(app: app)
+    let order: ArtifactOrder = storedSetting(Self.orderKey) ?? ArtifactOrder()
     self.app = app
-    listing = ArtifactsListing(app: app)
+    self.listing = listing
+    self.order = order
+    table = PaneTable.artifacts(order: order) { listing.updated[$0.key] }
     page = ArtifactPage(app: app)
     super.init(nibName: nil, bundle: nil)
-
-    let tableItem = NSSplitViewItem(viewController: table)
-    let pageItem = NSSplitViewItem(viewController: page)
-    splitView.isVertical = false
-    splitView.dividerStyle = .thin
-    tableItem.minimumThickness = 120
-    pageItem.minimumThickness = 160
-    addSplitViewItem(tableItem)
-    addSplitViewItem(pageItem)
-    splitView.autosaveName = "ProjectsArtifacts"
-    table.onSelect = { [unowned self] in page.show($0) }
+    stack(table, over: page, autosaveName: "ProjectsArtifacts")
+    table.onSelect = { [unowned self] in page.show(table.selected) }
     table.onOpen = { [unowned self] in open($0) }
+    table.onSort = { [unowned self] in sort() }
+    table.menuItems = { [unowned self] in menuItems($0) }
     page.onOpen = { [unowned self] in open($0) }
     page.onAppear = { [unowned self] in catchUp() }
   }
@@ -37,7 +38,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
   /// Relative times move with the clock, so while the pane is on screen the dates are read again every 30 seconds.
   override func viewDidLoad() {
     super.viewDidLoad()
-    keepCurrent(self) { pane in pane.table.show(pane.listing.all, updated: pane.listing.updated) }
+    keepCurrent(self) { pane in pane.relist() }
     clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
         guard let self, self.page.isPresent else { return }
@@ -56,7 +57,48 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
 
   var subtitle: String { listing.all.count == 1 ? String(localized: .projectsArtifactsCountOne) : String(localized: .projectsArtifactsCountMany(count: listing.all.count)) }
 
-  func find(_ text: String) { table.query = text }
+  func find(_ text: String) {
+    guard text != query else { return }
+
+    query = text
+
+    if isViewLoaded { relist() }
+  }
+
+  /// Lists the artifacts the query keeps in the order; the page follows the selected one, which may have changed.
+  private func relist() {
+    table.show(artifactRows(listing.all, matching: query, order: order, updated: listing.updated))
+    page.show(table.selected)
+  }
+
+  private func sort() {
+    guard let descriptor = table.order, let column = descriptor.key.flatMap(ArtifactColumn.init) else { return }
+
+    order = ArtifactOrder(column: column, ascending: descriptor.ascending)
+    storeSetting(order, Self.orderKey)
+    relist()
+  }
+
+  /// Open, then Reveal in Finder, acting on the row clicked.
+  private func menuItems(_ listed: ListedArtifact) -> [NSMenuItem] {
+    let open = NSMenuItem(title: String(localized: .projectsArtifactsOpen), action: #selector(openItem(_:)), keyEquivalent: "")
+    let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealItem(_:)), keyEquivalent: "")
+
+    for item in [open, reveal] {
+      item.target = self
+      item.representedObject = listed
+    }
+
+    return [open, .separator(), reveal]
+  }
+
+  @objc private func openItem(_ sender: NSMenuItem) {
+    if let listed = sender.representedObject as? ListedArtifact { open(listed) }
+  }
+
+  @objc private func revealItem(_ sender: NSMenuItem) {
+    if let listed = sender.representedObject as? ListedArtifact { NSWorkspace.shared.activateFileViewerSelecting([listed.folder]) }
+  }
 
   /// Opens the artifact as a project window's Artifacts list does: its project's window lists it and shows it in the Viewer. One in the
   /// library opens in the front project window, else in the latest project's.
