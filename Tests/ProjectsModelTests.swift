@@ -30,10 +30,10 @@ struct ProjectsModelTests {
     }
   }
 
-  func table(_ projects: [Project], scope: URL? = nil, _ change: (inout ProjectsStyle) -> Void = { _ in }) -> ProjectsTable {
+  func table(_ projects: [Project], scope: URL? = nil, search: String = "", _ change: (inout ProjectsStyle) -> Void = { _ in }) -> ProjectsTable {
     var style = ProjectsStyle()
     change(&style)
-    return projectsTable(projectsLayout(projects, showsArchived: style.showsArchived) { _ in true }, scope: scope, style: style, now: now)
+    return projectsTable(projectsLayout(projects, showsArchived: style.showsArchived) { _ in true }, scope: scope, style: style, search: search, now: now)
   }
 
   @Test func listsProjectsByNameInTheSidebar() {
@@ -113,6 +113,19 @@ struct ProjectsModelTests {
     #expect(rows(filtered) == ["app: unread parent"])
     #expect(filtered.children[ObjectIdentifier(app.sessions[3])]?.map(\.id) == ["child"])
     #expect(rows(pinned) == ["app: pinned unread parent"])
+  }
+
+  @Test func searchMatchesTitlesAndProjectNamesAndKeepsParentsOfMatchingSubagents() {
+    let app = project("app", [("Fix login", 1), ("Write docs", 2), ("parent", 3), ("Login tests", 4)])
+    let other = project("other", [("o", 5)])
+    app.sessions[3].parent = app.sessions[2]
+    app.sessions[2].children = [app.sessions[3]]
+    let found = table([app, other], search: " login ")
+
+    #expect(rows(found) == ["app: Fix login parent"])
+    #expect(found.children[ObjectIdentifier(app.sessions[2])]?.map(\.id) == ["Login tests"])
+    #expect(rows(table([app, other], search: "OTHER")) == ["other: o"])
+    #expect(rows(table([app, other], search: "  ")) == ["app: Fix login Write docs parent", "other: o"])
   }
 
   @Test func leavesOutArchivedConversationsUnlessShownEmptyProjectsAndMissingFolders() {

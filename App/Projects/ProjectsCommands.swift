@@ -4,10 +4,14 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// The Projects window's commands, for the table's context menu and the menu bar. A menu bar command acts on the table's selection;
-/// a context menu item on the conversations or groups it opened for.
+/// The Projects window's commands, for the table's context menu, the toolbar and the menu bar. A menu bar command acts on the table's
+/// selection, and on nothing while a section's pane hides the table; a context menu item on the conversations or groups it opened for.
 extension ProjectsWindowController: NSMenuItemValidation {
-  private func commandSessions(_ sender: Any?) -> [Session] { (sender as? NSMenuItem)?.representedObject as? [Session] ?? list.selectedSessions }
+  private func commandSessions(_ sender: Any?) -> [Session] {
+    guard let sessions = (sender as? NSMenuItem)?.representedObject as? [Session] else { return pane == nil ? list.selectedSessions : [] }
+
+    return sessions
+  }
 
   /// The context menu for `sessions`, or for `groups` when no conversation is among the rows it opened for.
   func menuItems(_ sessions: [Session], _ groups: [GroupRow]) -> [NSMenuItem] {
@@ -62,14 +66,19 @@ extension ProjectsWindowController: NSMenuItemValidation {
   /// File > New Conversation starts one in a project's own window: the sidebar's project, else the selected row's, else the one with
   /// the latest activity.
   @objc func newConversation(_ sender: Any?) {
+    guard let project = newConversationProject else { return app.newConversation(sender) }
+
+    app.openConversation(in: project.path)
+  }
+
+  /// Where New Conversation starts, nil with no project listed.
+  var newConversationProject: Project? {
     let selected = list.selectedItems.lazy.compactMap { item in
-      ((item as? Session).map { ($0.agentRoot ?? $0).project?.path } ?? (item as? GroupRow)?.group.project?.path)
+      ((item as? Session).map { ($0.agentRoot ?? $0).project } ?? (item as? GroupRow)?.group.project)
     }.first
     let latest = layout.projects.max { first, second in (first.sessions.map(\.lastActive).max() ?? .distantPast) < (second.sessions.map(\.lastActive).max() ?? .distantPast) }
 
-    guard let project = sidebar.scope?.path ?? selected ?? latest?.project.path else { return app.newConversation(sender) }
-
-    app.openConversation(in: project)
+    return sidebar.scope?.conversations.project ?? selected ?? latest?.project
   }
 
   @objc func newConversationInProject(_ sender: NSMenuItem) {
@@ -279,7 +288,8 @@ extension ProjectsWindowController: NSMenuItemValidation {
       menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return sessions.count == 1 && !style.showsTiles
-    case #selector(showNextNeedingAttention(_:)): return nextNeedingAttention != nil
+    case #selector(showNextNeedingAttention(_:)): return pane == nil && nextNeedingAttention != nil
+    case #selector(performTextFinderAction(_:)): return menuItem.tag == NSTextFinder.Action.showFindInterface.rawValue && toolbar?.showsSearch == true
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)): menuItem.state = SidebarStyle.Grouping(rawValue: menuItem.tag).map(projectsGrouping) == style.grouping ? .on : .off
     case #selector(groupByProject(_:)): menuItem.state = style.grouping == .project ? .on : .off
@@ -290,9 +300,10 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(showAsTable(_:)): menuItem.state = style.showsTiles ? .off : .on
     case #selector(showAsTiles(_:)): menuItem.state = style.showsTiles ? .on : .off
     case #selector(togglePreview(_:)): menuItem.title = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
-    default: break
+    default: return true
     }
 
-    return true
+    // The View menu's conversation items sit out while a section's pane shows in place of the conversations.
+    return pane == nil
   }
 }

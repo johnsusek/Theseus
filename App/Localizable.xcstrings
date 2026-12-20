@@ -23,6 +23,38 @@
         }
       }
     },
+    "projects.toolbar.newConversationIn": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "New Conversation in %(project)@" } } }
+    },
+    "projects.toolbar.chooseFolder": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Choose Folder…" } } }
+    },
+    "projects.toolbar.filterOn": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Filter Conversations" } } }
+    },
+    "projects.toolbar.filterOff": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Turn Off Filter" } } }
+    },
+    "projects.toolbar.table": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Table" } } }
+    },
+    "projects.toolbar.tiles": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Tiles" } } }
+    },
+    "projects.toolbar.preview": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Preview" } } }
+    },
+    "projects.toolbar.searchConversations": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Search Conversations" } } }
+    },
     "projects.conversations": {
       "extractionState": "manual",
       "localizations": {

@@ -140,19 +140,24 @@ func projectsOrder(_ sessions: [Session], _ style: ProjectsStyle) -> [Session] {
   return pinnedFirst.filter(needsLook) + pinnedFirst.filter { !needsLook($0) }
 }
 
-/// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it or any subagent
-/// under it. Project groups list only across projects and follow the order by their conversations; status and date groups keep their
-/// own order.
+/// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it and its title
+/// or project name holds `search`, or while any subagent under it stays. Project groups list only across projects and follow the order
+/// by their conversations; status and date groups keep their own order.
 @MainActor
-package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, now: Date, calendar: Calendar = .current) -> ProjectsTable {
+package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, search: String = "", now: Date, calendar: Calendar = .current) -> ProjectsTable {
   var children: [ObjectIdentifier: [Session]] = [:]
+  let text = search.trimmingCharacters(in: .whitespaces)
+
+  func matches(_ session: Session) -> Bool {
+    text.isEmpty || session.rowTitle.localizedCaseInsensitiveContains(text) || (session.agentRoot ?? session).project?.name.localizedCaseInsensitiveContains(text) == true
+  }
 
   func kept(_ session: Session) -> Bool {
     let shown = (layout.children[ObjectIdentifier(session)] ?? []).filter(kept)
 
     if !shown.isEmpty { children[ObjectIdentifier(session)] = shown }
 
-    return style.filter.keeps(session) || !shown.isEmpty
+    return (style.filter.keeps(session) && matches(session)) || !shown.isEmpty
   }
 
   let projects = layout.projects.filter { scope == nil || $0.project.path == scope }

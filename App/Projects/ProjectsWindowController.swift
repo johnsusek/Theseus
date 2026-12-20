@@ -18,6 +18,9 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   /// The conversations, or the picked section's pane in their place.
   private let body = NSViewController()
   private var panes: [ProjectsSection: ProjectsPane] = [:]
+  private(set) var toolbar: ProjectsToolbar?
+  /// The toolbar field's text, which a pane matches while it shows and the conversations match by title and project otherwise.
+  private(set) var search = ""
   private(set) var layout = projectsLayout([]) { _ in true }
   private var projectRows: [URL: ProjectRow] = [:]
   private var groupRows: [String: GroupRow] = [:]
@@ -42,6 +45,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
         window?.makeFirstResponder(style.showsTiles ? tiles.view : table.view)
       }
 
+      toolbar?.refresh()
       watchRows()
     }
   }
@@ -95,8 +99,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     // A content view controller sizes the window to its view, so the view starts at the window's size.
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = split
-    // No items yet; the toolbar gives the window its unified title and subtitle.
-    window.toolbar = NSToolbar(identifier: "ProjectsWindowToolbar")
+    toolbar = ProjectsToolbar(window: window, host: self)
     window.center()
     window.setFrameAutosaveName("Projects")
     window.delegate = self
@@ -111,6 +114,8 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     sidebar.onPick = { [unowned self] in
       showPick()
       watchRows()
+
+      if sidebar.section == .search { toolbar?.focusSearch() }
     }
     table.onScroll = { [unowned self] in watchCells() }
     table.onSort = { [unowned self] order, isReversed in
@@ -122,7 +127,11 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     tiles.menuItems = { [unowned self] in menuItems($0, $1) }
     table.onDelete = { [unowned self] in archive(list.selectedSessions.filter { !$0.isArchived }) }
     tiles.onDelete = table.onDelete
-    table.onSelect = { [unowned self] in showPreview() }
+    table.onSelect = { [unowned self] in
+      showPreview()
+      // New Conversation's tooltip names the selected row's project.
+      toolbar?.refresh()
+    }
     tiles.onSelect = table.onSelect
     table.onOpen = { [unowned self] sessions in
       for session in sessions { app.showConversation(session) }
@@ -141,7 +150,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   var pane: ProjectsPane? { sidebar.section.flatMap { panes[$0] } }
 
   /// Shows the picked section's pane in place of the conversations, which show for Conversations, a project and Bookmarks. A pane's
-  /// view loads the first time it shows.
+  /// view loads the first time it shows, and the pane matches the field's text.
   private func showPick() {
     let shown = pane
 
@@ -150,6 +159,24 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     lower.view.isHidden = shown != nil
 
     for other in panes.values where other.parent != nil { other.view.isHidden = other !== shown }
+
+    shown?.find(search)
+    toolbar?.refresh()
+  }
+
+  /// Edit > Find > Find… focuses the toolbar's field, unless a text view with the keyboard finds on its own.
+  override func performTextFinderAction(_ sender: Any?) {
+    guard (sender as? NSMenuItem)?.tag == NSTextFinder.Action.showFindInterface.rawValue else { return }
+
+    toolbar?.focusSearch()
+  }
+
+  /// The toolbar field's text changed.
+  func find(_ text: String) {
+    search = text
+    guard let pane else { return watchRows() }
+
+    pane.find(text)
   }
 
   private func embed(_ child: NSViewController, in parent: NSViewController) {
@@ -200,7 +227,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       let style = controller.style
       let layout = projectsLayout(controller.app.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
       let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
-      let rows = projectsTable(layout, scope: scope, style: style, now: .now)
+      let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, now: .now)
       // Outside this observation, so the cells it configures are not observed with the rows.
       Task { @MainActor [weak controller] in
         guard let controller, controller.rowsWatch == generation else { return }
@@ -212,7 +239,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     }
   }
 
-  /// Follows the values of the cells on screen and the counts in the subtitle.
+  /// Follows the values of the cells on screen, the counts in the subtitle and whether a conversation needs attention.
   private func watchCells() {
     cellsWatch += 1
     keepCurrent(self) { [generation = cellsWatch] controller in
@@ -221,6 +248,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       controller.list.refreshCells()
       controller.sidebar.refreshCells()
       controller.showTitle()
+      controller.toolbar?.showAttention()
     }
   }
 
@@ -257,6 +285,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     table.show(style, spansProjects: scope == nil)
     tiles.show(top, nested: nested, showsProject: scope == nil && style.grouping != .project)
     showTitle()
+    toolbar?.refresh()
   }
 
   private func showTitle() {
