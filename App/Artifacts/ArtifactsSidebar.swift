@@ -137,10 +137,12 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     empty.isHidden = all?.isEmpty != true || !libraryArtifacts.isEmpty
 
     let pinned = pins.pins(in: project).filter { $0.kind == .artifact }.map(\.key)
-    let split = pinnedFirst(artifacts(all ?? [], matching: query), pinned: pinned) { $0.folder.standardizedFileURL.path }
-    let rest = split.rest.map(ArtifactRow.init)
-    let libraryRows = artifacts(libraryArtifacts, matching: query).map(ArtifactRow.init)
-    let pinnedRows: [AnyObject] = split.pinned.isEmpty ? [] : [pinnedHeader] + split.pinned.map(ArtifactRow.init)
+    let projectMatches = artifacts(all ?? [], matching: query).map { (artifact: $0, isLibrary: false) }
+    let libraryMatches = artifacts(libraryArtifacts, matching: query).map { (artifact: $0, isLibrary: true) }
+    let split = pinnedFirst(projectMatches + libraryMatches, pinned: pinned) { $0.artifact.folder.standardizedFileURL.path }
+    let rest = split.rest.filter { !$0.isLibrary }.map { ArtifactRow($0.artifact) }
+    let libraryRows = split.rest.filter { $0.isLibrary }.map { ArtifactRow($0.artifact) }
+    let pinnedRows: [AnyObject] = split.pinned.isEmpty ? [] : [pinnedHeader] + split.pinned.map { ArtifactRow($0.artifact) }
     let restHeader: [AnyObject] = rest.isEmpty || (pinnedRows.isEmpty && libraryRows.isEmpty) ? [] : [artifactsHeader]
     let libraryHeaderRows: [AnyObject] = libraryRows.isEmpty ? [] : [libraryHeader]
 
