@@ -9,6 +9,8 @@ struct ModelsPane: View {
   @State private var servers: [ModelServer] = []
   @State private var selection: ModelServer.ID?
   @State private var apiKey = ""
+  /// The selected server's key as the Keychain has it, so only the user's edits are saved.
+  @State private var savedKey = ""
   @State private var models: [ServerModel]?
   @State private var fetchFailure: String?
 
@@ -114,10 +116,14 @@ struct ModelsPane: View {
   /// Reads the selected server's key and cached models, so the table shows before the fetch returns.
   private func select() {
     fetchFailure = nil
+    // The previous server's key must not stay in the field, where a fetch would send it to this server.
+    apiKey = ""
+    savedKey = ""
     guard let selection else { return models = nil }
 
     do {
       apiKey = try ModelServerStore.apiKey(for: selection) ?? ""
+      savedKey = apiKey
       models = try store.cachedModels(of: selection)
     } catch {
       showError(error, as: String(localized: .modelsLoadFailed), on: NSApp.keyWindow)
@@ -154,10 +160,11 @@ struct ModelsPane: View {
   }
 
   private func saveKey() {
-    guard let selection else { return }
+    guard let selection, apiKey != savedKey else { return }
 
     do {
       try ModelServerStore.setAPIKey(apiKey, for: selection)
+      savedKey = apiKey
     } catch {
       showError(error, as: String(localized: .modelsSaveFailed), on: NSApp.keyWindow)
     }
