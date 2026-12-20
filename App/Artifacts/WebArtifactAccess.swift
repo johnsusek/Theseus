@@ -17,15 +17,10 @@ struct WebArtifactAccess: Sendable {
             indexPath.hasPrefix(resolved.path + "/"),
             try index.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
 
-      let manifest = try LocalArtifact.manifestData(in: resolved)
-      let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
-      guard grants.capabilities.isEmpty, grants.unknown.isEmpty else { return nil }
-
-      for path in Set([folder.path, resolved.path]) {
-        guard try AppSource.read(appFolder: URL(filePath: path, directoryHint: .isDirectory)) == nil else { return nil }
-      }
-
-      guard !recorded || registry.approval(of: resolved, manifest: manifest) == .on else { return nil }
+      // AppSource resolves symlinks first, so the check's source covers every spelling of the folder.
+      let check = try ManifestCheck(folder: resolved)
+      guard check.grants.capabilities.isEmpty, check.grants.unknown.isEmpty, try check.source() == nil else { return nil }
+      guard !recorded || registry.approval(of: resolved, check: check) == .on else { return nil }
 
       return resolved
     } catch {

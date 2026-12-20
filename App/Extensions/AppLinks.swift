@@ -43,22 +43,21 @@ final class AppLinks {
 
       let candidate = staged.staging.appending(path: "app", directoryHint: .isDirectory)
       try AppImport.copy(from: staged.root, path: link.path, to: candidate)
-      let manifestData = try Data(contentsOf: LocalArtifact.manifestFile(in: candidate))
-      let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifestData)
-      let grants = manifest.grants
-      guard !grants.allows(.conversations) else { throw ToolFailure(String(localized: .artifactApprovalLinkedConversations)) }
-      guard grants.unknown.isEmpty else { throw ToolFailure(String(localized: .artifactApprovalNewer)) }
+      // The candidate sits in a temporary folder, so it has no source yet and a link's conversations are refused here.
+      let check = try ManifestCheck(folder: candidate)
+      guard !check.grants.allows(.conversations) else { throw ToolFailure(String(localized: .artifactApprovalLinkedConversations)) }
+      guard check.grants.unknown.isEmpty else { throw ToolFailure(String(localized: .artifactApprovalNewer)) }
 
       try validateInstalledSource(existing, for: link)
-      let currentManifest = existing == nil ? nil : try Data(contentsOf: LocalArtifact.manifestFile(in: link.folder))
-      let requiresApproval = !sameRef || currentManifest != manifestData || loader.approval(of: link.folder) == .unapproved
+      let currentManifest = existing == nil ? nil : try LocalArtifact.manifestData(in: link.folder)
+      let requiresApproval = !sameRef || currentManifest != check.data || loader.approval(of: link.folder) == .unapproved
 
-      guard await confirm(source, manifest: manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: try currentConversation(in: origin)) else { return }
+      guard await confirm(source, manifest: check.manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: try currentConversation(in: origin)) else { return }
 
       let conversation = try currentConversation(in: origin)
       try validateInstalledSource(existing, for: link)
 
-      if !requiresApproval, try Data(contentsOf: LocalArtifact.manifestFile(in: link.folder)) != manifestData {
+      if !requiresApproval, try LocalArtifact.manifestData(in: link.folder) != check.data {
         throw ToolFailure(String(localized: .appLinkInstalledChanged))
       }
 
@@ -67,7 +66,7 @@ final class AppLinks {
       }
 
       if requiresApproval {
-        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData), vouch: false)
+        try loader.trust(link.folder, expectedHash: check.hash, vouch: false)
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {

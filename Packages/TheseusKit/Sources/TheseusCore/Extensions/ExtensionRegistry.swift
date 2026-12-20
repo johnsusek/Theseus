@@ -126,30 +126,19 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     return changed
   }
 
-  /// Whether the artifact in `folder` may run, given the bytes of its manifest now, nil when it does not read.
-  public func approval(of folder: URL, manifest: Data?, library: URL = LocalArtifacts.library) -> ExtensionApproval {
+  /// Whether the artifact in `folder` may run, given its manifest now, nil when that does not read or decode.
+  public func approval(of folder: URL, check: ManifestCheck?) -> ExtensionApproval {
+    guard let check, let entry = artifacts[Self.key(for: folder)] else { return .unapproved }
+
     // An app keeps running through any change to its manifest; what the change asks for waits in `pendingGrants`.
-    if let manifest, let entry = artifacts[Self.key(for: folder)], entry.granted != nil {
+    if entry.granted == nil {
+      guard entry.manifestHash == check.hash else { return .unapproved }
+
       do {
-        _ = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest)
+        guard try check.refusal() == nil else { return .unapproved }
       } catch {
         return .unapproved
       }
-
-      if entry.crashed { return .crashed }
-
-      return entry.enabled ? .on : .off
-    }
-
-    guard let manifest, let entry = artifacts[Self.key(for: folder)], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }
-
-    do {
-      let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
-      guard grants.unknown.isEmpty else { return .unapproved }
-
-      if grants.allows(.conversations), try AppSource.read(appFolder: folder, library: library) != nil { return .unapproved }
-    } catch {
-      return .unapproved
     }
 
     if entry.crashed { return .crashed }

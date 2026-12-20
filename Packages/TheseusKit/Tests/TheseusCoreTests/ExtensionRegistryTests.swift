@@ -2,6 +2,19 @@ import Foundation
 import Testing
 @testable import TheseusCore
 
+extension ExtensionRegistry {
+  /// The approval of manifest bytes, which pass as no check when they do not decode, as `ExtensionDecisions` asks for it.
+  func approval(of folder: URL, manifest: Data?) -> ExtensionApproval {
+    guard let manifest else { return approval(of: folder, check: nil) }
+
+    do {
+      return approval(of: folder, check: try ManifestCheck(data: manifest, folder: folder))
+    } catch {
+      return approval(of: folder, check: nil)
+    }
+  }
+}
+
 @Suite struct ExtensionRegistryTests {
   private func temporaryFolder() -> URL { FileManager.default.temporaryDirectory.appending(path: "ExtensionRegistryTests-\(UUID().uuidString)", directoryHint: .isDirectory) }
 

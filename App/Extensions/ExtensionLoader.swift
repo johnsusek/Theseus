@@ -114,12 +114,10 @@ final class ExtensionLoader {
   /// What the running artifact was granted: what its approved manifest declares.
   func grants(of folder: URL) -> AppGrants {
     do {
-      let manifest = try LocalArtifact.manifestData(in: folder)
-      guard decisions.approval(of: folder, manifest: manifest) == .on else { return AppGrants(declared: [:]) }
+      let check = try ManifestCheck(folder: folder)
+      guard decisions.approval(of: folder, check: check) == .on else { return AppGrants(declared: [:]) }
 
-      let decoded = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest)
-
-      return decisions.registry.appGrants(of: folder, manifest: decoded) ?? decoded.grants
+      return decisions.registry.appGrants(of: folder, manifest: check.manifest) ?? check.grants
     } catch CocoaError.fileReadNoSuchFile {
       return AppGrants(declared: [:])
     } catch {
@@ -503,8 +501,7 @@ final class ExtensionLoader {
   /// What the app's manifest declares beyond its grants, as approval page lines; empty when nothing waits.
   func pendingGrantLines(of folder: URL) -> [String] {
     do {
-      let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: LocalArtifact.manifestData(in: folder))
-      let pending = decisions.registry.pendingGrants(of: folder, manifest: manifest)
+      let pending = decisions.registry.pendingGrants(of: folder, manifest: try ManifestCheck(folder: folder).manifest)
       guard !pending.isEmpty else { return [] }
 
       let grants = AppGrants(declared: pending)
@@ -519,8 +516,7 @@ final class ExtensionLoader {
   /// The person's click on the panel's card: the app is granted every capability its manifest declares now that this Theseus knows.
   func grantApp(_ folder: URL) throws {
     let path = ExtensionRegistry.key(for: folder)
-    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: LocalArtifact.manifestData(in: folder))
-    let known = (manifest.capabilities ?? [:]).filter { AppCapability(rawValue: $0.key) != nil }
+    let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { AppCapability(rawValue: $0.key) != nil }
     let saved = editRegistry { $0.artifacts[path, default: .init()].granted = known }
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
 
@@ -813,22 +809,23 @@ final class ExtensionLoader {
   /// and an app from a link is never vouched for.
   func trust(_ folder: URL, expectedHash: String, vouch: Bool) throws {
     let folder = LocalArtifact.canonicalFolder(folder)
-    let manifest = try LocalArtifact.manifestData(in: folder)
-    let hash = LocalArtifact.hash(manifest)
-    guard expectedHash == hash else { throw ManifestChanged() }
+    let check = try ManifestCheck(folder: folder)
+    guard expectedHash == check.hash else { throw ManifestChanged() }
 
-    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
-    let linked = try AppSource.read(appFolder: folder) != nil
+    let source = try check.source()
 
-    guard grants.unknown.isEmpty else { throw ToolFailure("\(name(of: folder)) declares \(grants.unknown.joined(separator: ", ")), which this Theseus does not know.") }
-    if grants.allows(.conversations), linked { throw ToolFailure(String(localized: .artifactApprovalLinkedConversations)) }
+    switch check.refusal(source: source) {
+    case .linkedConversations: throw ToolFailure(String(localized: .artifactApprovalLinkedConversations))
+    case .unknown(let names): throw ToolFailure("\(name(of: folder)) declares \(names.joined(separator: ", ")), which this Theseus does not know.")
+    case nil: break
+    }
 
-    let sources = vouch && !linked ? try LocalArtifact.sourceHashes(in: folder) : nil
+    let sources = vouch && source == nil ? try LocalArtifact.sourceHashes(in: folder) : nil
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
-    runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants.capabilities)
+    runner(of: folder)?.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
 
-    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: hash, grants: grants, vouch: sources) }
+    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: sources) }
 
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
 

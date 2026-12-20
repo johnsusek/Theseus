@@ -163,39 +163,32 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
   /// What the manifest declares, or why it cannot open.
   private var approvalStatus: ExtensionPageView.Status {
-    let data: Data
-    let manifest: LocalArtifact.Manifest
-
-    do {
-      data = try LocalArtifact.manifestData(in: loaded.folder)
-      manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: data)
-    } catch {
-      return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
-    }
-
+    let check: ManifestCheck
     let source: AppSource?
 
     do {
-      source = try AppSource.read(appFolder: loaded.folder)
+      check = try ManifestCheck(folder: loaded.folder)
+      source = try check.source()
     } catch {
       return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
     }
 
-    let grants = manifest.grants
+    let name = check.manifest.name
     let from = source.map { [$0.approvalDescription] } ?? []
     let reason = loader.approved(loaded.folder) == nil ? String(localized: .artifactApprovalReason) : String(localized: .artifactApprovalReasonChanged)
 
     // An app from a link can never be vouched for, so its page has no checkbox. Another starts checked only while it is vouched for.
     let vouch = source == nil ? loader.isVouched(loaded.folder) : nil
 
-    if source != nil, grants.allows(.conversations) {
-      return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
+    switch check.refusal(source: source) {
+    case .linkedConversations:
+      return .approval(name: name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
+    case .unknown:
+      return .approval(name: name, lines: from + [String(localized: .artifactApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
+    case nil:
+      let lines = loader.approvalLines(for: loaded.folder, grants: check.grants) + [loader.sidebarApprovalLine(for: loaded.folder)]
+      return .approval(name: name, lines: from + lines, reason: reason, folder: loaded.folder.path, manifestHash: check.hash, vouch: vouch)
     }
-
-    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil) }
-
-    let lines = loader.approvalLines(for: loaded.folder, grants: grants) + [loader.sidebarApprovalLine(for: loaded.folder)]
-    return .approval(name: manifest.name, lines: from + lines, reason: reason, folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data), vouch: vouch)
   }
 
   /// Records the manifest as approved, and the user's vouch when the checkbox is on. The artifact's first tab then shows its first list
