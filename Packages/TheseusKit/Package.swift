@@ -28,6 +28,7 @@ let package = Package(
     .target(name: "StatsSnapshot"),
     .testTarget(name: "ClaudeWorkspaceTests", dependencies: ["ClaudeWorkspace"], resources: [.copy("Fixtures")]),
     .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"]),
+    .testTarget(name: "TheseusRendererTests", dependencies: ["TheseusRenderer"]),
     .testTarget(name: "TriggersTests", dependencies: ["Triggers"])
   ],
   swiftLanguageModes: [.v6]
