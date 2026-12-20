@@ -84,7 +84,8 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
     var hex = ""
 
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      let color = NSColor.windowBackgroundColor.usingColorSpace(.sRGB)!
+      guard let color = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) else { return log.error("Window background has no sRGB form; the widget page keeps its own background") }
+
       hex = String(format: "#%02x%02x%02x", Int((color.redComponent * 255).rounded()), Int((color.greenComponent * 255).rounded()), Int((color.blueComponent * 255).rounded()))
     }
 
