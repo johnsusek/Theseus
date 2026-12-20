@@ -74,6 +74,13 @@ actor ArtifactDataStore {
     return (try encodedChanges(aliases.union([name])), failure)
   }
 
+  /// An app's attachments, each unused while no data file in the snapshot holds its path.
+  func attachments() throws -> [AppAttachments.Attachment] {
+    guard active.withLock({ $0 }) else { throw CancellationError() }
+
+    return try AppAttachments(folder: folder).list(data: snapshot.files)
+  }
+
   /// Runs a batch between the runner's own writes, so neither sees the other half done.
   func writeBatch(_ changes: [String: Data?], replacing expected: [String: Data?]) throws {
     try active.withLock { running in
