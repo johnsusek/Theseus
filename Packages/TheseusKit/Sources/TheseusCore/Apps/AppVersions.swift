@@ -63,6 +63,7 @@ public struct AppVersions: Sendable {
 
   /// The newest `limit` versions, newest first.
   public func list(limit: Int? = nil) async throws -> [Version] {
+    guard FileManager.default.fileExists(atPath: gitDirectory.appending(path: "HEAD").path) else { return [] }
     guard try await git(["rev-parse", "--verify", "-q", "HEAD"], accepting: [1]).status == 0 else { return [] }
 
     let format = ["%H", "%cI", "%s", "%(trailers:key=Prompt,valueonly,separator=)"].joined(separator: Self.separators.field) + Self.separators.record
