@@ -11,8 +11,10 @@ protocol ExtensionRunnerProtocol {
   /// `RunnerContents`, or why it failed. `drafts` are the unsaved edits the artifact's previous process handed back, which a fresh
   /// process takes on its first load.
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
-  /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
-  func setFiles(folder: String, files: Data)
+  /// Hands a native artifact the data files that changed on disk since its snapshot, an encoded RunnerFileChanges.
+  func setFileChanges(folder: String, changes: Data)
+  /// What the artifact's kit found in the collections its views read, an encoded ArtifactLoadReport.
+  func loadReport(folder: String, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
   func setWindow(id: String, snapshot: Data?)
   /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
@@ -26,8 +28,11 @@ protocol ExtensionRunnerProtocol {
 @objc(ExtensionRunnerHostProtocol)
 protocol ExtensionRunnerHostProtocol {
   func log(line: String)
-  /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it.
+  /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it. Replies with an encoded
+  /// RunnerFileChanges holding the file as it is now, and why the write failed.
   func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// The artifact removed one of its records, which still held `expected`. Replies as `write` does.
+  func remove(name: String, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// The artifact's unsaved edits, an encoded `[String: ExtensionData.Draft]`, or empty data once none are left. Theseus keeps them
   /// for the artifact's next process.
   func keepDrafts(drafts: Data)
@@ -35,11 +40,17 @@ protocol ExtensionRunnerHostProtocol {
   func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
 
-struct RunnerFileChange: Codable, Sendable {
+/// Data files as they are now. A nil `data` is a file that is gone, and one that failed to read carries the last bytes read.
+struct RunnerFileChanges: Codable, Sendable {
+  struct File: Codable, Sendable {
+    var name: String
+    var data: Data?
+    var failure: String?
+  }
+
   var revision: Int
-  var name: String
-  var data: Data?
-  var failure: String?
+  var files: [File]
+  var listingFailure: String?
 }
 
 struct RunnerFiles: Codable, Sendable {

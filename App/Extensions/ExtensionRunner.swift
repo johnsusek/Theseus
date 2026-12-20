@@ -44,9 +44,19 @@ final class ExtensionRunner {
     proxy?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
   }
 
-  /// Hands the artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a build
-  /// loads in the next one.
-  func setFiles(folder: URL, files: Data) { proxy?.setFiles(folder: folder.path, files: files) }
+  /// Hands the artifact the data files that changed. Nothing is sent while the runner is not running; the loader sends every file
+  /// before a build loads in the next one.
+  func setFileChanges(folder: URL, changes: Data) { proxy?.setFileChanges(folder: folder.path, changes: changes) }
+
+  /// The encoded load report of the collections the artifact's views have read.
+  func loadReport(folder: URL) async throws -> Data {
+    guard let connection else { throw ToolFailure("The artifact's runner is not running.") }
+
+    let data = try await reply(from: connection, within: .seconds(10)) { proxy, reply in proxy.loadReport(folder: folder.path, reply: reply) }
+    guard data.count <= 1 << 20 else { throw ToolFailure("The load report is larger than 1 MB.") }
+
+    return data
+  }
 
   /// Loads a build into the runner, starting the runner first when it is not running. The artifact's data files go first, so its
   /// first view reads them.
@@ -341,7 +351,8 @@ private struct RunnerProcessIdentity: Equatable {
 /// What a runner's process may ask of Theseus, answered for the artifact its slot holds.
 struct RunnerHostCalls: Sendable {
   var log: @MainActor @Sendable (_ slot: Int, _ line: String) -> Void
-  var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) async -> (Data?, String?)
+  /// Writes a data file, or with nil data removes a record.
+  var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?)
   var keepDrafts: @MainActor @Sendable (_ slot: Int, _ drafts: Data) -> Void
   var request: @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data
   /// A new process connected, before any build loads in it.
@@ -377,8 +388,12 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
     }
   }
 
-  func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    guard admit(name.utf8.count <= 255 && data.count <= RunnerLimits.file && (expected?.count ?? 0) <= RunnerLimits.file) else {
+  func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) { change(name, data, expected, reply) }
+
+  func remove(name: String, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) { change(name, nil, expected, reply) }
+
+  private func change(_ name: String, _ data: Data?, _ expected: Data?, _ reply: @escaping @Sendable (Data?, String?) -> Void) {
+    guard admit(name.utf8.count <= 255 && (data?.count ?? 0) <= RunnerLimits.file && (expected?.count ?? 0) <= RunnerLimits.file) else {
       return reply(nil, "The app exceeded its runner write limits.")
     }
 

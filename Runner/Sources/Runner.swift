@@ -104,6 +104,14 @@ final class Runner {
     data(for: folder).setFiles(snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure, revision: snapshot.revision)
   }
 
+  func setFileChanges(_ encoded: Data, for folder: String) throws {
+    let changes = try JSONDecoder().decode(RunnerFileChanges.self, from: encoded)
+    let files = Dictionary(changes.files.map { ($0.name, $0.data) }) { $1 }
+    let failures = Dictionary(changes.files.compactMap { file in file.failure.map { (file.name, $0) } }) { $1 }
+
+    data(for: folder).setFileChanges(files, failures: failures, listingFailure: changes.listingFailure, revision: changes.revision)
+  }
+
   /// Takes a window's new state, or with nil, ends its event streams and tasks and forgets it.
   func setWindow(_ id: String, _ snapshot: WindowSnapshot?) {
     guard let snapshot else {
@@ -188,13 +196,18 @@ final class ContextHost: ExtensionHost {
   func keepDrafts(_ drafts: Data) { proxy?.keepDrafts(drafts: drafts) }
 
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws {
-    // A rejected save still returns the current file so Retry can use it.
-    let (encoded, failure) = try await call { proxy, reply in proxy.write(name: name, data: data, replacing: expected, reply: reply) }
+    try await change { proxy, reply in proxy.write(name: name, data: data, replacing: expected, reply: reply) }
+  }
 
-    if let encoded {
-      let change = try JSONDecoder().decode(RunnerFileChange.self, from: encoded)
-      Runner.shared.data(for: folder).setFile(change.name, data: change.data, failure: change.failure, revision: change.revision)
-    }
+  func remove(_ name: String, replacing expected: Data?) async throws {
+    try await change { proxy, reply in proxy.remove(name: name, replacing: expected, reply: reply) }
+  }
+
+  private func change(_ send: (ExtensionRunnerHostProtocol, @escaping @Sendable (Data?, String?) -> Void) -> Void) async throws {
+    // A rejected save still returns the current file so Retry can use it.
+    let (encoded, failure) = try await call(send)
+
+    if let encoded { try Runner.shared.setFileChanges(encoded, for: folder) }
 
     if let failure { throw RunnerFailure(description: failure) }
     guard encoded != nil else { throw RunnerFailure(description: "Theseus did not confirm the save.") }
@@ -249,12 +262,22 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
     }
   }
 
-  func setFiles(folder: String, files: Data) {
+  func setFileChanges(folder: String, changes: Data) {
     Task { @MainActor in
       do {
-        try Runner.shared.setFiles(files, for: folder)
+        try Runner.shared.setFileChanges(changes, for: folder)
       } catch {
         ContextHost(folder: folder, window: nil).log("Theseus sent data files that do not decode: \(error)")
+      }
+    }
+  }
+
+  func loadReport(folder: String, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    Task { @MainActor in
+      do {
+        reply(try JSONEncoder().encode(Runner.shared.data(for: folder).loadReport()), nil)
+      } catch {
+        reply(nil, String(describing: error))
       }
     }
   }

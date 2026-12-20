@@ -1,6 +1,7 @@
 import AppKit
 import ExtensionFoundation
 import TheseusCore
+@_spi(Host) import TheseusExtensionKit
 
 /// Builds native artifact folders and loads each build into a runner of the pool, one sandboxed process per artifact. A runner that
 /// exits without Theseus asking crashed its artifact, which is turned off with a notice.
@@ -46,10 +47,6 @@ final class ExtensionLoader {
   @ObservationIgnored private var unnoticed: [String] = []
   /// Changes with any artifact's state, build or windows, so the lists that show artifacts follow.
   private(set) var revision = 0
-
-  /// The largest data file an artifact may write, and all its data files together.
-  static let fileLimit = RunnerLimits.file
-  static let folderLimit = 10 << 20
 
   init(localArtifacts: LocalArtifacts) {
     let bundle = Bundle.main.bundleURL.appending(path: "Contents", directoryHint: .isDirectory)
@@ -343,8 +340,10 @@ final class ExtensionLoader {
       let capabilities = grants(of: loaded.folder).capabilities
       let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
         guard pool.runner(of: loaded.folder) === runner, approval(of: loaded.folder) == .on,
-              let store = stores[path], let files = try await store.files(always: true),
-              stores[path] === store, approval(of: loaded.folder) == .on else { throw CancellationError() }
+              let store = stores[path] else { throw CancellationError() }
+
+        let files = try await store.files()
+        guard stores[path] === store, approval(of: loaded.folder) == .on else { throw CancellationError() }
 
         return files
       }
@@ -393,12 +392,13 @@ final class ExtensionLoader {
     loaded.print(String(line.prefix(2000)))
   }
 
-  private func write(_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) async -> (Data?, String?) {
+  /// Writes a data file the slot's artifact set, or with nil data removes a record.
+  private func write(_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?) {
     guard let folder = pool.folder(in: slot), let store = stores[folder.path], let loaded = extensions[folder.path],
           approval(of: folder) == .on else { return (nil, "This artifact is stopped.") }
 
     do {
-      let (change, failure) = try await store.write(name, data: data, expected: expected, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
+      let (change, failure) = try await store.write(name, data: data, expected: expected)
       guard stores[folder.path] === store, pool.folder(in: slot) == folder else { return (nil, "This artifact is stopped.") }
 
       if let failure { loaded.print(failure) }
@@ -431,6 +431,12 @@ final class ExtensionLoader {
 
   // MARK: Artifact data
 
+  /// What the running artifact's kit found in the collections its views have read: counts, records that do not decode and keys the
+  /// record types do not have.
+  func loadReport(of folder: URL) async throws -> ArtifactLoadReport {
+    try JSONDecoder().decode(ArtifactLoadReport.self, from: await runner(for: folder).loadReport(folder: folder))
+  }
+
   /// The same watch handles approval, source builds and data for each visible or tool-used artifact.
   private func folderChanged(_ path: String, _ change: TreeFileChange) async {
     guard let loaded = extensions[path] else { return }
@@ -453,7 +459,8 @@ final class ExtensionLoader {
 
     switch change {
     case .paths(let files, let subtrees):
-      names = files.union(subtrees).filter { !$0.contains("/") }
+      // Data files at the top and records one folder down; a collection folder made, moved or removed is listed again.
+      names = files.filter { $0.split(separator: "/").count <= 2 }.union(subtrees.filter { !$0.contains("/") })
       if !subtrees.isEmpty || files.contains(where: { $0.hasSuffix(".swift") }) { Task { await loaded.build.current() } }
     case .watching, .rescan, .unavailable:
       names = nil
@@ -463,9 +470,9 @@ final class ExtensionLoader {
     guard names?.isEmpty != true, let runner = pool.runner(of: loaded.folder), let store = stores[path] else { return }
 
     do {
-      guard let files = try await store.files(names: names), stores[path] === store, pool.runner(of: loaded.folder) === runner else { return }
+      guard let changes = try await store.changes(names: names), stores[path] === store, pool.runner(of: loaded.folder) === runner else { return }
 
-      runner.setFiles(folder: loaded.folder, files: files)
+      runner.setFileChanges(folder: loaded.folder, changes: changes)
     } catch is CancellationError {
       return
     } catch {
