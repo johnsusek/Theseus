@@ -711,7 +711,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     files?.reveal(url)
   }
 
+  /// Focuses the toolbar's search field, or the Search list's when Customize Toolbar took the field out.
   @objc func searchAllProjects(_ sender: Any?) {
+    if chrome?.focusSearch() == true { return }
+
     split.showSidebar(.search)
     split.container?.search.focusField()
   }

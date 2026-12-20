@@ -63,6 +63,14 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     window.toolbar = toolbar
   }
 
+  /// Focuses the toolbar's search field; false when the toolbar has none.
+  func focusSearch() -> Bool {
+    guard toolbar.isVisible, toolbar.items.contains(where: { $0 === search.item }) else { return false }
+
+    search.item.beginSearchInteraction()
+    return true
+  }
+
   /// A long press on Back or Forward lists the conversations in that direction.
   func menuNeedsUpdate(_ menu: NSMenu) { menu.items = host.historyItems(forward: menu === forwardMenu) }
 
