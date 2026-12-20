@@ -62,7 +62,7 @@ public final class ExtensionData {
   public func retry(_ name: String) {
     guard let host, let edit = edits[name], edit.failure != nil, canReplace(name, validate: edit.validate) else { return }
 
-    edits[name]?.expected = files[name]
+    // The expected value stays the one the edit was made from, so Retry never replaces a change the user has not seen.
     edits[name]?.failure = nil
     Task { await save(name, host: host) }
   }
