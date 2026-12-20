@@ -402,12 +402,34 @@ extension TranscriptBuilder {
     return !context.pending.contains { $0.toolUseId == id }
   }
 
-  /// Each `<details>` block as a link that opens or closes it: a disclosure triangle and its summary, then its body while open.
+  /// Each `<details>` block as a link that opens or closes it: a disclosure triangle and its summary, then its body while open. A
+  /// block whose tags sit in fenced or inline code is an example and stays as written.
   private func details(_ text: String, id: String) -> String {
     guard text.contains("<details>") else { return text }
 
+    var code: [Range<String.Index>] = []
+    var fence = MarkdownFence()
+    var start = text.startIndex
+
+    while start < text.endIndex {
+      let end = text[start...].firstIndex(where: \.isNewline) ?? text.endIndex
+      let line = text[start..<end]
+
+      if fence.consume(line) == .prose {
+        code += line.matches(of: /(`+).+?\1/).map(\.range)
+      } else {
+        code.append(start..<end)
+      }
+
+      start = end < text.endIndex ? text.index(after: end) : end
+    }
+
     var number = 0
     return text.replacing(/(?s)<details>\s*(?:<summary>(.*?)<\/summary>)?(.*?)<\/details>/) { match in
+      let opening = match.range.lowerBound..<text.index(match.range.lowerBound, offsetBy: "<details>".count)
+      let closing = text.index(match.range.upperBound, offsetBy: -"</details>".count)..<match.range.upperBound
+      guard !code.contains(where: { $0.overlaps(opening) || $0.overlaps(closing) }) else { return String(match.0) }
+
       let detailsId = "\(id)/details\(number)"
       let isOpen = toggled.contains(detailsId)
       let summary = match.1.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "\u{2026}"

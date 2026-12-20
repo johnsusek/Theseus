@@ -1045,6 +1045,15 @@ struct TranscriptBuilderTests {
     #expect(try shown().source == reply)
   }
 
+  @Test func detailsInCodeStayAsWritten() throws {
+    let reply = "Use `<details>x</details>` here.\n\n```html\n<details><summary>Hi</summary>Body</details>\n```\n\n<details><summary>More</summary>Hidden.</details>"
+    let transcript = try transcript([prompt("Go"), said(reply), finished()])
+    var builder = makeBuilder()
+    let shown = try #require(builder.elements(for: TranscriptInput(transcript: transcript)).first { $0.shape.hasPrefix("reply(") })
+
+    #expect(shown.shape == "reply(Use `<details>x</details>` here.\n\n```html\n<details><summary>Hi</summary>Body</details>\n```\n\n[\u{25B8} More](\(toggleScheme):\(shown.id)/details0))")
+  }
+
   @Test func shellRunsShowAFailedExitCodeAndUnwrapSavedOutput() throws {
     let saved = "<bash-input>cat big.log</bash-input><bash-stdout><persisted-output>\nOutput too large (2MB). Full output saved to: /tmp/out.txt\n\nPreview (first 2KB):\nline 1\n</persisted-output></bash-stdout><bash-stderr></bash-stderr>"
     let remote = prompt("<bash-stdout></bash-stdout><bash-stderr>no such file</bash-stderr><bash-exit-code>1</bash-exit-code>", at: "10:01:00")
