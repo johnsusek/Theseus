@@ -1,4 +1,5 @@
 import AppKit
+import StatsSnapshot
 import SwiftUI
 import TheseusUI
 
@@ -7,6 +8,8 @@ import TheseusUI
 struct AccountPane: View {
   let app: AppDelegate
   @Bindable var settings: GeneralSettings
+  /// `creditsBurn` reads the usage history file, so it runs once per usage update, not on every body pass.
+  @State private var burn: CreditsBurn?
 
   var body: some View {
     let meter = PlanMeter(app.workspace.planUsage, balance: app.workspace.creditBalance)
@@ -14,7 +17,7 @@ struct AccountPane: View {
     Form {
       if !meter.limits.isEmpty {
         Section {
-          MeterList(header: meter.header, rows: meter.rows(burn: meter.creditsBurn()))
+          MeterList(header: meter.header, rows: meter.rows(burn: burn))
         }
       }
 
@@ -29,6 +32,7 @@ struct AccountPane: View {
     .formStyle(.grouped)
     .frame(width: 460)
     .fixedSize(horizontal: false, vertical: true)
+    .onChange(of: meter.isOnCredits ? meter.summary : nil, initial: true) { burn = meter.creditsBurn() }
     .task { await app.conversations.lazy.compactMap(\.session?.live).first?.readPlanUsage() }
   }
 }
