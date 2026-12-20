@@ -8,6 +8,8 @@ struct PromptPicks: Equatable {
   var model: String?
   var effort: String?
   var isFast = false
+  /// Fable tints the Model pull-down yellow.
+  var isFable = false
   var canPick = false
   /// A started custom-model conversation keeps its model.
   var locksModel = false
@@ -240,7 +242,11 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     let color = picks.isBypass ? NSColor.systemRed : label
 
     title(mode, picks.mode, color: color)
-    title(model, picks.model, color: pulsing.contains(model) ? .controlAccentColor : label)
+    var modelColor = picks.isFable ? NSColor.systemYellow : label
+
+    if pulsing.contains(model) { modelColor = .controlAccentColor }
+
+    title(model, picks.model, color: modelColor)
     title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     fast.isHidden = !picks.isFast
     usage.isHidden = plan.limits.isEmpty || picks.hidesPlan

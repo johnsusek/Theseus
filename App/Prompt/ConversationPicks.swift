@@ -93,11 +93,13 @@ extension ConversationController {
     picks.model = settings.model.map { modelName(model, id: $0, among: models) }
     picks.effort = levels.isEmpty ? nil : settings.effort.map(effortName)
     picks.isFast = settings.fastMode == true
+    picks.isFable = settings.model?.localizedCaseInsensitiveContains("fable") == true
 
     if let custom = session.customModel {
       picks.model = custom.modelId
       picks.effort = nil
       picks.isFast = false
+      picks.isFable = false
       picks.locksModel = !canSwitchProvider
       picks.hidesPlan = true
 
@@ -122,7 +124,7 @@ extension ConversationController {
     let effort = call?.input["effort"]?.string ?? root?.live?.effort ?? root?.settings.effort
     let model = modelId.flatMap { models.model(matching: $0) }
 
-    return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName))
+    return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName), isFable: modelId?.localizedCaseInsensitiveContains("fable") == true)
   }
 
   /// The Model pull-down lists the models, then Fast Mode for Claude; the others list what the Conversation menu does.
