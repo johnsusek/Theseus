@@ -11,12 +11,12 @@ final class AppLinks {
   init(app: AppDelegate) { self.app = app }
 
   func open(_ url: URL) async {
-    let conversation = frontConversation
-    let origin = conversation?.window
+    weak var origin = frontWindow
+    let hadOrigin = origin != nil
 
     do {
       guard let link = AppLink(url) else { throw ToolFailure(String(localized: .appLinkInvalid(address: url.absoluteString))) }
-      guard let conversation else { throw ToolFailure(String(localized: .appLinkNoWindow)) }
+      guard origin?.current != nil else { throw ToolFailure(String(localized: .appLinkNoWindow)) }
 
       if let pending = opening[link.id] {
         guard link.matchesAddress(pending) else { throw ToolFailure(String(localized: .appLinkSourceMismatch)) }
@@ -28,15 +28,15 @@ final class AppLinks {
       defer { opening[link.id] = nil }
 
       let existing = try installedSource(for: link)
-      if existing?.edited == true { return try await show(link.folder, in: conversation) }
+      if existing?.edited == true { return try await show(link.folder, in: try currentConversation(in: origin)) }
 
       let source = try await download.source(of: link)
+      _ = try currentConversation(in: origin)
       try validateInstalledSource(existing, for: link)
-      guard conversation.window != nil else { return }
 
       let sameRef = existing?.matchesRef(of: source) == true
       let loader = app.extensionLoader
-      if sameRef, existing?.commit == source.commit { return try await show(link.folder, in: conversation) }
+      if sameRef, existing?.commit == source.commit { return try await show(link.folder, in: try currentConversation(in: origin)) }
 
       let staged = try await download.stage(link, commit: source.commit)
       defer { discard(staged.staging) }
@@ -53,9 +53,10 @@ final class AppLinks {
       let currentManifest = existing == nil ? nil : try Data(contentsOf: LocalArtifact.manifestFile(in: link.folder))
       let requiresApproval = !sameRef || currentManifest != manifestData || loader.approval(of: link.folder) == .unapproved
 
-      guard await confirm(source, manifest: manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: conversation),
-            conversation.window != nil else { return }
+      guard let window = try currentConversation(in: origin).window else { throw ToolFailure(String(localized: .appLinkNoWindow)) }
+      guard await confirm(source, manifest: manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: window) else { return }
 
+      let conversation = try currentConversation(in: origin)
       try validateInstalledSource(existing, for: link)
 
       if !requiresApproval, try Data(contentsOf: LocalArtifact.manifestFile(in: link.folder)) != manifestData {
@@ -78,9 +79,9 @@ final class AppLinks {
       alert.messageText = String(localized: .appLinkFailed)
       alert.informativeText = error.localizedDescription
 
-      if let origin, app.windows.contains(where: { $0.window === origin }) {
-        _ = await alert.beginSheetModal(for: origin)
-      } else if conversation == nil {
+      if let origin, app.windows.contains(where: { $0 === origin }), let window = origin.window {
+        _ = await alert.beginSheetModal(for: window)
+      } else if !hadOrigin {
         alert.runModal()
       } else {
         log.error("Opening linked app failed: \(error.localizedDescription, privacy: .public)")
@@ -110,9 +111,16 @@ final class AppLinks {
     guard try installedSource(for: link) == existing else { throw ToolFailure(String(localized: .appLinkInstalledChanged)) }
   }
 
-  private var frontConversation: ConversationController? {
-    let key = app.windows.first { $0.window?.isKeyWindow == true } ?? app.windows.first
-    return key?.current
+  private var frontWindow: ProjectWindowController? {
+    app.windows.first { $0.window?.isKeyWindow == true } ?? app.windows.first
+  }
+
+  private func currentConversation(in origin: ProjectWindowController?) throws -> ConversationController {
+    guard let origin, app.windows.contains(where: { $0 === origin }), origin.window != nil, let conversation = origin.current else {
+      throw ToolFailure(String(localized: .appLinkNoWindow))
+    }
+
+    return conversation
   }
 
   /// Copies the app's files into the library. An update replaces every file but the top-level data files the app already had, so the
