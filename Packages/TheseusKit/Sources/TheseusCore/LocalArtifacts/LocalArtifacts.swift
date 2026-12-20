@@ -49,7 +49,7 @@ public final class LocalArtifacts {
     ExtensionSources.folders(in: library).map { $0.appending(path: "app", directoryHint: .isDirectory).standardizedFileURL }.filter { FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: $0).path) }
   }
 
-  public static func isInLibrary(_ folder: URL) -> Bool { folder.standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/") }
+  nonisolated public static func isInLibrary(_ folder: URL) -> Bool { folder.standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/") }
 
   public init() {
     let paths = UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []
