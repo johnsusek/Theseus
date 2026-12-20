@@ -12,6 +12,7 @@ final class ExtensionLoader {
   @ObservationIgnored private(set) lazy var pool = RunnerPool(calls: RunnerHostCalls(
     log: { [weak self] slot, line in self?.logged(slot, line) },
     write: { [weak self] slot, name, data, expected in await self?.write(slot, name, data, expected) ?? (nil, "Theseus is quitting.") },
+    keepDrafts: { [weak self] slot, drafts in self?.keepDrafts(slot, drafts) },
     request: { [weak self] slot, window, request in
       guard let self else { throw ToolFailure("Theseus is quitting.") }
 
@@ -34,6 +35,9 @@ final class ExtensionLoader {
   @ObservationIgnored let asks = AppAsk()
   /// Each app's last `send_to_app`, by folder: the data files it replaced (nil for one it created) and what it wrote, for one undo.
   @ObservationIgnored var sends: [String: (old: [String: Data?], new: [String: Data?])] = [:]
+  /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process so parking, eviction or
+  /// a crash loses none.
+  @ObservationIgnored private var drafts: [String: Data] = [:]
   /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored var conversationBudgets: [String: ExtensionConversationBudget] = [:]
 
@@ -332,7 +336,7 @@ final class ExtensionLoader {
 
     do {
       let capabilities = grants(of: loaded.folder).capabilities
-      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, capabilities: capabilities) {
+      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
         guard pool.runner(of: loaded.folder) === runner, approval(of: loaded.folder) == .on,
               let store = stores[path], let files = try await store.files(always: true),
               stores[path] === store, approval(of: loaded.folder) == .on else { throw CancellationError() }
@@ -398,6 +402,12 @@ final class ExtensionLoader {
     } catch {
       return (nil, error.localizedDescription)
     }
+  }
+
+  private func keepDrafts(_ slot: Int, _ drafts: Data) {
+    guard let folder = pool.folder(in: slot) else { return }
+
+    self.drafts[folder.path] = drafts.isEmpty ? nil : drafts
   }
 
   /// Replaces data files as one change, in turn with the runner's writes when the artifact has a store.
@@ -691,6 +701,7 @@ final class ExtensionLoader {
     extensions[folder.path] = nil
     fetchers[folder.path] = nil
     sends[folder.path] = nil
+    drafts[folder.path] = nil
     localArtifacts.forget(folder)
     editRegistry(stopping: (folder.path, false)) { $0.artifacts[folder.path] = nil }
     revision += 1

@@ -23,16 +23,27 @@ final class Runner {
   @ObservationIgnored var host: NSXPCConnection?
   @ObservationIgnored private var containerFolder: String?
 
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data) throws -> RunnerContents {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
     guard containerFolder == nil || containerFolder == folder else { throw RunnerFailure(description: "The runner already runs another artifact.") }
 
-    if containerFolder == nil {
+    let fresh = containerFolder == nil
+
+    if fresh {
       if wipe { try Container.empty() }
 
       containerFolder = folder
     }
 
     try setFiles(files, for: folder)
+
+    // Later loads in this process already hold the edits these drafts mirror.
+    if fresh, let drafts, !drafts.isEmpty {
+      do {
+        try data(for: folder).restore(drafts)
+      } catch {
+        ContextHost(folder: folder, window: nil).log("Unsaved edits from the last run could not be restored: \(error)")
+      }
+    }
 
     guard let handle = dlopen(dylib, RTLD_NOW | RTLD_LOCAL) else { throw RunnerFailure(description: String(cString: dlerror())) }
     guard let entry = dlsym(handle, symbol) else { throw RunnerFailure(description: "The build has no \(symbol).") }
@@ -172,6 +183,8 @@ final class ContextHost: ExtensionHost {
 
   func log(_ line: String) { proxy?.log(line: line) }
 
+  func keepDrafts(_ drafts: Data) { proxy?.keepDrafts(drafts: drafts) }
+
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws {
     // A rejected save still returns the current file so Retry can use it.
     let (encoded, failure) = try await call { proxy, reply in proxy.write(name: name, data: data, replacing: expected, reply: reply) }
@@ -212,10 +225,10 @@ final class ContextHost: ExtensionHost {
 final class RunnerService: NSObject, ExtensionRunnerProtocol {
   func probe(reply: @escaping @Sendable () -> Void) { reply() }
 
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
     Task { @MainActor in
       do {
-        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files)), nil)
+        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files, drafts: drafts)), nil)
       } catch {
         reply(nil, String(describing: error))
       }

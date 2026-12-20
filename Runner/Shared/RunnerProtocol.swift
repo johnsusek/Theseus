@@ -8,8 +8,9 @@ protocol ExtensionRunnerProtocol {
   /// Establishes the XPC transport without sharing artifact data.
   func probe(reply: @escaping @Sendable () -> Void)
   /// Loads a build of the artifact in `folder` and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
-  /// `RunnerContents`, or why it failed.
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// `RunnerContents`, or why it failed. `drafts` are the unsaved edits the artifact's previous process handed back, which a fresh
+  /// process takes on its first load.
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
   func setFiles(folder: String, files: Data)
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
@@ -27,6 +28,9 @@ protocol ExtensionRunnerHostProtocol {
   func log(line: String)
   /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it.
   func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// The artifact's unsaved edits, an encoded `[String: ExtensionData.Draft]`, or empty data once none are left. Theseus keeps them
+  /// for the artifact's next process.
+  func keepDrafts(drafts: Data)
   /// A context's call on behalf of a view in `window`: an encoded ContextRequest, answered with JSON or why it failed.
   func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }

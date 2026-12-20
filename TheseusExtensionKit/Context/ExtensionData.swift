@@ -14,6 +14,12 @@ public final class ExtensionData {
     var validate: (Data) throws -> Void
   }
 
+  /// An edit not yet saved, which Theseus keeps so it outlives the runner's process.
+  public struct Draft: Codable, Sendable {
+    public var data: Data
+    public var expected: Data?
+  }
+
   public struct DecodeFailure: Identifiable {
     public let id = UUID()
     public let name: String
@@ -25,7 +31,10 @@ public final class ExtensionData {
   private var files: [String: Data] = [:]
   private var failures: [String: String] = [:]
   private var listingFailure: String?
-  private var edits: [String: Edit] = [:]
+  private var edits: [String: Edit] = [:] {
+    didSet { reportDrafts() }
+  }
+  @ObservationIgnored private var reportingDrafts = false
   @ObservationIgnored private var incompatible: [String: DecodeFailure] = [:]
   @ObservationIgnored private var pendingDecoded: [String: [ObjectIdentifier: Result<Any, Error>]] = [:]
   @ObservationIgnored private var decoded: [String: [ObjectIdentifier: Result<Any, Error>]] = [:]
@@ -218,6 +227,38 @@ public final class ExtensionData {
 
     // A getter can find the failure while SwiftUI is evaluating the artifact's body.
     Task { decodeFailureRevision += 1 }
+  }
+
+  /// Takes back the drafts Theseus kept from this artifact's previous process and saves them again, against the values they were
+  /// made from.
+  public func restore(_ encoded: Data) throws {
+    guard let host else { return }
+
+    for (name, draft) in try JSONDecoder().decode([String: Draft].self, from: encoded) where edits[name] == nil {
+      edits[name] = Edit(data: draft.data, expected: draft.expected, validate: { _ in })
+      Task { await save(name, host: host) }
+    }
+  }
+
+  /// Hands Theseus the unsaved edits at most five times a second; an empty message means none are left.
+  private func reportDrafts() {
+    guard let host, !reportingDrafts else { return }
+
+    reportingDrafts = true
+    Task {
+      do {
+        try await Task.sleep(for: .milliseconds(200))
+      } catch {}
+
+      reportingDrafts = false
+
+      do {
+        let drafts = edits.mapValues { Draft(data: $0.data, expected: $0.expected) }
+        host.keepDrafts(drafts.isEmpty ? Data() : try JSONEncoder().encode(drafts))
+      } catch {
+        host.log("Unsaved edits could not be handed to Theseus: \(error)")
+      }
+    }
   }
 
   private func save(_ name: String, host: any ExtensionHost) async {

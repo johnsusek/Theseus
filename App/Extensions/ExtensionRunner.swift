@@ -49,7 +49,7 @@ final class ExtensionRunner {
 
   /// Loads a build into the runner, starting the runner first when it is not running. The artifact's data files go first, so its
   /// first view reads them.
-  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () async throws -> Data) async throws -> RunnerContents {
+  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
     if connection == nil {
       if starting == nil {
         let token = UUID()
@@ -86,7 +86,7 @@ final class ExtensionRunner {
 
     let capabilityNames = capabilities.map(\.rawValue).sorted()
     let data = try await reply(from: connection, within: .seconds(20)) { proxy, reply in
-      proxy.load(folder: folder.path, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: wipe, files: files, reply: reply)
+      proxy.load(folder: folder.path, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: wipe, files: files, drafts: drafts, reply: reply)
     }
     guard data.count <= RunnerContents.replyLimit else { throw ToolFailure("The app declared too many tabs or lists.") }
 
@@ -336,6 +336,7 @@ private struct RunnerProcessIdentity: Equatable {
 struct RunnerHostCalls: Sendable {
   var log: @MainActor @Sendable (_ slot: Int, _ line: String) -> Void
   var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) async -> (Data?, String?)
+  var keepDrafts: @MainActor @Sendable (_ slot: Int, _ drafts: Data) -> Void
   var request: @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data
   /// A new process connected, before any build loads in it.
   var connected: @MainActor @Sendable (_ slot: Int) -> Void
@@ -381,6 +382,20 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
 
       let (change, failure) = await host.write(slot, name, data, expected)
       reply(change, failure)
+    }
+  }
+
+  /// Room for a draft and its expected value for every data file, as base64 JSON.
+  private static let draftsLimit = 32 << 20
+
+  func keepDrafts(drafts: Data) {
+    guard admit(drafts.count <= Self.draftsLimit) else { return }
+
+    Task { @MainActor [slot, host, current, gate] in
+      defer { gate.finish() }
+      guard current() else { return }
+
+      host.keepDrafts(slot, drafts)
     }
   }
 

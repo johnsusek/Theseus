@@ -8,6 +8,8 @@ import SwiftUI
 public protocol ExtensionHost: AnyObject, Sendable {
   func log(_ line: String)
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws
+  /// Hands Theseus the encoded unsaved edits, or empty data once none are left.
+  func keepDrafts(_ drafts: Data)
   /// Sends a request to Theseus and returns its JSON reply.
   func request(_ request: ContextRequest) async throws -> Data
 }
