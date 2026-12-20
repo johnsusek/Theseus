@@ -64,7 +64,8 @@ final class ExtensionRunner {
       try await starting?.value
     }
 
-    guard let connection else { throw ToolFailure("The artifact's runner is not running.") }
+    // The start succeeded, so no connection means the pool stopped the runner since, which is no fault of the build.
+    guard let connection else { throw CancellationError() }
 
     let files = try await prepare()
     guard self.connection === connection else { throw CancellationError() }
