@@ -5875,17 +5875,6 @@
         }
       }
     },
-    "conversation.customModelUnmatched": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No server in Settings › Models lists %(model)@."
-          }
-        }
-      }
-    },
     "conversation.customModelAmbiguous": {
       "extractionState": "manual",
       "localizations": {

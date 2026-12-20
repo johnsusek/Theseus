@@ -1317,15 +1317,15 @@ struct WorkspaceTests {
     #expect(fresh.session(session.id)?.customModel == ref)
   }
 
-  @Test func terminalConversationOnAnUnlistedModelDoesNotResume() async throws {
+  @Test func terminalConversationOnAnUnlistedModelResumesOnClaude() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     _ = try saveModelServer(workspace)
-    let session = try await terminalConversation(on: "qwen/qwen3.8-27b", in: workspace)
+    let session = try await terminalConversation(on: "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc", in: workspace)
 
-    await #expect(throws: CustomModelLaunch.Failure.modelUnmatched("qwen/qwen3.8-27b")) { try await workspace.open(session) }
-    #expect(session.live == nil)
+    let live = try await workspace.open(session)
     #expect(session.customModel == nil)
+    await live.close()
   }
 
   @Test func terminalConversationOnAModelTwoServersListDoesNotResume() async throws {

@@ -304,8 +304,8 @@ public final class Workspace {
   }
 
   /// Files a conversation whose last reply came from a model that is not Claude, such as one `claude` ran in a terminal against
-  /// LM Studio, under the one server whose cached list has that model. With no such server, or several, it does not resume, since
-  /// Claude would take over another model's history.
+  /// LM Studio, under the one server whose cached list has that model. With several such servers it does not resume. With none it
+  /// resumes on Claude, since a gateway alias or Bedrock ARN names a Claude model without saying so.
   private func matchCustomModel(_ session: Session) throws {
     let reply = session.transcript.messages.last { message in
       guard case .assistant(let reply) = message.kind else { return false }
@@ -319,7 +319,7 @@ public final class Workspace {
 
     let servers = try modelServers.servers().filter { try modelServers.cachedModels(of: $0.id)?.contains { $0.id == modelId } == true }
     guard servers.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
-    guard let server = servers.first else { throw CustomModelLaunch.Failure.modelUnmatched(modelId) }
+    guard let server = servers.first else { return }
 
     let ref = CustomModelRef(serverId: server.id, modelId: modelId)
     try updateRecord(session.id) { $0.customModel = ref }
