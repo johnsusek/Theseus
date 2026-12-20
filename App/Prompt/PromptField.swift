@@ -224,7 +224,12 @@ final class PromptField: NSView {
 
   @objc private func fitHeight() {
     let inset = PromptEditor.inset * 2
-    let text = min(max(editor.contentHeight, Self.oneLineHeight), Self.lineHeight * 8 + inset)
+    var text = max(editor.contentHeight, Self.oneLineHeight)
+
+    // Once the draft wraps, the field keeps an empty line's room below it.
+    if text > Self.oneLineHeight + 1 { text += Self.lineHeight }
+
+    text = min(text, Self.lineHeight * 8 + inset)
     let strip = attachments.isEmpty ? 0 : 6 + PromptAttachmentStrip.tileSize + Self.stripGap
     let wanted = ceil(text) + Self.padding * 2 + PromptBar.height + strip
 
