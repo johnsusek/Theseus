@@ -322,6 +322,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
     .separator(),
+    item(.menuWindowProjects, #selector(AppDelegate.showProjects(_:)), "0", [.command, .shift]),
+    .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]
 
@@ -384,6 +386,8 @@ extension AppDelegate {
   @objc func decreaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: -1) }
   @objc func resetImageSize(_ sender: Any?) { TranscriptSettings.shared.imageSize = TranscriptSettings.defaultImageSize }
   @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
+
+  @objc func showProjects(_ sender: Any?) { projectsWindow.showWindow(sender) }
 
   /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
   @objc func closeTabOrWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }

@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// A history row's answers, which its buttons send through the responder chain to the conversation.
 @MainActor @objc protocol RowRequestActions {
@@ -30,25 +31,30 @@ final class TextCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("TextCellView is built in code") }
 }
 
-/// The Name column: a session's status mark or a group's symbol, centered in a fixed slot so the titles line up, then the title.
+/// The Name column: a session's status mark or a group's symbol, centered in a fixed slot so the titles line up, then the title,
+/// and a pin at the column's end for a pinned session.
 final class NameCellView: NSTableCellView {
   private let mark = MarkView()
+  private let pin = MarkView(Mark(symbol: "pin.fill", tint: .tertiaryLabelColor, size: 10, label: String(localized: SidebarSection.pinnedTitle)))
 
   init() {
     super.init(frame: .zero)
     let label = cellLabel()
+    let title = NSStackView(views: [label, pin])
 
     textField = label
     mark.translatesAutoresizingMaskIntoConstraints = false
+    title.spacing = 4
+    title.translatesAutoresizingMaskIntoConstraints = false
     addSubview(mark)
-    addSubview(label)
+    addSubview(title)
 
     NSLayoutConstraint.activate([
       mark.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 10),
       mark.centerYAnchor.constraint(equalTo: centerYAnchor),
-      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24),
-      label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
-      label.centerYAnchor.constraint(equalTo: centerYAnchor)
+      title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24),
+      title.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+      title.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
   }
 
@@ -56,11 +62,12 @@ final class NameCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("NameCellView is built in code") }
 
   /// A session's row passes its status mark; a group's passes its symbol as a mark.
-  func show(title: String, mark: Mark? = nil, isDimmed: Bool = false) {
+  func show(title: String, mark: Mark? = nil, isDimmed: Bool = false, isPinned: Bool = false) {
     textField?.stringValue = title
     textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
     toolTip = tooltipText(title)
     self.mark.show(mark)
+    pin.isHidden = !isPinned
   }
 }
 
