@@ -627,9 +627,16 @@ public final class Workspace {
     session.settings = settings
   }
 
+  /// Archiving also marks the session read.
   public func setArchived(_ session: Session, _ isArchived: Bool) throws {
-    try updateRecord(session.id) { $0.isArchived = isArchived }
+    let readAt = isArchived && session.isUnread ? Date.now : session.readAt
+    try updateRecord(session.id) {
+      $0.isArchived = isArchived
+      $0.readAt = readAt
+    }
+
     session.isArchived = isArchived
+    session.readAt = readAt
   }
 
   public func setPinned(_ session: Session, _ isPinned: Bool) throws {

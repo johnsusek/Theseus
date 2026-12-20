@@ -876,6 +876,12 @@ struct WorkspaceTests {
     try workspace.markRead(session)
     #expect(!session.isUnread)
 
+    try await live.send("once more")
+    try await until { session.transcript.turns.count == 3 && session.transcript.turns.last?.status == .completed }
+    #expect(session.isUnread)
+    try workspace.setArchived(session, true)
+    #expect(!session.isUnread)
+
     await live.close()
   }
 
