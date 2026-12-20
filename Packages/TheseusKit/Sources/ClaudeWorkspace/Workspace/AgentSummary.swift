@@ -45,7 +45,7 @@ struct AgentSummary: Sendable {
     }
 
     var unreadable: [URL] = []
-    let summaries: [AgentSummary] = files.compactMap { file in
+    let found = files.compactMap { file -> (file: URL, id: String, summary: TranscriptSummary, meta: SubagentMetadata, toolUseId: String, stamp: Date)? in
       let metaFile = SubagentMetadata.sidecar(for: file)
       let dates = [file, metaFile].compactMap { url -> Date? in
         do {
@@ -84,34 +84,71 @@ struct AgentSummary: Sendable {
 
       guard let summary else { return nil }
 
-      let caller = (meta.spawnDepth ?? 1) > 1 ? findCaller(toolUseId, of: file, among: files, cached: callers[id]) : nil
+      return (file: file, id: id, summary: summary, meta: meta, toolUseId: toolUseId, stamp: stamp)
+    }
+
+    // The launch scan has no cached callers, so each sibling is read once for every nested agent at the same time.
+    let nested = found.filter { ($0.meta.spawnDepth ?? 1) > 1 }.map { (file: $0.file, toolUseId: $0.toolUseId, cached: callers[$0.id]) }
+    let foundCallers = findCallers(nested, among: files)
+    let summaries = found.map { agent in
+      let caller = foundCallers[agent.file]
 
       return AgentSummary(
-        summary: summary,
-        agent: SessionAgent(toolUseId: toolUseId, type: meta.agentType, isFinished: meta.finished == true),
-        description: meta.description,
+        summary: agent.summary,
+        agent: SessionAgent(toolUseId: agent.toolUseId, type: agent.meta.agentType, isFinished: agent.meta.finished == true),
+        description: agent.meta.description,
         parentId: caller?.file.deletingPathExtension().lastPathComponent ?? sessionId,
         caller: caller,
-        stamp: stamp
+        stamp: agent.stamp
       )
     }
 
     return Scan(ids: files.map { $0.deletingPathExtension().lastPathComponent }, summaries: summaries, unreadable: unreadable)
   }
 
-  private static func findCaller(_ toolUseId: String, of file: URL, among siblings: [URL], cached: Caller?) -> Caller? {
-    let call = Data("\"\(toolUseId)\"".utf8)
+  /// The sibling transcript holding each nested agent's Agent call, by the agent's file. A cached caller that still holds the call is
+  /// kept; the rest come from one read of each sibling, however many agents look for their call in it.
+  private static func findCallers(_ agents: [(file: URL, toolUseId: String, cached: Caller?)], among siblings: [URL]) -> [URL: Caller] {
+    var found: [URL: Caller] = [:]
+    var pending: [(file: URL, call: Data)] = []
 
-    if let cached, cached.file != file, siblings.contains(cached.file), (try? cached.contains(call)) == true { return cached }
+    for agent in agents {
+      let call = Data("\"\(agent.toolUseId)\"".utf8)
 
-    for sibling in siblings where sibling != file {
-      do {
-        if let match = try Data(contentsOf: sibling).range(of: call) { return Caller(file: sibling, offset: UInt64(match.lowerBound)) }
-      } catch {
-        log.error("Subagent \(sibling.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      if let cached = agent.cached, cached.file != agent.file, siblings.contains(cached.file), holds(cached, call) {
+        found[agent.file] = cached
+      } else {
+        pending.append((agent.file, call))
       }
     }
 
-    return nil
+    for sibling in siblings where !pending.isEmpty {
+      let data: Data
+
+      do {
+        data = try Data(contentsOf: sibling)
+      } catch {
+        log.error("Subagent \(sibling.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+        continue
+      }
+
+      pending.removeAll { agent in
+        guard agent.file != sibling, let match = data.range(of: agent.call) else { return false }
+
+        found[agent.file] = Caller(file: sibling, offset: UInt64(match.lowerBound))
+        return true
+      }
+    }
+
+    return found
+  }
+
+  /// A cached caller whose file shrank or was replaced no longer holds the call, which sends the agent to a full search.
+  private static func holds(_ caller: Caller, _ call: Data) -> Bool {
+    do {
+      return try caller.contains(call)
+    } catch {
+      return false
+    }
   }
 }
