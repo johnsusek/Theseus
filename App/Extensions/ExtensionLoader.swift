@@ -150,7 +150,12 @@ final class ExtensionLoader {
           guard !Task.isCancelled else { return }
 
           await self?.folderChanged(path, change)
+          if case .unavailable = change { break }
         }
+
+        guard !Task.isCancelled else { return }
+
+        await self?.watchFailed(path)
       }
     }
 
@@ -164,6 +169,22 @@ final class ExtensionLoader {
     }
     Task { await loaded.build.current() }
     buildChanged(loaded)
+  }
+
+  /// macOS refused or dropped the folder's watch, so the registration is cleared and retried while the artifact is in use.
+  private func watchFailed(_ path: String) async {
+    watches[path] = nil
+    extensions[path]?.print(String(localized: "Theseus stopped following edits to this folder and will try again."))
+
+    do {
+      try await Task.sleep(for: .seconds(5))
+    } catch {
+      return
+    }
+
+    guard watches[path] == nil, let loaded = extensions[path] else { return }
+
+    monitor(loaded)
   }
 
   /// Gives the artifact a runner and loads its newest build there, as when a tab showing it comes on screen.
