@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import TheseusCore
 
 /// Asks before Claude starts in a folder the CLI has not trusted, because a project's settings can run commands (hooks, MCP servers,
 /// a status line) as soon as the process starts. Conversations waiting on the same trust root share one sheet.
@@ -14,11 +15,14 @@ import ClaudeWorkspace
   /// The files whose commands the CLI and Theseus run, which the sheet names when the folder has them.
   private static let commandFiles = [".claude/settings.json", ".claude/settings.local.json", ".mcp.json", ".claude/launch.json"]
 
+  /// Sessions in the library load no settings and no MCP servers (`AppConfinement`), so their folders have nothing to trust.
   static func require(_ folder: URL) throws {
+    if LocalArtifacts.isInLibrary(folder) { return }
     guard try WorkspaceTrust.isTrusted(folder) else { throw Required(folder: folder) }
   }
 
   static func confirm(_ folder: URL, in window: NSWindow?) async throws {
+    if LocalArtifacts.isInLibrary(folder) { return }
     if try WorkspaceTrust.isTrusted(folder) { return }
 
     let key = WorkspaceTrust.trustRoot(of: folder).path
