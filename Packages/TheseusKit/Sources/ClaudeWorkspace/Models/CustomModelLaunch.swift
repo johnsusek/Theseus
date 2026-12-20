@@ -45,6 +45,9 @@ public enum CustomModelLaunch {
       options.environment["ANTHROPIC_API_KEY"] = ""
     }
 
+    // Auto mode's safety check runs on Claude, which `ANTHROPIC_BASE_URL` points away from, so the CLI would refuse every call needing it.
+    if options.permissionMode == .auto { options.permissionMode = .default }
+
     // With the desktop entrypoint the CLI sends the claude.ai login's OAuth token to the server in place of the key above.
     options.environment["CLAUDE_CODE_ENTRYPOINT"] = nil
     options.model = modelId

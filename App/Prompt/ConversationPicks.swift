@@ -109,7 +109,8 @@ extension ConversationController {
     case .mode:
       var modes: [PermissionMode] = [.default, .acceptEdits, .plan]
 
-      if appliedPicks.model?.supportsAutoMode == true { modes.append(.auto) }
+      // Auto mode's safety check runs on Claude, which a custom model's launch points away from, so the CLI refuses its calls.
+      if session?.customModel == nil && appliedPicks.model?.supportsAutoMode == true { modes.append(.auto) }
 
       // The CLI refuses bypassPermissions in a session launched without the flag Settings adds.
       if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }

@@ -243,7 +243,7 @@ enum HostTools {
         let live = try live(session)
         let mode = PermissionMode(rawValue: try call.string("mode"))
         guard [.default, .acceptEdits, .plan, .auto].contains(mode) else { throw ToolFailure("Choose default, acceptEdits, plan or auto.") }
-        guard mode != .auto || live.modelInfo?.supportsAutoMode == true else { throw ToolFailure("This model does not support auto mode.") }
+        guard mode != .auto || (session.customModel == nil && live.modelInfo?.supportsAutoMode == true) else { throw ToolFailure("This model does not support auto mode.") }
 
         try await live.setPermissionMode(mode)
         return "Permission mode set to \(modeName(mode))."
