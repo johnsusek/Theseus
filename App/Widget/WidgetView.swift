@@ -7,8 +7,12 @@ import WebKit
 /// and its http, https and mailto links go to `onLink`, both only within a second of a click or key press the view saw.
 final class WidgetView: NSView, CardContent, WKNavigationDelegate {
   static let widest = 680.0
-  /// Each widget's height as its page last measured it, so a widget drawn again starts at its size.
-  private static var heights: [String: CGFloat] = [:]
+  /// Each widget's height as its page last measured it, so a widget drawn again starts at its size. The cache drops the oldest past its limit.
+  private static let heights = {
+    let cache = NSCache<NSString, NSNumber>()
+    cache.countLimit = 500
+    return cache
+  }()
   private static let stylesheet: String? = {
     guard let url = Bundle.main.url(forResource: "widget-host", withExtension: "css") else { return nil }
 
@@ -129,18 +133,20 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
     return ceil(boxHeight * width / boxWidth)
   }
 
-  func height(for width: CGFloat) -> CGFloat { Self.heights[widget.id] ?? estimatedHeight(width: min(width, Self.widest)) }
+  private var measured: CGFloat? { Self.heights.object(forKey: widget.id as NSString).map { CGFloat($0.doubleValue) } }
+
+  func height(for width: CGFloat) -> CGFloat { measured ?? estimatedHeight(width: min(width, Self.widest)) }
 
   private func resized(to height: CGFloat) {
-    guard height > 0, Self.heights[widget.id] != height else { return }
+    guard height > 0, measured != height else { return }
 
     // Content sized by the viewport, such as 80vh, shrinks with every resize, so after three shrinks in a row the widget keeps its tallest height.
-    shrinks = height < (Self.heights[widget.id] ?? 0) ? shrinks + 1 : 0
+    shrinks = height < (measured ?? 0) ? shrinks + 1 : 0
     tallest = max(tallest, height)
     let shown = shrinks >= 3 ? tallest : height
-    guard Self.heights[widget.id] != shown else { return }
+    guard measured != shown else { return }
 
-    Self.heights[widget.id] = shown
+    Self.heights.setObject(NSNumber(value: Double(shown)), forKey: widget.id as NSString)
     onResize()
   }
 
