@@ -31,8 +31,6 @@ public struct ToolRow: Equatable {
   public var file: String?
   /// Images the call returned, drawn small at the row's right edge.
   public var thumbnails: [Thumbnail] = []
-  /// A link on the target, such as an edited file at its first changed line, which a click opens instead of toggling the row.
-  public var link: URL?
 
   public init(id: String, verb: String, target: String, note: String = "", added: Int = 0, removed: Int = 0, state: State = State.completed, isExpanded: Bool = false, opens: Bool = true, agent: String? = nil, tooltip: String = "", copy: CopySource? = nil, file: String? = nil, thumbnails: [Thumbnail] = []) {
     self.id = id

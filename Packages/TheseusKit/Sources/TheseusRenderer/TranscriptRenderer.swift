@@ -352,10 +352,6 @@ public struct TranscriptRenderer {
 
     let targetEnd = content.length
 
-    if let link = row.link, !row.target.isEmpty {
-      content.addAttributes([.link: link, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: NSColor.tertiaryLabelColor], range: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1))
-    }
-
     if !row.note.isEmpty { content.append(NSAttributedString(string: "  " + row.note, attributes: secondary)) }
 
     content.append(delta(added: row.added, removed: row.removed))
