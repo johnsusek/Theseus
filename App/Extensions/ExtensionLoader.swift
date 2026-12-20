@@ -38,9 +38,8 @@ final class ExtensionLoader {
   /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process so parking, eviction or
   /// a crash loses none.
   @ObservationIgnored private var drafts: [String: Data] = [:]
-  /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored var conversationBudgets: [String: ExtensionConversationBudget] = [:]
-
+  /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored private var unnoticed: [String] = []
   /// Changes with any artifact's state, build or windows, so the lists that show artifacts follow.
   private(set) var revision = 0
