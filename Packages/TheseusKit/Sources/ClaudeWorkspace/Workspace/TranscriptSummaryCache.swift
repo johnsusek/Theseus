@@ -30,6 +30,7 @@ enum TranscriptSummaryCache {
 
         return Self(transcript: transcript, title: try FileStamp.read(TranscriptSummary.titleFile(for: file)))
       } catch {
+        log.error("Transcript \(file.path, privacy: .public) not dated: \(error.localizedDescription, privacy: .public)")
         return nil
       }
     }

@@ -25,9 +25,16 @@ package struct SessionRegistration: Decodable, Sendable {
     }
 
     return files.filter { $0.pathExtension == "json" }.compactMap { file in
+      let registration: SessionRegistration
+
       // The CLI can be partway through writing this file or remove it as it exits.
-      guard let registration = try? JSONDecoder().decode(Self.self, from: Data(contentsOf: file)), registration.pid > 0 else { return nil }
-      guard kill(registration.pid, 0) == 0 || errno == EPERM else { return nil }
+      do {
+        registration = try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
+      } catch {
+        return nil
+      }
+
+      guard registration.pid > 0, kill(registration.pid, 0) == 0 || errno == EPERM else { return nil }
 
       if let started = startTime(of: registration.pid), !registration.matches(started) { return nil }
 
