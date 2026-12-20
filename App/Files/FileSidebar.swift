@@ -295,8 +295,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     selectPending(in: fresh)
     continueReveal()
     scheduleIgnoreRefresh()
-    // A pinned item may have come or gone with this change.
-    refreshPins()
+    // A pinned item may have come or gone when names did. Locating pins reads their bookmark data, so a change that only rewrites files skips it.
+    if Set(old.keys) != kept { refreshPins() }
   }
 
   /// Stops following a folder that went away, and everything listed under it.
