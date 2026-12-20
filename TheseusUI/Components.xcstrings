@@ -485,6 +485,17 @@
         }
       }
     },
+    "viewer.editor.loadRemoteImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load Remote Images"
+          }
+        }
+      }
+    },
     "sidebar.section.archive": {
       "extractionState": "manual",
       "localizations": {

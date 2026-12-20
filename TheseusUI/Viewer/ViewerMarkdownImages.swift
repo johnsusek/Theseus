@@ -2,6 +2,8 @@ import AppKit
 import MarkdownEngine
 import TheseusCore
 
+/// Loads a Markdown file's images. Remote images wait for `loadRemote`, because fetching one tells its host the user's address and when
+/// the file was opened.
 final class ViewerMarkdownImages: @unchecked Sendable {
   struct Provider: EmbeddedImageProvider {
     let images: ViewerMarkdownImages
@@ -12,17 +14,30 @@ final class ViewerMarkdownImages: @unchecked Sendable {
   }
 
   private enum Entry {
-    case loading, missing, ready(NSImage)
+    case loading, missing, blocked, ready(NSImage)
   }
 
   private let directory: URL
   private let onLoad: @MainActor @Sendable () -> Void
   private let lock = NSLock()
   private var entries: [URL: Entry] = [:]
+  private var remoteAllowed = false
 
   init(file: URL, onLoad: @escaping @MainActor @Sendable () -> Void) {
     directory = file.deletingLastPathComponent()
     self.onLoad = onLoad
+  }
+
+  /// Whether the file shows remote images that wait for `loadRemote`.
+  var hasBlockedRemote: Bool { lock.withLock { entries.values.contains { if case .blocked = $0 { true } else { false } } } }
+
+  @MainActor
+  func loadRemote() {
+    lock.withLock {
+      remoteAllowed = true
+      entries = entries.filter { if case .blocked = $0.value { false } else { true } }
+    }
+    onLoad()
   }
 
   private func image(at source: String) -> NSImage? {
@@ -32,19 +47,22 @@ final class ViewerMarkdownImages: @unchecked Sendable {
       return nil
     }
 
-    let entry = lock.withLock {
+    let (entry, starts) = lock.withLock {
       let previous = entries[url]
-      if previous == nil { entries[url] = .loading }
-      return previous
+      // A local image that was missing loads once it exists, such as one written after the file that shows it.
+      let retries = if case .missing = previous { url.isFileURL && FileManager.default.fileExists(atPath: url.path) } else { false }
+      guard previous == nil || retries else { return (previous, false) }
+
+      let next: Entry = url.isFileURL || remoteAllowed ? .loading : .blocked
+      entries[url] = next
+      return (next, true)
     }
 
-    switch entry {
-    case .ready(let image): return image
-    case .loading, .missing: return nil
-    case nil:
-      Task { @MainActor [weak self] in await self?.load(url) }
-      return nil
-    }
+    if case .ready(let image) = entry { return image }
+
+    if starts, case .loading = entry { Task { @MainActor [weak self] in await self?.load(url) } }
+
+    return nil
   }
 
   @MainActor

@@ -83,6 +83,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   }()
 
   private let document: Document
+  private let images: ViewerMarkdownImages
   var onEdit: (String) -> Void = { _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
   var onLink: (String, Bool) -> Void = { _, _ in }
@@ -107,13 +108,14 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   }
 
   init(text: String, documentId: String) {
-    document = Document(text: text)
+    let document = Document(text: text)
+    self.document = document
+    images = ViewerMarkdownImages(file: URL(filePath: documentId)) { [weak document] in document?.imageRevision += 1 }
     super.init(frame: .zero)
 
-    let images = ViewerMarkdownImages(file: URL(filePath: documentId)) { [weak document] in document?.imageRevision += 1 }
     let hosting = NSHostingView(rootView: Editor(
       document: document, documentId: documentId, images: images,
-      onEdit: { [weak self] text in self?.onEdit(text) }, menuItems: { [weak self] in self?.menuItems() ?? [] },
+      onEdit: { [weak self] text in self?.onEdit(text) }, menuItems: { [weak self] in self?.allMenuItems() ?? [] },
       onLink: { [weak self] target, external in self?.onLink(target, external) }
     ))
     hosting.sizingOptions = []
@@ -152,6 +154,17 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   }
 
   func reload(_ text: String) { document.text = text }
+
+  /// The host's items, after Load Remote Images while the file holds remote images that have not loaded.
+  private func allMenuItems() -> [NSMenuItem] {
+    guard images.hasBlockedRemote else { return menuItems() }
+
+    let load = NSMenuItem(title: String(localized: .Components.viewerEditorLoadRemoteImages), action: #selector(loadRemoteImages), keyEquivalent: "")
+    load.target = self
+    return [load] + menuItems()
+  }
+
+  @objc private func loadRemoteImages() { images.loadRemote() }
 }
 
 /// Makes a `[[name]]` link clickable when `name.md` sits beside the document. Only styling asks it, so the file's text never changes.
