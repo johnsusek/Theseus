@@ -3,10 +3,49 @@ import ClaudeEngine
 import TheseusCore
 import TheseusUI
 
-/// What the browser tools do on a native artifact's tab or sidebar list, so Claude drives it with the tools it uses on web pages.
-/// The view runs in the runner, so the runner reads its accessibility elements, draws it and makes its input. Coordinates are the
-/// tab's points from its top left corner, which are a screenshot's pixels unless its reply says it was scaled.
 extension ExtensionPage {
+  /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
+  /// which the user cannot see under the errors, and its reply starts with the compiler's errors and says so.
+  func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
+    // A shared app's views are written by someone else, so what they show never reaches Claude as page text or pictures.
+    guard !loader.isShared(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
+
+    let driver = SceneDriver(name: "Tab \(id)", heading: "\(title)  \(url.absoluteString)", loaded: loaded, clipboard: { [weak self] action in
+      guard let self else { throw ToolFailure("The tab has closed.") }
+
+      try await performClipboard(action, computer: true)
+    }) { [weak self] action in
+      guard let self, let scene else { throw ToolFailure("Tab \(self?.id ?? "") is not running; read_console_messages says why.") }
+
+      return try await loader.runner(for: loaded.folder).act(action, on: scene)
+    }
+
+    return try await loader.withSettled(loaded) { errors in
+      var result = try await driver.perform(tool, input)
+
+      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(LoadedExtension.text(errors))\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
+
+      return result
+    }
+  }
+}
+
+/// What the browser tools do on a native artifact's scene, a Viewer tab, a sidebar list or an app's window, so Claude drives it with
+/// the tools it uses on web pages. The view runs in another process, which reads its accessibility elements, draws it and makes its
+/// input. Coordinates are the scene's points from its top left corner, which are a screenshot's pixels unless its reply says it was
+/// scaled.
+@MainActor
+struct SceneDriver {
+  /// What replies call the scene, such as "Tab 3" or "Window window-1".
+  let name: String
+  /// The first line of read_page and get_page_text.
+  let heading: String
+  let loaded: LoadedExtension
+  /// Runs Command-C, X and V typed with the computer tool, for a process kept off the clipboard; nil sends them as keys.
+  let clipboard: ((ExtensionPageView.ClipboardAction) async throws -> Void)?
+  /// Sends an action to the scene in its process.
+  let act: (RunnerAction) async throws -> RunnerAnswer
+
   private struct Listed: Equatable {
     var element: RunnerElement
     var scrollAncestors: [RunnerElement]
@@ -16,24 +55,7 @@ extension ExtensionPage {
 
   private static let interactive: Set = ["Button", "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Slider", "TextField", "TextArea", "ComboBox", "Incrementor", "Link", "DisclosureTriangle", "ColorWell", "MenuItem"]
 
-  /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
-  /// which the user cannot see under the errors, and its reply starts with the compiler's errors and says so.
-  func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
-    // A shared app's views are written by someone else, so what they show never reaches Claude as page text or pictures.
-    guard !loader.isShared(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
-
-    return try await loader.withSettled(loaded) { errors in
-      var result = try await perform(tool, input)
-
-      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(LoadedExtension.text(errors))\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
-
-      return result
-    }
-  }
-
-  private var heading: String { "\(title)  \(url.absoluteString)" }
-
-  private func perform(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
+  func perform(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
     switch tool {
     case .readPage:
       let limit = input["max_chars"]?.int ?? 50000
@@ -83,24 +105,21 @@ extension ExtensionPage {
     }
   }
 
-  /// Asks the runner to act on the tab's scene, which exists only while the tab shows.
   @discardableResult
-  private func ask(_ action: RunnerAction) async throws -> RunnerAnswer {
-    guard let scene else { throw ToolFailure("Tab \(id) is not running; read_console_messages says why.") }
-
-    return try await loader.runner(for: loaded.folder).act(action, on: scene)
-  }
+  private func ask(_ action: RunnerAction) async throws -> RunnerAnswer { try await act(action) }
 
   // MARK: Reading
 
   /// The elements worth a line: scroll bars and a slider's parts are left out, and what a scroll area clips counts as off screen.
-  /// An open menu, popover or sheet may reach past the tab's edges, so only scroll areas clip.
+  /// An open menu, popover or sheet may reach past the scene's edges, so only scroll areas clip.
   private func listed() async throws -> [Listed] {
     var kept: [Listed] = []
     var skipped: Int?
     var scrollAncestors: [RunnerElement] = []
+    let read = try await ask(.read)
+    let bounds = CGRect(x: 0, y: 0, width: read.width, height: read.height)
 
-    for element in try await ask(.read).elements {
+    for element in read.elements {
       if let depth = skipped {
         if element.depth > depth { continue }
 
@@ -114,7 +133,7 @@ extension ExtensionPage {
         continue
       }
 
-      let visibleFrame = scrollAncestors.reduce(element.frame.intersection(CGRect(origin: .zero, size: view.bounds.size))) {
+      let visibleFrame = scrollAncestors.reduce(element.frame.intersection(bounds)) {
         $0.intersection($1.frame)
       }
       kept.append(Listed(element: element, scrollAncestors: scrollAncestors, visibleFrame: visibleFrame))
@@ -291,7 +310,7 @@ extension ExtensionPage {
       let shot = try await picture()
       let scaled = shot.scale < 1 ? "; shown at \(Int(shot.scale * 100))%, so multiply its pixels by \(String(format: "%.2f", 1 / shot.scale)) for the tab's points" : ""
 
-      return HostToolResult("Tab \(id) as it is now, \(Int(shot.size.width)) x \(Int(shot.size.height)) points\(scaled).", images: [shot.image])
+      return HostToolResult("\(name) as it is now, \(Int(shot.size.width)) x \(Int(shot.size.height)) points\(scaled).", images: [shot.image])
     case "zoom":
       guard let region = input["region"]?.array?.compactMap(\.number), region.count == 4, region[2] > region[0], region[3] > region[1] else { throw ToolFailure("region must be [x0, y0, x1, y1] in points.") }
 
@@ -304,17 +323,17 @@ extension ExtensionPage {
   }
 
   private func press(_ strokes: [KeyStroke]) async throws {
-    let clipboard: [String: ExtensionPageView.ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+    let actions: [String: ExtensionPageView.ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
     var pending: [RunnerKey] = []
 
     for stroke in strokes {
-      if stroke.modifiers == .command, let action = clipboard[stroke.characters.lowercased()] {
+      if stroke.modifiers == .command, let clipboard, let action = actions[stroke.characters.lowercased()] {
         if !pending.isEmpty {
           try await ask(.keys(pending))
           pending.removeAll()
         }
 
-        try await performClipboard(action, computer: true)
+        try await clipboard(action)
       } else {
         pending.append(RunnerKey(code: stroke.code, characters: stroke.characters, modifiers: stroke.modifiers.rawValue))
       }
@@ -383,8 +402,15 @@ extension ExtensionPage {
     let offsets: [String: (left: Double, top: Double)] = ["up": (0, -distance), "down": (0, distance), "left": (-distance, 0), "right": (distance, 0)]
     guard let offset = offsets[input["scroll_direction"]?.string ?? ""] else { throw ToolFailure("scroll_direction must be up, down, left or right.") }
 
-    let size = view.bounds.size
-    let spot = try input["coordinate"].map { try LivePage.point($0) } ?? CGPoint(x: size.width / 2, y: size.height / 2)
+    var spot = CGPoint.zero
+
+    if let coordinate = input["coordinate"] {
+      spot = try LivePage.point(coordinate)
+    } else {
+      let read = try await ask(.read)
+      spot = CGPoint(x: read.width / 2, y: read.height / 2)
+    }
+
     let moved = try await ask(.scroll(x: spot.x, y: spot.y, deltaX: offset.left, deltaY: offset.top)).value != nil
 
     return moved ? "Scrolled." : "Nothing scrolled; that edge is already reached, or nothing scrolls there."

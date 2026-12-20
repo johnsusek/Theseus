@@ -47,7 +47,7 @@ final class SceneTools {
 
     switch action {
     case .read:
-      return RunnerAnswer(elements: read(window, content))
+      return RunnerAnswer(elements: read(window, content), width: content.bounds.width, height: content.bounds.height)
     case .press(let ref):
       let element = try element(ref)
 
