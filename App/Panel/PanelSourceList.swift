@@ -23,17 +23,16 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     let scroll = NSScrollView()
     let menu = NSMenu()
 
+    // Autoresizing keeps the column's difference from the table's width, so both start at zero, and no minimum stops the column shrinking with the table.
     column.resizingMask = .autoresizingMask
+    column.minWidth = 0
+    column.width = 0
     table.addTableColumn(column)
     table.headerView = nil
     table.style = .fullWidth
     table.rowHeight = 24
     table.backgroundColor = .clear
     table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    // Autoresizing keeps any gap between the column and the table, and the column cannot shrink with a table narrower than its minimum, so it is refitted after each resize.
-    Task { [weak self] in
-      for await _ in NotificationCenter.default.notifications(named: NSView.frameDidChangeNotification, object: self?.table) { self?.table.sizeLastColumnToFit() }
-    }
     table.dataSource = self
     table.delegate = self
     table.target = self
