@@ -126,7 +126,15 @@ extension ProjectsWindowController: NSMenuItemValidation {
   }
 
   @objc func stopSession(_ sender: Any?) {
-    for live in running(commandSessions(sender)) { interrupt(live) { [weak self] error in showError(error, as: String(localized: .conversationStopFailed), on: self?.window) } }
+    for live in running(commandSessions(sender)) {
+      Task { [weak self] in
+        do {
+          try await live.interrupt()
+        } catch {
+          showError(error, as: String(localized: .conversationStopFailed), on: self?.window)
+        }
+      }
+    }
   }
 
   @objc func stopAgents(_ sender: Any?) { stopRunningAgents(commandSessions(sender), window: window) }
