@@ -5,9 +5,6 @@ import WebKit
 
 /// Reading a tab's page: requests to the page script, code run in the page, and pictures of it.
 extension LivePage {
-  /// The widest picture a tool hands the model; a wider page is scaled down to it.
-  static let widestPicture = 1568.0
-
   /// Sends the page script a request, as SafariPilot's protocol.ts and webview/index.ts define them. A request the script refuses throws its reason.
   @discardableResult
   func ask(_ request: [String: Any]) async throws -> JSONValue {
@@ -88,26 +85,7 @@ extension LivePage {
     configuration.rect = area
     configuration.snapshotWidth = NSNumber(value: area.width / zoom)
 
-    let snapshot = try await webView.takeSnapshot(configuration: configuration)
-    let fitted = min(scale, Self.widestPicture / max(snapshot.size.width, 1))
-
-    return (try Self.png(snapshot, at: NSSize(width: (snapshot.size.width * fitted).rounded(), height: (snapshot.size.height * fitted).rounded())), snapshot.size, fitted)
-  }
-
-  /// A picture drawn at `size`, one pixel per point, as the PNG a tool hands the model.
-  static func png(_ picture: NSImage, at size: NSSize) throws -> HostToolImage {
-    guard size.width >= 1, size.height >= 1,
-          let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-          let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw ToolFailure("There is nothing with a size to draw.") }
-
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-    picture.draw(in: NSRect(origin: .zero, size: size))
-    NSGraphicsContext.restoreGraphicsState()
-
-    guard let data = bitmap.representation(using: .png, properties: [:]) else { throw ToolFailure("The picture could not be made a PNG.") }
-
-    return HostToolImage(data: data, mimeType: "image/png")
+    return try PageTools.png(try await webView.takeSnapshot(configuration: configuration), scale: scale)
   }
 }
 
