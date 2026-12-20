@@ -25,13 +25,16 @@ import Testing
     ("{}", .empty),
     ("{\"secrets.json\": []}", .unknownFile),
     ("{\"../escape.json\": []}", .unknownFile),
+    ("{\"recipes.json\": \"[{\\\"name\\\": \\\"Soup\\\"}]\"}", .wrongShape),
+    ("{\"recipes.json\": {\"items\": []}}", .wrongShape),
+    ("{\"settings.json\": []}", .wrongShape),
   ])
   func badRepliesAreRefused(_ reply: String, _ refusal: AppConvert.Refusal) {
     #expect(throws: refusal) { try AppConvert.changes(from: reply, current: current, fileLimit: 1 << 20, folderLimit: 10 << 20) }
   }
 
   @Test func filesPastTheLimitsAreRefused() {
-    let big = "{\"recipes.json\": \"\(String(repeating: "x", count: 200))\"}"
+    let big = "{\"recipes.json\": [\"\(String(repeating: "x", count: 200))\"]}"
 
     #expect(throws: AppConvert.Refusal.tooLarge) { try AppConvert.changes(from: big, current: current, fileLimit: 100, folderLimit: 10 << 20) }
     #expect(throws: AppConvert.Refusal.tooLarge) { try AppConvert.changes(from: big, current: current, fileLimit: 1 << 20, folderLimit: 150) }

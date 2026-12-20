@@ -59,7 +59,17 @@ public enum AppConvert {
     var changed: [String: Data] = [:]
 
     for (name, value) in object {
-      guard current[name] != nil else { throw Refusal.unknownFile }
+      guard let existing = current[name] else { throw Refusal.unknownFile }
+
+      // A reply that gives a file's text as one JSON string, or an object where the file is a list, would leave the app unable to read it.
+      do {
+        let held = try JSONSerialization.jsonObject(with: existing, options: .fragmentsAllowed)
+        guard (held is [Any]) == (value is [Any]), (held is [String: Any]) == (value is [String: Any]) else { throw Refusal.wrongShape }
+      } catch let refusal as Refusal {
+        throw refusal
+      } catch {
+        // A file that is not JSON now has no shape to keep.
+      }
 
       let data = try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .withoutEscapingSlashes, .fragmentsAllowed])
       guard data.count <= fileLimit else { throw Refusal.tooLarge }
@@ -75,10 +85,11 @@ public enum AppConvert {
 
   /// Why a reply was not written. Each is a fixed line, so no model text reaches the agent.
   public enum Refusal: Error, LocalizedError, Equatable {
-    case notObject, empty, unknownFile, tooLarge
+    case notObject, empty, unknownFile, wrongShape, tooLarge
 
     public var errorDescription: String? {
       switch self {
+      case .wrongShape: "The conversion gave a data file a different JSON type than it has now (a list, an object or a single value), so nothing was written."
       case .notObject: "The conversion did not give a JSON object, so nothing was written."
       case .empty: "The conversion changed no data file, so nothing was written."
       case .unknownFile: "The conversion named a file the app does not have, so nothing was written."
