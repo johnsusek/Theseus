@@ -49,10 +49,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var activity: ActivityPanel { split.slot.viewerSplit.panel.activity }
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
-  var listedSessions: [Session] {
-    let commands = projectState.commands
-    return sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: commands.style, query: commands.query, now: .now).orderedSessions
-  }
+  /// The sessions the sidebar lists, in order, as its last layout found them; the Quick Conversation window has none.
+  let listed = ListedSessions()
+  var listedSessions: [Session] { listed.sessions }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
   private var isConfirmingClose = false
@@ -686,12 +685,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func refreshSidebar() {
     guard !isClosed, let container = split.container else { return }
 
+    let style = container.commands.style
+    let query = container.commands.query
+    let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, now: .now)
+    listed.sessions = layout.orderedSessions
+
     switch projectState.sidebarKind {
-    case .sessions:
-      let style = container.commands.style
-      let query = container.commands.query
-      let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, now: .now)
-      container.sessions.show(layout, style: style, query: query)
+    case .sessions: container.sessions.show(layout, style: style, query: query)
     case .memories: container.memories.refreshCells()
     default: break
     }
