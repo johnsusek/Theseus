@@ -630,16 +630,16 @@ final class ExtensionLoader {
   func installLinkedApp(_ folder: URL, requiresApproval: Bool, install: () throws -> Void) throws {
     let path = folder.standardizedFileURL.path
 
+    try install()
+    stop(path)
+    defer { if extensions[path] != nil { start(folder) } }
+
     if requiresApproval {
-      let saved = editRegistry { $0.artifacts[path] = nil }
+      let saved = editRegistry(stopping: (path, false)) { $0.artifacts[path] = nil }
       guard saved else {
         throw ToolFailure(registryNotice ?? String(localized: .appLinkOldApprovalNotRemoved))
       }
     }
-
-    stop(path)
-    defer { if extensions[path] != nil { start(folder) } }
-    try install()
   }
 
   /// Stops an app that came from a link, forgets its approval and moves its library entry, source record included, to the Trash.
