@@ -151,6 +151,8 @@ public struct Turn: Sendable, Identifiable {
   /// The prompt that opened the turn. Live sessions have it only with `replayUserMessages`,
   /// and not for turns a finished background task started.
   public internal(set) var prompt: [ContentBlock]?
+  /// The uuid the prompt is saved under in the transcript.
+  public internal(set) var promptId: String?
   /// Where the prompt came from when the CLI records it: `human`, `task_notification`, `scheduled`, `peer` and others.
   public internal(set) var origin: String?
   /// The report the prompt hands back when a subagent sent it.
@@ -218,6 +220,13 @@ public struct Transcript: Sendable {
   private var permissionMode: PermissionMode?
   /// The date on the newest dated frame of any thread, which stands in for frames that carry none.
   var latestDate: Date?
+  /// For each prompt shown that was sent more than once from the same point, by its uuid: the uuids of every version in the order
+  /// they were sent. The versions not shown stay in the transcript file with the turns that followed them.
+  var promptVersions: [String: [String]] = [:]
+  /// The versions the next prompt is one more of: set when the conversation was taken back to send a prompt again.
+  var replacedPrompts: [String]?
+  /// The uuid of the first prompt shown that is not on the transcript file's newest branch, when an earlier version of a prompt shows.
+  var earlierVersionPrompt: String?
   private var turnIsOpen: Bool { turns.last.map { $0.result == nil && !$0.isEnded } ?? false }
 
   public init() {}
@@ -314,8 +323,14 @@ public struct Transcript: Sendable {
 
         if turns[turns.count - 1].prompt == nil, turns[turns.count - 1].items.isEmpty {
           turns[turns.count - 1].prompt = user.content
+          turns[turns.count - 1].promptId = message.uuid
           turns[turns.count - 1].origin = message.raw["turnOrigin"]?.string
           turns[turns.count - 1].handback = handback
+
+          if let replacedPrompts, let uuid = message.uuid {
+            promptVersions[uuid] = replacedPrompts + [uuid]
+            self.replacedPrompts = nil
+          }
         } else if !user.content.text.isEmpty || user.content.contains(where: { if case .image = $0 { true } else { false } }) {
           turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", content: .prompt(user.content, origin: message.raw["turnOrigin"]?.string, handback: handback)))
         }
@@ -407,5 +422,28 @@ extension Transcript {
     }
 
     return (messages[..<turn.messageRange.lowerBound].reversed().lazy.compactMap(chain).first, messages[turn.messageRange].reversed().lazy.compactMap(chain).first)
+  }
+
+  /// The versions of a turn's prompt, for one sent more than once from the same point: every version's uuid in the order they were
+  /// sent, and the place of the turn's own among them.
+  public func versions(of turnId: Int) -> (ids: [String], index: Int)? {
+    guard let promptId = turns.first(where: { $0.id == turnId })?.promptId, let ids = promptVersions[promptId], let index = ids.firstIndex(of: promptId) else { return nil }
+
+    return (ids, index)
+  }
+
+  /// The first turn that is not on the transcript file's newest branch, when an earlier version of a prompt shows. The CLI resumes a
+  /// session only on its newest branch, so the conversation can neither go on after this turn nor fork from it; its prompt, and any
+  /// before it, can still be sent again.
+  public var earlierVersionTurn: Int? { earlierVersionPrompt.flatMap { promptId in turns.first { $0.promptId == promptId }?.id } }
+
+  /// The conversation as it read before the turn `turnId`, which a prompt being edited shows until it is sent.
+  public func ending(beforeTurn turnId: Int) -> Transcript {
+    guard let index = turns.firstIndex(where: { $0.id == turnId }) else { return self }
+
+    var earlier = self
+    earlier.messages = Array(messages[..<turns[index].messageRange.lowerBound])
+    earlier.turns = Array(turns[..<index])
+    return earlier
   }
 }

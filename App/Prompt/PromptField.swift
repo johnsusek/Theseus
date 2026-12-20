@@ -15,6 +15,8 @@ final class PromptField: NSView {
   var onAttachmentsChange: ([PromptAttachment]) -> Void = { _ in }
   /// Tab in an empty draft moves into a question Claude asked. Returns whether it did.
   var onTabOut: () -> Bool = { false }
+  /// Esc in the draft. Returns whether it had something to cancel.
+  var onCancel: () -> Bool = { false }
   static let cornerRadius = 20.0
 
   /// A turn is running, so an empty draft turns Send into Stop.
@@ -185,6 +187,8 @@ final class PromptField: NSView {
 
       textView.insertText(suggestion, replacementRange: textView.selectedRange())
       return true
+    case #selector(NSResponder.cancelOperation(_:)):
+      return onCancel()
     default:
       return false
     }

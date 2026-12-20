@@ -23,12 +23,22 @@ final class TranscriptView: NSView {
   /// The commands on the files the transcript names, in the menus of its file links, file rows and sent files.
   let fileActions = FileActions()
   private static let fileCommands: Set<Selector> = [#selector(FileActions.openFiles(_:)), #selector(FileActions.quickLookFiles(_:)), #selector(FileActions.revealFiles(_:)), #selector(FileActions.revealFilesInSidebar(_:)), #selector(FileActions.copyFilePaths(_:))]
-  /// A prompt's Edit or Fork from Here: fork the conversation after the message with this uuid, with the prompt to edit for Edit.
-  var onFork: (_ messageId: String, _ draft: String?) -> Void = { _, _ in }
+  /// A prompt's Fork from Here: fork the conversation after the message with this uuid.
+  var onFork: (_ messageId: String) -> Void = { _ in }
+  /// A prompt's Edit: the turn it opened, the uuid of the last message before it, where the conversation resumes, and its text.
+  var onEdit: (_ turn: Int, _ messageId: String, _ prompt: String) -> Void = { _, _, _ in }
+  /// A step to another version of a prompt, by that version's uuid.
+  var onShowVersion: (String) -> Void = { _ in }
   /// Shows the subagent the Agent call with this id started.
   var onOpenAgent: (String) -> Void = { _ in }
   /// A subagent's prompts have no place in a session to fork from.
   var canFork = true
+  /// Off while another process has the session open, since a prompt sent again restarts the session's process.
+  var canEdit = true
+  /// Off while the session is busy, since another version shows only once the session's process is closed.
+  var canStep = true
+  /// The version a step button asked for, whose buttons come back once it shows: the pointer was on them when the text changed.
+  private var stepped: (turn: Int, promptId: String)?
   /// Send Now under the queued prompts.
   var onSendNow: () -> Void = {}
   /// Edit beside Send Now.
@@ -356,6 +366,8 @@ final class TranscriptView: NSView {
     }
 
     if let arrived, scrollView.isPinned { reveal("permission/\(arrived.requestId)") }
+
+    keepPromptActions()
   }
 
   func showStreaming(_ blocks: [StreamingMessage.Block]) {
@@ -769,11 +781,8 @@ final class TranscriptView: NSView {
     guard let element, case .prompt(let text, _, _, let source, _) = element.kind, let bubble = frame(of: element.id) else { return }
 
     let prompt = source ?? text
-
-    // Only a turn's opening prompt has a place in the session to fork from; a prompt taken mid-turn or still being sent offers Copy alone.
-    let turn = element.id.hasSuffix("/prompt") && canFork ? element.turn : nil
-    let points = turn.map { input.transcript.forkPoints(of: $0) }
-    let actions = PromptActionsView(elementId: element.id, text: prompt, onEdit: points?.before.map { messageId in { [unowned self] in onFork(messageId, prompt) } }, onFork: points?.after.map { messageId in { [unowned self] in onFork(messageId, nil) } })
+    let commands = promptCommands(for: element, prompt: prompt)
+    let actions = PromptActionsView(elementId: element.id, text: prompt, versions: commands.versions, onVersion: commands.steps ? { [unowned self] promptId in run(.version(turn: commands.turn, promptId: promptId)) } : nil, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
     // The bubble pads its text by `bubbleInset` on the right and 12 points below; the buttons sit 4 points under it, flush with its right edge.
     actions.frame.origin = NSPoint(x: bubble.maxX + Decoration.bubbleInset - actions.frame.width, y: bubble.maxY + 16)
 
@@ -782,6 +791,86 @@ final class TranscriptView: NSView {
 
     textView.addSubview(actions)
     promptActions = actions
+  }
+
+  /// What a prompt's buttons and menu items do beyond Copy.
+  private enum PromptCommand {
+    case edit(turn: Int, messageId: String, prompt: String)
+    case fork(messageId: String)
+    case version(turn: Int, promptId: String)
+  }
+
+  /// The commands a prompt offers, and its place among its versions.
+  private struct PromptCommands {
+    var turn = 0
+    var versions: (ids: [String], index: Int)?
+    /// Whether the other versions can be shown now.
+    var steps = false
+    var edit: PromptCommand?
+    var fork: PromptCommand?
+  }
+
+  /// Only a turn's opening prompt has a place in the session to edit or fork from; a prompt taken mid-turn or still being sent offers
+  /// no commands. With an earlier version of a prompt on screen, the session resumes only up to that prompt: it and the prompts
+  /// before it can be sent again, and only the turns before it can be forked from.
+  private func promptCommands(for element: TranscriptElement, prompt: String) -> PromptCommands {
+    guard element.id.hasSuffix("/prompt"), canFork, let turn = element.turn else { return PromptCommands() }
+
+    let points = input.transcript.forkPoints(of: turn)
+    let resumable = input.transcript.earlierVersionTurn ?? .max
+    let edit = canEdit && turn <= resumable ? points.before.map { PromptCommand.edit(turn: turn, messageId: $0, prompt: prompt) } : nil
+    let fork = turn < resumable ? points.after.map { PromptCommand.fork(messageId: $0) } : nil
+    return PromptCommands(turn: turn, versions: input.transcript.versions(of: turn), steps: canStep, edit: edit, fork: fork)
+  }
+
+  private func run(_ command: PromptCommand) {
+    switch command {
+    case .edit(let turn, let messageId, let prompt):
+      onEdit(turn, messageId, prompt)
+    case .fork(let messageId):
+      onFork(messageId)
+    case .version(let turn, let promptId):
+      stepped = (turn, promptId)
+      onShowVersion(promptId)
+    }
+  }
+
+  @objc private func runPromptCommand(_ sender: NSMenuItem) {
+    if let command = sender.representedObject as? PromptCommand { run(command) }
+  }
+
+  /// A prompt's commands as menu items: Edit Prompt, Fork from Here, and the versions on either side of the one shown.
+  private func promptItems(for element: TranscriptElement, prompt: String) -> [NSMenuItem] {
+    let commands = promptCommands(for: element, prompt: prompt)
+    var entries: [(LocalizedStringResource, PromptCommand?)] = [(.transcriptEditPromptMenu, commands.edit), (.transcriptForkFromHere, commands.fork)]
+
+    if let versions = commands.versions, commands.steps {
+      let earlier = versions.index > 0 ? versions.ids[versions.index - 1] : nil
+      let later = versions.index < versions.ids.count - 1 ? versions.ids[versions.index + 1] : nil
+      entries.append((.transcriptPreviousVersion, earlier.map { .version(turn: commands.turn, promptId: $0) }))
+      entries.append((.transcriptNextVersion, later.map { .version(turn: commands.turn, promptId: $0) }))
+    }
+
+    return entries.compactMap { title, command in
+      guard let command else { return nil }
+
+      let item = NSMenuItem(title: String(localized: title), action: #selector(runPromptCommand(_:)), keyEquivalent: "")
+      item.target = self
+      item.representedObject = command
+      return item
+    }
+  }
+
+  /// Shows a prompt's buttons again under the version a step button asked for.
+  private func keepPromptActions() {
+    guard let stepped, input.transcript.turns.first(where: { $0.id == stepped.turn })?.promptId == stepped.promptId else { return }
+
+    self.stepped = nil
+    let id = "\(stepped.turn)/prompt"
+    guard let range = text.range(of: id, in: textView.textStorage?.length ?? 0), let element = text.element(at: range.location) else { return }
+
+    reveal(id)
+    hoverPrompt(element)
   }
 
   /// Shows Copy, and Run for a shell block, at the end of the first line of the code block under the pointer, and hides them otherwise.
@@ -843,10 +932,13 @@ final class TranscriptView: NSView {
   private func contextItems(at offset: Int) -> [NSMenuItem] {
     var source: CopySource?
     var file: String?
+    var promptItems: [NSMenuItem] = []
     let element = text.element(at: offset)
 
     switch element?.kind {
-    case .prompt(let text, _, _, let sent, _): source = CopySource(title: String(localized: .transcriptCopyPrompt), text: sent ?? text)
+    case .prompt(let text, _, _, let sent, _):
+      source = CopySource(title: String(localized: .transcriptCopyPrompt), text: sent ?? text)
+      promptItems = element.map { self.promptItems(for: $0, prompt: sent ?? text) } ?? []
     case .notice(_, _, let text, _) where !text.isEmpty: source = CopySource(title: String(localized: .transcriptCopyPrompt), text: text)
     case .reply(let text): source = CopySource(title: String(localized: .transcriptCopyReply), text: element?.source ?? text)
     case .tool(let row):
@@ -864,7 +956,7 @@ final class TranscriptView: NSView {
       item.representedObject = text
       return item
     }
-    guard let url = file.flatMap(fileOfLink) else { return items }
+    guard let url = file.flatMap(fileOfLink) else { return items + promptItems }
 
     return items + [.separator()] + fileActions.menuItems(for: [url], keeping: Self.fileCommands)
   }

@@ -9,10 +9,16 @@ extension Transcript {
   }
 
   struct HistoryEntry: Sendable {
-    /// Nil for a line that only marks where a turn ended.
+    /// Nil for a line that only marks where a turn ended, or only links the lines around it.
     var message: Message?
     var opensTurn = false
     var endsTurn = false
+    /// The line's place in the main transcript's chain: its own uuid and the uuid of the line it follows.
+    var uuid: String?
+    var parent: String?
+
+    /// A line with nothing to show, kept for its place in the chain.
+    var isLinkOnly: Bool { message == nil && !endsTurn }
   }
 
   /// Whether a main transcript's line opens a turn: by its `turnPosition`, or by its `origin` in a file an older CLI wrote without positions.
@@ -70,6 +76,7 @@ extension Transcript {
   /// `endsTurn` marks the stop hooks' summary, which the CLI writes when a main-thread turn stops.
   /// A line that is not JSON even after repairing lone surrogates is skipped, as the CLI skips it: one cut off while another process
   /// is still writing it, or the fragment a crash left behind, which the next resume's first line then runs into.
+  /// A main transcript's line that is no message still comes back when it has a uuid, since later lines follow it by that uuid.
   private static func historyMessage(_ data: Data, parentToolUseId: String?, marksTurns: Bool) throws -> HistoryEntry? {
     // The CLI's records of its API requests are never messages and can be a sixth of a transcript's bytes, so they are not parsed.
     if data.starts(with: requestRecordPrefix) { return nil }
@@ -91,6 +98,17 @@ extension Transcript {
       data = repaired
     }
 
+    let entry = try historyEntry(line, data: data, parentToolUseId: parentToolUseId, marksTurns: marksTurns)
+    guard parentToolUseId == nil, let uuid = line["uuid"]?.string else { return entry }
+
+    var linked = entry ?? HistoryEntry()
+    linked.uuid = uuid
+    // A compaction's boundary starts a chain of its own and names the line it follows apart.
+    linked.parent = line["parentUuid"]?.string ?? line["logicalParentUuid"]?.string
+    return linked
+  }
+
+  private static func historyEntry(_ line: JSONValue, data: Data, parentToolUseId: String?, marksTurns: Bool) throws -> HistoryEntry? {
     if parentToolUseId == nil, line["type"]?.string == "system", line["subtype"]?.string == "stop_hook_summary" { return HistoryEntry(endsTurn: true) }
     if parentToolUseId == nil, line["type"]?.string == "system", line["subtype"]?.string == "compact_boundary" { return HistoryEntry(message: try Message.decode(line, from: data)) }
 

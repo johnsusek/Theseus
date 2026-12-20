@@ -27,6 +27,8 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   /// Starts a new conversation in a git worktree of its own. Pressed in while on.
   let worktree = PromptBar.circleButton()
   let send = PromptBar.circleButton(.glass)
+  /// Shows while the draft holds an earlier prompt to send again, and puts the conversation back as it was.
+  let cancelEdit = NSButton(title: String(localized: .promptCancelEdit), target: nil, action: #selector(ConversationController.cancelEdit(_:)))
   /// How full the context is. A click opens its popover.
   let meter = PromptBar.circleButton()
   /// The plan limits drawn by `planGauge`. A click opens their popover.
@@ -133,11 +135,14 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     transcript.imagePosition = .imageOnly
     transcript.contentTintColor = .secondaryLabelColor
 
+    cancelEdit.bezelStyle = .accessoryBarAction
+    cancelEdit.isHidden = true
+
     // The model's name gives way first when the field is narrow.
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
     let leading = NSStackView(views: [attach, worktree, model, effort, fast, mode])
-    let trailing = NSStackView(views: [transcript, meter, usage, send])
+    let trailing = NSStackView(views: [transcript, meter, usage, cancelEdit, send])
 
     leading.spacing = 6
     trailing.spacing = 8

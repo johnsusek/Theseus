@@ -56,6 +56,11 @@ public struct TranscriptHistoryReader: Sendable {
   private var ownership: Ownership?
   private var forkPoint: String?
   private var forkDate: Date?
+  private var branches = TranscriptBranches()
+  /// The turns the main thread holds, as indices into the branches' prompts. A later read only adds to them.
+  private var shown: [Int] = []
+  /// A prompt on the branch to read, when it is not the newest.
+  private var pin: String?
 
   public init() {}
 
@@ -67,9 +72,11 @@ public struct TranscriptHistoryReader: Sendable {
     return try reader.update(file, ownership: Ownership(leavesLastTurnOpen: false, keepsAgentsActive: false)) ?? Transcript()
   }
 
-  /// Returns nil when the files and the owner's state have stayed the same since the last read.
-  public mutating func read(_ file: URL, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) throws -> Transcript? {
-    var updated = self.file == file ? self : TranscriptHistoryReader()
+  /// Reads the newest branch, or the one that holds the prompt with the uuid `branch`. Returns nil when the files and the owner's
+  /// state have stayed the same since the last read.
+  public mutating func read(_ file: URL, branch: String? = nil, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) throws -> Transcript? {
+    var updated = self.file == file && pin == branch ? self : TranscriptHistoryReader()
+    updated.pin = branch
     let transcript = try updated.update(file, ownership: Ownership(leavesLastTurnOpen: leavesLastTurnOpen, keepsAgentsActive: keepsAgentsActive))
     self = updated
     return transcript
@@ -81,22 +88,48 @@ public struct TranscriptHistoryReader: Sendable {
     var rebuilds = false
 
     if let batch = try cursor.read(file, parent: nil) {
-      if batch.replacesFile { main = MainThread() }
+      if batch.replacesFile {
+        main = MainThread()
+        branches = TranscriptBranches()
+        shown = []
+      }
+
+      var entries = batch.entries
+      var tail = batch.tail
 
       if let forkPoint {
-        let entries = batch.entries + batch.tail
+        entries += tail
+        tail = []
         guard let end = entries.firstIndex(where: { $0.message?.uuid == forkPoint }) else { throw EngineError.forkPointMissing(messageId: forkPoint) }
 
-        main.apply(Array(entries[...end]))
+        entries = Array(entries[...end])
         forkDate = entries[end].message?.timestamp
-      } else {
-        main.apply(batch.entries)
-        mainTail = batch.tail
       }
+
+      let turns = branches.index(entries)
+      // A fork shows the turns its last message follows, which need not be the file's newest.
+      let path = branches.path(to: forkPoint == nil ? branches.leaf(pin: pin) : turns.last ?? nil)
+
+      // A prompt sent again from an earlier point takes the place of turns already reduced, so the file is read again from its start.
+      guard path.starts(with: shown) else {
+        cursor = HistoryCursor()
+        return try update(file, ownership: ownership)
+      }
+
+      shown = path
+      let kept = branches.shown(entries, in: turns, on: path)
+      main.apply(kept)
+
+      // The last line may still be in the writing. It shows once whole, but takes its place among the turns only with its newline,
+      // so one that would start another branch waits for that.
+      var ahead = branches
+      let tailTurns = ahead.index(tail)
+      let tailPath = ahead.path(to: ahead.leaf(pin: pin))
+      mainTail = tailPath.starts(with: path) ? ahead.shown(tail, in: tailTurns, on: tailPath) : []
 
       rebuilds = batch.replacesFile || forkPoint != nil
 
-      if !rebuilds { reduced.apply(batch.entries) }
+      if !rebuilds { reduced.apply(kept) }
 
       changed = true
     }
@@ -156,6 +189,8 @@ public struct TranscriptHistoryReader: Sendable {
 
     var snapshot = reduced
     snapshot.apply(mainTail)
+    snapshot.transcript.promptVersions = branches.versions(on: shown)
+    snapshot.transcript.earlierVersionPrompt = forkPoint == nil ? branches.firstOffNewestBranch(on: shown) : nil
 
     if !ownership.leavesLastTurnOpen || snapshot.stopped { snapshot.transcript.endTurn() }
 

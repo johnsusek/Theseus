@@ -78,6 +78,7 @@ public final class Workspace {
     var customModel: CustomModelRef?
     var readAt: Date?
     var turnEndedAt: Date?
+    var branch: String?
   }
 
   /// The CLI's folder: `$CLAUDE_CONFIG_DIR`, or `~/.claude`.
@@ -243,6 +244,86 @@ public final class Workspace {
     return session
   }
 
+  /// Takes the conversation back to the message `messageId`, for the prompt with the uuid `promptId` to be sent again from there. The
+  /// session's process is closed, which ends its turn and its tasks, and a new one resumes at that message. The turns after it
+  /// stay in the transcript, as an earlier version of the prompt that `showBranch` shows again. The message has to be on the
+  /// transcript's newest branch, the only one the CLI resumes on: one ahead of `Transcript.earlierVersionTurn`.
+  @discardableResult
+  public func rewind(_ session: Session, to messageId: String, replacing promptId: String, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> LiveSession {
+    if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
+
+    guard let file = await transcriptFile(of: session) else { throw EngineError.forkPointMissing(messageId: messageId) }
+
+    await retire(session)
+    let earlier = session.transcript.promptVersions[promptId] ?? [promptId]
+    var history = try await Self.history(of: file, through: messageId)
+    history.replacedPrompts = earlier
+    session.historyGeneration += 1
+    session.historyReader = nil
+    session.historyLoad = Task {}
+    session.unloadedHistory = nil
+    session.transcript = history
+
+    do {
+      // The prompt about to be sent makes its branch the newest.
+      if session.branch != nil {
+        try updateRecord(session.id) { $0.branch = nil }
+        session.branch = nil
+      }
+
+      return try await open(session, configure: {
+        configure(&$0)
+        $0.resumeSessionAt = messageId
+      }, authorize: authorize)
+    } catch {
+      // Nothing was sent, so the conversation reads as its transcript still has it.
+      do {
+        try await read(session, from: file).value
+      } catch let readError {
+        log.error("Transcript \(file.path, privacy: .public) not read: \(readError.localizedDescription, privacy: .public)")
+      }
+
+      throw error
+    }
+  }
+
+  /// Shows the branch of the conversation that holds the prompt with the uuid `promptId`, one of a turn's `Transcript.versions`, or
+  /// the transcript's newest branch when nil. The session's process is closed first, since it holds the branch shown until now.
+  /// An earlier version only shows: the CLI resumes on the newest branch, so `open` turns the conversation back to it.
+  public func showBranch(_ session: Session, holding promptId: String?) async throws {
+    guard let file = await transcriptFile(of: session) else { return }
+
+    await retire(session)
+    try updateRecord(session.id) { $0.branch = promptId }
+    session.branch = promptId
+    session.historyGeneration += 1
+    session.historyReader = nil
+    try await read(session, from: file).value
+
+    // A version on the newest branch needs nothing kept to show it.
+    if promptId != nil, session.branch == promptId, session.transcript.earlierVersionTurn == nil {
+      try updateRecord(session.id) { $0.branch = nil }
+      session.branch = nil
+    }
+  }
+
+  /// Closes the session's process and lets go of it, ahead of a change to the branch the conversation shows, which the process's
+  /// state and task list would no longer describe.
+  private func retire(_ session: Session) async {
+    if let opening = session.opening {
+      // Whoever started the launch reports its failure.
+      do {
+        _ = try await opening.value
+      } catch {}
+    }
+
+    // The exit of a process that is being replaced must not release the history its replacement is about to start from.
+    session.live?.onExit = { [weak self] session in self?.stoppedSinceAgentRead.insert(session.id) }
+    // An idle process exits as its input closes. One with a turn or a task running would wait for it, and that work is being left.
+    await session.live?.close(timeout: .seconds(2))
+    session.live = nil
+  }
+
   /// The transcript a fork of `session` reads. A session started here learns its file only from a later scan, and a fork that has
   /// not sent its first prompt has none, so its history is read from the session it forked from.
   private func transcriptFile(of session: Session) async -> URL? {
@@ -268,6 +349,13 @@ public final class Workspace {
     if let live = session.live, live.isRunning { return live }
 
     if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
+
+    // The CLI resumes on the transcript's newest branch, so a conversation showing an earlier version of a prompt turns to it first.
+    if session.branch != nil {
+      try await showBranch(session, holding: nil)
+      if let opening = session.opening { return try await opening.value }
+      if let live = session.live, live.isRunning { return live }
+    }
 
     // A conversation started outside Theseus names its model only in its transcript, which decides whether it resumes on a server.
     if session.customModel == nil {
@@ -378,7 +466,7 @@ public final class Workspace {
     if session.live?.isRunning == true { return session.transcript }
     guard let file = session.transcriptFile else { return session.transcript }
 
-    let (transcript, _) = try await Self.readHistory(TranscriptHistoryReader(), file, leavesLastTurnOpen: session.owner?.isBusy == true, keepsAgentsActive: session.owner != nil)
+    let (transcript, _) = try await Self.readHistory(TranscriptHistoryReader(), file, branch: session.branch, leavesLastTurnOpen: session.owner?.isBusy == true, keepsAgentsActive: session.owner != nil)
     return transcript ?? Transcript()
   }
 
@@ -592,9 +680,10 @@ public final class Workspace {
     let generation = session.historyGeneration
     let reader = session.historyReader ?? TranscriptHistoryReader()
     let previous = session.historyLoad
+    let branch = session.branch
     let load = Task {
       do {
-        let (transcript, reader) = try await Self.readHistory(reader, file, leavesLastTurnOpen: isOpen, keepsAgentsActive: isOwned)
+        let (transcript, reader) = try await Self.readHistory(reader, file, branch: branch, leavesLastTurnOpen: isOpen, keepsAgentsActive: isOwned)
         guard !Task.isCancelled, session.historyGeneration == generation else { return }
 
         session.historyReader = reader
@@ -882,6 +971,7 @@ public final class Workspace {
       session.customModel = record?.customModel
       session.readAt = record?.readAt
       session.turnEndedAt = record?.turnEndedAt
+      session.branch = record?.branch
       session.parent = nil
 
       if let parentId = parentIds[session.id], let parent = sessionsById[parentId] {
@@ -948,9 +1038,9 @@ public final class Workspace {
   }
 
   @concurrent
-  private static func readHistory(_ reader: TranscriptHistoryReader, _ file: URL, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) async throws -> (Transcript?, TranscriptHistoryReader) {
+  private static func readHistory(_ reader: TranscriptHistoryReader, _ file: URL, branch: String?, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) async throws -> (Transcript?, TranscriptHistoryReader) {
     var reader = reader
-    let transcript = try reader.read(file, leavesLastTurnOpen: leavesLastTurnOpen, keepsAgentsActive: keepsAgentsActive)
+    let transcript = try reader.read(file, branch: branch, leavesLastTurnOpen: leavesLastTurnOpen, keepsAgentsActive: keepsAgentsActive)
     return (transcript, reader)
   }
 

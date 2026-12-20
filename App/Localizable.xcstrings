@@ -474,6 +474,17 @@
         }
       }
     },
+    "conversation.versionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Version Could Not Be Shown"
+          }
+        }
+      }
+    },
     "conversation.loadFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -613,6 +624,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Running elsewhere"
+          }
+        }
+      }
+    },
+    "conversation.placeholder.earlierVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier version"
           }
         }
       }
@@ -2707,6 +2729,17 @@
         }
       }
     },
+    "prompt.cancelEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Edit"
+          }
+        }
+      }
+    },
     "request.allow": {
       "extractionState": "manual",
       "localizations": {
@@ -4070,6 +4103,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fork from Here"
+          }
+        }
+      }
+    },
+    "transcript.editPromptMenu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Prompt"
+          }
+        }
+      }
+    },
+    "transcript.previousVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Version"
+          }
+        }
+      }
+    },
+    "transcript.nextVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Version"
+          }
+        }
+      }
+    },
+    "transcript.versionPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(index)lld/%(count)lld"
+          }
+        }
+      }
+    },
+    "transcript.versionLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(index)lld of %(count)lld"
           }
         }
       }
