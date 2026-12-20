@@ -351,6 +351,7 @@ targets:
       - path: Packages/TheseusKit/Tests/TheseusCoreTests/Support.swift
       # What runners and app shells report, checked without either process.
       - path: Runner/Shared/RunnerProtocol.swift
+      - path: App/Apps/AppIcon.swift
     postCompileScripts:
       - *componentResources
       - *widgetResources

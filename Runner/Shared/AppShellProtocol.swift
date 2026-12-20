@@ -11,5 +11,6 @@ protocol AppShellHostProtocol: ExtensionRunnerHostProtocol {
 @objc(AppShellProtocol)
 protocol AppShellProtocol: ExtensionRunnerProtocol {
   /// Theseus is quitting, so the app quits too. The reply comes before the app terminates.
+  func setIcon(_ icns: Data)
   func quit(reply: @escaping @Sendable () -> Void)
 }
