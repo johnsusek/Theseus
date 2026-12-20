@@ -23,12 +23,28 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
 
     guard reply == .events else { return send(reply, to: task) }
 
+    let id = ObjectIdentifier(task)
+    streams[id] = (folder.path, task)
     task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/event-stream", "Cache-Control": "no-store"])!)
-    streams[ObjectIdentifier(task)] = (folder.path, task)
 
-    if watches[folder.path] == nil {
+    if streams[id] != nil, watches[folder.path] == nil {
       watches[folder.path] = Task { [weak self] in
-        for await _ in treeChanges(in: folder) { self?.broadcast(folder.path) }
+        for await event in treeFileChanges(in: folder) {
+          guard let self, !Task.isCancelled else { return }
+
+          switch event {
+          case .watching: continue
+          case .paths, .rescan: broadcast(folder.path)
+          case .unavailable:
+            watches[folder.path] = nil
+
+            for id in streams.keys.filter({ streams[$0]?.folder == folder.path }) {
+              streams.removeValue(forKey: id)?.task.didFailWithError(URLError(.resourceUnavailable))
+            }
+
+            return
+          }
+        }
       }
     }
   }
