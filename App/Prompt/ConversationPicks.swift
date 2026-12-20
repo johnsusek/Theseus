@@ -67,6 +67,13 @@ extension ConversationController {
     refresh()
   }
 
+  /// The draft starts with a custom model's code that a blank conversation has not taken yet.
+  var draftPicksCustomModel: Bool {
+    guard isBlank, sent.isEmpty, content.prompt.draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return false }
+
+    return Shortcode.prefix(of: content.prompt.draft, among: models, custom: cachedCustomModels, keeping: nil)?.shortcode.customModel != nil
+  }
+
   /// Every server's last fetched models, in Settings order, which the model menu also lists.
   private var cachedCustomModels: [CustomModelRef] {
     let store = app.workspace.modelServers

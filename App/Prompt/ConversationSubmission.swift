@@ -8,6 +8,10 @@ extension ConversationController {
   /// The CLI queues a prompt sent mid-turn.
   /// A reply typed while Claude waits on a question answers it in the user's own words, rather than queueing behind it.
   func send() {
+    // A custom model's code typed while the process started switches to it now, or, while the process still starts, waits in the draft.
+    takeShortcode()
+    guard !draftPicksCustomModel else { return NSSound.beep() }
+
     let draft = content.prompt.draft
     let attachments = content.prompt.attachments
     let custom = session?.customModel
