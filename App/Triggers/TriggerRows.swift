@@ -45,6 +45,29 @@ func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> S
   }
 }
 
+extension TriggerItem {
+  /// A symbol for the event, in the accent color while the trigger is armed. An armed schedule's clock fills its ring as its next
+  /// run nears.
+  @MainActor
+  func mark(agentOn: Bool) -> Mark {
+    let isArmed = registryError == nil && state == .approved && agentOn
+    var mark = Mark(symbol: "bolt", tint: isArmed ? .controlAccentColor : .tertiaryLabelColor)
+
+    switch file?.event {
+    case .schedule: mark.symbol = "clock"
+    case .file: mark.symbol = "folder"
+    case .manual, nil: break
+    }
+
+    guard isArmed, let next, let since, next > since else { return mark }
+
+    mark.symbol = "clock.circle"
+    mark.draws = true
+    mark.value = min(max(Date.now.timeIntervalSince(since) / next.timeIntervalSince(since), 0), 1)
+    return mark
+  }
+}
+
 /// A trigger's row: a symbol for its event, its name, and its state on a second line.
 final class TriggerCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("TriggerCell")
@@ -85,23 +108,7 @@ final class TriggerCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("TriggerCell is built in code") }
 
   func show(_ item: TriggerItem, agentOn: Bool) {
-    let isArmed = item.registryError == nil && item.state == .approved && agentOn
-    var mark = Mark(symbol: "bolt", tint: isArmed ? .controlAccentColor : .tertiaryLabelColor)
-
-    switch item.file?.event {
-    case .schedule: mark.symbol = "clock"
-    case .file: mark.symbol = "folder"
-    case .manual, nil: break
-    }
-
-    // An armed schedule's clock fills its ring as its next run nears.
-    if isArmed, let next = item.next, let since = item.since, next > since {
-      mark.symbol = "clock.circle"
-      mark.draws = true
-      mark.value = min(max(Date.now.timeIntervalSince(since) / next.timeIntervalSince(since), 0), 1)
-    }
-
-    symbol.show(mark)
+    symbol.show(item.mark(agentOn: agentOn))
     name.stringValue = item.name
     state.stringValue = triggerStateText(item, agentOn: agentOn)
     toolTip = item.registryError ?? item.path

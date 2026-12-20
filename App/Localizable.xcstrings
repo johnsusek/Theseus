@@ -80,6 +80,34 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Output" } } }
     },
+    "projects.column.lastRun": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Last Run" } } }
+    },
+    "projects.triggers.one": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "1 trigger" } } }
+    },
+    "projects.triggers.many": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld triggers" } } }
+    },
+    "projects.triggers.noSelection": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Trigger Selected" } } }
+    },
+    "projects.triggers.noConversation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Conversation" } } }
+    },
+    "projects.triggers.never": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Never" } } }
+    },
+    "projects.triggers.openConversation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Conversation" } } }
+    },
     "projects.column.status": {
       "extractionState": "manual",
       "localizations": {
