@@ -89,33 +89,9 @@ final class ExtensionLoader {
 
   func isShared(_ folder: URL) -> Bool { decisions.registry.isShared(folder) }
 
-  func webArtifactFolder(id: String) -> URL? {
-    guard let folder = localArtifacts.folder(id: id) else { return nil }
-
-    let resolved = folder.resolvingSymlinksInPath().standardizedFileURL
-    let index = resolved.appending(path: "index.html")
-    let indexPath = index.resolvingSymlinksInPath().path
-
-    do {
-      let paths = Set([folder.path, resolved.path])
-      guard decisions.failure == nil, !paths.contains(where: { decisions.registry.artifacts[$0]?.shared == true }),
-            indexPath.hasPrefix(resolved.path + "/"),
-            try index.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
-
-      let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: resolved))
-      let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
-      guard grants.capabilities.isEmpty, grants.unknown.isEmpty else { return nil }
-
-      for path in paths {
-        let location = URL(filePath: path, directoryHint: .isDirectory)
-        guard try AppSource.read(appFolder: location) == nil else { return nil }
-        guard decisions.registry.artifacts[path] == nil || decisions.approval(of: location, manifest: manifest) == .on else { return nil }
-      }
-
-      return resolved
-    } catch {
-      return nil
-    }
+  func webArtifactAccess(id: String) -> WebArtifactAccess? {
+    guard decisions.failure == nil, let folder = localArtifacts.folder(id: id) else { return nil }
+    return WebArtifactAccess(folder: folder, registry: decisions.registry)
   }
 
   /// What the running artifact was granted: what its approved manifest declares.

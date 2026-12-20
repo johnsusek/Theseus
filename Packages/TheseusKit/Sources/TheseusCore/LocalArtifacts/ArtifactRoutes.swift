@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// What the app does with a request: answer it, or keep it open as a change-event stream.
 public enum ArtifactReply: Equatable, Sendable {
   case response(status: Int, type: String, body: Data)
+  case asset(type: String, size: Int64, handle: FileHandle?)
   case events
 
   private static let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 500: "Internal Server Error"]
@@ -27,7 +28,7 @@ public enum ArtifactRoutes {
     guard !relative.utf8.contains(0), !parts.contains(where: { $0.hasPrefix(".") }) else { return .status(404) }
 
     let file = parts.reduce(folder) { $0.appending(path: String($1)) }
-    let contents: Data
+    let asset: (handle: FileHandle, size: Int64)
 
     do {
       let root = try canonicalPath(folder)
@@ -36,7 +37,7 @@ public enum ArtifactRoutes {
       guard resolved.hasPrefix(prefix),
             !resolved.dropFirst(prefix.count).split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { return .status(404) }
 
-      contents = try readRegularFile(resolved)
+      asset = try openRegularFile(resolved)
     } catch CocoaError.fileReadNoSuchFile {
       return .status(404)
     } catch {
@@ -45,7 +46,7 @@ public enum ArtifactRoutes {
     }
 
     let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-    return .response(status: 200, type: type.hasPrefix("text/") ? type + "; charset=utf-8" : type, body: method == "HEAD" ? Data() : contents)
+    return .asset(type: type.hasPrefix("text/") ? type + "; charset=utf-8" : type, size: asset.size, handle: method == "GET" ? asset.handle : nil)
   }
 
   /// The JSON file at the top of `folder` that a data name such as `notes.json` names: letters, digits, `_` and `-` before `.json`.
@@ -116,7 +117,7 @@ public enum ArtifactRoutes {
     return POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
   }
 
-  private static func readRegularFile(_ path: String) throws -> Data {
+  private static func openRegularFile(_ path: String) throws -> (handle: FileHandle, size: Int64) {
     let descriptor = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW_ANY)
     guard descriptor >= 0 else { throw fileAccessError(errno) }
 
@@ -124,7 +125,11 @@ public enum ArtifactRoutes {
     var info = stat()
     guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw ToolFailure("The artifact path does not name a regular file.") }
 
-    return try handle.readToEnd() ?? Data()
+    return (handle, info.st_size)
+  }
+
+  private static func readRegularFile(_ path: String) throws -> Data {
+    try openRegularFile(path).handle.readToEnd() ?? Data()
   }
 
   /// Checks that the value edited is still readable and current before atomically replacing it.

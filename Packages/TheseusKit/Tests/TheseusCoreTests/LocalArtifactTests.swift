@@ -19,6 +19,7 @@ import Testing
   }
 
   private func status(_ reply: ArtifactReply) -> Int? {
+    if case .asset = reply { return 200 }
     guard case .response(let status, _, _) = reply else { return nil }
     return status
   }
@@ -27,10 +28,12 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    guard case .response(200, let type, let body) = reply("GET", "/", in: folder) else { Issue.record("no page"); return }
+    guard case .asset(let type, let size, let handle?) = reply("GET", "/", in: folder) else { Issue.record("no page"); return }
 
     #expect(type == "text/html; charset=utf-8")
-    #expect(String(decoding: body, as: UTF8.self) == "<title>Page</title>")
+    #expect(try handle.readToEnd() == Data("<title>Page</title>".utf8))
+    #expect(size == 19)
+    #expect(reply("HEAD", "/", in: folder) == .asset(type: type, size: size, handle: nil))
     #expect(status(reply("GET", "/missing.css", in: folder)) == 404)
     #expect(status(reply("GET", "/.hidden/key", in: folder)) == 404)
     #expect(status(reply("GET", "/../etc/passwd", in: folder)) == 404)

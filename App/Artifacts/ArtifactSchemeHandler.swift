@@ -9,20 +9,49 @@ import WebKit
 final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
   static let shared = ArtifactSchemeHandler()
 
+  nonisolated private static let fileQueue = DispatchQueue(label: "Theseus.ArtifactFiles", qos: .utility, attributes: .concurrent)
+  private var loads: [ObjectIdentifier: Task<Void, Never>] = [:]
   private var streams: [ObjectIdentifier: (folder: String, task: any WKURLSchemeTask)] = [:]
   private var watches: [String: Task<Void, Never>] = [:]
 
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-    guard let url = task.request.url, let id = url.host(), let folder = (NSApp.delegate as? AppDelegate)?.extensionLoader.webArtifactFolder(id: id) else { return send(.status(404), to: task) }
+    guard let url = task.request.url, let host = url.host(), let loader = (NSApp.delegate as? AppDelegate)?.extensionLoader,
+          let access = loader.webArtifactAccess(id: host) else { return send(.status(404), to: task) }
 
     let path = url.path(percentEncoded: false).isEmpty ? "/" : url.path(percentEncoded: false)
 
-    if path.hasPrefix("/_data/"), task.request.mainDocumentURL.map({ $0.scheme != LocalArtifact.scheme || $0.host() != id }) ?? true { return send(.status(403), to: task) }
+    if path.hasPrefix("/_data/"), task.request.mainDocumentURL.map({ $0.scheme != LocalArtifact.scheme || $0.host() != host }) ?? true { return send(.status(403), to: task) }
 
-    let reply = ArtifactRoutes.reply(method: task.request.httpMethod ?? "GET", path: path, body: task.request.httpBody ?? Data(), folder: folder)
+    let method = task.request.httpMethod ?? "GET"
+    let body = task.request.httpBody ?? Data()
+    let id = ObjectIdentifier(task)
+    loads[id] = Task {
+      defer { loads[id] = nil }
 
-    guard reply == .events else { return send(reply, to: task) }
+      do {
+        let folder = try await Self.fileIO { access.validatedFolder() }
+        try Task.checkCancellation()
+        guard let folder, loader.webArtifactAccess(id: host)?.hasSameApproval(as: access, for: folder) == true else {
+          return send(.status(404), to: task)
+        }
 
+        let reply = try await Self.fileIO { ArtifactRoutes.reply(method: method, path: path, body: body, folder: folder) }
+        try Task.checkCancellation()
+        switch reply {
+        case .response:
+          send(reply, to: task)
+        case .asset(let type, let size, let handle):
+          try await streamAsset(type: type, size: size, handle: handle, url: url, to: task)
+        case .events:
+          startEvents(in: folder, url: url, task: task)
+        }
+      } catch {
+        if !Task.isCancelled { task.didFailWithError(error) }
+      }
+    }
+  }
+
+  private func startEvents(in folder: URL, url: URL, task: any WKURLSchemeTask) {
     let id = ObjectIdentifier(task)
     streams[id] = (folder.path, task)
     task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/event-stream", "Cache-Control": "no-store"])!)
@@ -50,7 +79,9 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
   }
 
   func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
-    guard let folder = streams.removeValue(forKey: ObjectIdentifier(task))?.folder, !streams.values.contains(where: { $0.folder == folder }) else { return }
+    let id = ObjectIdentifier(task)
+    loads.removeValue(forKey: id)?.cancel()
+    guard let folder = streams.removeValue(forKey: id)?.folder, !streams.values.contains(where: { $0.folder == folder }) else { return }
 
     watches.removeValue(forKey: folder)?.cancel()
   }
@@ -63,7 +94,36 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
     guard case .response(let status, let type, let body) = reply, let url = task.request.url else { return }
 
     task.didReceive(HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type, "Cache-Control": "no-store"])!)
+    guard !Task.isCancelled else { return }
+
     task.didReceive(body)
-    task.didFinish()
+    if !Task.isCancelled { task.didFinish() }
+  }
+
+  private func streamAsset(type: String, size: Int64, handle: FileHandle?, url: URL, to task: any WKURLSchemeTask) async throws {
+    task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type, "Content-Length": String(size), "Cache-Control": "no-store"])!)
+
+    if let handle {
+      var remaining = size
+
+      while remaining > 0 {
+        try Task.checkCancellation()
+        let count = Int(min(remaining, 128 << 10))
+        let chunk = try await Self.fileIO { try handle.read(upToCount: count) }
+        try Task.checkCancellation()
+        guard let chunk, !chunk.isEmpty else { throw URLError(.cannotDecodeContentData) }
+
+        task.didReceive(chunk)
+        remaining -= Int64(chunk.count)
+      }
+    }
+
+    if !Task.isCancelled { task.didFinish() }
+  }
+
+  nonisolated private static func fileIO<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
+    try await withCheckedThrowingContinuation { continuation in
+      fileQueue.async { continuation.resume(with: Result(catching: work)) }
+    }
   }
 }
