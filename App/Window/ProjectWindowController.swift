@@ -106,10 +106,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     let jumpBar = split.slot.viewerSplit.jumpBar
-    jumpBar.isHidden = !UserDefaults.standard.bool(forKey: Self.showsJumpBarKey)
+    // The quick conversation has no toolbar for the bars to sit under, so it shows neither.
+    jumpBar.isHidden = isQuick || !UserDefaults.standard.bool(forKey: Self.showsJumpBarKey)
     jumpBar.fill = { [unowned self] index in index == 0 ? projectMenu() : sessionMenu() }
     let historyBar = split.slot.viewerSplit.historyBar
-    historyBar.isHidden = !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
+    historyBar.isHidden = isQuick || !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
     historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }
     historyBar.menuItems = { [unowned self] session in conversationMenuItems([session]) }
 

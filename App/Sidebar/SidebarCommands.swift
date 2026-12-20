@@ -554,8 +554,12 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(toggleActivity(_:)):
       menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
       return !isQuick
-    case #selector(toggleJumpBar(_:)): menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
-    case #selector(toggleHistoryBar(_:)): menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
+    case #selector(toggleJumpBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
+      return !isQuick
+    case #selector(toggleHistoryBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
+      return !isQuick
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)
