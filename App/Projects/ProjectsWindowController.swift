@@ -1,0 +1,257 @@
+import AppKit
+import ClaudeWorkspace
+import TheseusCore
+import TheseusUI
+
+/// The Projects window: every project's conversations in one table, which the sidebar narrows to one project. Window > Projects
+/// shows it. The title names what the table lists, and the subtitle counts the conversations that wait, work or are unread.
+final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
+  private static let styleKey = "ProjectsStyle"
+  unowned let app: AppDelegate
+  let sidebar = ProjectsSidebar()
+  let table = ConversationTable()
+  private let tiles = ConversationTiles()
+  private let preview: ConversationPreview
+  private let previewItem: NSSplitViewItem
+  private(set) var layout = projectsLayout([]) { _ in true }
+  private var projectRows: [URL: ProjectRow] = [:]
+  private var groupRows: [String: GroupRow] = [:]
+  private var rowsWatch = 0
+  private var cellsWatch = 0
+  private var clock: Timer?
+
+  /// How the table groups, orders and filters, from the View menu and the headers.
+  var style: ProjectsStyle = storedSetting(styleKey) ?? ProjectsStyle() {
+    didSet {
+      guard style != oldValue else { return }
+
+      storeSetting(style, Self.styleKey)
+      previewItem.isCollapsed = !style.showsPreview
+
+      // The selection carries over to the other view.
+      if style.showsTiles != oldValue.showsTiles {
+        let selected = (oldValue.showsTiles ? tiles as ConversationList : table).selectedItems
+        tiles.view.isHidden = !style.showsTiles
+        table.view.isHidden = style.showsTiles
+        list.select(selected)
+        window?.makeFirstResponder(style.showsTiles ? tiles.view : table.view)
+      }
+
+      watchRows()
+    }
+  }
+
+  /// The conversations as the window shows them: in the table or as tiles.
+  var list: ConversationList { style.showsTiles ? tiles : table }
+
+  init(app: AppDelegate) {
+    self.app = app
+    preview = ConversationPreview(app: app)
+    previewItem = NSSplitViewItem(viewController: preview)
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    super.init(window: window)
+
+    // The table or the tiles, over the selected conversation's transcript.
+    let lists = NSViewController()
+    lists.view = NSView()
+
+    for shown in [table, tiles] as [NSViewController] {
+      lists.addChild(shown)
+      shown.view.translatesAutoresizingMaskIntoConstraints = false
+      lists.view.addSubview(shown.view)
+      NSLayoutConstraint.activate([
+        shown.view.topAnchor.constraint(equalTo: lists.view.topAnchor),
+        shown.view.bottomAnchor.constraint(equalTo: lists.view.bottomAnchor),
+        shown.view.leadingAnchor.constraint(equalTo: lists.view.leadingAnchor),
+        shown.view.trailingAnchor.constraint(equalTo: lists.view.trailingAnchor)
+      ])
+    }
+
+    tiles.view.isHidden = !style.showsTiles
+    table.view.isHidden = style.showsTiles
+
+    let lower = NSSplitViewController()
+    let listItem = NSSplitViewItem(viewController: lists)
+    lower.splitView.isVertical = false
+    lower.splitView.dividerStyle = .thin
+    listItem.minimumThickness = 120
+    previewItem.minimumThickness = 160
+    previewItem.canCollapse = true
+    previewItem.isCollapsed = !style.showsPreview
+    lower.addSplitViewItem(listItem)
+    lower.addSplitViewItem(previewItem)
+    lower.splitView.autosaveName = "ProjectsPreview"
+
+    let split = NSSplitViewController()
+    let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
+    let content = NSSplitViewItem(viewController: lower)
+    sidebarItem.minimumThickness = 220
+    sidebarItem.maximumThickness = 360
+    content.minimumThickness = 540
+    split.addSplitViewItem(sidebarItem)
+    split.addSplitViewItem(content)
+    split.splitView.autosaveName = "ProjectsPanels"
+    window.isReleasedWhenClosed = false
+    window.isRestorable = false
+    window.tabbingMode = .disallowed
+    // Window > Projects stands for it in the menu, where its title would read as a project window's.
+    window.isExcludedFromWindowsMenu = true
+    // A content view controller sizes the window to its view, so the view starts at the window's size.
+    split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
+    window.contentViewController = split
+    // No items yet; the toolbar gives the window its unified title and subtitle.
+    window.toolbar = NSToolbar(identifier: "ProjectsWindowToolbar")
+    window.center()
+    window.setFrameAutosaveName("Projects")
+    window.delegate = self
+    sidebar.onPick = { [unowned self] in watchRows() }
+    table.onScroll = { [unowned self] in watchCells() }
+    table.onSort = { [unowned self] order, isReversed in
+      style.order = order
+      style.isReversed = isReversed
+    }
+    table.menuItems = { [unowned self] in menuItems($0, $1) }
+    table.onRename = { [unowned self] in rename($0, to: $1) }
+    tiles.menuItems = { [unowned self] in menuItems($0, $1) }
+    table.onDelete = { [unowned self] in archive(list.selectedSessions.filter { !$0.isArchived }) }
+    tiles.onDelete = table.onDelete
+    table.onSelect = { [unowned self] in showPreview() }
+    tiles.onSelect = table.onSelect
+    table.onOpen = { [unowned self] sessions in
+      for session in sessions { app.showConversation(session) }
+    }
+    tiles.onOpen = table.onOpen
+    tiles.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
+    sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
+  }
+
+  private func showPreview() {
+    preview.show(list.selectedSessions, rows: list.selectedItems.count)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("ProjectsWindowController is built in code") }
+
+  /// Relative times move with the clock, so the cells refresh every 30 seconds while the window is open, and date groups with them.
+  override func showWindow(_ sender: Any?) {
+    super.showWindow(sender)
+    watchRows()
+    showPreview()
+    clock?.invalidate()
+    clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+
+        if self.style.grouping == .date { self.watchRows() } else { self.watchCells() }
+      }
+    }
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    rowsWatch += 1
+    cellsWatch += 1
+    clock?.invalidate()
+    clock = nil
+    preview.show([], rows: 0)
+  }
+
+  /// Keeps the rows current while the window is open. The rows follow only what decides which conversations list and in what order;
+  /// the cells on screen follow their own values, so a streaming conversation refreshes its row without ordering every one again.
+  private func watchRows() {
+    rowsWatch += 1
+    keepCurrent(self) { [generation = rowsWatch] controller in
+      guard controller.rowsWatch == generation else { return }
+
+      let style = controller.style
+      let layout = projectsLayout(controller.app.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
+      let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
+      let rows = projectsTable(layout, scope: scope, style: style, now: .now)
+      // Outside this observation, so the cells it configures are not observed with the rows.
+      Task { @MainActor [weak controller] in
+        guard let controller, controller.rowsWatch == generation else { return }
+
+        controller.layout = layout
+        controller.show(rows, scope: scope)
+        controller.watchCells()
+      }
+    }
+  }
+
+  /// Follows the values of the cells on screen and the counts in the subtitle.
+  private func watchCells() {
+    cellsWatch += 1
+    keepCurrent(self) { [generation = cellsWatch] controller in
+      guard controller.cellsWatch == generation else { return }
+
+      controller.list.refreshCells()
+      controller.showTitle()
+    }
+  }
+
+  private func show(_ rows: ProjectsTable, scope: URL?) {
+    let projects = layout.projects.map { entry in
+      let row = projectRows[entry.project.path] ?? ProjectRow(entry)
+      row.conversations = entry
+      return row
+    }
+    projectRows = Dictionary(projects.map { ($0.path, $0) }) { first, _ in first }
+    sidebar.show(projects)
+
+    // The sidebar went back to Conversations, since the project's row is gone or hidden.
+    guard sidebar.scopePath == scope?.path else { return watchRows() }
+
+    var nested: [ObjectIdentifier: [AnyObject]] = rows.children.mapValues { $0 }
+    var top: [AnyObject] = []
+
+    switch rows.rows {
+    case .flat(let sessions):
+      top = sessions
+    case .grouped(let groups):
+      let shown = groups.map { group in
+        let row = groupRows[group.id] ?? GroupRow(group)
+        row.group = group
+        nested[ObjectIdentifier(row)] = group.sessions
+        return row
+      }
+      groupRows = Dictionary(shown.map { ($0.group.id, $0) }) { first, _ in first }
+      top = shown
+    }
+
+    table.show(top, nested: nested, listing: "\(scope?.path ?? "")|\(style.grouping)")
+    table.show(style, spansProjects: scope == nil)
+    tiles.show(top, nested: nested, showsProject: scope == nil && style.grouping != .project)
+    showTitle()
+  }
+
+  private func showTitle() {
+    let scope = sidebar.scope
+
+    window?.title = scope?.conversations.project.name ?? String(localized: .projectsConversations)
+    window?.subtitle = ConversationTally(scope?.conversations.sessions ?? layout.projects.flatMap { $0.sessions }).text
+  }
+
+  func allowRow(_ sender: NSControl) {
+    guard let (session, request) = list.request(for: sender) else { return }
+
+    session.answerPermission(request, allow: true)
+  }
+
+  func denyRow(_ sender: NSControl) {
+    guard let (session, request) = list.request(for: sender) else { return }
+
+    session.answerPermission(request, allow: false)
+  }
+
+  func answerRow(_ sender: NSPopUpButton) {
+    guard let answer = sender.selectedItem?.representedObject as? RowAnswer else { return }
+
+    answer.session.answerQuestion(answer.request, answer.label)
+  }
+
+  /// A plan or several questions read in full in their own conversation, in its project's window.
+  func reviewRow(_ sender: NSControl) {
+    guard let picked = list.session(for: sender) else { return }
+
+    app.showConversation(picked)
+  }
+}

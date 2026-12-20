@@ -172,12 +172,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     transcript.onLink = { [unowned self] link in openLink(link) }
     transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
-    transcript.fileOfLink = { [unowned self] link in file(ofLink: link) }
+    transcript.fileOfLink = { [unowned self] link in Self.file(ofLink: link, in: folder) }
     transcript.fileActions.window = { [unowned self] in window }
     connectSidebar(to: transcript.fileActions)
   }
 
-  private func file(ofLink link: Any) -> URL? {
+  /// The file a transcript link names, in `folder` or a subfolder of it; nil for a link that is no file.
+  static func file(ofLink link: Any, in folder: URL) -> URL? {
     if let url = link as? URL, [sessionLinkScheme, toggleScheme, turnLinkScheme].contains(url.scheme) { return nil }
 
     guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }
@@ -801,7 +802,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// A web link shows its page in the Viewer and a path link its file; a folder opens in Finder. Command-click opens the link in its
   /// default app instead.
-  private func openLink(_ link: Any) -> Bool {
+  func openLink(_ link: Any) -> Bool {
     let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
 
     if let url = link as? URL, url.scheme == sessionLinkScheme {
@@ -832,7 +833,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return true
     }
 
-    let url = file(ofLink: link) ?? target
+    let url = Self.file(ofLink: link, in: folder) ?? target
     ViewerLink.file(url, place: FilePaths.place(ofLink: link)).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
 
     return true

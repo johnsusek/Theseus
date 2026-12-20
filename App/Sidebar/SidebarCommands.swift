@@ -65,6 +65,36 @@ func linkMenuItems(_ links: [ItemLink], target: AnyObject? = nil) -> [NSMenuItem
   }
 }
 
+/// The running subagents among `sessions` that this app's processes own, with the task id that stops each.
+@MainActor
+func stoppableAgents(_ sessions: [Session]) -> [(LiveSession, String)] {
+  sessions.compactMap { session in
+    guard session.isAgentRunning, let live = session.agentRoot?.live, live.isRunning, let taskId = session.agentTask?.taskId else { return nil }
+
+    return (live, taskId)
+  }
+}
+
+/// Stops the running subagents among `sessions`, reporting a failure on `window`.
+@MainActor
+func stopRunningAgents(_ sessions: [Session], window: NSWindow?) {
+  let agents = stoppableAgents(sessions)
+
+  Task { [weak window] in
+    var failure: (any Error)?
+
+    for (live, taskId) in agents {
+      do {
+        try await live.engine.stopTask(taskId)
+      } catch {
+        failure = error
+      }
+    }
+
+    if let failure { showError(failure, as: String(localized: .conversationAgentStopFailed), on: window) }
+  }
+}
+
 /// A Move to Folder item's choice: the folder, nil for None, and the sessions a context menu took when it opened, nil for the selection.
 struct FolderMove {
   let folderId: String?
@@ -375,32 +405,6 @@ extension ProjectWindowController: NSMenuItemValidation {
     registerUndo(named: String(localized: .sidebarNest)) { $0.restoreParents(before) }
   }
 
-  /// A row's button: picks the option of the one question the session waits on, or sends the choice as the reply to its `wrap_up`
-  /// question, opening its process first, as the transcript card's buttons do.
-  func answer(_ session: Session, with choice: String) {
-    guard let question = session.rowQuestion, question.choices.contains(choice) else { return }
-
-    if let requestId = question.requestId {
-      guard let request = session.live?.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
-
-      return session.answerQuestion(request, choice)
-    }
-
-    Task {
-      do {
-        let live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch) { [weak self] folder in try await ProjectTrust.confirm(folder, in: self?.window) }
-        // Something sent meanwhile, here or in the conversation, already moved past the question.
-        guard session.ask != nil else { return }
-
-        try await live.send(choice)
-      } catch {
-        guard !(error is ProjectTrust.Declined) else { return }
-
-        showError(error, as: String(localized: .conversationSendFailed), on: window)
-      }
-    }
-  }
-
   /// Puts each session in its folder and pins it back when `isPinned`, since filing unpins. A folder deleted since goes back to none.
   private func restoreFolders(_ moves: [(Session, String?, Bool)]) {
     let before = moves.map { ($0.0, $0.0.folderId, $0.0.isPinned) }
@@ -481,31 +485,7 @@ extension ProjectWindowController: NSMenuItemValidation {
   }
 
   /// Stops the selected running subagents owned by this app.
-  @objc func stopAgents(_ sender: Any?) {
-    let agents = stoppableAgents(commandSessions(sender))
-
-    Task { [weak self] in
-      var failure: (any Error)?
-
-      for (live, taskId) in agents {
-        do {
-          try await live.engine.stopTask(taskId)
-        } catch {
-          failure = error
-        }
-      }
-
-      if let failure { showError(failure, as: String(localized: .conversationAgentStopFailed), on: self?.window) }
-    }
-  }
-
-  private func stoppableAgents(_ sessions: [Session]) -> [(LiveSession, String)] {
-    sessions.compactMap { session in
-      guard session.isAgentRunning, let live = session.agentRoot?.live, live.isRunning, let taskId = session.agentTask?.taskId else { return nil }
-
-      return (live, taskId)
-    }
-  }
+  @objc func stopAgents(_ sender: Any?) { stopRunningAgents(commandSessions(sender), window: window) }
 
   private func toggleFlag(_ sender: Any?, _ flag: KeyPath<Session, Bool>, failure: String, set: (Session, Bool) throws -> Void) {
     let sessions = commandSessions(sender)

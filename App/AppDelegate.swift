@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let serverMenus = ServersMenuDelegate()
   private let bookmarkMenus = BookmarksMenuDelegate()
   private(set) lazy var settings = SettingsWindowController(app: self)
+  private(set) lazy var projectsWindow = ProjectsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
   /// Sessions that were mid-turn at quit.
