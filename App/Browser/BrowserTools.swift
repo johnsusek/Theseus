@@ -22,10 +22,6 @@ enum BrowserTools {
     """
 
   enum Tool: String, CaseIterable {
-    case previewStart = "preview_start"
-    case previewStop = "preview_stop"
-    case previewList = "preview_list"
-    case previewLogs = "preview_logs"
     case navigate
     case readPage = "read_page"
     case find
@@ -59,22 +55,6 @@ enum BrowserTools {
 
   static func definition(for tool: Tool) -> Definition {
     switch tool {
-    case .previewStart:
-      return Definition(description: "Starts a dev server by its name in .claude/launch.json and opens it in the Viewer, or opens `url` when no server is needed.", properties: [
-        "name": ["type": "string", "description": "A configuration's name in .claude/launch.json."],
-        "url": ["type": "string", "description": "An address or a file path to open instead, absolute or relative to the working directory."]
-      ], optional: ["name", "url"])
-    case .previewStop:
-      return Definition(description: "Stops a dev server that preview_start or the user started.", properties: ["serverId": ["type": "string"]])
-    case .previewList:
-      return Definition(description: "Lists this project's dev servers that preview_start or the user started, and the configurations launch.json offers.")
-    case .previewLogs:
-      return Definition(description: "Returns the end of a dev server's output.", properties: [
-        "serverId": ["type": "string"],
-        "lines": ["type": "integer", "minimum": 0, "description": "How many lines, 50 when left out."],
-        "level": ["type": "string", "enum": ["all", "error"], "description": "error keeps only lines containing error, exception, failed or fatal."],
-        "search": ["type": "string", "description": "Keeps only lines containing this text."]
-      ], optional: ["lines", "level", "search"])
     case .navigate:
       return Definition(description: "Loads an address or a file path in a tab, or goes `back` or `forward` in its history, and opens a tab when none is loaded.", properties: [
         "url": ["type": "string", "description": "An address, a file path absolute or relative to the working directory, or back or forward."], "tabId": tabId
@@ -154,22 +134,24 @@ enum BrowserTools {
 
   static func server(for session: Session, app: AppDelegate) -> HostServer {
     let toolbox = BrowserToolbox(session: session, app: app)
+    let tools = Tool.allCases.map { tool($0.rawValue, definition(for: $0), for: session, app: app, toolbox: toolbox) }
 
-    return HostServer(name: serverName, instructions: instructions, tools: Tool.allCases.map { tool in
-      let schema = definition(for: tool)
+    return HostServer(name: serverName, instructions: instructions, tools: PreviewTools.tools(for: session, app: app, toolbox: toolbox) + tools)
+  }
 
-      return hostTool(tool.rawValue, schema.description, schema.properties, optional: schema.optional, for: session) { call, session in
-        // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its notes asks here.
-        if !BrowserFileAccess.outsideFiles(tool.rawValue, call.arguments, project: session.workingDirectory, notes: app.workspace.notesFolder(for: session.workingDirectory)).isEmpty {
-          guard let live = session.live else { throw ToolFailure("The session has closed.") }
+  /// A tool of this server, which `toolbox` runs as it runs each step of a browser_batch.
+  static func tool(_ name: String, _ definition: Definition, for session: Session, app: AppDelegate, toolbox: BrowserToolbox) -> HostTool {
+    hostTool(name, definition.description, definition.properties, optional: definition.optional, for: session) { call, session in
+      // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its notes asks here.
+      if !BrowserFileAccess.outsideFiles(name, call.arguments, project: session.workingDirectory, notes: app.workspace.notesFolder(for: session.workingDirectory)).isEmpty {
+        guard let live = session.live else { throw ToolFailure("The session has closed.") }
 
-          let request = PermissionRequest(toolName: "mcp__\(serverName)__\(tool.rawValue)", input: call.arguments, toolUseId: call.toolUseId)
+        let request = PermissionRequest(toolName: "mcp__\(serverName)__\(name)", input: call.arguments, toolUseId: call.toolUseId)
 
-          if case .deny(let message, _) = await live.ask(request) { throw ToolFailure(message) }
-        }
-
-        return try await toolbox.run(tool.rawValue, call.arguments)
+        if case .deny(let message, _) = await live.ask(request) { throw ToolFailure(message) }
       }
-    })
+
+      return try await toolbox.run(name, call.arguments)
+    }
   }
 }

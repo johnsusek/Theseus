@@ -29,9 +29,11 @@ final class BrowserToolbox {
       return tab
     }
 
-    guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
-
     try PageTools.checkCounts(input)
+
+    if let preview = PreviewTools.Tool(rawValue: name) { return try await PreviewTools.run(preview, input, in: conversation) }
+
+    guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 
     let sidebar = conversation.host.split.container?.extensionLists
 
@@ -48,40 +50,6 @@ final class BrowserToolbox {
     }
 
     switch tool {
-    case .previewStart:
-      return try await startPreview(input, in: conversation, servers: app.previewServers)
-    case .previewStop:
-      let servers = app.previewServers
-      let server = try servers.server(try input.text("serverId"), in: conversation.folder)
-
-      servers.stop(server)
-      return "Stopped \(server.name)."
-    case .previewList:
-      let project = conversation.folder
-      let servers = app.previewServers
-      let lines = servers.runs.compactMap { run -> String? in
-        guard run.project == project.standardizedFileURL, let url = run.url else { return nil }
-
-        return "\(run.id)  \(run.name)  \(url.absoluteString)  \(run.ending ?? "running")"
-      }
-      let offered: String
-
-      // A missing or malformed launch.json says so in the reply, with how to write one.
-      do {
-        let names = try PreviewServers.configurations(in: project).map(\.name)
-        offered = "launch.json offers: \(names.isEmpty ? "nothing" : names.joined(separator: ", "))"
-      } catch {
-        offered = error.localizedDescription
-      }
-
-      return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\n" + offered)
-    case .previewLogs:
-      let servers = app.previewServers
-      let server = try servers.server(try input.text("serverId"), in: conversation.folder)
-      let count = input["lines"] ?? 50
-      guard let lines = count.int, lines >= 0 else { throw ToolFailure("lines must be a nonnegative integer.") }
-
-      return HostToolResult(await servers.logText(server, lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
     case .browserBatch:
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
@@ -96,7 +64,7 @@ final class BrowserToolbox {
       viewer.show()
       guard let address = input["url"]?.string else { return "Opened tab \(tab.id)." }
 
-      return HostToolResult("Opened tab \(tab.id). " + (try await load(address, in: tab, viewer: viewer)))
+      return HostToolResult("Opened tab \(tab.id). " + (try await Self.load(address, in: tab, viewer: viewer)))
     case .tabsSelect:
       if let id = tabId, let address = sidebar?.page(withId: id).flatMap({ MountAddress($0.itemId) }) {
         conversation.host.split.showSidebar(.extensionList(address))
@@ -118,7 +86,7 @@ final class BrowserToolbox {
 
       if isFirst { viewer.show() }
 
-      return HostToolResult(try await load(try input.text("url"), in: tab, viewer: viewer))
+      return HostToolResult(try await Self.load(try input.text("url"), in: tab, viewer: viewer))
     case .javascriptTool:
       let tab = try drivenPage()
       tab.driving += 1
@@ -150,7 +118,7 @@ final class BrowserToolbox {
   }
 
   /// Loads an address, or moves through the tab's history, and waits for the page.
-  private func load(_ address: String, in tab: LivePage, viewer: Viewer) async throws -> String {
+  static func load(_ address: String, in tab: LivePage, viewer: Viewer) async throws -> String {
     viewer.drive(tab)
     tab.driving += 1
     defer { tab.driving -= 1 }
@@ -236,55 +204,6 @@ final class BrowserToolbox {
         "lastModified": (modified.timeIntervalSince1970 * 1000).rounded(), "data": try Data(contentsOf: url).base64EncodedString()
       ]
     }
-  }
-
-  private func startPreview(_ input: JSONValue, in conversation: ConversationController, servers: PreviewServers) async throws -> HostToolResult {
-    let project = conversation.folder
-    var started = ""
-    let address: String
-
-    if let configuration = input["name"]?.string {
-      let server = try await servers.start(configuration, in: project) { name, command, directory, environment in
-        try await self.approvePreview(name, command: command, directory: directory, environment: environment, in: conversation)
-      }
-
-      guard let url = server.url else { throw ToolFailure("\(configuration) has no preview address.") }
-
-      started = "\(configuration) is running as \(server.id). "
-      address = url.absoluteString
-    } else {
-      address = try input.text("url")
-    }
-
-    // A page of the same site is loaded where that site shows; anything else gets a tab of its own unless the one in front is blank.
-    guard conversation.window != nil else { throw ToolFailure("This conversation's window is closed.") }
-    guard let target = BrowserAddress.url(from: address, in: project) else { throw ToolFailure("\(address) is not an address.") }
-
-    let viewer = conversation.viewer
-    let tab = viewer.livePages.page(showing: target, isUsers: false)
-
-    viewer.bring(tab)
-    viewer.reveal()
-
-    let loaded = try await load(address, in: tab, viewer: viewer)
-    // Sharp at the width the transcript's card draws it.
-    let thumbnail = try await tab.picture(scale: min(2, 840 / max(tab.webView.bounds.width, 1)))
-
-    return HostToolResult("\(started)\(loaded)\nThe user sees it in the Viewer.", images: [thumbnail.image], meta: [pageAddressKey: .string(tab.url?.absoluteString ?? address)])
-  }
-
-  private func approvePreview(_ name: String, command: [String], directory: URL, environment: [String: String], in conversation: ConversationController) async throws {
-    guard let window = conversation.window else { throw ToolFailure("This conversation's window is closed.") }
-
-    var detail = command.map { String(reflecting: $0) }.joined(separator: " ") + "\n\n" + directory.path
-
-    if !environment.isEmpty {
-      detail += "\n\n" + String(localized: .serverEnvironmentOverrides(variables: environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")))
-    }
-
-    window.makeKeyAndOrderFront(nil)
-    try Task.checkCancellation()
-    guard await confirm(String(localized: .serverApproveStart(server: name)), detail: detail, confirm: String(localized: .serverStart), on: window) else { throw ToolFailure("The user did not approve starting \(name).") }
   }
 
   /// Runs each action in turn. A failure ends the batch there, and what the earlier actions returned still reaches the model.
