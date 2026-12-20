@@ -31,9 +31,35 @@ import Testing
     #expect(!FetchRules.isPublic(address))
   }
 
+  @Test(arguments: ["198.18.0.1", "198.19.255.255", "192.0.0.8", "192.0.2.1", "198.51.100.1", "203.0.113.1",
+                    "fec0::1", "feff::1", "2001::1", "2001:0:ffff::1", "2001:db8::1", "100::1", "100::ffff:ffff:ffff:ffff",
+                    "::ffff:0:192.168.1.1", "::ffff:0:127.0.0.1"])
+  func specialRangesAreNotPublic(_ address: String) {
+    #expect(!FetchRules.isPublic(address))
+  }
+
+  @Test(arguments: ["198.17.255.255", "198.20.0.1", "192.0.1.1", "192.0.3.1", "198.51.99.1", "198.51.101.1", "203.0.112.1", "203.0.114.1",
+                    "fe7f::1", "2001:1::1", "2001:4860::8888", "2001:db9::1", "2001:db7::1", "100:0:0:1::1", "::ffff:0:8.8.8.8"])
+  func neighborsOfSpecialRangesArePublic(_ address: String) {
+    #expect(FetchRules.isPublic(address))
+  }
+
   @Test(arguments: ["93.184.215.14", "172.32.0.1", "8.8.8.8", "2606:2800:21f:cb07:6820:80da:af6b:8b2c", "::ffff:8.8.8.8", "64:ff9b::808:808", "2002:808:808::"])
   func publicAddressesArePublic(_ address: String) {
     #expect(FetchRules.isPublic(address))
+  }
+
+  @Test(arguments: ["https://-x.example.org:8443/", "https://+x.example.org/", "https://x-.example.org/", "https://a..example.org/",
+                    "https://evil.com%2F.example.org/"])
+  func malformedHostsUnderAWildcardAreRefused(_ address: String) throws {
+    let url = try #require(URL(string: address))
+
+    #expect(throws: FetchRules.Refusal.self) { try FetchRules.check(url, hosts: ["*.example.org"]) }
+  }
+
+  @Test func wellFormedHostsUnderAWildcardPass() throws {
+    try FetchRules.check(URL(string: "https://x-y.example.org/")!, hosts: ["*.example.org"])
+    try FetchRules.check(URL(string: "https://API.Example.org/")!, hosts: ["*.example.org"])
   }
 
   @Test func onlyHTTPSToAListedHostPasses() throws {

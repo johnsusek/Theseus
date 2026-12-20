@@ -68,6 +68,8 @@ PinnedHTTPSResult pinnedHTTPSPerform(
       curl_url_get(url, CURLUPART_HOST, &host, 0) != CURLUE_OK ||
       curl_url_get(url, CURLUPART_PORT, &port, CURLU_DEFAULT_PORT) != CURLUE_OK ||
       strcasecmp(host, request->host) != 0 || strcmp(port, request->port) != 0 ||
+      // CURLOPT_RESOLVE reads a leading '-' as removing the entry and '+' as a non-permanent one, so neither would pin.
+      host[0] == '-' || host[0] == '+' ||
       asprintf(&mapping, "%s:%s:%s", host, port, request->addresses) < 0 ||
       !(addresses = curl_slist_append(NULL, mapping))) {
     goto cleanup;
