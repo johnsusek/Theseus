@@ -44,7 +44,7 @@ public final class UncommittedFiles {
       let top = URL(filePath: lines[0], directoryHint: .isDirectory)
       let skipped = ignored
 
-      for await _ in treeChanges(in: top, matching: top, filter: { path, _ in !skipped.contains { $0.hasSuffix("/") ? path.hasPrefix($0) : path == $0 } }) {
+      for await _ in treeChanges(in: top, matching: top, filter: { path, _ in !skipped.contains { $0.hasSuffix("/") ? path.hasPrefix($0) || path == $0.dropLast() : path == $0 } }) {
         // A build or checkout writes in bursts, which this wait folds into one status.
         do {
           try await Task.sleep(for: .milliseconds(300))
