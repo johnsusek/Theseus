@@ -66,6 +66,7 @@ final class HistoryBar: NSSplitViewItemAccessoryViewController, NSMenuDelegate {
     // Later buttons give way first when the row runs out of room.
     for (offset, button) in views.enumerated() {
       row.setVisibilityPriority(NSStackView.VisibilityPriority(rawValue: Float(999 - offset)), for: button)
+      button.setContentCompressionResistancePriority(.defaultLow - Float(offset), for: .horizontal)
     }
 
     guard !isFirstFill, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, view.window != nil else { return }
@@ -108,7 +109,9 @@ final class HistoryBar: NSSplitViewItemAccessoryViewController, NSMenuDelegate {
     button.prefersCompactControlSizeMetrics = true
     button.imagePosition = .imageLeading
     button.lineBreakMode = .byTruncatingTail
-    button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    // A row out of room squeezes a title no further than a few letters before it drops the button; without the floor it squeezed one
+    // down to an empty bezel.
+    button.widthAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
     button.widthAnchor.constraint(lessThanOrEqualToConstant: 200).isActive = true
     button.menu = NSMenu()
     button.menu?.delegate = self
