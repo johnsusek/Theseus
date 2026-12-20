@@ -249,10 +249,23 @@ public struct TranscriptRenderer {
   }
 
   private func bubble(_ text: String, id: String, isExpanded: Bool) -> [Paragraph] {
-    var lines = text.components(separatedBy: "\n").map { mentionChips(Markdown.codeSpans($0, font: TranscriptStyle.font, color: .labelColor)) }
     let textWidth = columnWidth - Decoration.bubbleLead - 2 * Decoration.bubbleInset - 1
-    let wrapped = lines.map { wrappedLines($0, width: textWidth) }
-    let isLong = wrapped.reduce(0) { $0 + $1.count } > Self.foldsAfter
+    var lines: [NSAttributedString] = []
+    var wrapped: [[NSAttributedString]] = []
+    var count = 0
+
+    // A folded prompt needs only enough wrapped lines to know it folds, so a long paste is not styled and typeset in full.
+    for source in text.split(separator: "\n", omittingEmptySubsequences: false) {
+      guard isExpanded || count <= Self.foldsAfter else { break }
+
+      let line = mentionChips(Markdown.codeSpans(String(source), font: TranscriptStyle.font, color: .labelColor))
+      let pieces = Markdown.lineRanges(line, width: textWidth, limit: isExpanded ? .max : Self.foldsAfter + 1 - count).map { line.attributedSubstring(from: $0) }
+      lines.append(line)
+      wrapped.append(pieces)
+      count += pieces.count
+    }
+
+    let isLong = count > Self.foldsAfter
     var more: NSAttributedString?
 
     if isLong, !isExpanded {
@@ -312,26 +325,6 @@ public struct TranscriptRenderer {
   /// A prompt folds once it runs past this many wrapped lines, and then shows `foldedLines` of them.
   private static let foldsAfter = 12
   private static let foldedLines = 9
-
-  /// A line's pieces as it wraps at `width`.
-  private func wrappedLines(_ line: NSAttributedString, width: CGFloat) -> [NSAttributedString] {
-    guard line.length > 0, ceil(line.size().width) > width else { return [line] }
-
-    let typesetter = CTTypesetterCreateWithAttributedString(line)
-    var pieces: [NSAttributedString] = []
-    var start = 0
-
-    while start < line.length {
-      var count = CTTypesetterSuggestLineBreak(typesetter, start, Double(width))
-
-      if count == 0 { count = max(CTTypesetterSuggestClusterBreak(typesetter, start, Double(width)), 1) }
-
-      pieces.append(line.attributedSubstring(from: NSRange(location: start, length: count)))
-      start += count
-    }
-
-    return pieces
-  }
 
   /// "Read TerminalView.swift", "Running swift test": a gray verb, what it acted on, line counts, and a chevron.
   private func toolRow(_ row: ToolRow, inset: CGFloat) -> [Paragraph] {

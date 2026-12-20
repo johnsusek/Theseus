@@ -526,28 +526,36 @@ enum Markdown {
     return min(widest, 160)
   }
 
-  /// A cell's lines when it wraps at `width`: at a line separator, between words, or inside a word too long for a line.
+  /// A cell's lines when it wraps at `width`, without their trailing spaces.
   private static func lines(_ cell: NSAttributedString, width: CGFloat) -> [NSAttributedString] {
-    guard ceil(cell.size().width) > width || cell.string.contains("\u{2028}") else { return [cell] }
+    lineRanges(cell, width: width).map { range in
+      let line = NSMutableAttributedString(attributedString: cell.attributedSubstring(from: range))
 
-    let typesetter = CTTypesetterCreateWithAttributedString(cell)
-    var lines: [NSAttributedString] = []
+      while let last = line.string.unicodeScalars.last, CharacterSet.whitespacesAndNewlines.contains(last) { line.deleteCharacters(in: NSRange(location: line.length - 1, length: 1)) }
+
+      return line
+    }
+  }
+
+  /// The ranges of the first `limit` lines `text` wraps into at `width`: at a line separator, between words, or inside a word too
+  /// long for a line. Empty text is one empty line.
+  static func lineRanges(_ text: NSAttributedString, width: CGFloat, limit: Int = .max) -> [NSRange] {
+    guard text.length > 0, ceil(text.size().width) > width || text.string.contains("\u{2028}") else { return [NSRange(location: 0, length: text.length)] }
+
+    let typesetter = CTTypesetterCreateWithAttributedString(text)
+    var ranges: [NSRange] = []
     var start = 0
 
-    while start < cell.length {
+    while start < text.length, ranges.count < limit {
       var count = CTTypesetterSuggestLineBreak(typesetter, start, Double(width))
 
       if count == 0 { count = max(CTTypesetterSuggestClusterBreak(typesetter, start, Double(width)), 1) }
 
-      let line = NSMutableAttributedString(attributedString: cell.attributedSubstring(from: NSRange(location: start, length: count)))
-
-      while let last = line.string.unicodeScalars.last, CharacterSet.whitespacesAndNewlines.contains(last) { line.deleteCharacters(in: NSRange(location: line.length - 1, length: 1)) }
-
-      lines.append(line)
+      ranges.append(NSRange(location: start, length: count))
       start += count
     }
 
-    return lines
+    return ranges
   }
 
   /// Straight quotes as typographic ones. A quote opens at the start, after a space or after an opening bracket or quote. Text with
