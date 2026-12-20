@@ -149,7 +149,7 @@ import Triggers
 
   @Test func storeKeepsRegistryRunsAndRequests() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)", directoryHint: .isDirectory))
-    defer { try? FileManager.default.removeItem(at: store.folder) }
+    defer { removeTestFolder(store.folder) }
     let (path, hash) = try makeApprovedTrigger(in: store)
     let registry = try store.readRegistry()
     let run = TriggerRun(cause: .request, started: Date(timeIntervalSince1970: 1_800_000_000), outcome: .succeeded, session: "s1")
@@ -179,7 +179,7 @@ import Triggers
 
   @Test func damagedRegistryBlocksApprovalAndPausingUntilRepaired() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID())"))
-    defer { try? FileManager.default.removeItem(at: store.folder) }
+    defer { removeTestFolder(store.folder) }
     #expect(try store.readRegistry() == TriggerRegistry())
     let (path, _) = try makeApprovedTrigger(in: store)
     try store.updateRegistry {
@@ -200,6 +200,14 @@ import Triggers
     #expect(Set(registry.triggers.keys) == [path, "another"])
   }
 
+  private func removeTestFolder(_ folder: URL) {
+    do {
+      try FileManager.default.removeItem(at: folder)
+    } catch {
+      Issue.record(error)
+    }
+  }
+
   private func makeApprovedTrigger(in store: TriggerStore) throws -> (String, String) {
     let folder = TriggerFile.folder(in: store.folder)
     let file = folder.appending(path: "test.md")
@@ -213,7 +221,7 @@ import Triggers
   @Test func unreadableRunLogBlocksRecordingAndKeepsItsBytes() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)"))
     try FileManager.default.createDirectory(at: store.runsFolder, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: store.folder) }
+    defer { removeTestFolder(store.folder) }
     #expect(try store.readRuns(path).isEmpty)
     let invalid = Data("broken log".utf8)
     try invalid.write(to: store.runsFile(path))
@@ -225,7 +233,7 @@ import Triggers
 
   @Test func recordingKeepsARequestReceiptUntilCleanupSucceeds() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)"))
-    defer { try? FileManager.default.removeItem(at: store.folder) }
+    defer { removeTestFolder(store.folder) }
     let (path, _) = try makeApprovedTrigger(in: store)
     try store.requestRun(path)
     let request = try #require(store.waitingRequests().first?.file)
