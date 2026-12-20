@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import SwiftUI
+import TheseusCore
 
 struct ModButton: View {
   let node: ModNode
@@ -135,7 +136,7 @@ struct ModLink: View {
 
     if node.press != nil {
       Button(label) { context.surface?.press(node, href: href) }.buttonStyle(.link)
-    } else if let url = URL(string: href) {
+    } else if let url = URL(string: href), externalLinkSchemes.contains(url.scheme?.lowercased() ?? "") {
       Link(label, destination: url)
     } else {
       Text(label)

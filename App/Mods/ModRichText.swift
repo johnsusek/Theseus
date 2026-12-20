@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import SwiftUI
+import TheseusCore
 import TheseusRenderer
 
 /// Text elements merged into one attributed string, each run styled by its own props on top of its parents'.
@@ -97,7 +98,14 @@ enum ModRichText {
 struct ModTextView: NSViewRepresentable {
   let text: NSAttributedString
   var wraps = true
-  var onLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
+  var onLink: (URL) -> Void = ModTextView.open
+
+  /// Opens a web or mail link in its app. A mod's link with another scheme, such as file: or an app's own, could run something on one click.
+  nonisolated static func open(_ url: URL) {
+    guard externalLinkSchemes.contains(url.scheme?.lowercased() ?? "") else { return NSSound.beep() }
+
+    NSWorkspace.shared.open(url)
+  }
 
   final class Coordinator: NSObject, NSTextViewDelegate {
     var onLink: (URL) -> Void = { _ in }
@@ -152,7 +160,7 @@ struct ModMarkdown: View {
       // With a press, the mod handles the links `pressableLinks` lists, or every link when it lists none.
       let presses = node.press != nil && (pressable?.array?.contains(.string(url.absoluteString)) ?? true)
 
-      if presses, let surface = context.surface { surface.press(node, href: url.absoluteString) } else { NSWorkspace.shared.open(url) }
+      if presses, let surface = context.surface { surface.press(node, href: url.absoluteString) } else { ModTextView.open(url) }
     }
   }
 }
