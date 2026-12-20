@@ -62,6 +62,11 @@ public final class ExtensionBuild {
     await withCheckedContinuation { idleWaiters.append($0) }
   }
 
+  public func rebuild() {
+    builtStamp = nil
+    folderChanged()
+  }
+
   private func folderChanged() {
     guard !observers.isEmpty else { return }
 
@@ -90,6 +95,8 @@ public final class ExtensionBuild {
         latestBuild = dylib
         if let previous { prune(previous) }
       }
+
+      if case .unavailable = next { builtStamp = nil }
 
       result = next
       announce()
@@ -174,7 +181,12 @@ public final class ExtensionBuild {
       }
       let printed = [compiled.standardError, compiled.standardOutput].compactMap(\.self).joined().trimmingCharacters(in: .whitespacesAndNewlines)
 
-      guard compiled.terminationStatus.isSuccess else { return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry), output: printed) }
+      if !compiled.terminationStatus.isSuccess {
+        let sourceErrors = ExtensionSources.diagnostics(in: printed).contains { $0.severity == .error && $0.file != nil }
+        guard sourceErrors else { return .unavailable(printed.isEmpty ? "The Swift compiler stopped without reporting an error." : printed) }
+
+        return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry), output: printed)
+      }
 
       compiledSuccessfully = true
       return .built(dylib: output, generation: generation)

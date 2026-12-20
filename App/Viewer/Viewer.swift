@@ -547,12 +547,23 @@ final class Viewer: NSObject {
     modPages.close(for: id)
   }
 
-  /// Native artifact tabs follow their files automatically.
-  func supportsReload(_ item: ViewerItem) -> Bool { item.kind == .file || URL(string: item.address)?.scheme != MountAddress.scheme }
+  func supportsReload(_ item: ViewerItem) -> Bool {
+    guard let address = MountAddress(item.address) else { return true }
 
-  /// Reloads the page, mod drawing or file.
+    let loader = conversation.app.extensionLoader
+    return loader.folder(for: address).map { loader.approval(of: $0) == .on } ?? false
+  }
+
+  /// Reloads the page, mod drawing or file, or recompiles the native artifact.
   func reload(_ id: String) {
     guard let item = item(id), supportsReload(item) else { return }
+
+    if MountAddress(item.address) != nil {
+      if extensionPages.page(for: id) == nil { present(id) }
+
+      extensionPages.page(for: id)?.loaded.build.rebuild()
+      return
+    }
 
     if let page = modPages.page(for: id) { return page.render() }
 
