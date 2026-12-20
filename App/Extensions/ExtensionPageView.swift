@@ -13,7 +13,7 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
     /// A native artifact crashed the runner, and the notice offers to restart it.
     case crashed(detail: String)
     /// The approval page of an artifact whose manifest Theseus did not write: a line per capability, then why it asks.
-    case approval(name: String, lines: [String], folder: String, manifestHash: String?)
+    case approval(name: String, lines: [String], reason: String, folder: String, manifestHash: String?)
   }
 
   var status = Status.building {
@@ -200,9 +200,9 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
     case .crashed(let detail):
       spinner.stopAnimation(nil)
       notice.show(title: String(localized: .extensionStateCrashed), detail: detail, restartable: true)
-    case .approval(let name, let lines, let folder, let manifestHash):
+    case .approval(let name, let lines, let reason, let folder, let manifestHash):
       spinner.stopAnimation(nil)
-      notice.showApproval(name: name, lines: lines, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil)
+      notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil)
     }
   }
 

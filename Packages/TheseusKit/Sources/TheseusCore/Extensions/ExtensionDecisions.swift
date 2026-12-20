@@ -21,7 +21,7 @@ public final class ExtensionDecisions {
     if readFailed { return .off }
 
     do {
-      return approval(of: folder, manifest: try Data(contentsOf: LocalArtifact.manifestFile(in: folder)))
+      return approval(of: folder, manifest: try LocalArtifact.manifestData(in: folder))
     } catch {
       log.error("Artifact manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return registry.approval(of: folder, manifest: nil)

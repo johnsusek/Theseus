@@ -12,6 +12,17 @@
         }
       }
     },
+    "artifact.approval.sidebarTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%(title)@”"
+          }
+        }
+      }
+    },
     "artifact.approval.notSaved": {
       "extractionState": "manual",
       "localizations": {
@@ -5402,7 +5413,18 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its artifact.json was written or changed outside Theseus."
+            "value": "Theseus did not write this artifact.json."
+          }
+        }
+      }
+    },
+    "artifact.approval.reasonChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its artifact.json changed since it last ran."
           }
         }
       }
@@ -5414,6 +5436,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uses only its own folder."
+          }
+        }
+      }
+    },
+    "artifact.approval.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New: %(line)@"
           }
         }
       }

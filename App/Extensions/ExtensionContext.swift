@@ -170,6 +170,7 @@ extension ExtensionLoader {
       guard let conversation = app.conversation(for: session) else { throw ToolFailure("The conversation \(id) could not be opened.") }
 
       guard conversation.sent.isEmpty else { throw ToolFailure("The conversation already has a prompt waiting to send.") }
+      guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
 
       conversation.send(prompt)
       budget.recordTurn(in: conversation)
@@ -186,6 +187,7 @@ extension ExtensionLoader {
     case .insertIntoPrompt(let text):
       try ExtensionConversationBudget.checkText(text)
       guard let conversation = window.current else { throw ToolFailure("The window shows no conversation.") }
+      guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
       guard conversation.content.prompt.draft.utf8.count + text.utf8.count <= 64 << 10 else {
         throw ToolFailure("The app cannot extend the draft past 64 KB.")
       }
@@ -201,6 +203,7 @@ extension ExtensionLoader {
       }
 
       guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("open(_:) takes a file URL or an http or https address.") }
+      guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
       guard try await mayOpen(url, for: loaded, in: window) else { throw ToolFailure("The user did not open \(url.absoluteString).") }
 
       window.current?.showInViewer(.page(url.absoluteString))
@@ -238,13 +241,7 @@ extension ExtensionLoader {
     loaded.askingToOpenLink = true
     defer { loaded.askingToOpenLink = false }
 
-    let alert = NSAlert()
-
-    alert.messageText = String(localized: .artifactLinkQuestion(name: loaded.name))
-    alert.informativeText = url.absoluteString
-    alert.addButton(withTitle: String(localized: .artifactApprovalOpen))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
+    return await ConsentSheet.ask(String(localized: .artifactLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .artifactApprovalOpen), in: sheetWindow)
   }
 
   private func conversationBudget(for folder: URL) -> ExtensionConversationBudget {

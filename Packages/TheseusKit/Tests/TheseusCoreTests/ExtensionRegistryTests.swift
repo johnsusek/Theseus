@@ -48,13 +48,43 @@ import Testing
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
 
-    registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), userConfirmed: true)
+    let grants = AppGrants(declared: ["fetch": .init(hosts: ["api.example.com"])])
+    registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), grants: grants, userConfirmed: true)
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
     #expect(!registry.isShared(folder))
 
     var external = ExtensionRegistry()
-    external.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), userConfirmed: true)
+    external.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), grants: grants, userConfirmed: true)
     #expect(external.isShared(folder))
+  }
+
+  @Test func anApprovalRecordsWhatItCovered() throws {
+    let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
+    var registry = ExtensionRegistry(artifacts: [folder.path: .init()])
+    #expect(registry.artifacts[folder.path]?.approved == nil)
+
+    let grants = AppGrants(declared: ["fetch": .init(hosts: ["api.example.com"]), "open": .init()])
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, userConfirmed: true)
+    #expect(registry.artifacts[folder.path]?.approved == ExtensionRegistry.Approved(grants))
+    #expect(registry.artifacts[folder.path]?.approved?.capabilities == [.fetch, .open])
+    #expect(registry.artifacts[folder.path]?.approved?.hosts == ["api.example.com"])
+
+    let store = ExtensionStore(folder: temporaryFolder())
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: store.folder) } }
+
+    try store.writeRegistry(registry)
+    #expect(try store.readRegistry() == registry)
+  }
+
+  @Test func whatAChangedManifestAdds() {
+    let approved = ExtensionRegistry.Approved(AppGrants(declared: ["fetch": .init(hosts: ["api.example.com", "cdn.example.com"]), "open": .init()]))
+
+    #expect(approved.added(in: AppGrants(declared: [:])).isEmpty)
+    #expect(approved.added(in: AppGrants(declared: ["open": .init()])).isEmpty)
+    #expect(approved.added(in: AppGrants(declared: ["fetch": .init(hosts: ["cdn.example.com"])])).isEmpty)
+    #expect(approved.added(in: AppGrants(declared: ["fetch": .init(hosts: ["api.example.com", "evil.example"])])) == [.fetch])
+    #expect(approved.added(in: AppGrants(declared: ["open": .init(), "ask": .init(), "conversations": .init()])) == [.ask, .conversations])
+    #expect(ExtensionRegistry.Approved(AppGrants(declared: [:])).added(in: AppGrants(declared: ["fetch": .init(hosts: ["api.example.com"])])) == [.fetch])
   }
 
   @Test func sharedOriginFollowsTheSourceRecordInsteadOfTheLibraryFolder() throws {

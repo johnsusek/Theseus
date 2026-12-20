@@ -107,12 +107,7 @@ extension ExtensionLoader {
   private func maySend(files: [URL], hasText: Bool, name: String, hosts: [String], in window: ProjectWindowController) async throws -> Bool {
     guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
 
-    let alert = NSAlert()
-
-    alert.messageText = String(localized: .appSendQuestion(name: name, hosts: hosts.formatted(.list(type: .and))))
-    alert.informativeText = (files.map(\.path) + (hasText ? [String(localized: .appSendQuestionText)] : [])).joined(separator: "\n")
-    alert.addButton(withTitle: String(localized: .appSendConfirm))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
+    let detail = (files.map(\.path) + (hasText ? [String(localized: .appSendQuestionText)] : [])).joined(separator: "\n")
+    return await ConsentSheet.ask(String(localized: .appSendQuestion(name: name, hosts: hosts.formatted(.list(type: .and)))), detail: detail, confirm: String(localized: .appSendConfirm), in: sheetWindow)
   }
 }

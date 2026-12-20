@@ -99,10 +99,10 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
   }
 
   /// The approval page: a line per capability, then why Theseus asks and the folder, beside Cancel and Open.
-  func showApproval(name: String, lines: [String], folder: String, canOpen: Bool, canCancel: Bool) {
+  func showApproval(name: String, lines: [String], reason: String, folder: String, canOpen: Bool, canCancel: Bool) {
     let body = NSMutableAttributedString(string: lines.joined(separator: "\n") + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor])
 
-    body.append(NSAttributedString(string: String(localized: .artifactApprovalReason) + "\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]))
+    body.append(NSAttributedString(string: reason + "\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]))
     body.append(NSAttributedString(string: folder, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]))
     show(String(localized: .artifactApprovalTitle(name: name)), body, approvable: canOpen, cancellable: canCancel)
   }

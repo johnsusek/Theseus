@@ -149,7 +149,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(folder: loaded.folder.path, surface: surface, item: mount.id, window: loader.windowId(for: window), page: scenePage))
+    show(RunnerScene(artifact: loaded.id, surface: surface, item: mount.id, window: loader.windowId(for: window), page: scenePage))
   }
 
   /// What the manifest declares, or why it cannot open.
@@ -158,7 +158,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     let manifest: LocalArtifact.Manifest
 
     do {
-      data = try Data(contentsOf: LocalArtifact.manifestFile(in: loaded.folder))
+      data = try LocalArtifact.manifestData(in: loaded.folder)
       manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: data)
     } catch {
       return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
@@ -174,20 +174,21 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     let grants = manifest.grants
     let from = source.map { [$0.approvalDescription] } ?? []
+    let reason = loader.approved(loaded.folder) == nil ? String(localized: .artifactApprovalReason) : String(localized: .artifactApprovalReasonChanged)
 
     if source != nil, grants.allows(.conversations) {
-      return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], folder: loaded.folder.path, manifestHash: nil)
+      return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], reason: reason, folder: loaded.folder.path, manifestHash: nil)
     }
 
-    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, manifestHash: nil) }
+    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil) }
 
-    let lines = grants.approvalLines + [loader.sidebarApprovalLine(for: loaded.folder)]
-    return .approval(name: manifest.name, lines: from + lines, folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
+    let lines = loader.approvalLines(for: loaded.folder, grants: grants) + [loader.sidebarApprovalLine(for: loaded.folder)]
+    return .approval(name: manifest.name, lines: from + lines, reason: reason, folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
   }
 
   /// Records the manifest as approved. The artifact's first tab then shows its first list instead when it has no tab.
   private func approve() {
-    guard case .approval(_, _, _, let hash?) = view.status else { return }
+    guard case .approval(_, _, _, _, let hash?) = view.status else { return }
 
     let current = approvalStatus
 
@@ -313,14 +314,17 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
 
 extension AppGrants {
-  var approvalLines: [String] {
+  /// A line per capability, those in `new` marked as new.
+  func approvalLines(marking new: Set<AppCapability>) -> [String] {
     let lines = capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
-      switch capability {
+      let line = switch capability {
       case .conversations: String(localized: .artifactApprovalConversations)
       case .open: String(localized: .artifactApprovalLinks)
       case .fetch: String(localized: .artifactApprovalFetch(hosts: hosts.isEmpty ? "-" : hosts.formatted(.list(type: .and))))
       case .ask: String(localized: .artifactApprovalAsk)
       }
+
+      return new.contains(capability) ? String(localized: .artifactApprovalNew(line: line)) : line
     }
 
     return lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines
@@ -328,8 +332,9 @@ extension AppGrants {
 }
 
 extension ExtensionLoader {
+  /// Each recorded list title is quoted and cut to 40 characters, so none reads as a sentence of the page.
   func sidebarApprovalLine(for folder: URL) -> String {
-    let titles = knownSidebarTitles(of: folder)
+    let titles = knownSidebarTitles(of: folder).map { String(localized: .artifactApprovalSidebarTitle(title: String($0.prefix(40)))) }
     guard !titles.isEmpty else { return String(localized: .artifactApprovalSidebarMayAdd) }
 
     return String(localized: .artifactApprovalSidebarKnown(titles: titles.formatted(.list(type: .and))))

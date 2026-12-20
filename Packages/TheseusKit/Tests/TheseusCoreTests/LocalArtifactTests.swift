@@ -233,6 +233,90 @@ import Testing
     #expect(try LocalArtifact.adopt(folder) == artifact)
   }
 
+  private func decode(name: String) throws -> LocalArtifact.Manifest {
+    try JSONDecoder().decode(LocalArtifact.Manifest.self, from: JSONEncoder().encode(LocalArtifact.Manifest(name: name)))
+  }
+
+  private func failure(name: String) -> String? {
+    do {
+      _ = try decode(name: name)
+      return nil
+    } catch {
+      return error.localizedDescription
+    }
+  }
+
+  @Test func aManifestNameIsShortAndPlain() throws {
+    #expect(try decode(name: String(repeating: "é", count: 64)).name.count == 64)
+    #expect(try decode(name: "Tip Calc 🧮").name == "Tip Calc 🧮")
+    #expect(failure(name: String(repeating: "a", count: 65)) == "The name in artifact.json is longer than 64 characters.")
+    #expect(failure(name: "Tip\nCalc") == "The name in artifact.json holds a line break (U+000A).")
+    #expect(failure(name: "Tip\u{2028}Calc") == "The name in artifact.json holds a line break (U+2028).")
+    #expect(failure(name: "Tip\u{0007}Calc") == "The name in artifact.json holds a control or format character (U+0007).")
+    #expect(failure(name: "Tip\u{202E}Calc") == "The name in artifact.json holds a control or format character (U+202E).")
+    #expect(failure(name: "Tip\u{200B}Calc") == "The name in artifact.json holds a control or format character (U+200B).")
+  }
+
+  @Test func adoptNamesAnyFolderValidly() throws {
+    let parent = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
+
+    for (name, expected) in [(String(repeating: "x", count: 100), String(repeating: "x", count: 64)), ("Tip\u{202E}\nCalc\u{2028}", "TipCalc")] {
+      let folder = parent.appending(path: name, directoryHint: .isDirectory)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try Data("<title>Page</title>".utf8).write(to: folder.appending(path: "index.html"))
+
+      #expect(try LocalArtifact.adopt(folder).manifest.name == expected)
+      #expect(try LocalArtifact.read(folder).manifest.name == expected)
+    }
+  }
+
+  @Test func aManifestOver64KBIsNotRead() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let file = LocalArtifact.manifestFile(in: folder)
+    let padding = String(repeating: " ", count: 64 << 10)
+    try Data(#"{"name":"Fixture"}"#.utf8).write(to: file)
+    #expect(try LocalArtifact.manifestData(in: folder) == Data(#"{"name":"Fixture"}"#.utf8))
+
+    try Data(#"{"name":"Fixture"}\#(padding)"#.utf8).write(to: file)
+    #expect(throws: ToolFailure.self) { try LocalArtifact.manifestData(in: folder) }
+    #expect(throws: ToolFailure.self) { try LocalArtifact.read(folder) }
+    #expect(throws: CocoaError.self) { try LocalArtifact.manifestData(in: folder.appending(path: "missing")) }
+  }
+
+  @Test func aDataFileOver1MBIsAFailureAndNotHeld() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let big = Data("[1\(String(repeating: " ", count: 1 << 20))]".utf8)
+    try big.write(to: folder.appending(path: "big.json"))
+
+    let snapshot = ArtifactRoutes.dataFiles(in: folder)
+    #expect(snapshot.files["big.json"] == nil)
+    #expect(snapshot.failures["big.json"] == "it is larger than 1 MB")
+    #expect(snapshot.files["notes.json"] == Data("{\"a\":1}".utf8))
+    #expect(throws: ToolFailure.self) { try ArtifactRoutes.readData("big.json", in: folder) }
+    #expect(throws: ToolFailure.self) { try ArtifactRoutes.saveData("big.json", Data("[]".utf8), replacing: big, in: folder) }
+    #expect(status(reply("GET", "/_data/big.json", in: folder)) == 200)
+  }
+
+  @Test func dataFilesPast10MBAreFailures() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    try FileManager.default.removeItem(at: folder.appending(path: "notes.json"))
+    let body = Data("\"\(String(repeating: "a", count: 999_998))\"".utf8)
+    let names = (10...21).map { "file\($0).json" }
+
+    for name in names { try body.write(to: folder.appending(path: name)) }
+
+    let snapshot = ArtifactRoutes.dataFiles(in: folder)
+    #expect(snapshot.files.keys.sorted() == Array(names.prefix(10)))
+    #expect(snapshot.failures == Dictionary(uniqueKeysWithValues: names.dropFirst(10).map { ($0, ArtifactRoutes.folderLimitFailure) }))
+  }
+
   @Test func addressesAreStablePerFolder() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }

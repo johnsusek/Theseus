@@ -48,8 +48,8 @@ final class ExtensionLoader {
   private(set) var revision = 0
 
   /// The largest data file an artifact may write, and all its data files together.
-  static let fileLimit = RunnerLimits.file
-  static let folderLimit = 10 << 20
+  static let fileLimit = ArtifactRoutes.fileLimit
+  static let folderLimit = ArtifactRoutes.folderLimit
 
   init(localArtifacts: LocalArtifacts) {
     let bundle = Bundle.main.bundleURL.appending(path: "Contents", directoryHint: .isDirectory)
@@ -103,7 +103,7 @@ final class ExtensionLoader {
   /// What the running artifact was granted: what its approved manifest declares.
   func grants(of folder: URL) -> AppGrants {
     do {
-      let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: folder))
+      let manifest = try LocalArtifact.manifestData(in: folder)
       guard decisions.approval(of: folder, manifest: manifest) == .on else { return AppGrants(declared: [:]) }
 
       return try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
@@ -570,6 +570,12 @@ final class ExtensionLoader {
     decisions.registry.artifacts[folder.standardizedFileURL.path]?.lists.map(\.title) ?? []
   }
 
+  /// What the folder's last approved manifest declared, nil before any approval.
+  func approved(_ folder: URL) -> ExtensionRegistry.Approved? { decisions.registry.artifacts[folder.standardizedFileURL.path]?.approved }
+
+  /// A line per capability of `grants` for the approval page, each one the folder's last approval did not cover marked as new.
+  func approvalLines(for folder: URL, grants: AppGrants) -> [String] { grants.approvalLines(marking: approved(folder)?.added(in: grants) ?? []) }
+
   /// The sidebar lists of the artifacts in the window's scope, as their last loaded builds declared them. One turned off or crashed
   /// keeps its lists, which then say why it stopped.
   func sidebarLists(in window: ProjectWindowController) -> [ExtensionListEntry] {
@@ -644,7 +650,7 @@ final class ExtensionLoader {
 
   func trust(_ folder: URL, expectedHash: String? = nil) throws {
     let folder = folder.standardizedFileURL
-    let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: folder))
+    let manifest = try LocalArtifact.manifestData(in: folder)
     let hash = LocalArtifact.hash(manifest)
     if let expectedHash, expectedHash != hash { throw ManifestChanged() }
 
@@ -660,7 +666,7 @@ final class ExtensionLoader {
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
     pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants.capabilities)
 
-    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: hash, userConfirmed: expectedHash != nil) }
+    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: hash, grants: grants, userConfirmed: expectedHash != nil) }
 
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
 

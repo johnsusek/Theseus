@@ -63,12 +63,6 @@ extension ExtensionLoader {
   private func mayEdit(instruction: String, name: String, hosts: [String], in window: ProjectWindowController) async throws -> Bool {
     guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
 
-    let alert = NSAlert()
-
-    alert.messageText = String(localized: .appEditQuestion(name: name, hosts: hosts.formatted(.list(type: .and))))
-    alert.informativeText = instruction
-    alert.addButton(withTitle: String(localized: .appEditConfirm))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
+    return await ConsentSheet.ask(String(localized: .appEditQuestion(name: name, hosts: hosts.formatted(.list(type: .and)))), detail: instruction, confirm: String(localized: .appEditConfirm), in: sheetWindow)
   }
 }

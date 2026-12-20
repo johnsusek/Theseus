@@ -80,7 +80,11 @@ actor ArtifactDataStore {
 
   private func read(_ name: String, into updated: inout ArtifactRoutes.Snapshot) {
     do {
-      updated.files[name] = try ArtifactRoutes.readData(name, in: folder)
+      let data = try ArtifactRoutes.readData(name, in: folder)
+      let others = updated.files.reduce(0) { total, entry in total + (entry.key == name ? 0 : entry.value.count) }
+      guard others + (data?.count ?? 0) <= ArtifactRoutes.folderLimit else { throw ToolFailure(ArtifactRoutes.folderLimitFailure) }
+
+      updated.files[name] = data
       updated.failures[name] = nil
     } catch {
       updated.failures[name] = error.localizedDescription

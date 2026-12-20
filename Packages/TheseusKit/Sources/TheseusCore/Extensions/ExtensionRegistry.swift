@@ -13,13 +13,38 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     public var manifestHash: String?
     /// Whether the app came from an external author. Nil means Theseus has yet to record its origin.
     public var shared: Bool?
+    /// What the manifest of `manifestHash` declared, nil before any approval.
+    public var approved: Approved?
 
-    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, shared: Bool? = nil) {
+    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, shared: Bool? = nil, approved: Approved? = nil) {
       self.enabled = enabled
       self.crashed = crashed
       self.lists = lists
       self.manifestHash = manifestHash
       self.shared = shared
+      self.approved = approved
+    }
+  }
+
+  /// The capabilities and fetch hosts of an approved manifest, so the page for a changed one can mark what it adds.
+  public struct Approved: Codable, Equatable, Sendable {
+    public var capabilities: Set<AppCapability>
+    public var hosts: Set<String>
+
+    public init(_ grants: AppGrants) {
+      capabilities = grants.capabilities
+      hosts = Set(grants.hosts)
+    }
+
+    /// The capabilities of `grants` this approval did not cover: one it lacks, or `fetch` with a host it lacks.
+    public func added(in grants: AppGrants) -> Set<AppCapability> {
+      var added = grants.capabilities.subtracting(capabilities)
+
+      if grants.capabilities.contains(.fetch), !Set(grants.hosts).isSubset(of: hosts) {
+        added.insert(.fetch)
+      }
+
+      return added
     }
   }
 
@@ -40,9 +65,10 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
-  public mutating func recordApproval(of folder: URL, manifestHash: String, userConfirmed: Bool) {
+  public mutating func recordApproval(of folder: URL, manifestHash: String, grants: AppGrants, userConfirmed: Bool) {
     let path = folder.standardizedFileURL.path
     artifacts[path, default: Entry()].manifestHash = manifestHash
+    artifacts[path]?.approved = Approved(grants)
 
     if artifacts[path]?.shared == nil {
       artifacts[path]?.shared = userConfirmed

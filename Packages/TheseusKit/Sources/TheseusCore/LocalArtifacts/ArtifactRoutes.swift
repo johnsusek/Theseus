@@ -19,6 +19,12 @@ public enum ArtifactReply: Equatable, Sendable {
 ///   markdown file works the same with a UTF-8 body.
 /// - `GET /_data/events` streams a `change` event whenever a file in the folder changes.
 public enum ArtifactRoutes {
+  /// The largest data file a native artifact reads or writes, and all its data files together.
+  public static let fileLimit = 1 << 20
+  public static let folderLimit = 10 << 20
+  /// Why a data file is not held once the artifact's data files together pass `folderLimit`.
+  public static let folderLimitFailure = "the artifact's data files pass 10 MB"
+
   public static func reply(method: String, path: String, body: Data, folder: URL) -> ArtifactReply {
     if path.hasPrefix("/_data/") { return data(method: method, name: String(path.dropFirst("/_data/".count)), body: body, folder: folder) }
 
@@ -92,7 +98,8 @@ public enum ArtifactRoutes {
     public init() {}
   }
 
-  /// Preserves the last readable bytes for files whose read fails. A successful listing can confirm removals.
+  /// Preserves the last readable bytes for files whose read fails. A successful listing can confirm removals. Once the files held
+  /// pass `folderLimit`, the file that passed it and every later one, by name, are failures with nothing held.
   public static func dataFiles(in folder: URL, keeping previous: Snapshot = Snapshot()) -> Snapshot {
     let names: [String]
 
@@ -105,25 +112,48 @@ public enum ArtifactRoutes {
     }
 
     var snapshot = Snapshot()
+    var held = 0
 
-    for name in names where dataFile(name, in: folder) != nil {
+    for name in names.sorted() where dataFile(name, in: folder) != nil {
+      guard held <= folderLimit else {
+        snapshot.failures[name] = folderLimitFailure
+        continue
+      }
+
       do {
-        snapshot.files[name] = try readData(name, in: folder)
+        let data = try readData(name, in: folder)
+        held += data?.count ?? 0
+
+        if held > folderLimit {
+          snapshot.failures[name] = folderLimitFailure
+          continue
+        }
+
+        snapshot.files[name] = data
       } catch {
         snapshot.files[name] = previous.files[name]
         snapshot.failures[name] = error.localizedDescription
+        held += previous.files[name]?.count ?? 0
       }
     }
 
     return snapshot
   }
 
-  public static func readData(_ name: String, in folder: URL) throws -> Data? {
+  /// Reads a data file, nil when there is none. When `limited`, a file over `fileLimit` is refused by its size before any read; the
+  /// web artifact routes read any size.
+  public static func readData(_ name: String, in folder: URL, limited: Bool = true) throws -> Data? {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
 
     do {
       let root = try canonicalPath(folder)
-      let data = try readRegularFile(URL(filePath: root, directoryHint: .isDirectory).appending(path: file.lastPathComponent).path)
+      let opened = try openRegularFile(URL(filePath: root, directoryHint: .isDirectory).appending(path: file.lastPathComponent).path)
+      guard !limited || opened.size <= fileLimit else { throw ToolFailure("it is larger than 1 MB") }
+
+      // The file can grow between the size check and the read.
+      let data = try (limited ? opened.handle.read(upToCount: fileLimit + 1) : opened.handle.readToEnd()) ?? Data()
+      guard !limited || data.count <= fileLimit else { throw ToolFailure("it is larger than 1 MB") }
+
       try checkContents(data, of: name)
       return data
     } catch CocoaError.fileReadNoSuchFile {
@@ -138,7 +168,7 @@ public enum ArtifactRoutes {
     return String(cString: path)
   }
 
-  private static func fileAccessError(_ error: Int32) -> any Error {
+  static func fileAccessError(_ error: Int32) -> any Error {
     if error == ENOENT || error == ENOTDIR { return CocoaError(.fileReadNoSuchFile) }
 
     return POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
@@ -153,10 +183,6 @@ public enum ArtifactRoutes {
     guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw ToolFailure("The artifact path does not name a regular file.") }
 
     return (handle, info.st_size)
-  }
-
-  private static func readRegularFile(_ path: String) throws -> Data {
-    try openRegularFile(path).handle.readToEnd() ?? Data()
   }
 
   /// Checks that the value edited is still readable and current before atomically replacing it.
@@ -230,7 +256,7 @@ public enum ArtifactRoutes {
     switch method {
     case "GET":
       do {
-        guard let data = try readData(name, in: folder) else { return .status(404) }
+        guard let data = try readData(name, in: folder, limited: false) else { return .status(404) }
 
         return .response(status: 200, type: name.hasSuffix(".md") ? "text/markdown; charset=utf-8" : "application/json", body: data)
       } catch {
@@ -245,7 +271,7 @@ public enum ArtifactRoutes {
       }
 
       do {
-        _ = try readData(name, in: folder)
+        _ = try readData(name, in: folder, limited: false)
       } catch {
         log.error("Artifact data not replaced at \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         return .status(403)

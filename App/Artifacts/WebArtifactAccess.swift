@@ -16,7 +16,7 @@ struct WebArtifactAccess: Sendable {
             indexPath.hasPrefix(resolved.path + "/"),
             try index.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
 
-      let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: resolved))
+      let manifest = try LocalArtifact.manifestData(in: resolved)
       let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
       guard grants.capabilities.isEmpty, grants.unknown.isEmpty else { return nil }
 
