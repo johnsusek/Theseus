@@ -38,15 +38,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     set {
       projectWindows.all = newValue
       saveWindows()
-      let open = Set(openProjects.map { $0.standardizedFileURL.path })
-
-      for (path, files) in projectFiles { files.setWatched(open.contains(path)) }
+      watchProjectFiles()
     }
+  }
+
+  /// Follows the files of the projects with a window open and of the apps that run, whose trigger files their File > Triggers lists.
+  func watchProjectFiles() {
+    let open = Set((openProjects + appHost.connectedFolders).map { $0.standardizedFileURL.path })
+
+    for (path, files) in projectFiles { files.setWatched(open.contains(path)) }
   }
   /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
   private var quick: ProjectWindowController?
   private(set) lazy var appPanels = AppPanels(app: self)
   private(set) lazy var appSessions = AppSessions(app: self)
+  private(set) lazy var appHistory = AppHistory(app: self)
+  private(set) lazy var appTriggers = AppTriggers(app: self)
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? []) + appPanels.controllers).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let viewMenus = ViewMenuDelegate()
@@ -277,7 +284,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       await servers
       await viewerStore.flush()
       // Apps run only while Theseus does, and quit before it so none asks the agent to start it again.
+      let apps = appHost.connectedFolders
       await appHost.quitAll()
+      await appHistory.commitAll(apps)
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
       sender.reply(toApplicationShouldTerminate: true)

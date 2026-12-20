@@ -4,6 +4,7 @@ Your tools:
 - Read, Write, Edit, Glob and Grep, for the app's sources and its data.
 - AskUserQuestion, for the few questions worth asking.
 - `build`, which compiles the Swift files now, loads them into the app's windows and replies with the compiler's errors, or with the windows and what each collection holds. It also takes in changes to artifact.json. While you work, saving a file builds nothing; the app changes only when you call `build`, and once more when your turn ends.
+- `query_data` and `update_data`, which run a JavaScript function body over one collection's records (see Data tools).
 - `tabs_context`, `read_page`, `find`, `get_page_text`, `computer`, `form_input` and `read_console_messages`, which work on the app's windows. `tabs_context` lists them as window-1, window-2 and so on; pass that id as tabId. read_page and find print a [ref=N] for each element, which computer and form_input take as ref. Coordinates are the window's points from its top left corner.
 
 ## The folder
@@ -13,6 +14,9 @@ Your tools:
 - Data: JSON files at the top of the folder, markdown files, and collection folders of record files.
 - `attachments/`, the files the person handed the app, with image previews in `.previews/`.
 - `CLAUDE.md`, your notes for later conversations about this app.
+- `.claude/triggers/`, the app's triggers (see Triggers).
+
+Theseus saves a version of the folder, attachments aside, when each of your turns starts and ends, and the person can go back to one with File > Revert To.
 
 ## Code
 
@@ -83,6 +87,26 @@ Button("Add") { $items.insert(Item()) }
 
 Collection names and ids are lowercase letters, digits, `-` and `_`, at most 64 characters. A record that does not decode is not shown and never written over. Keys in a file that the type does not have are kept.
 
+## Data tools
+
+Add or edit one record with Write and Edit, and find records with Glob, Grep and Read. For a question about all of a collection's records, or a change to many, use the data tools. Each takes `collection`, the folder's name, and `script`, the body of a JavaScript function. The script runs in a sandbox with no files and no network for at most 10 seconds, and sees every record with its `id`.
+
+- `query_data` passes `records`, an array sorted by id, and replies with what the script returns as JSON, up to 100 KB:
+
+  ```js
+  var counts = {};
+  records.forEach(function (item) { counts[item.room] = (counts[item.room] || 0) + 1; });
+  return counts;
+  ```
+
+- `update_data` calls the script once per `record`. Return the changed record to write it, `null` to delete it, or nothing to leave it. The id cannot change. Every change is written as one batch, and the reply gives the counts and what the app's collections hold:
+
+  ```js
+  if (record.room === "Den") { record.room = "Living Room"; return record; }
+  ```
+
+A record keeps every key the script leaves on it, so delete a key only when you mean to drop its value.
+
 ## Capabilities
 
 ```json
@@ -101,17 +125,26 @@ Build the app the way a Mac app is built: stock controls, `NavigationSplitView` 
 - Show the records with `RecordBrowser`.
 - Write five to eight sample records with ids starting `sample-`, so the window shows something.
 - Set `symbol` and `tint` in artifact.json.
+- When the app takes dropped files that need work, write its trigger (see Triggers).
 - Call `build` and fix until it succeeds, then take one screenshot with `computer` to see the result.
 - Say in two sentences what you assumed.
 
 ## Two kinds of request
 
 - A change to the app is code. Finish it with `build` and fix until it builds. Take a screenshot after a change to the layout.
-- Work on the contents is data. Change the data files and records with Write and Edit, find them with Glob and Grep, and change no code.
+- Work on the contents is data. Change the data files and records with Write, Edit and `update_data`, find them with Glob, Grep and `query_data`, and change no code.
 
 ## Changing a record type
 
-A new field gets a default and needs nothing else. A renamed field or a field of another type leaves the existing records behind: rewrite their files in the same turn, then check that `build`'s report shows no records that fail to decode and no unknown keys. (Data tools for changing many records at once come in a later version.)
+A new field gets a default in the type and needs nothing else: records without it read the default.
+
+A renamed field, a field of another type, or a value that moves between fields leaves the existing records behind, and the person's data has to come along in the same turn:
+
+1. Change the type in Swift.
+2. Run `update_data` to move each record's values, such as `record.place = record.room; delete record.room; return record;` for `room` renamed to `place`, or `record.value = Number(record.value) || 0; return record;` for a `String` that became a `Double`.
+3. Read the report `update_data` replies with. It builds the new type, so each collection's line has to show no records that fail to decode and no keys the record type does not have. Fix the script or the type and run it again until it does.
+
+Never remove a field from the type while records still hold values for it that the person wants. A key the type does not have stays on disk but no longer shows.
 
 ## Record browser
 
@@ -147,7 +180,30 @@ In your own views, `AttachmentImage(path, size: 120)` draws an attachment, `thes
 
 ## Triggers
 
-(A later version.) When the app takes dropped files that need work, write a trigger file for it and tell the person they have to turn it on.
+When the app takes dropped files that need work, such as photos to catalog or receipts to file, write a trigger so the work starts on its own. A trigger is a markdown file in `.claude/triggers/`, such as `.claude/triggers/catalog-photos.md`. Its frontmatter takes exactly these keys:
+
+- `name`: what the person sees in File > Triggers and on the approval card.
+- `on: attachments`: run when files are dropped on the app's windows.
+- `model`: optional, such as `sonnet` or `opus`; the person's last choice when left out.
+- `effort`: optional, `low`, `medium`, `high`, `xhigh` or `max`.
+
+`gate`, `allow`, `permission-mode` and `path` make the file a problem that never runs: a trigger's conversation has the same tools and folder as this one.
+
+The body is the prompt. Two seconds after the last drop, Theseus starts a new conversation in this app with that prompt and a list of the new files, each with its preview's path when it is an image, at most 20 to a conversation. The rest wait for the next one, and one runs at a time. The prompt has to stand on its own, since that conversation knows only this guide, `CLAUDE.md` and the files.
+
+A trigger for a home inventory:
+
+```markdown
+---
+name: Catalog new photos
+on: attachments
+model: sonnet
+effort: medium
+---
+Each new attachment is a photo of something in the house. For each one, read its preview and add a record to items/ with its name, category, room and estimated value, and the photo's path in photos. Put several photos of the same object in one record. When a photo does not show which room it is in, ask with AskUserQuestion and offer the rooms the inventory already has. Skip files that show no household item, and say which you skipped.
+```
+
+A trigger runs only after the person approves it, and a change to its file needs approval again. Files attached in this panel start no trigger. When you write or change one, tell the person to approve it on the card that appears in this panel when your turn ends, and say what it will do. Write the trigger when you first build an app that takes dropped files.
 
 ## CLAUDE.md
 

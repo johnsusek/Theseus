@@ -57,6 +57,21 @@ import Triggers
     #expect(!TriggerFile.isAppTrigger(library.path + "/../Code/a.md", library: library))
   }
 
+  /// The trigger AppGuide.md shows Claude is one Theseus runs.
+  @Test func theGuidesExampleIsAnAttachmentsTrigger() throws {
+    let guide = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../App/Apps/AppGuide.md").standardizedFileURL
+    let text = try String(contentsOf: guide, encoding: .utf8)
+    let start = try #require(text.range(of: "```markdown\n"))
+    let end = try #require(text.range(of: "\n```", range: start.upperBound..<text.endIndex))
+    let file = try TriggerFile.parse(String(text[start.upperBound..<end.lowerBound]), path: inLibrary, library: library)
+
+    #expect(file.event == .attachments)
+    #expect(file.name == "Catalog new photos")
+    #expect(file.model == "sonnet")
+    #expect(file.effort == "medium")
+    #expect(file.prompt.hasPrefix("Each new attachment"))
+  }
+
   @Test func problemsHaveMessages() {
     #expect(TriggerFile.Problem.appKey("gate").errorDescription?.contains("gate") == true)
     #expect(TriggerFile.Problem.attachmentsOutsideApp.errorDescription?.isEmpty == false)

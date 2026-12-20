@@ -163,9 +163,10 @@ final class Triggers {
   }
 
   /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it
-  /// opens the approval sheet. Files deleted from the project leave the announced list.
+  /// opens the approval sheet. Files deleted from the project leave the announced list. An app's triggers show a card in its panel
+  /// instead.
   func announceNew(in files: ProjectFiles) {
-    guard registryError == nil, let triggers = files.triggers else { return }
+    guard registryError == nil, !LocalArtifacts.isInLibrary(files.project), let triggers = files.triggers else { return }
 
     let folder = TriggerFile.folder(in: files.project).path + "/"
     let present = Set(triggers.map(\.path))

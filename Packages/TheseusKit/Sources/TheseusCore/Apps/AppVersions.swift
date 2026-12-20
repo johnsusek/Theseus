@@ -13,7 +13,18 @@ public struct AppVersions: Sendable {
     public var prompt: String?
   }
 
+  /// A version as File > Revert To lists it: its message with its date under it, or the date alone when it has no message.
+  public struct MenuEntry: Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var subtitle: String?
+  }
+
   public static let excluded = ["attachments/", ".previews/"]
+  /// How many of the newest versions File > Revert To lists.
+  public static let menuLimit = 30
+  /// The message of a version saved for edits made outside a turn: by the app, by hand, or before the app quit.
+  public static var editsMessage: String { String(localized: .appVersionEdits) }
   static let timeLimit: Duration = .seconds(60)
   static let separators = (field: "\u{1f}", record: "\u{1e}")
 
@@ -68,11 +79,12 @@ public struct AppVersions: Sendable {
     }
   }
 
-  /// The version the folder had before the turn of the prompt with this message uuid began.
-  public func version(before prompt: String) async throws -> Version? {
+  /// The version the folder had before the turn of the oldest of `prompts`, message uuids, that saved one. A turn that changed nothing
+  /// saved no version, so an edited prompt names its own turn and every later one, and the first that changed something decides.
+  public func version(before prompts: Set<String>) async throws -> Version? {
     let versions = try await list()
 
-    guard let last = versions.lastIndex(where: { $0.prompt == prompt }), versions.indices.contains(last + 1) else { return nil }
+    guard let last = versions.lastIndex(where: { $0.prompt.map(prompts.contains) == true }), versions.indices.contains(last + 1) else { return nil }
 
     return versions[last + 1]
   }
@@ -82,7 +94,7 @@ public struct AppVersions: Sendable {
   public func restore(_ id: String) async throws {
     guard id.count == 40, id.allSatisfy(\.isHexDigit) else { throw ToolFailure("\(id) is not a version.") }
 
-    try await commit("Before restore")
+    try await commit(String(localized: .appVersionBeforeRestore))
     _ = try await git(["rev-parse", "--verify", "-q", "\(id)^{commit}"])
 
     let wanted = Set(try await git(["ls-tree", "-r", "-z", "--name-only", id]).output.split(separator: "\0").map(String.init))
@@ -93,6 +105,23 @@ public struct AppVersions: Sendable {
     guard !extra.isEmpty else { return }
 
     _ = try await git(["rm", "-q", "-f", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"], input: Array(extra.joined(separator: "\0").utf8))
+  }
+
+  /// A turn's version message: the prompt's first line with text, up to 100 characters.
+  public static func message(forPrompt prompt: String) -> String {
+    let line = prompt.split(whereSeparator: \.isNewline).lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+    return String(line.prefix(100))
+  }
+
+  /// The newest `menuLimit` of `versions`, newest first, as File > Revert To lists them.
+  public static func menuEntries(_ versions: [Version], date: (Date) -> String = { $0.formatted(date: .abbreviated, time: .shortened) }) -> [MenuEntry] {
+    versions.prefix(menuLimit).map { version in
+      let dated = date(version.date)
+
+      if version.message.isEmpty { return MenuEntry(id: version.id, title: dated) }
+
+      return MenuEntry(id: version.id, title: version.message, subtitle: dated)
+    }
   }
 
   /// The hardened environment and flags: no system or global config, no hooks, no credential helper, never a prompt.

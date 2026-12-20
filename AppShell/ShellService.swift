@@ -48,6 +48,20 @@ final class ShellService: RunnerService, AppShellProtocol {
     }
   }
 
+  func setVersions(_ items: Data) { Task { @MainActor in Self.decode(items, into: ShellMenus.versions) } }
+
+  func setTriggers(_ items: Data) { Task { @MainActor in Self.decode(items, into: ShellMenus.triggers) } }
+
+  @MainActor private static func decode(_ items: Data, into menu: ShellListMenu) {
+    do {
+      menu.items = try JSONDecoder().decode([ShellMenuItem].self, from: items)
+    } catch {
+      ShellConnection.shared.note("Theseus sent menu items that do not decode: \(error)")
+    }
+  }
+
+  func setTriggerRunning(_ running: Bool) { Task { @MainActor in ShellClaude.shared.isWorking = running } }
+
   func quit(reply: @escaping @Sendable () -> Void) {
     reply()
     Task { @MainActor in ShellConnection.shared.quit() }

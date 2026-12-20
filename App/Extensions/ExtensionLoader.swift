@@ -456,6 +456,22 @@ final class ExtensionLoader {
     return (runner, store)
   }
 
+  /// Sends the app's process every data file that differs from what it has, after a restore or a data tool changed many at once, and
+  /// the attachments with their unused flags.
+  func resendData(_ folder: URL) async {
+    guard let (runner, store) = appProcess(of: folder) else { return }
+
+    do {
+      if let changes = try await store.changes(names: nil), appProcess(of: folder)?.runner === runner { runner.setFileChanges(folder: runner.folder, changes: changes) }
+    } catch is CancellationError {
+      return
+    } catch {
+      log.error("Data of \(folder.path, privacy: .public) not sent: \(error.localizedDescription, privacy: .public)")
+    }
+
+    await sendAttachments(folder)
+  }
+
   /// An app Theseus made runs from the start with no grants. It keeps running through every later change to its manifest, and what a
   /// change asks for waits for the person's click (`grantApp`).
   private func trustApp(_ folder: URL) throws {

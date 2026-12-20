@@ -18,6 +18,8 @@ final class AppHost {
   enum Event {
     case connected, ended
     case shell(AppListener.ShellEvent)
+    /// A file dropped on one of the app's windows was copied in, at this path in the app's folder.
+    case imported(String)
   }
 
   var onEvent: (_ folder: URL, _ event: Event) -> Void = { _, _ in }
@@ -190,6 +192,9 @@ final class AppHost {
     return (loaded, errors)
   }
 
+  /// The folders of the apps whose processes are connected.
+  var connectedFolders: [URL] { Array(Set(runners.values.map(\.folder))) }
+
   /// Theseus is quitting: every app quits first.
   func quitAll() async {
     quitting = true
@@ -215,7 +220,10 @@ final class AppHost {
       imported: { [weak self] slot, name, handle in
         guard let self, let runner = runners[slot] else { throw ToolFailure("The app is not connected.") }
 
-        return try await loader.importAttachment(named: name, from: handle, into: runner.folder)
+        let imported = try await loader.importAttachment(named: name, from: handle, into: runner.folder)
+
+        onEvent(runner.folder, .imported(imported.path))
+        return imported.encoded
       }
     )
 

@@ -37,8 +37,8 @@ import Testing
     #expect(listed[0].prompt == "6F1E")
     #expect(listed[1].prompt == nil)
     #expect(try await versions.list(limit: 1).count == 1)
-    #expect(try await versions.version(before: "6F1E") == listed[1])
-    #expect(try await versions.version(before: "nope") == nil)
+    #expect(try await versions.version(before: ["6F1E"]) == listed[1])
+    #expect(try await versions.version(before: ["nope"]) == nil)
   }
 
   @Test func nothingIsCommittedWhenNothingChanged() async throws {
@@ -129,5 +129,38 @@ import Testing
     #expect(try await versions.commit("First") != nil)
     #expect(try await versions.commit("Second") == nil)
     #expect(!FileManager.default.fileExists(atPath: marker.path))
+  }
+
+  @Test func anEditedPromptWhoseTurnChangedNothingGoesBackToBeforeTheNextTurnThatDid() async throws {
+    let (root, app, versions) = try entry()
+    defer { remove(root) }
+
+    try write("one", "Main.swift", in: app)
+    let first = try await versions.commit("First", prompt: "p1")
+    // p2's turn changed nothing, so it saved no version.
+    #expect(try await versions.commit("Second", prompt: "p2") == nil)
+    try write("three", "Main.swift", in: app)
+    try await versions.commit("Third", prompt: "p3")
+
+    #expect(try await versions.version(before: ["p2", "p3"]) == first)
+    #expect(try await versions.version(before: ["p2"]) == nil)
+  }
+
+  @Test func aTurnsMessageIsItsPromptsFirstLineWithText() {
+    #expect(AppVersions.message(forPrompt: "\n  \n  Add a room column  \nand sort by it") == "Add a room column")
+    #expect(AppVersions.message(forPrompt: String(repeating: "x", count: 150)).count == 100)
+    #expect(AppVersions.message(forPrompt: " \n ").isEmpty)
+  }
+
+  @Test func theMenuListsTheThirtyNewestWithTheirDates() {
+    let versions = (0..<40).map { index in
+      AppVersions.Version(id: "v\(index)", date: Date(timeIntervalSince1970: Double(index)), message: index == 1 ? "" : "Change \(index)", prompt: nil)
+    }
+    let entries = AppVersions.menuEntries(versions) { "t\(Int($0.timeIntervalSince1970))" }
+
+    #expect(entries.count == 30)
+    #expect(entries[0] == AppVersions.MenuEntry(id: "v0", title: "Change 0", subtitle: "t0"))
+    #expect(entries[1] == AppVersions.MenuEntry(id: "v1", title: "t1", subtitle: nil))
+    #expect(entries.last?.id == "v29")
   }
 }

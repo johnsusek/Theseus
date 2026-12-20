@@ -6,6 +6,10 @@ import AppKit
 enum ShellMenus {
   private static let windowsDelegate = WindowsMenuDelegate()
   private static let claudeCommand = ClaudeCommand()
+  /// File > Revert To, the newest versions Theseus sent.
+  static let versions = ShellListMenu(empty: .Shell.menuNoVersions) { id in ShellConnection.shared.tell { $0.revert(to: id) } }
+  /// File > Triggers, the app's triggers, checked while they run on new files.
+  static let triggers = ShellListMenu(empty: .Shell.menuNoTriggers) { id in ShellConnection.shared.tell { $0.chooseTrigger(id) } }
 
   static func install() {
     let name = ShellApp.name
@@ -46,7 +50,10 @@ enum ShellMenus {
         item(String(localized: .Shell.menuQuit(name: name)), #selector(NSApplication.terminate(_:)), "q")
       ]),
       menu(.Shell.menuFile, [
-        item(.Shell.menuClose, #selector(NSWindow.performClose(_:)), "w")
+        item(.Shell.menuClose, #selector(NSWindow.performClose(_:)), "w"),
+        .separator(),
+        versions.item(.Shell.menuRevertTo),
+        triggers.item(.Shell.menuTriggers)
       ]),
       menu(.Shell.menuEdit, [
         item(.Shell.menuUndo, Selector(("undo:")), "z"),
@@ -98,6 +105,58 @@ enum ShellMenus {
 
   private static func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
     item(String(localized: title), action, key, modifiers, tag: tag)
+  }
+}
+
+/// A submenu of items Theseus sends, each sending its id back when chosen. With none, it shows one disabled item saying so.
+@MainActor
+final class ShellListMenu: NSObject, NSMenuDelegate {
+  var items: [ShellMenuItem] = []
+  private let empty: LocalizedStringResource
+  private let choose: (String) -> Void
+
+  init(empty: LocalizedStringResource, choose: @escaping (String) -> Void) {
+    self.empty = empty
+    self.choose = choose
+  }
+
+  /// The File menu's item that opens the submenu.
+  func item(_ title: LocalizedStringResource) -> NSMenuItem {
+    let item = NSMenuItem(title: String(localized: title), action: nil, keyEquivalent: "")
+    let menu = NSMenu(title: item.title)
+
+    menu.autoenablesItems = false
+    menu.delegate = self
+    item.submenu = menu
+    return item
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard !items.isEmpty else {
+      let item = NSMenuItem(title: String(localized: empty), action: nil, keyEquivalent: "")
+
+      item.isEnabled = false
+      menu.items = [item]
+      return
+    }
+
+    menu.items = items.map { entry in
+      let item = NSMenuItem(title: entry.title, action: #selector(chosen(_:)), keyEquivalent: "")
+
+      item.target = self
+      item.representedObject = entry.id
+      item.subtitle = entry.subtitle
+      item.toolTip = entry.help
+      item.state = entry.isOn ? .on : .off
+      item.isEnabled = entry.isEnabled
+      return item
+    }
+  }
+
+  @objc private func chosen(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String else { return }
+
+    choose(id)
   }
 }
 

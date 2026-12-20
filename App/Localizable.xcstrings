@@ -4461,6 +4461,28 @@
         }
       }
     },
+    "trigger.approve.attachments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs on files added to the app"
+          }
+        }
+      }
+    },
+    "app.trigger.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%(name)@” runs only once you approve it."
+          }
+        }
+      }
+    },
     "trigger.approve.file": {
       "extractionState": "manual",
       "localizations": {
