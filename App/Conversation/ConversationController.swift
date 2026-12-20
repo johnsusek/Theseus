@@ -14,7 +14,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   let content = ConversationView()
   var session: Session? { display.session }
   private var starting: Task<Session, any Error>?
-  private var startFailed = false
+  private(set) var startFailed = false
   /// The worktree a new conversation's process starts in, under `<repo>/.claude/worktrees/`.
   private var worktree: String?
   /// The server and model a new conversation's process starts on; nil for Claude.
@@ -225,11 +225,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         guard !(error is ProjectTrust.Declined) else { return }
 
         report(error, as: String(localized: .conversationStartFailed))
-        guard customModel != nil, !isClosed, self.generation == generation else { return }
+        guard !isClosed, self.generation == generation else { return }
 
-        // With no session the model menu is empty, so a blank conversation whose custom model failed to start goes back to Claude.
-        customModel = nil
-        start()
+        showPicks()
       }
     }
   }

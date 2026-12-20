@@ -16,7 +16,10 @@ extension ConversationController {
   }
   var appliedPicks: ConversationPickState.Values { pickState.applied(to: session, among: models) }
   /// A conversation can move between Claude and a custom model until its first prompt, since its process starts over with nothing lost.
-  var canSwitchProvider: Bool { canPick && isBlank && sent.isEmpty }
+  /// One whose start failed has no session, and can move too.
+  var canSwitchProvider: Bool { (canPick || startFailed) && isBlank && sent.isEmpty }
+  /// The custom model the session runs on, or the one a failed start was for.
+  private var pickedCustomModel: CustomModelRef? { session?.customModel ?? customModel }
 
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
@@ -25,7 +28,7 @@ extension ConversationController {
 
   /// Whether the session menu has items, without building the Model menu's server sections.
   func hasMenuItems(_ kind: SessionMenu) -> Bool {
-    guard kind != .model else { return session != nil }
+    guard kind != .model else { return session != nil || canSwitchProvider }
 
     return !menuItems(kind).isEmpty
   }
@@ -34,9 +37,9 @@ extension ConversationController {
   /// stays in the draft for its send to apply. Until the first prompt, a code can also move the conversation between Claude and a
   /// custom model, starting its process over as the model menu does.
   func takeShortcode() {
-    let current = session?.customModel
+    let current = pickedCustomModel
     let switches = canSwitchProvider
-    guard canPick, current == nil || switches else { return }
+    guard canPick || switches, current == nil || switches else { return }
 
     let effort = pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort)
     guard let (code, length) = Shortcode.prefix(of: content.prompt.draft, among: models, custom: switches ? cachedCustomModels : [], keeping: effort) else { return }
@@ -46,7 +49,7 @@ extension ConversationController {
       guard ref != current else { return refresh() }
 
       switchProvider(to: ref)
-    } else if current != nil {
+    } else if current != nil || session == nil {
       content.prompt.consumePrefix(length)
       SessionSettings.lastChosen.model = code.model
 
@@ -81,7 +84,12 @@ extension ConversationController {
   /// Before launch the row shows what the settings saved, and a pick shows at once, ahead of the session taking it. A shortcode
   /// still in the draft shows the model and effort its send applies.
   func showPicks() {
-    guard let session else { return }
+    guard let session else {
+      // A failed start leaves no session, so the row keeps the custom model it failed on, for the next send to retry or a pick to change.
+      guard startFailed, let customModel else { return }
+
+      return content.prompt.bar.picks = PromptPicks(model: customModel.modelId, canPick: true, hidesPlan: true)
+    }
 
     if let agent = session.agent { return content.prompt.bar.picks = agentPicks(agent, of: session) }
 
@@ -133,7 +141,7 @@ extension ConversationController {
 
   /// The Model pull-down lists the models, then Fast Mode for Claude; the others list what the Conversation menu does.
   private func pullDownItems(_ kind: SessionMenu) -> [NSMenuItem] {
-    guard kind == .model, session?.customModel == nil else { return menuItems(kind) }
+    guard kind == .model, session != nil, session?.customModel == nil else { return menuItems(kind) }
 
     let fast = pickItem(String(localized: .menuConversationFastMode), #selector(toggleFastMode(_:)), nil)
     return menuItems(.model) + [.separator(), fast]
@@ -141,7 +149,7 @@ extension ConversationController {
 
   /// The items of a session menu in the menu bar. `validateMenuItem` checks the current one.
   func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
-    guard session != nil else { return [] }
+    guard session != nil || kind == .model && canSwitchProvider else { return [] }
 
     func modelItem(_ model: InitializeInfo.Model) -> NSMenuItem {
       let item = pickItem(model.displayName, #selector(pickModel(_:)), model.value)
@@ -214,7 +222,7 @@ extension ConversationController {
   @objc func pickModel(_ sender: NSMenuItem) {
     guard let value = sender.representedObject as? String else { return }
 
-    if session?.customModel != nil {
+    if session == nil || session?.customModel != nil {
       guard canSwitchProvider else { return }
 
       SessionSettings.lastChosen.model = value
@@ -226,7 +234,7 @@ extension ConversationController {
 
   /// The CLI takes a custom model's server through its launch settings, so the blank conversation's process starts over on it.
   @objc func pickCustomModel(_ sender: NSMenuItem) {
-    guard let picked = sender.representedObject as? CustomModelRef, canSwitchProvider, picked != session?.customModel else { return }
+    guard let picked = sender.representedObject as? CustomModelRef, canSwitchProvider, picked != session?.customModel || session == nil else { return }
 
     switchProvider(to: picked)
   }
@@ -263,7 +271,7 @@ extension ConversationController {
 
     switch menuItem.action {
     case #selector(pickModel(_:)):
-      guard session?.customModel == nil else {
+      guard session != nil, session?.customModel == nil else {
         menuItem.state = .off
         return canSwitchProvider
       }
@@ -273,7 +281,7 @@ extension ConversationController {
       menuItem.state = pick == applied.model.flatMap { models.shown(for: $0) }?.value ? .on : .off
       return canPick
     case #selector(pickCustomModel(_:)):
-      menuItem.state = menuItem.representedObject as? CustomModelRef == session?.customModel ? .on : .off
+      menuItem.state = menuItem.representedObject as? CustomModelRef == pickedCustomModel ? .on : .off
       return canSwitchProvider
     case #selector(pickEffort(_:)):
       menuItem.state = pick == appliedPicks.settings.effort ? .on : .off
