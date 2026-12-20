@@ -26,32 +26,10 @@ struct DesktopSessions: Sendable {
 
   /// Marks by CLI session id. The app shows one session at a time, so a session stays on screen from its focus until the next focus of any other.
   mutating func read(_ directory: URL) -> [String: DesktopMarks] {
-    let files = FileManager.default
     let keys: [URLResourceKey] = [.contentModificationDateKey]
-    var accounts: [URL] = []
-
-    do {
-      accounts = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Desktop sessions \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-    }
-
     // Each level can hold files such as .DS_Store, which list nothing.
-    let folders = accounts.flatMap { account -> [URL] in
-      do {
-        return try files.contentsOfDirectory(at: account, includingPropertiesForKeys: nil)
-      } catch {
-        return []
-      }
-    }
-    let sessionFiles = folders.flatMap { folder -> [URL] in
-      do {
-        return try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys).filter { $0.lastPathComponent.hasPrefix("local_") && $0.pathExtension == "json" }
-      } catch {
-        return []
-      }
-    }
+    let folders = Self.list(directory).filter(\.hasDirectoryPath).flatMap { Self.list($0) }.filter(\.hasDirectoryPath)
+    let sessionFiles = folders.flatMap { Self.list($0, keys: keys) }.filter { $0.lastPathComponent.hasPrefix("local_") && $0.pathExtension == "json" }
     var fresh: [URL: (modified: Date, entry: Entry)] = [:]
 
     for file in sessionFiles {
@@ -101,4 +79,16 @@ struct DesktopSessions: Sendable {
   }
 
   private static func date(_ milliseconds: Double) -> Date { Date(timeIntervalSince1970: milliseconds / 1000) }
+
+  /// Folders in the listing carry a trailing slash, so `hasDirectoryPath` tells them from files.
+  private static func list(_ folder: URL, keys: [URLResourceKey] = []) -> [URL] {
+    do {
+      return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys + [.isDirectoryKey])
+    } catch CocoaError.fileReadNoSuchFile {
+      return []
+    } catch {
+      log.error("Desktop sessions \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
+  }
 }
