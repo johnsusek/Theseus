@@ -24,17 +24,18 @@ extension ExtensionLoader {
 
     try requireActive(loaded)
 
+    // Marked before the run writes anything, so a failed run still keeps its changes and a link update can't replace the entry.
+    if var source = try AppSource.read(appFolder: folder), !source.edited {
+      source.edited = true
+      try source.write(in: folder.deletingLastPathComponent())
+    }
+
     var options = AppAsk.confinedOptions(in: folder)
     options.tools = ["Read", "Write", "Edit"]
     options.restricted = true
     options.permissionMode = .acceptEdits
     options.appendSystemPrompt = Self.editPrompt
     _ = try await AppAsk.run(instruction, options: options, for: folder.lastPathComponent, limit: .seconds(600))
-
-    if var source = try AppSource.read(appFolder: folder), !source.edited {
-      source.edited = true
-      try source.write(in: folder.deletingLastPathComponent())
-    }
 
     guard approval(of: folder) == .on else { return "The edit is saved. It changed artifact.json, so the app waits for the user to approve it again." }
 
