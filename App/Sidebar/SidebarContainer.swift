@@ -237,6 +237,25 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     if SidebarSettings.shared.hiddenLists.contains(kind.key), let first = segments.first { select(first) }
   }
 
+  func removeArtifact(_ artifact: String) {
+    extensionLists.removeArtifact(artifact)
+
+    if case .extensionList(let address) = savedExtensionList, address.artifact == artifact {
+      savedExtensionList = nil
+    }
+
+    if case .extensionList(let address) = kind, address.artifact == artifact {
+      let next = visibleKinds().first { kind in
+        guard case .extensionList(let address) = kind else { return true }
+        return address.artifact != artifact
+      }
+
+      select(next ?? .sessions)
+    }
+
+    if isViewLoaded { followLists() }
+  }
+
   /// The list was removed from its extension, so the sidebar goes to the first list left.
   func listGone(_ address: MountAddress) {
     extensionLists.keep(Set(entries.keys).subtracting([address]))

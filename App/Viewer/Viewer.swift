@@ -592,6 +592,15 @@ final class Viewer: NSObject {
     if let selection = tabs.selection { present(selection) }
   }
 
+  func closeArtifact(_ artifact: String) {
+    let tabIds = tabs.group.items.map(\.id).filter { id in
+      item(id).flatMap { MountAddress($0.address) }?.artifact == artifact
+    }
+    let pageIds = extensionPages.loaded.filter { $0.loaded.id == artifact }.map(\.itemId)
+
+    for id in Set(tabIds + pageIds) { closeTab(id) }
+  }
+
   func closeTab(_ id: String) {
     guard tabs.contains(id) else {
       livePages.close(for: id)

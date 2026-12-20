@@ -55,6 +55,10 @@ final class ExtensionSidebar: NSViewController {
     }
   }
 
+  func removeArtifact(_ artifact: String) {
+    keep(Set(pages.keys.filter { $0.artifact != artifact }))
+  }
+
   private func make(_ address: MountAddress) -> ExtensionPage? {
     guard let window else { return nil }
 

@@ -297,12 +297,15 @@ extension Viewer: NSMenuItemValidation {
     guard let folder = commandAppFolder(sender), linkedApp(folder) != nil else { return }
 
     do {
-      try conversation.host.app.extensionLoader.removeLinkedApp(folder)
+      let app = conversation.host.app
+      try app.extensionLoader.removeLinkedApp(folder)
 
-      if let tab = target(sender) {
-        let address = MountAddress(tab.address)
-        if address?.artifact == LocalArtifact.id(for: folder) { closeTab(tab.id) }
-      }
+      let artifact = LocalArtifact.id(for: folder)
+      let conversations = app.conversations
+      let windows = Set(app.windows + conversations.map(\.host))
+
+      for conversation in conversations { conversation.viewer.closeArtifact(artifact) }
+      for window in windows { window.split.container?.removeArtifact(artifact) }
     } catch {
       showError(error, as: String(localized: .appLinkFailed), on: conversation.window)
     }
