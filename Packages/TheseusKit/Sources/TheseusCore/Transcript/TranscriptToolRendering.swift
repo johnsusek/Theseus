@@ -104,12 +104,18 @@ extension TranscriptBuilder {
     elements.append(TranscriptElement(id: id, kind: .group(header)))
     guard isExpanded else { return }
 
+    // The header's activity already names a lone running call, so its row would say the same thing twice; only its detail follows.
+    let isNamedByHeader = live != nil && rows.count == 1 && rows[0].row.state == .running
+
     for (index, entry) in rows.enumerated() {
       let isLast = index == rows.count - 1
-      elements.append(TranscriptElement(id: entry.row.id, kind: .tool(entry.row), spacing: index == 0 ? 8 : 0, box: BoxSlot(isFirst: index == 0, isLast: isLast && entry.detail.isEmpty)))
+
+      if !isNamedByHeader {
+        elements.append(TranscriptElement(id: entry.row.id, kind: .tool(entry.row), spacing: index == 0 ? 8 : 0, box: BoxSlot(isFirst: index == 0, isLast: isLast && entry.detail.isEmpty)))
+      }
 
       if !entry.detail.isEmpty {
-        elements.append(TranscriptElement(id: "\(entry.row.id)/detail", kind: .detail(entry.detail), spacing: 0, box: BoxSlot(isLast: isLast)))
+        elements.append(TranscriptElement(id: "\(entry.row.id)/detail", kind: .detail(entry.detail), spacing: isNamedByHeader ? 8 : 0, box: BoxSlot(isFirst: isNamedByHeader, isLast: isLast)))
       }
     }
   }

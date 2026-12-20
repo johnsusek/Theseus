@@ -1001,6 +1001,20 @@ struct TranscriptBuilderTests {
     #expect(replied == ["prompt(Go)", "group(Ran 2 commands)", "reply(Built.)", "activity(Building it)"])
   }
 
+  @Test func aLoneRunningCallOpenShowsItsDetailWithoutARowRepeatingTheActivity() throws {
+    let frames = [prompt("Go"), call("t1", "Bash", ["command": "make", "description": "Build it"])]
+    var builder = makeBuilder()
+    builder.level = .everything
+    let activity = Activity(text: "Building it", since: .now)
+    let lone = builder.elements(for: TranscriptInput(transcript: try transcript(frames), isLive: true, activity: activity)).map(\.shape)
+    let pair = builder.elements(for: TranscriptInput(transcript: try transcript(frames + [call("t2", "Bash", ["command": "ls", "description": "List files"])]), isLive: true, activity: activity)).map(\.shape)
+
+    #expect(lone.count == 3)
+    #expect(lone.prefix(2) == ["prompt(Go)", "live(Building it)"])
+    #expect(!lone.contains { $0.hasPrefix("tool(") })
+    #expect(pair.count { $0.hasPrefix("tool(") } == 2)
+  }
+
   @Test func failedCommandKeepsItsDescriptionAndWriteOverAFileReadsAsAnUpdate() throws {
     let rows = try transcript([
       prompt("Go"),
