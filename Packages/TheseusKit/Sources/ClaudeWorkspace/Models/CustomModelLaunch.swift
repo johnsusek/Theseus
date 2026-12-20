@@ -6,9 +6,13 @@ import Foundation
 public enum CustomModelLaunch {
   public enum Failure: Error, Sendable, Equatable {
     /// The conversation's server was deleted from Settings.
-    case serverMissing(UUID)
+    case serverMissing(CustomModelRef)
     /// Neither the model nor its server has a context size, so the CLI would assume a Claude-size window.
     case contextMissing(server: String)
+    /// A conversation started outside Theseus on this model, which no server's cached list has.
+    case modelUnmatched(String)
+    /// A conversation started outside Theseus on this model, which more than one server's cached list has.
+    case modelAmbiguous(String)
   }
 
   /// Overwrites the Claude launch in `options` to run `modelId` on `server`, using `model`, its cached list entry, for the context size.

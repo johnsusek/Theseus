@@ -42,6 +42,13 @@ public struct ModelServerStore: Sendable {
     try JSONEncoder().encode(models).write(to: cacheURL(serverId), options: .atomic)
   }
 
+  /// Whether `ref`'s model takes images: its cached entry's type, else its server's setting. False when the server is gone.
+  public func takesImages(_ ref: CustomModelRef) throws -> Bool {
+    guard let server = try servers().first(where: { $0.id == ref.serverId }) else { return false }
+
+    return try cachedModels(of: server.id)?.first { $0.id == ref.modelId }?.images ?? server.images
+  }
+
   /// Saves the list without the server and drops its cached models and its API key.
   public func remove(_ serverId: UUID) throws {
     try save(servers().filter { $0.id != serverId })

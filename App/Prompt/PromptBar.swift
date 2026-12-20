@@ -9,6 +9,10 @@ struct PromptPicks: Equatable {
   var effort: String?
   var isFast = false
   var canPick = false
+  /// A started custom-model conversation keeps its model.
+  var locksModel = false
+  /// A custom model's turns are not Claude plan usage.
+  var hidesPlan = false
 }
 
 /// The row under the prompt's draft: Attach, Worktree, Model, Effort, the fast mode bolt and Permissions at the leading edge; the context
@@ -85,7 +89,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
-    usage.isHidden = plan.limits.isEmpty
+    usage.isHidden = plan.limits.isEmpty || picks?.hidesPlan == true
     usage.image = planGauge(plan, side: Self.side, label: label, colored: GeneralSettings.shared.usageThresholdColors)
     usage.toolTip = label
     usage.setAccessibilityValue(label)
@@ -239,8 +243,10 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     title(model, picks.model, color: pulsing.contains(model) ? .controlAccentColor : label)
     title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     fast.isHidden = !picks.isFast
-
-    for control in [mode, model, effort] { control.isEnabled = picks.canPick }
+    usage.isHidden = plan.limits.isEmpty || picks.hidesPlan
+    mode.isEnabled = picks.canPick
+    model.isEnabled = picks.canPick && !picks.locksModel
+    effort.isEnabled = picks.canPick
   }
 
   private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {

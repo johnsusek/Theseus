@@ -255,6 +255,19 @@ struct TranscriptBuilderTests {
     #expect(shown.contains("notice(hourglass, You've hit your session limit \u{00B7} resets 7:10pm (America/New_York))"))
   }
 
+  @Test func noRouteErrorNamesLocalNetworkOnlyForALocalServer() throws {
+    let text = "API Error: No internet route \u{2014} check your connection or VPN (EHOSTUNREACH)"
+    let error: JSONValue = ["type": "assistant", "uuid": "e1", "error": "server_error", "message": ["id": "m", "model": "<synthetic>", "content": [["type": "text", "text": .string(text)]]], "parent_tool_use_id": nil]
+    let frames = try transcript([prompt("Go"), error, finished()])
+    var input = TranscriptInput(transcript: frames)
+    input.isOnLocalNetwork = true
+    var builder = makeBuilder()
+    let local = builder.elements(for: input).map(\.shape)
+
+    #expect(local.contains("notice(network.slash, Can't reach the model server. Allow Theseus in System Settings \u{203A} Privacy & Security \u{203A} Local Network., x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork)"))
+    #expect(shapes(frames).contains("reply(\(text))"))
+  }
+
   @Test func commandTagsReadAsTypedAndNotificationsHide() throws {
     let command = "<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>opus</command-args>"
     let notification = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n<summary>Background command done</summary>\n</task-notification>"

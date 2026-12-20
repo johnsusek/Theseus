@@ -266,6 +266,15 @@ public final class Workspace {
 
     if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
 
+    // A conversation started outside Theseus names its model only in its transcript, which decides whether it resumes on a server.
+    if session.customModel == nil {
+      try await loadHistory(session)
+      if let opening = session.opening { return try await opening.value }
+      if let live = session.live, live.isRunning { return live }
+
+      try matchCustomModel(session)
+    }
+
     var options = try launchOptions(for: session, configure)
     options.resume = session.id
 
@@ -292,6 +301,29 @@ public final class Workspace {
     defer { session.opening = nil }
 
     return try await opening.value
+  }
+
+  /// Files a conversation whose last reply came from a model that is not Claude, such as one `claude` ran in a terminal against
+  /// LM Studio, under the one server whose cached list has that model. With no such server, or several, it does not resume, since
+  /// Claude would take over another model's history.
+  private func matchCustomModel(_ session: Session) throws {
+    let reply = session.transcript.messages.last { message in
+      guard case .assistant(let reply) = message.kind else { return false }
+
+      return reply.parentToolUseId == nil && reply.message.model != "<synthetic>"
+    }
+    guard let reply, case .assistant(let body) = reply.kind else { return }
+
+    let modelId = reply.raw["requestedModel"]?.string ?? body.message.model
+    guard !modelId.contains("claude") else { return }
+
+    let servers = try modelServers.servers().filter { try modelServers.cachedModels(of: $0.id)?.contains { $0.id == modelId } == true }
+    guard servers.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
+    guard let server = servers.first else { throw CustomModelLaunch.Failure.modelUnmatched(modelId) }
+
+    let ref = CustomModelRef(serverId: server.id, modelId: modelId)
+    try updateRecord(session.id) { $0.customModel = ref }
+    session.customModel = ref
   }
 
   private func authorizedDirectory(_ directory: URL, using authorize: LaunchAuthorization?) async throws -> URL {
@@ -729,7 +761,7 @@ public final class Workspace {
     options.agentProgressSummaries = true
 
     if let custom = session.customModel {
-      guard let server = try modelServers.servers().first(where: { $0.id == custom.serverId }) else { throw CustomModelLaunch.Failure.serverMissing(custom.serverId) }
+      guard let server = try modelServers.servers().first(where: { $0.id == custom.serverId }) else { throw CustomModelLaunch.Failure.serverMissing(custom) }
 
       let model = try modelServers.cachedModels(of: server.id)?.first { $0.id == custom.modelId }
       try CustomModelLaunch.apply(to: &options, server: server, model: model, modelId: custom.modelId, apiKey: ModelServerStore.apiKey(for: server.id))

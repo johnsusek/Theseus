@@ -10,10 +10,20 @@ extension ConversationController {
   func send() {
     let draft = content.prompt.draft
     let attachments = content.prompt.attachments
-    let match = Shortcode.prefix(of: draft, among: models, keeping: appliedPicks.settings.effort)
+    let custom = session?.customModel
+    // A custom-model conversation has no Claude models for a shortcode to pick.
+    let match = custom == nil ? Shortcode.prefix(of: draft, among: models, keeping: appliedPicks.settings.effort) : nil
     let code = match?.shortcode
     let text = String(draft.dropFirst(match?.length ?? 0)).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty || !attachments.isEmpty else { return }
+
+    if let custom, attachments.contains(where: { $0.imageData != nil }) {
+      do {
+        guard try app.workspace.modelServers.takesImages(custom) else { return report(ImagesRefused(model: custom.modelId), as: String(localized: .conversationSendFailed)) }
+      } catch {
+        return report(error, as: String(localized: .conversationSendFailed))
+      }
+    }
 
     content.prompt.draft = ""
     content.prompt.attachments = []
@@ -115,4 +125,10 @@ extension ConversationController {
 private struct FolderMissing: LocalizedError {
   let path: String
   var errorDescription: String? { String(localized: .conversationFolderMissing(path: (path as NSString).abbreviatingWithTildeInPath)) }
+}
+
+/// An image attached for a custom model whose server reports it reads only text.
+private struct ImagesRefused: LocalizedError {
+  let model: String
+  var errorDescription: String? { String(localized: .conversationImagesRefused(model: model)) }
 }

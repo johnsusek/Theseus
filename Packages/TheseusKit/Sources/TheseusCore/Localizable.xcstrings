@@ -1068,6 +1068,18 @@
         }
       }
     },
+    "transcript.localNetworkDenied": {
+      "comment": "Shown in place of the CLI's no-route error when a conversation's model server is on the local network. Clicking it opens the Local Network settings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach the model server. Allow Theseus in System Settings › Privacy & Security › Local Network."
+          }
+        }
+      }
+    },
     "transcript.modeSwitched": {
       "extractionState": "manual",
       "localizations": {

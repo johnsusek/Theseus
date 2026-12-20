@@ -369,6 +369,8 @@ public struct TranscriptInput {
   public var folder: URL?
   /// The paths on the first line of each prompt sent with attached files, by the uuid the prompt was sent under.
   public var attachedPaths: [String: [String]] = [:]
+  /// The conversation runs on a model server at a local network address, so a request that finds no route to it was likely refused Local Network access.
+  public var isOnLocalNetwork = false
 
   public init(transcript: Transcript = Transcript(), streaming: [StreamingMessage.Block] = [], tasks: [TaskItem] = [], pending: [PendingRequest] = [], isLive: Bool = false, sent: [SentPrompt] = [], activity: Activity? = nil, folder: URL? = nil, attachedPaths: [String: [String]] = [:]) {
     self.transcript = transcript

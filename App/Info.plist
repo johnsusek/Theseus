@@ -55,6 +55,8 @@
 	</dict>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 John Susek</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Theseus connects to model servers on your local network, such as LM Studio.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>SUEnableAutomaticChecks</key>

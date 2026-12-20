@@ -44,6 +44,26 @@ struct ModelServerTests {
     #expect(try store.cachedModels(of: server.id) == nil)
   }
 
+  @Test func imagesComeFromTheModelElseTheServer() throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let server = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://localhost:1234")), images: true)
+    try store.save([server])
+    try store.cache([ServerModel(id: "vlm", images: true), ServerModel(id: "llm", images: false), ServerModel(id: "unknown")], of: server.id)
+
+    #expect(try store.takesImages(CustomModelRef(serverId: server.id, modelId: "vlm")))
+    #expect(try !store.takesImages(CustomModelRef(serverId: server.id, modelId: "llm")))
+    #expect(try store.takesImages(CustomModelRef(serverId: server.id, modelId: "unknown")))
+    #expect(try store.takesImages(CustomModelRef(serverId: server.id, modelId: "unlisted")))
+    #expect(try !store.takesImages(CustomModelRef(serverId: UUID(), modelId: "vlm")))
+  }
+
+  @Test func localNetworkServersArePrivateAddresses() throws {
+    let hosts = ["http://192.168.0.224:1234": true, "http://10.0.0.5": true, "http://172.20.1.1": true, "http://studio.local:1234": true, "http://[fe80::1]:1234": true,
+                 "http://localhost:1234": false, "http://127.0.0.1:1234": false, "https://openrouter.ai/api": false, "http://172.32.0.1": false]
+
+    for (url, expected) in hosts { #expect(ModelServer(name: "Server", baseURL: try #require(URL(string: url))).isOnLocalNetwork == expected, "\(url)") }
+  }
+
   @Test func customModelRefRoundTrips() throws {
     let ref = CustomModelRef(serverId: UUID(), modelId: "qwen/qwen3.8-27b")
     #expect(try JSONDecoder().decode(CustomModelRef.self, from: JSONEncoder().encode(ref)) == ref)

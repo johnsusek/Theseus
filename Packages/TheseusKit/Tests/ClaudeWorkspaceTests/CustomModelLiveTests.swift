@@ -31,7 +31,7 @@ struct CustomModelLiveTests {
     let started = clock.now
     try await live.send("Reply with the single word pong and nothing else.")
 
-    while live.isRunning && session.transcript.turns.last?.status != .completed && clock.now - started < .seconds(540) {
+    while live.isRunning && session.transcript.turns.last?.result == nil && clock.now - started < .seconds(540) {
       try await Task.sleep(for: .seconds(1))
     }
 

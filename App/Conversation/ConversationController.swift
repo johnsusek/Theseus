@@ -17,6 +17,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var startFailed = false
   /// The worktree a new conversation's process starts in, under `<repo>/.claude/worktrees/`.
   private var worktree: String?
+  /// The server and model a new conversation's process starts on; nil for Claude.
+  var customModel: CustomModelRef?
   /// The project folder a new conversation's session is filed in when it starts.
   var folderId: String?
   /// Only a project in a git repository can start a conversation in a worktree.
@@ -183,15 +185,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   // MARK: Session
 
   /// Starts the `claude` process. A failed start is reported once, and the next send tries again.
-  private func start() {
+  func start() {
     if let session { discard(session) }
 
     display.session = nil
 
     loggedIssues = 0
     generation += 1
-    let starting = Task { [workspace = app.workspace, project, worktree, folderId] in
-      try await workspace.start(in: project, folderId: folderId, settings: .lastChosen, configure: { options in
+    let starting = Task { [workspace = app.workspace, project, worktree, folderId, customModel] in
+      try await workspace.start(in: project, folderId: folderId, settings: .lastChosen, customModel: customModel, configure: { options in
         GeneralSettings.configureLaunch(&options)
         options.worktree = worktree.map { .named($0) }
       }, authorize: confirmProjectTrust)
@@ -223,6 +225,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         guard !(error is ProjectTrust.Declined) else { return }
 
         report(error, as: String(localized: .conversationStartFailed))
+        guard customModel != nil, !isClosed, self.generation == generation else { return }
+
+        // With no session the model menu is empty, so a blank conversation whose custom model failed to start goes back to Claude.
+        customModel = nil
+        start()
       }
     }
   }
@@ -426,6 +433,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
     busySince = busy ? busySince ?? .now : nil
 
+    if let custom = session.customModel {
+      do {
+        input.isOnLocalNetwork = try app.workspace.modelServers.servers().first { $0.id == custom.serverId }?.isOnLocalNetwork == true
+      } catch {
+        log.error("Reading model servers failed: \(error.localizedDescription)")
+      }
+    }
+
     if let busySince {
       let turn = session.transcript.turns.last.flatMap { $0.status == .running ? $0 : nil }
       let text = requests.first.map(RequestKind.init) == .question ? String(localized: .conversationWaitingForAnswer) : activityLine(summary: live?.activity, isWaiting: isWaiting, isStreaming: live?.streamingSnapshot.blocks.isEmpty == false, transcript: session.transcript)
@@ -468,7 +483,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     content.prompt.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil
 
-    if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
+    if session.customModel == nil, let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
     showPicks()
   }

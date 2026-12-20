@@ -34,6 +34,24 @@ public struct ModelServer: Codable, Sendable, Hashable, Identifiable {
     self.lean = lean
     self.images = images
   }
+
+  /// The server is at a private or link-local address or a `.local` name, which macOS lets Theseus reach only with Local Network access.
+  public var isOnLocalNetwork: Bool {
+    guard let host = baseURL.host(percentEncoded: false)?.lowercased() else { return false }
+
+    if host.hasSuffix(".local") { return true }
+
+    if host.contains(":") { return host.hasPrefix("fe8") || host.hasPrefix("fe9") || host.hasPrefix("fea") || host.hasPrefix("feb") || host.hasPrefix("fc") || host.hasPrefix("fd") }
+
+    let octets = host.split(separator: ".").compactMap { Int($0) }
+    guard octets.count == 4 else { return false }
+
+    switch (octets[0], octets[1]) {
+    case (10, _), (192, 168), (169, 254): return true
+    case (172, 16...31): return true
+    default: return false
+    }
+  }
 }
 
 /// A model a `ModelServer` lists. Nil fields are ones the server did not report.

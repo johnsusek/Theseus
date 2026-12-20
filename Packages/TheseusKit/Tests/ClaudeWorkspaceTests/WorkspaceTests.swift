@@ -1280,12 +1280,78 @@ struct WorkspaceTests {
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
 
     let workspace = try makeWorkspace()
-    let serverId = UUID()
+    let ref = CustomModelRef(serverId: UUID(), modelId: "qwen/qwen3.8-27b")
 
-    await #expect(throws: CustomModelLaunch.Failure.serverMissing(serverId)) {
-      try await workspace.start(in: repo, customModel: CustomModelRef(serverId: serverId, modelId: "qwen/qwen3.8-27b"))
-    }
+    await #expect(throws: CustomModelLaunch.Failure.serverMissing(ref)) { try await workspace.start(in: repo, customModel: ref) }
     #expect(workspace.projects.flatMap(\.sessions).isEmpty)
+  }
+
+  /// Writes a conversation `claude` ran in a terminal on `model`, with no record, and returns it reloaded.
+  func terminalConversation(on model: String, in workspace: Workspace) async throws -> Session {
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+    try writeTranscript("terminal", folder: "-repo", lines: [
+      ["type": "user", "cwd": .string(repo.path), "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": "Earlier"]],
+      ["type": "assistant", "message": ["id": "m1", "model": .string(model), "role": "assistant", "content": [["type": "text", "text": "Earlier reply"]]]]
+    ], age: 0)
+    try await workspace.reload()
+    return try #require(workspace.session("terminal"))
+  }
+
+  @Test func terminalConversationOnAListedModelResumesOnItsServer() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let workspace = try makeWorkspace()
+    let ref = try saveModelServer(workspace)
+    let other = ModelServer(name: "OpenRouter", baseURL: try #require(URL(string: "https://openrouter.ai/api")), contextTokens: 200_000)
+    try workspace.modelServers.save(try workspace.modelServers.servers() + [other])
+    try workspace.modelServers.cache([ServerModel(id: ref.modelId)], of: ref.serverId)
+    try workspace.modelServers.cache([ServerModel(id: "openai/gpt-6")], of: other.id)
+    let session = try await terminalConversation(on: ref.modelId, in: workspace)
+
+    let live = try await workspace.open(session)
+    #expect(session.customModel == ref)
+    await live.close()
+
+    let fresh = try makeWorkspace()
+    try await fresh.reload()
+    #expect(fresh.session(session.id)?.customModel == ref)
+  }
+
+  @Test func terminalConversationOnAnUnlistedModelDoesNotResume() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let workspace = try makeWorkspace()
+    _ = try saveModelServer(workspace)
+    let session = try await terminalConversation(on: "qwen/qwen3.8-27b", in: workspace)
+
+    await #expect(throws: CustomModelLaunch.Failure.modelUnmatched("qwen/qwen3.8-27b")) { try await workspace.open(session) }
+    #expect(session.live == nil)
+    #expect(session.customModel == nil)
+  }
+
+  @Test func terminalConversationOnAModelTwoServersListDoesNotResume() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let workspace = try makeWorkspace()
+    let ref = try saveModelServer(workspace)
+    let twin = ModelServer(name: "LM Studio 2", baseURL: try #require(URL(string: "http://127.0.0.1:1235")), contextTokens: 32_768)
+    try workspace.modelServers.save(try workspace.modelServers.servers() + [twin])
+
+    for serverId in [ref.serverId, twin.id] { try workspace.modelServers.cache([ServerModel(id: ref.modelId)], of: serverId) }
+
+    let session = try await terminalConversation(on: ref.modelId, in: workspace)
+
+    await #expect(throws: CustomModelLaunch.Failure.modelAmbiguous(ref.modelId)) { try await workspace.open(session) }
+    #expect(session.live == nil)
+  }
+
+  @Test func terminalConversationOnClaudeResumesOnClaude() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let workspace = try makeWorkspace()
+    _ = try saveModelServer(workspace)
+    let session = try await terminalConversation(on: "claude-opus-5-5", in: workspace)
+
+    let live = try await workspace.open(session)
+    #expect(session.customModel == nil)
+    await live.close()
   }
 
   @Test func customModelLeavesPlanUsageAlone() async throws {

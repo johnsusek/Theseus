@@ -92,7 +92,9 @@ extension TranscriptBuilder {
 
     // The CLI writes its message that a usage limit was hit as an assistant reply.
     let limits = Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"]?.string == "rate_limit" }.compactMap(\.uuid))
-    var built = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, context: context), context: context, groups: groups)
+    // On a local network server, the CLI's "no route" errors usually mean macOS denied Theseus Local Network access.
+    let blocked = !context.isOnLocalNetwork ? [] : Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"] != nil }.compactMap(\.uuid))
+    var built = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, blocked: blocked, context: context), context: context, groups: groups)
 
     if case .element(let promptElement) = opening {
       // The desktop app leaves more room under a prompt than between a turn's own blocks.
@@ -134,7 +136,7 @@ extension TranscriptBuilder {
 
   func buildStream(_ streaming: [StreamingMessage.Block], context: Context) -> [TranscriptElement] {
     runningProse.prepare(.init(turn: nil, runs: context.layout.runs, toggled: toggled))
-    return blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], context: context), context: context).elements
+    return blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], blocked: [], context: context), context: context).elements
   }
 
   func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
@@ -235,8 +237,8 @@ extension TranscriptBuilder {
 
   /// A turn's items, then the blocks still streaming. An item's id is its place in the turn,
   /// so a streamed block keeps its id, and its text in the view, when its frame arrives.
-  /// Text from a message in `limits` shows as a notice.
-  private func entries(turnId: String, items: [TurnItem], streaming: [StreamingMessage.Block], limits: Set<String>, context: Context) -> [Entry] {
+  /// Text from a message in `limits` shows as a notice, and so does a "no route" error from a message in `blocked`, naming Local Network access.
+  private func entries(turnId: String, items: [TurnItem], streaming: [StreamingMessage.Block], limits: Set<String>, blocked: Set<String>, context: Context) -> [Entry] {
     var entries: [Entry] = []
     var retryId: String?
 
@@ -246,6 +248,11 @@ extension TranscriptBuilder {
       switch item.content {
       case .text(let text):
         guard !text.allSatisfy(\.isWhitespace) else { break }
+
+        if blocked.contains(String(item.id.prefix { $0 != "#" })), text.contains(/\((EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|FailedToOpenSocket)\)/) {
+          entries.append(.notice(id: id, symbol: "network.slash", text: String(localized: .transcriptLocalNetworkDenied), source: text, link: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")))
+          break
+        }
 
         entries.append(limits.contains(String(item.id.prefix { $0 != "#" })) ? .limit(id: id, text: text) : .reply(id: id, text: text))
       case .thinking(let text):
