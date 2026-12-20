@@ -134,7 +134,8 @@ struct FlexLayout: Layout {
     for line in arrangement.lines {
       let used = line.items.reduce(0) { $0 + $1.main }
       let spare = max(0, mainLength - used - mainGap * CGFloat(max(line.items.count - 1, 0)))
-      let count = CGFloat(line.items.count)
+      // At least one, since a line can hold only absolute children, which take no place in it.
+      let count = CGFloat(max(line.items.count, 1))
       var mainOffset: CGFloat
       var between = mainGap
 
