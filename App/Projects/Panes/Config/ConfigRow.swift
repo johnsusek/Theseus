@@ -30,6 +30,10 @@ struct ConfigRow: Equatable, Sendable {
   /// The plugin or server the switch turns on and off.
   var plugin: ClaudeConfig.Plugin?
   var server: ClaudeConfig.Server?
+  /// Another item of the name wins wherever this one applies, so the CLI never uses it.
+  var isOverridden = false
+  /// Which item wins, or the projects where a global item loses to their own.
+  var overrideTip: String?
 
   /// Whether the item comes from `scope`'s file, or a permission rule is set there.
   func comes(from scope: ClaudeConfig.Scope) -> Bool { permission.map { $0.levels[scope] != nil } ?? (self.scope == scope) }
@@ -45,9 +49,11 @@ struct ConfigRow: Equatable, Sendable {
 
     switch section {
     case .skills:
-      return ClaudeConfig.skills(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url, scope: $0.scope) }
+      let skills = ClaudeConfig.skills(config: config, projects: projects)
+      return marked(skills.map(row), ClaudeConfig.overrides(ClaudeConfig.contenders(skills: skills)))
     case .agents:
-      return ClaudeConfig.agents(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url, scope: $0.scope) }
+      let agents = ClaudeConfig.agents(config: config, projects: projects)
+      return marked(agents.map(row), ClaudeConfig.overrides(ClaudeConfig.contenders(agents: agents)))
     case .memories:
       return projects.flatMap { project in
         Memory.all(in: ClaudeConfig.memoryFolder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url, category: $0.type) }
@@ -57,13 +63,14 @@ struct ConfigRow: Equatable, Sendable {
     case .plugins:
       let plugins = ClaudeConfig.plugins(config: config, projects: projects)
       let states = ClaudeConfig.pluginStates(plugins, config: config, managed: ClaudePaths.managedDirectory)
-      return plugins.map { plugin in
+      let rows = plugins.map { plugin in
         ConfigRow(id: plugin.id, name: plugin.name, kind: plugin.scope.title, project: plugin.project, detail: plugin.summary, note: plugin.version, file: plugin.file, scope: plugin.scope, switchState: states[plugin.id] == true ? .on : .off, plugin: plugin)
       }
+      return marked(rows, ClaudeConfig.overrides(ClaudeConfig.contenders(plugins: plugins)))
     case .mcpServers:
       let servers = ClaudeConfig.servers(state: ClaudePaths.globalConfig, projects: projects)
       let states = ClaudeConfig.serverStates(servers, state: ClaudePaths.globalConfig, projects: projects)
-      return servers.map { server in
+      let rows = servers.map { server in
         let status = server.status(in: reports)
         var text = server.definition
 
@@ -73,6 +80,7 @@ struct ConfigRow: Equatable, Sendable {
 
         return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, category: status?.status ?? "", scope: server.scope, switchState: states[server.id], server: server)
       }
+      return marked(rows, ClaudeConfig.overrides(ClaudeConfig.contenders(servers: servers)))
     case .hooks:
       let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
       return ClaudeConfig.hooks(in: files).map { ConfigRow(id: $0.id, name: $0.event, kind: section.scopeTitle($0.scope), project: $0.project, detail: $0.command, note: $0.matcher, file: $0.file, text: $0.definition, scope: $0.scope) }
@@ -90,6 +98,34 @@ struct ConfigRow: Equatable, Sendable {
       }
     case .bookmarks, .search, .artifacts, .servers, .triggers, .doctor:
       return []
+    }
+  }
+
+  /// A skill or an agent.
+  private static func row(_ file: ClaudeConfig.File) -> ConfigRow {
+    ConfigRow(id: file.id, name: file.name, kind: file.scope.title, project: file.project, detail: file.summary, date: file.modified, file: file.url, scope: file.scope)
+  }
+
+  /// Fades the rows another of their name overrides everywhere, naming the winner's scope and project in the tip; a global row that
+  /// loses only in some projects keeps its look and names them.
+  private static func marked(_ rows: [ConfigRow], _ overrides: [String: ClaudeConfig.Override]) -> [ConfigRow] {
+    let byId = Dictionary(rows.map { ($0.id, $0) }) { first, _ in first }
+
+    return rows.map { row in
+      var marked = row
+
+      switch overrides[row.id] {
+      case .everywhere(let winner)?:
+        let winning = byId[winner]
+        marked.isOverridden = true
+        marked.overrideTip = String(localized: .projectsConfigOverriddenBy(scope: winning?.scope?.title ?? "", project: winning?.projectName ?? ""))
+      case .inProjects(let projects)?:
+        marked.overrideTip = String(localized: .projectsConfigOverriddenIn(projects: projects.map(\.lastPathComponent).formatted(.list(type: .and))))
+      case nil:
+        break
+      }
+
+      return marked
     }
   }
 

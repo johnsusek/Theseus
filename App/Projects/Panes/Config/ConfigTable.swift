@@ -9,7 +9,7 @@ extension PaneTable where Row == ConfigRow {
     let kind: PaneColumn<ConfigRow> = section == .mcpServers
       ? .name("kind", section.kindTitle, width: 84, minimum: 70, fills: false, sortsAscending: true) { $0.category == "connected" ? ("", Mark(symbol: "checkmark", tint: .systemGreen, label: $0.kind)) : ($0.kind, nil) }
       : .text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
-    let name = PaneColumn<ConfigRow>.name("name", String(localized: section == .hooks ? .projectsConfigColumnEvent : .projectsConfigColumnName), width: 200, minimum: 140, sortsAscending: true) { ($0.name, Mark(symbol: section.symbol)) }
+    let name = PaneColumn<ConfigRow>.name("name", String(localized: section == .hooks ? .projectsConfigColumnEvent : .projectsConfigColumnName), width: 200, minimum: 140, sortsAscending: true, isDimmed: \.isOverridden, tip: \.overrideTip) { ($0.name, Mark(symbol: section.symbol)) }
     let project = PaneColumn<ConfigRow>.text("project", String(localized: .projectsColumnProject), width: 160, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName }
     let detail = PaneColumn<ConfigRow>.text("detail", section.detailTitle, width: 340, minimum: 160, fills: true, sortsAscending: true, style: { label in
       // Paths and commands keep both ends when they truncate.

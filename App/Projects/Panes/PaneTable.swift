@@ -36,11 +36,14 @@ extension PaneColumn {
     PaneColumn(id: id, title: title, width: 34, makeCell: { CheckCellView(label: label) }, show: { cell, row in (cell as? CheckCellView)?.show(check(row)) })
   }
 
-  /// A column of names, each after its mark.
-  static func name(_ id: String, _ title: String, width: Double, minimum: Double? = nil, fills: Bool = true, sortsAscending: Bool? = nil, _ name: @escaping @MainActor (Row) -> (title: String, mark: Mark?)) -> PaneColumn {
+  /// A column of names, each after its mark, in secondary text where `isDimmed` says, with `tip` in place of the name as the tip
+  /// where it gives one.
+  static func name(_ id: String, _ title: String, width: Double, minimum: Double? = nil, fills: Bool = true, sortsAscending: Bool? = nil, isDimmed: @escaping @MainActor (Row) -> Bool = { _ in false }, tip: @escaping @MainActor (Row) -> String? = { _ in nil }, _ name: @escaping @MainActor (Row) -> (title: String, mark: Mark?)) -> PaneColumn {
     PaneColumn(id: id, title: title, width: width, minimum: minimum, fills: fills, sortsAscending: sortsAscending, makeCell: { NameCellView() }, show: { cell, row in
       let shown = name(row)
-      (cell as? NameCellView)?.show(title: shown.title, mark: shown.mark)
+      (cell as? NameCellView)?.show(title: shown.title, mark: shown.mark, isDimmed: isDimmed(row))
+
+      if let tip = tip(row) { cell.toolTip = tip }
     })
   }
 }
