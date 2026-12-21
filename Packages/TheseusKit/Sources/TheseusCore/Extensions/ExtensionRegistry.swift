@@ -54,19 +54,6 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     }
   }
 
-  /// A Viewer tab or sidebar list as a build declared it.
-  public struct Mount: Codable, Hashable, Sendable {
-    public var id: String
-    public var title: String
-    public var systemImage: String
-
-    public init(id: String, title: String, systemImage: String) {
-      self.id = id
-      self.title = title
-      self.systemImage = systemImage
-    }
-  }
-
   public var artifacts: [String: Entry] = [:]
 
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }

@@ -27,10 +27,10 @@ final class ShellWindows: NSObject, NSWindowDelegate {
     guard let artifact, let running = Runner.shared.extensions[artifact] else { return [] }
 
     if !running.windows.isEmpty {
-      return running.windows.map { Entry(id: $0.id, title: $0.title, scene: RunnerScene(artifact: artifact, surface: .window, item: $0.id, window: Self.context, page: "")) }
+      return running.windows.map { Entry(id: $0.mount.id, title: $0.mount.title, scene: RunnerScene(artifact: artifact, surface: .window, item: $0.mount.id, window: Self.context, page: "")) }
     }
 
-    return running.tabs.prefix(1).map { Entry(id: "", title: $0.title, scene: RunnerScene(artifact: artifact, surface: .tab, item: $0.id, window: Self.context, page: "")) }
+    return running.tabs.prefix(1).map { Entry(id: "", title: $0.mount.title, scene: RunnerScene(artifact: artifact, surface: .tab, item: $0.mount.id, window: Self.context, page: "")) }
   }
 
   func isOpen(_ id: String) -> Bool { windows[id] != nil }

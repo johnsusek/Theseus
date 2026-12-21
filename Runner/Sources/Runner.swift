@@ -58,12 +58,7 @@ final class Runner {
     let tabs = contributions.compactMap { $0 as? ViewerTab }
     let lists = contributions.compactMap { $0 as? SidebarList }
     let windows = contributions.compactMap { $0 as? AppWindow }
-    let contents = RunnerContents(
-      tabs: tabs.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
-      lists: lists.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
-      windows: windows.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: "") },
-      image: Self.imageUUID(of: entry)?.uuidString
-    )
+    let contents = RunnerContents(tabs: tabs.map(\.mount), lists: lists.map(\.mount), windows: windows.map(\.mount), image: Self.imageUUID(of: entry)?.uuidString)
     guard contents.isValid else { throw RunnerFailure(description: "The app declared invalid tabs, lists or windows.") }
 
     stopTasks(artifact)
@@ -177,9 +172,9 @@ struct RunningExtension {
   @MainActor
   func content(for scene: RunnerScene) -> AnyView? {
     switch scene.surface {
-    case .tab: tabs.first { $0.id == scene.item }?.content()
-    case .list: lists.first { $0.id == scene.item }?.content()
-    case .window: windows.first { $0.id == scene.item }?.content()
+    case .tab: tabs.first { $0.mount.id == scene.item }?.content()
+    case .list: lists.first { $0.mount.id == scene.item }?.content()
+    case .window: windows.first { $0.mount.id == scene.item }?.content()
     }
   }
 }

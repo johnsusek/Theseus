@@ -274,6 +274,14 @@ extension ExtensionRegistry {
     #expect(try store.readRegistry() == registry)
   }
 
+  @Test func aRegistryWrittenWithItsOwnMountTypeStillReads() throws {
+    let written = Data(#"{"artifacts":{"/a/b":{"enabled":true,"crashed":false,"lists":[{"id":"Bills","title":"Bills","systemImage":"list.bullet"}],"manifestHash":"abc"}}}"#.utf8)
+    let registry = try JSONDecoder().decode(ExtensionRegistry.self, from: written)
+
+    #expect(registry.artifacts["/a/b"]?.lists == [Mount(id: "Bills", title: "Bills", systemImage: "list.bullet")])
+    #expect(registry.artifacts["/a/b"]?.manifestHash == "abc")
+  }
+
   @Test func libraryEntriesAreTheVisibleFolders() throws {
     let parent = temporaryFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }

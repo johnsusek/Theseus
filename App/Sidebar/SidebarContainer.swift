@@ -115,7 +115,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private func title(of kind: SidebarKind) -> String {
     guard case .extensionList(let address) = kind, let entry = entries[address] else { return kind.title }
 
-    return entry.title
+    return entry.mount.title
   }
 
   private func drawSegment(_ kind: SidebarKind) {
@@ -123,7 +123,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     var symbol = kind.symbol
 
-    if case .extensionList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.systemImage, accessibilityDescription: nil) != nil { symbol = entry.systemImage }
+    if case .extensionList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.mount.systemImage, accessibilityDescription: nil) != nil { symbol = entry.mount.systemImage }
 
     var image = NSImage(systemSymbolName: symbol, accessibilityDescription: title(of: kind))
 

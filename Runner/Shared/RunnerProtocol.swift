@@ -114,7 +114,7 @@ struct RunnerContents: Codable, Equatable, Sendable {
     Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && Self.valid(windows, allowsDefault: true) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
   }
 
-  private static func valid(_ items: [Item], allowsDefault: Bool) -> Bool {
+  private static func valid(_ items: [Mount], allowsDefault: Bool) -> Bool {
     guard items.count <= maxMounts, Set(items.map(\.id)).count == items.count else { return false }
 
     return items.enumerated().allSatisfy { index, item in
@@ -127,17 +127,10 @@ struct RunnerContents: Codable, Equatable, Sendable {
     value.utf8.count <= bytes && !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
   }
 
-  /// A Viewer tab, sidebar list or app window. A window has no symbol.
-  struct Item: Codable, Equatable, Sendable {
-    var id: String
-    var title: String
-    var systemImage: String
-  }
-
-  var tabs: [Item]
-  var lists: [Item]
+  var tabs: [Mount]
+  var lists: [Mount]
   /// The `AppWindow`s, which only an app's shell opens.
-  var windows: [Item]
+  var windows: [Mount]
   /// The Mach-O UUID of the build's image, which crash reports name images by.
   var image: String?
 }

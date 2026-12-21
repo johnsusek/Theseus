@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+@_spi(Host) import TheseusExtensionKit
 
 /// The sidebar lists of native artifacts in a project window: each list's runner scene filling the list area. A list keeps its page
 /// while the window is open, so its state lasts across picks, but only the shown page's view is in the window, since a hidden scene

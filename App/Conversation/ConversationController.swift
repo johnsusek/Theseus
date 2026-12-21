@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Observation
 import TheseusCore
+@_spi(Host) import TheseusExtensionKit
 import TheseusUI
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.

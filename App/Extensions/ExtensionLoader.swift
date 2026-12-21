@@ -382,7 +382,7 @@ final class ExtensionLoader {
         if runner is ProcessRunner { Task { await sendAttachments(loaded.folder) } }
         log.info("Artifact \(loaded.id, privacy: .public) build \(generation) loaded in runner \(runner.slot) in \(started.duration(to: .now), privacy: .public)")
 
-        let lists = contents.lists.map { ExtensionRegistry.Mount(id: $0.id, title: $0.title, systemImage: $0.systemImage) }
+        let lists = contents.lists.map { TheseusCore.Mount(id: $0.id, title: $0.title, systemImage: $0.systemImage) }
 
         // Every artifact that loads gets a record, which lists it in Settings and keeps its sidebar lists across launches. An app
         // shows no lists in Theseus.
@@ -758,7 +758,7 @@ final class ExtensionLoader {
 
       let name = name(of: folder)
 
-      return lists.map { ExtensionListEntry(title: $0.title, systemImage: $0.systemImage, artifactName: name, folder: folder, address: address(of: folder, list: $0.id)) }
+      return lists.map { ExtensionListEntry(mount: $0, artifactName: name, folder: folder, address: address(of: folder, list: $0.id)) }
     }
   }
 
@@ -1060,8 +1060,7 @@ struct ExtensionEntry: Identifiable {
 
 /// A sidebar list of an artifact in a window's scope. Its address names the list and keys its segment.
 struct ExtensionListEntry: Hashable {
-  let title: String
-  let systemImage: String
+  let mount: TheseusCore.Mount
   let artifactName: String
   let folder: URL
   let address: MountAddress
