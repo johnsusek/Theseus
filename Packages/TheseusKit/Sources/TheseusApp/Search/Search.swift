@@ -25,11 +25,12 @@ public final class Search {
     Task { [indexer] in await indexer.setUp { Task { @MainActor [weak self] in self?.schedule() } } }
 
     // A turn here moves `updatedAt` at most twice a minute, so a short turn is caught by its root process going idle. `activityState` is
-    // left out, since a subagent's reads its root's whole transcript.
-    keepCurrent(self) { search in
+    // left out, since a subagent's reads its root's whole transcript. The title is read from its stored fields, since `rowTitle` can fall
+    // back to the transcript's turns, which change with every streamed message. Changes within a second join one pass.
+    keepCurrent(self, coalescing: .seconds(1)) { search in
       // A session started here gets its `transcriptFile` after its first turn may already have ended.
       for session in search.services.workspace.listedProjects.flatMap(\.sessions) {
-        _ = (session.updatedAt, session.rowTitle, session.transcriptFile, session.children)
+        _ = (session.updatedAt, session.appTitle, session.customTitle, session.lastPrompt, session.transcriptFile, session.children)
 
         if session.agent == nil { _ = session.live?.state }
       }
