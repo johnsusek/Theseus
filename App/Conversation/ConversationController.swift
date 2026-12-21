@@ -171,7 +171,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     actions.revealInSidebar = { [unowned self] url in host.revealInSidebar(url) }
     actions.sidebarHolds = { [unowned self] url in host.files?.holds(url) == true }
     actions.pinProject = host.project
-    actions.pinTarget = host
+    actions.pinTarget = host.sessionCommands
   }
 
   // MARK: Session

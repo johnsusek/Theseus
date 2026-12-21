@@ -174,7 +174,7 @@ extension ConversationController {
 
       return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .folder:
-      return host.folderMenuItems(nil)
+      return host.sessionCommands.folderMenuItems(nil)
     case .transcript:
       guard let id = session?.id else { return [] }
 

@@ -406,13 +406,13 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     let host = commandTarget as? ProjectWindowController
 
     if let folder = (row >= 0 ? outline.item(atRow: row) : nil) as? SidebarFolderItem {
-      for (title, action) in [
-        (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:))),
-        (String(localized: .menuConversationRename), #selector(ProjectWindowController.renameFolder(_:))),
-        (String(localized: .sidebarFolderDelete), #selector(ProjectWindowController.deleteFolder(_:)))
-      ] {
+      for (title, action, target) in [
+        (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:)), host),
+        (String(localized: .menuConversationRename), #selector(SessionCommands.renameFolder(_:)), host?.sessionCommands),
+        (String(localized: .sidebarFolderDelete), #selector(SessionCommands.deleteFolder(_:)), host?.sessionCommands)
+      ] as [(String, Selector, AnyObject?)] {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-        item.target = host
+        item.target = target
         item.representedObject = folder.folder
       }
 
@@ -420,11 +420,11 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     }
 
     guard row >= 0, let session = outline.item(atRow: row) as? Session else {
-      menu.addItem(withTitle: String(localized: .menuProjectNewFolder), action: #selector(ProjectWindowController.newFolder(_:)), keyEquivalent: "").target = host
+      menu.addItem(withTitle: String(localized: .menuProjectNewFolder), action: #selector(SessionCommands.newFolder(_:)), keyEquivalent: "").target = host?.sessionCommands
       return
     }
 
-    menu.items = host?.conversationMenuItems(outline.isRowSelected(row) ? selectedSessions : [session]) ?? []
+    menu.items = host?.sessionCommands.conversationMenuItems(outline.isRowSelected(row) ? selectedSessions : [session]) ?? []
   }
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {

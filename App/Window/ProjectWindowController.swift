@@ -7,7 +7,7 @@ import TheseusUI
 /// Picking a session in the list swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers,
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
-final class ProjectWindowController: NSWindowController, NSWindowDelegate {
+final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
   private static let showsViewerKey = "ShowsViewer"
   static let showsActivityKey = "ShowsActivity"
   private static let showsJumpBarKey = "ShowsJumpBar"
@@ -56,7 +56,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var showsActivity: Bool { split.slot.viewerSplit.isActivityShown }
   var activity: ActivityPanel { split.slot.viewerSplit.panel.activity }
   var files: FileSidebar? { split.container?.files }
-  var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   /// The sessions the sidebar lists, in order, as its last layout found them; the Quick Conversation window has none.
   let listed = ListedSessions()
   var listedSessions: [Session] { listed.sessions }
@@ -65,6 +64,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var isConfirmingClose = false
   private var chrome: WindowChrome?
   private(set) lazy var searchRun = SearchRun(host: self)
+  private(set) lazy var sessionCommands = SessionCommands(app: app, project: project, split: split, navigator: navigator, listed: listed, workspaceProject: { [unowned self] in workspaceProject }, refreshSidebar: { [unowned self] in refreshSidebar() })
   private let planPopover = ControlPopover()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
@@ -140,7 +140,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let historyBar = split.slot.viewerSplit.historyBar
     historyBar.isHidden = !isProject || !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
     historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }
-    historyBar.menuItems = { [unowned self] session in conversationMenuItems([session]) }
+    historyBar.menuItems = { [unowned self] session in sessionCommands.conversationMenuItems([session]) }
 
     if let container = state.container {
       wireLists(container)
@@ -184,10 +184,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.onBlur = { [unowned app] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
     sidebar.commandTarget = self
-    sidebar.onRename = { [unowned self] in commitRename($0, to: $1) }
-    sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
-    sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
-    sidebar.onNest = { [unowned self] in nestSessions($0, under: $1) }
+    sidebar.onRename = { [unowned self] in sessionCommands.commitRename($0, to: $1) }
+    sidebar.onRenameFolder = { [unowned self] in sessionCommands.commitFolderRename($0, to: $1) }
+    sidebar.onFile = { [unowned self] in sessionCommands.fileSessions($0, in: $1) }
+    sidebar.onNest = { [unowned self] in sessionCommands.nestSessions($0, under: $1) }
+    container.triggers.linkTarget = sessionCommands
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
@@ -198,7 +199,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.files.actions.pinProject = project
-    container.files.actions.pinTarget = self
+    container.files.actions.pinTarget = sessionCommands
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.skills.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     keepCurrent(self) { controller in controller.split.container?.skills.follow(controller.workspaceProject?.sessions.compactMap(\.live) ?? []) }
@@ -338,7 +339,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     conversation.folderId = folderId
 
     if let session = conversation.session, session.folderId != folderId {
-      perform(String(localized: .sidebarFolderFailed)) { try app.workspace.setFolder(folderId, for: [session]) }
+      do {
+        try app.workspace.setFolder(folderId, for: [session])
+      } catch {
+        showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+      }
     }
 
     navigator.show(conversation)
@@ -559,7 +564,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The workspace's record of this window's project, nil until the project has a session or a folder.
   var workspaceProject: Project? { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path } }
 
-  var folders: [SessionFolder] { workspaceProject?.folders ?? [] }
+  private var folders: [SessionFolder] { workspaceProject?.folders ?? [] }
 
   /// This window's conversations that have not sent a prompt, which the sidebar lists as New Conversation.
   private var draftSessions: [Session] { conversations.filter(\.isBlank).compactMap(\.session) }
@@ -577,8 +582,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.showSidebar(.search)
     split.container?.search.focusField()
   }
-
-  func showSessionsList() { split.showSidebar(.sessions) }
 
   var showsSearchList: Bool { split.shows(.search) }
 
@@ -644,7 +647,28 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     if navigator.responds(to: action) { return navigator }
 
+    if sessionCommands.responds(to: action) { return sessionCommands }
+
     return super.supplementalTarget(forAction: action, sender: sender)
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    switch menuItem.action {
+    case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
+    case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
+    case #selector(toggleActivity(_:)):
+      menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
+      return isProject
+    case #selector(toggleJumpBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
+      return isProject
+    case #selector(toggleHistoryBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
+      return isProject
+    default: break
+    }
+
+    return true
   }
 
   // MARK: Window

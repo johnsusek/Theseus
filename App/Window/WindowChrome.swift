@@ -244,9 +244,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let item = NSToolbarItem(itemIdentifier: .nextNeedingAttention)
     let title = String(localized: .menuConversationNextNeedingAttention)
     item.label = title
-    item.toolTip = withShortcut(title, #selector(ProjectWindowController.showNextNeedingAttention(_:)))
-    item.target = host
-    item.action = #selector(ProjectWindowController.showNextNeedingAttention(_:))
+    item.toolTip = withShortcut(title, #selector(SessionCommands.showNextNeedingAttention(_:)))
+    item.target = host.sessionCommands
+    item.action = #selector(SessionCommands.showNextNeedingAttention(_:))
     let attention = host.app.attention
     keepCurrent(item) { item in
       let counts = attention.counts

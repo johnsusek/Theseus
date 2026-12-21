@@ -281,9 +281,9 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
     menu(.menuProject, [
       item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
       .separator(),
-      item(.menuProjectNewFolder, #selector(ProjectWindowController.newFolder(_:))),
-      item(.menuProjectRenameFolder, #selector(ProjectWindowController.renameFolder(_:))),
-      item(.sidebarFolderDelete, #selector(ProjectWindowController.deleteFolder(_:))),
+      item(.menuProjectNewFolder, #selector(SessionCommands.newFolder(_:))),
+      item(.menuProjectRenameFolder, #selector(SessionCommands.renameFolder(_:))),
+      item(.sidebarFolderDelete, #selector(SessionCommands.deleteFolder(_:))),
       .separator(),
       submenu(servers),
       .separator(),
@@ -303,15 +303,15 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
 
   // BookmarksMenuDelegate.commandCount counts these.
   bookmarks.items = [
-    item(.bookmarkAdd, #selector(ProjectWindowController.toggleBookmark(_:)), "d", [.command, .shift]),
-    item(.menuConversationPin, #selector(ProjectWindowController.togglePinned(_:)), "p"),
+    item(.bookmarkAdd, #selector(SessionCommands.toggleBookmark(_:)), "d", [.command, .shift]),
+    item(.menuConversationPin, #selector(SessionCommands.togglePinned(_:)), "p"),
     item(.bookmarkEdit, #selector(AppDelegate.editBookmarks(_:))),
     .separator()
   ]
 
   session.items = [
     item(.menuConversationSwitch, #selector(ProjectWindowController.switchSession(_:)), "0", [.control, .shift]),
-    item(.menuConversationNextNeedingAttention, #selector(ProjectWindowController.showNextNeedingAttention(_:)), "e"),
+    item(.menuConversationNextNeedingAttention, #selector(SessionCommands.showNextNeedingAttention(_:)), "e"),
     item(.menuConversationFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     .separator(),
     item(.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
@@ -322,13 +322,13 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
     item(.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
     item(.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),
     item(.menuConversationStop, #selector(ConversationController.stopSession(_:)), "."),
-    item(.menuConversationStopSubagents, #selector(ProjectWindowController.stopAgents(_:))),
+    item(.menuConversationStopSubagents, #selector(SessionCommands.stopAgents(_:))),
     item(.menuConversationCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),
-    item(.menuConversationOpenInNewWindow, #selector(ProjectWindowController.openInNewWindow(_:))),
-    item(.menuConversationMarkAsRead, #selector(ProjectWindowController.markSessionsRead(_:))),
-    item(.menuConversationRename, #selector(ProjectWindowController.renameSession(_:))),
-    item(.menuConversationArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
+    item(.menuConversationOpenInNewWindow, #selector(SessionCommands.openInNewWindow(_:))),
+    item(.menuConversationMarkAsRead, #selector(SessionCommands.markSessionsRead(_:))),
+    item(.menuConversationRename, #selector(SessionCommands.renameSession(_:))),
+    item(.menuConversationArchive, #selector(SessionCommands.toggleArchived(_:)), "d"),
     sessionSubmenu(.menuConversationMoveToFolder, .folder),
     .separator(),
     sessionSubmenu(.menuConversationModel, .model),

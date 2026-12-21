@@ -13,6 +13,8 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
   var onTrigger: (TriggerItem) -> Void = { _ in }
   var onRun: (TriggerRun) -> Void = { _ in }
   weak var commandTarget: AnyObject?
+  /// The window's session commands, which carry out a row's Pin and Add Bookmark.
+  weak var linkTarget: AnyObject?
   private var all: [TriggerItem] = []
   private var agentOn = true
 
@@ -138,6 +140,6 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
       return menuItem
     }
     let pauseAll = NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")
-    return items + linkItems(for: row, target: commandTarget) + [.separator(), pauseAll]
+    return items + linkItems(for: row, target: linkTarget) + [.separator(), pauseAll]
   }
 }

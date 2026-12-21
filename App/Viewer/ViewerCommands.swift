@@ -314,8 +314,8 @@ extension Viewer: NSMenuItemValidation {
   func pinMenuItems(_ link: ItemLink) -> [NSMenuItem] {
     switch link.kind {
     case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
-    case .server: return serverMenuItems(link.key) + [.separator()] + linkMenuItems([link], target: conversation.host)
-    default: return linkMenuItems([link], target: conversation.host)
+    case .server: return serverMenuItems(link.key) + [.separator()] + linkMenuItems([link], target: conversation.host.sessionCommands)
+    default: return linkMenuItems([link], target: conversation.host.sessionCommands)
     }
   }
 
