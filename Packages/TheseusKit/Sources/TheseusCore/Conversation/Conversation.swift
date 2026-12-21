@@ -21,7 +21,15 @@ public final class Conversation {
   @ObservationIgnored public private(set) var customModel: CustomModelRef?
   /// The project folder a new conversation's session is filed in when it starts.
   @ObservationIgnored public var folderId: String?
-  @ObservationIgnored public var hasSent = false
+  @ObservationIgnored public private(set) var hasSent = false
+  /// The last send, so prompts reach the CLI in the order they were typed.
+  @ObservationIgnored public private(set) var sending: Task<Void, Never>?
+  /// Prompts sent and not yet echoed back by the CLI.
+  @ObservationIgnored public private(set) var sent: [SentPrompt] = []
+  /// The earlier prompt the draft holds to send again. Until it is sent, the conversation shows only what came before its turn.
+  @ObservationIgnored public private(set) var edit: PromptEdit?
+  /// The edit a send is taking the conversation back for, which keeps the later turns out of sight until the session has let them go.
+  @ObservationIgnored public private(set) var rewinding: PromptEdit?
   @ObservationIgnored public private(set) var isClosed = false
   /// Counts the starts, so only the newest one's session becomes the conversation's.
   @ObservationIgnored public private(set) var generation = 0
@@ -29,15 +37,18 @@ public final class Conversation {
   @ObservationIgnored public private(set) lazy var canUseWorktree = project.standardizedFileURL != workspace.scratchDirectory && WorkspaceTrust.gitRoot(of: project) != nil
 
   @ObservationIgnored private let workspace: Workspace
+  @ObservationIgnored private let attachedPaths: AttachedPaths
   @ObservationIgnored private let configure: @MainActor (inout SessionOptions) -> Void
   @ObservationIgnored private let authorize: Workspace.LaunchAuthorization
   @ObservationIgnored private let worktreeKept: @MainActor (ClaudeWorktree.Kept) async -> Void
 
-  /// `configure` adjusts every launch's options, `authorize` approves the folder a launch starts in, and `worktreeKept` hears of a
-  /// discarded blank session's worktree that was kept because removing it would lose work.
-  public init(workspace: Workspace, project: URL, configure: @escaping @MainActor (inout SessionOptions) -> Void, authorize: @escaping Workspace.LaunchAuthorization, worktreeKept: @escaping @MainActor (ClaudeWorktree.Kept) async -> Void) {
+  /// `attachedPaths` keeps the paths each sent prompt names, `configure` adjusts every launch's options, `authorize` approves the
+  /// folder a start launches in, and `worktreeKept` hears of a discarded blank session's worktree that was kept because removing it
+  /// would lose work.
+  public init(workspace: Workspace, project: URL, attachedPaths: AttachedPaths, configure: @escaping @MainActor (inout SessionOptions) -> Void, authorize: @escaping Workspace.LaunchAuthorization, worktreeKept: @escaping @MainActor (ClaudeWorktree.Kept) async -> Void) {
     self.workspace = workspace
     self.project = project
+    self.attachedPaths = attachedPaths
     self.configure = configure
     self.authorize = authorize
     self.worktreeKept = worktreeKept
@@ -47,6 +58,15 @@ public final class Conversation {
   public var isBlank: Bool { !hasSent && session?.transcript.turns.isEmpty != false }
   /// A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.
   public var needsStart: Bool { startFailed || (!hasSent && session?.live?.isRunning == false) }
+  /// The folder relative addresses and paths resolve in, and a file page may read.
+  public var folder: URL { session?.workingDirectory ?? project }
+
+  /// A conversation keeps its draft under its session's id once it has sent a prompt; before that, under its project's.
+  public var draftId: String {
+    guard !isBlank || !sent.isEmpty, let id = session?.id else { return "new " + project.path }
+
+    return id
+  }
 
   /// Takes a session that already exists. Its first send resumes it, unless its process is still running.
   public func attach(_ session: Session) {
@@ -86,12 +106,14 @@ public final class Conversation {
   }
 
   /// Turns the worktree on or off for the next start. The CLI makes the worktree as its process starts, so the blank session's process
-  /// is discarded first.
-  public func toggleWorktree() {
-    if let session { discard(session) }
+  /// is discarded first. Only a blank conversation with nothing on its way and a started process moves; false when it did not.
+  public func toggleWorktree() -> Bool {
+    guard isBlank, sent.isEmpty, let session else { return false }
 
-    session = nil
+    discard(session)
+    self.session = nil
     worktree = worktree == nil ? Self.worktreeName() : nil
+    return true
   }
 
   /// Moves the next start to `ref`, or to Claude when nil. Discarding the old process removes its worktree, so the new one gets a
@@ -102,9 +124,9 @@ public final class Conversation {
     if worktree != nil { worktree = Self.worktreeName() }
   }
 
-  /// The window is closing. A conversation that has sent a prompt keeps its process; one that never did is discarded once `sending`,
-  /// the send in flight, has settled. The task returned ends once that is decided.
-  @discardableResult public func close(after sending: Task<Void, Never>?) -> Task<Void, Never> {
+  /// The window is closing. A conversation that has sent a prompt keeps its process; one that never did is discarded once the send in
+  /// flight has settled. The task returned ends once that is decided.
+  @discardableResult public func close() -> Task<Void, Never> {
     isClosed = true
 
     return Task {
@@ -117,6 +139,141 @@ public final class Conversation {
         discard(session)
       } catch {}
     }
+  }
+
+  // MARK: Sends
+
+  /// Adds a prompt to `sent`. An edit the draft held goes with it, and the conversation stays cut at its turn until the rewind has let
+  /// the later turns go.
+  public func queue(_ text: String, attachments: [PromptAttachment]) -> (prompt: SentPrompt, edited: PromptEdit?) {
+    let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text, attachments: attachments)
+    let edited = edit
+    edit = nil
+    rewinding = edited ?? rewinding
+    sent.append(prompt)
+    return (prompt, edited)
+  }
+
+  /// Sends a queued prompt once the sends before it are out and `starting` has its session, which it resumes, or takes back to before
+  /// the edited turn. A shortcode applies before the text goes out. A prompt that does not go out leaves `sent` and goes back to the
+  /// view through `steps.returned`.
+  public func deliver(_ prompt: SentPrompt, editing edited: PromptEdit?, applying code: Shortcode?, after starting: Task<Session, any Error>?, steps: SendSteps) {
+    sending = Task { [previous = sending] in
+      await previous?.value
+
+      do {
+        guard let starting else { return giveBack(prompt, editing: edited, steps: steps) }
+
+        let session: Session
+
+        // A failed start has already put up its own alert.
+        do {
+          session = try await starting.value
+        } catch {
+          return giveBack(prompt, editing: edited, steps: steps)
+        }
+
+        let live: LiveSession
+
+        if let edited {
+          // Read before the rewind drops the later turns: an app's folder goes back to before the first of them that changed it.
+          let prompts = [edited.promptId] + session.transcript.turns.filter { $0.id > edited.turn }.compactMap(\.promptId)
+
+          live = try await workspace.rewind(session, to: edited.resumeAt, replacing: edited.promptId, configure: configure, authorize: steps.authorize)
+          rewinding = nil
+          try await steps.rewound(prompts)
+        } else {
+          live = try await workspace.open(session, configure: configure, authorize: steps.authorize)
+        }
+
+        if let code {
+          do {
+            try await live.apply(code)
+            SessionSettings.lastChosen.model = code.model
+            SessionSettings.lastChosen.effort = code.effort
+          } catch {
+            return giveBack(prompt, prefix: code.code + ": ", failure: .shortcode(error), steps: steps)
+          }
+        }
+
+        let attachments = try await steps.importAttachments(prompt.attachments)
+
+        // Recorded ahead of the send, so the echo finds its files.
+        attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
+        try await live.send(PromptAttachment.blocks(text: prompt.text, attachments: attachments, base: folder), uuid: prompt.uuid)
+        hasSent = true
+      } catch {
+        // A conversation that was not taken back still has the turn to edit.
+        giveBack(prompt, editing: rewinding == nil ? nil : edited, failure: .send(error), steps: steps)
+      }
+    }
+  }
+
+  /// Takes the prompts queued behind the running turn back, once each is out of the CLI's queue, and hands each to `returned`. One the
+  /// turn has already taken in stays where it is.
+  public func editQueued(returned: @escaping @MainActor (SentPrompt) -> Void, failed: @escaping @MainActor (any Error) -> Void) {
+    guard let live = session?.live else { return }
+
+    let queued = sent
+    Task { [sending] in
+      await sending?.value
+
+      do {
+        for prompt in queued where try await live.cancelQueued(prompt.uuid) {
+          unqueue(prompt, editing: nil)
+          returned(prompt)
+        }
+      } catch {
+        failed(error)
+      }
+    }
+  }
+
+  /// Drops the prompts the CLI has echoed, and an edit whose turn another version of its prompt, or of one before it, took away.
+  public func syncWithTranscript() {
+    guard let session else { return }
+
+    if !sent.isEmpty {
+      let echoed = Set(session.transcript.messages.compactMap(\.uuid))
+      sent.removeAll { echoed.contains($0.uuid) }
+    }
+
+    if let edit, session.transcript.turns.first(where: { $0.id == edit.turn })?.promptId != edit.promptId { self.edit = nil }
+  }
+
+  // MARK: Edits
+
+  /// Takes the prompt of `turn` back to send again from the message `messageId`, keeping `draft` and `attachments` for Cancel Edit.
+  /// Edit on another prompt keeps the draft the first edit replaced. False when the turn has no prompt.
+  public func beginEdit(of turn: Int, resumingAt messageId: String, draft: String, attachments: [PromptAttachment]) -> Bool {
+    guard let promptId = session?.transcript.turns.first(where: { $0.id == turn })?.promptId else { return false }
+
+    edit = PromptEdit(turn: turn, promptId: promptId, resumeAt: messageId, draft: edit?.draft ?? draft, attachments: edit?.attachments ?? attachments)
+    return true
+  }
+
+  /// Ends the edit, returning it for its draft to go back in the field.
+  public func cancelEdit() -> PromptEdit? {
+    defer { edit = nil }
+
+    return edit
+  }
+
+  /// Puts a prompt that was not sent back for the view, forgetting the paths it was to go out with.
+  private func giveBack(_ prompt: SentPrompt, prefix: String = "", editing: PromptEdit? = nil, failure: SendFailure? = nil, steps: SendSteps) {
+    unqueue(prompt, editing: editing)
+    steps.returned(prompt, prefix, failure)
+  }
+
+  /// `editing` is the edit the prompt was to be sent for, when the conversation was not taken back for it, so the draft still edits it.
+  private func unqueue(_ prompt: SentPrompt, editing: PromptEdit?) {
+    if let editing {
+      rewinding = nil
+      edit = editing
+    }
+
+    sent.removeAll { $0 == prompt }
+    attachedPaths.record([], for: prompt.uuid)
   }
 
   /// Also removes the worktree the blank session started in, with its branch, unless removing it would lose work.

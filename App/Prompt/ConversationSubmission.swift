@@ -46,75 +46,34 @@ extension ConversationController {
   /// A shortcode from the start of the draft applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
   /// An edited prompt first takes the conversation back to where it was sent from, which ends whatever the session is running.
   func send(_ text: String, attachments: [PromptAttachment] = [], applying code: Shortcode? = nil) {
-    let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text, attachments: attachments)
-    let edited = edit
-    edit = nil
-    rewinding = edited ?? rewinding
-    sent.append(prompt)
+    let (prompt, edited) = conversation.queue(text, attachments: attachments)
     content.transcript.followBottom()
     refresh()
 
     let starting = prepareSessionForSend()
-    sending = Task { [previous = sending] in
-      await previous?.value
+    let steps = SendSteps(authorize: { [self] directory in
+      guard FileManager.default.fileExists(atPath: directory.path) else { throw FolderMissing(path: directory.path) }
 
-      do {
-        guard let starting else { return restore(prompt, editing: edited) }
+      try await confirmProjectTrust(directory)
+    }, rewound: { [self] prompts in
+      refresh()
 
-        let session: Session
+      if case .appPanel = host.style { try await app.appHistory.restore(host.project, before: prompts) }
+    }, importAttachments: importedIntoApp, returned: { [self] prompt, prefix, failure in
+      restore(prompt, prefix: prefix)
 
-        // A failed start has already put up its own alert.
-        do {
-          session = try await starting.value
-        } catch {
-          return restore(prompt, editing: edited)
-        }
-
-        let authorize: Workspace.LaunchAuthorization = { directory in
-          guard FileManager.default.fileExists(atPath: directory.path) else { throw FolderMissing(path: directory.path) }
-
-          try await self.confirmProjectTrust(directory)
-        }
-        let live: LiveSession
-
-        if let edited {
-          // Read before the rewind drops the later turns: an app's folder goes back to before the first of them that changed it.
-          let prompts = [edited.promptId] + session.transcript.turns.filter { $0.id > edited.turn }.compactMap(\.promptId)
-
-          live = try await app.workspace.rewind(session, to: edited.resumeAt, replacing: edited.promptId, configure: GeneralSettings.configureLaunch, authorize: authorize)
-          rewinding = nil
-          refresh()
-
-          if case .appPanel = host.style { try await app.appHistory.restore(host.project, before: prompts) }
-        } else {
-          live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch, authorize: authorize)
-        }
-
-        if let code {
-          do {
-            try await live.apply(code)
-            SessionSettings.lastChosen.model = code.model
-            SessionSettings.lastChosen.effort = code.effort
-          } catch {
-            restore(prompt, prefix: code.code + ": ")
-            return report(error, as: String(localized: .shortcodeApplyFailed))
-          }
-        }
-
-        let attachments = try await importedIntoApp(attachments)
-
-        // Recorded ahead of the send, so the echo finds its files.
-        app.attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
-        try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
-        conversation.hasSent = true
-      } catch {
-        // A conversation that was not taken back still has the turn to edit.
-        restore(prompt, editing: rewinding == nil ? nil : edited)
+      switch failure {
+      case .shortcode(let error):
+        report(error, as: String(localized: .shortcodeApplyFailed))
+      case .send(let error):
         guard !(error is ProjectTrust.Declined) else { return }
 
         report(error, as: String(localized: .conversationSendFailed))
+      case nil:
+        break
       }
-    }
+    })
+    conversation.deliver(prompt, editing: edited, applying: code, after: starting, steps: steps)
   }
 
   /// An app's session reads only the app's folder, so in its panel each attached file is imported into the app first and the prompt
@@ -144,32 +103,12 @@ extension ConversationController {
   /// Takes the prompts queued behind the running turn back into the draft, once each is out of the CLI's queue. One the turn has
   /// already taken in stays where it is.
   func editQueued() {
-    guard let live = session?.live else { return }
-
-    let queued = sent
-    Task { [sending] in
-      await sending?.value
-
-      do {
-        for prompt in queued where try await live.cancelQueued(prompt.uuid) { restore(prompt) }
-      } catch {
-        report(error, as: String(localized: .conversationEditQueuedFailed))
-      }
-    }
+    conversation.editQueued(returned: { [self] prompt in restore(prompt) }, failed: { [self] error in report(error, as: String(localized: .conversationEditQueuedFailed)) })
   }
 
-  /// Puts a prompt that was not sent back in the field, after anything typed since, and forgets the paths it was to go out with.
-  /// `editing` is the edit the prompt was to be sent for, when the conversation was not taken back for it, so the draft still edits it.
-  private func restore(_ prompt: SentPrompt, prefix: String = "", editing: PromptEdit? = nil) {
+  /// Puts a prompt that was not sent back in the field, after anything typed since.
+  private func restore(_ prompt: SentPrompt, prefix: String = "") {
     let draft = content.prompt.draft
-
-    if let editing {
-      rewinding = nil
-      edit = editing
-    }
-
-    sent.removeAll { $0 == prompt }
-    app.attachedPaths.record([], for: prompt.uuid)
     content.prompt.draft = draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text
     content.prompt.attachments = prompt.attachments + content.prompt.attachments
     refresh()

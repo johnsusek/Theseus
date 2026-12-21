@@ -13,7 +13,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController
   let content = ConversationView()
-  private(set) lazy var conversation = Conversation(workspace: app.workspace, project: project, configure: GeneralSettings.configureLaunch, authorize: { [weak self] folder in
+  private(set) lazy var conversation = Conversation(workspace: app.workspace, project: project, attachedPaths: app.attachedPaths, configure: GeneralSettings.configureLaunch, authorize: { [weak self] folder in
     guard let self else { throw ProjectTrust.Declined() }
 
     try await confirmProjectTrust(folder)
@@ -26,14 +26,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     get { conversation.folderId }
     set { conversation.folderId = newValue }
   }
-  /// The last send, so prompts reach the CLI in the order they were typed.
-  var sending: Task<Void, Never>?
-  /// Prompts sent and not yet echoed back by the CLI.
-  var sent: [SentPrompt] = []
-  /// The earlier prompt the draft holds to send again. Until it is sent, the conversation shows only what came before its turn.
-  var edit: PromptEdit?
-  /// The edit a send is taking the conversation back for, which keeps the later turns out of sight until the session has let them go.
-  var rewinding: PromptEdit?
+  var sending: Task<Void, Never>? { conversation.sending }
+  var sent: [SentPrompt] { conversation.sent }
+  var edit: PromptEdit? { conversation.edit }
+  var rewinding: PromptEdit? { conversation.rewinding }
   private var isClosed: Bool { conversation.isClosed }
   /// When the session last went from idle to busy, which the activity timer counts from until the turn has a date.
   private var busySince: Date?
@@ -111,11 +107,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
-      Drafts.set(text, for: draftId)
+      Drafts.set(text, for: conversation.draftId)
 
       showPicks(takeShortcode()?.shortcode)
     }
-    content.prompt.onAttachmentsChange = { [unowned self] attachments in Drafts.setAttachments(attachments, for: draftId) }
+    content.prompt.onAttachmentsChange = { [unowned self] attachments in Drafts.setAttachments(attachments, for: conversation.draftId) }
     content.transcript.cards.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     wire(content.transcript)
     content.transcript.cards.onReply = { [unowned self] text in send(text) }
@@ -165,8 +161,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       start()
     }
 
-    content.prompt.draft = Drafts.text(for: draftId)
-    content.prompt.attachments = Drafts.attachments(for: draftId)
+    content.prompt.draft = Drafts.text(for: conversation.draftId)
+    content.prompt.attachments = Drafts.attachments(for: conversation.draftId)
   }
 
   /// Links, file rows and page cards in this conversation's transcript, or in the Activity panel while it lists this conversation,
@@ -194,13 +190,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     actions.sidebarHolds = { [unowned self] url in host.files?.holds(url) == true }
     actions.pinProject = host.project
     actions.pinTarget = host
-  }
-
-  /// A conversation keeps its draft under its session's id once it has sent a prompt; before that, under its project's.
-  private var draftId: String {
-    guard !isBlank || !sent.isEmpty, let id = session?.id else { return "new " + project.path }
-
-    return id
   }
 
   // MARK: Session
@@ -236,9 +225,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// The CLI makes the worktree as its process starts, so turning it on or off starts the blank conversation over.
   @objc private func toggleWorktree(_ sender: Any?) {
-    guard isBlank, sent.isEmpty, session != nil else { return }
+    guard conversation.toggleWorktree() else { return }
 
-    conversation.toggleWorktree()
     content.prompt.bar.usesWorktree = conversation.worktree != nil
     start()
   }
@@ -437,14 +425,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     restorableSessionId = session.transcriptFile != nil || !session.transcript.turns.isEmpty ? session.id : nil
 
-    if !sent.isEmpty {
-      let echoed = Set(session.transcript.messages.compactMap(\.uuid))
-      sent.removeAll { echoed.contains($0.uuid) }
-    }
-
-    // Another version of the prompt, or of one before it, took the edited turn away.
-    if let edit, session.transcript.turns.first(where: { $0.id == edit.turn })?.promptId != edit.promptId { self.edit = nil }
-
+    conversation.syncWithTranscript()
     refreshPrompt(session, requests: requests, isBusy: busy)
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
@@ -573,9 +554,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     host.runInTerminal(command, in: folder) { [weak self] output, status in
       guard let self, !isClosed, session?.owner == nil else { return }
 
-      let escape = { (text: String) in text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;") }
-      let exit = status.flatMap { $0 == 0 ? nil : "<bash-exit-code>\($0)</bash-exit-code>" } ?? ""
-      send("<bash-input>\(escape(command))</bash-input><bash-stdout>\(escape(output))</bash-stdout><bash-stderr></bash-stderr>\(exit)")
+      send(ShellRun.prompt(command: command, output: output, status: status))
     }
   }
 
@@ -808,7 +787,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   // MARK: Viewer
 
   /// The folder relative addresses and paths resolve in, and a file page may read.
-  var folder: URL { session?.workingDirectory ?? project }
+  var folder: URL { conversation.folder }
 
   /// Shows a page or a file in the conversation's Viewer. The transcript's cards, `show_file`, the file browser and the Servers menu
   /// all come through here.
@@ -867,7 +846,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
   func close() {
-    conversation.close(after: sending)
+    conversation.close()
     setShown(false)
     if let session { releaseHistory(session) }
 

@@ -26,7 +26,21 @@ struct ConversationTests {
   }
 
   func makeConversation(_ workspace: Workspace, in folder: URL? = nil, authorize: @escaping Workspace.LaunchAuthorization = { _ in }) -> Conversation {
-    Conversation(workspace: workspace, project: folder ?? project, configure: { _ in }, authorize: authorize, worktreeKept: { kept in Issue.record("Kept \(kept.path.path)") })
+    Conversation(workspace: workspace, project: folder ?? project, attachedPaths: AttachedPaths(directory: root), configure: { _ in }, authorize: authorize, worktreeKept: { kept in Issue.record("Kept \(kept.path.path)") })
+  }
+
+  /// Steps that pass the attachments through and record each prompt handed back.
+  func steps(_ returned: @escaping @MainActor (SentPrompt, String, SendFailure?) -> Void = { prompt, _, _ in Issue.record("\(prompt.text) came back") }) -> SendSteps {
+    SendSteps(authorize: { _ in }, rewound: { _ in }, importAttachments: { $0 }, returned: returned)
+  }
+
+  /// A conversation of a session that already exists, whose transcript holds `frames`.
+  func attached(_ frames: [JSONValue]) throws -> Conversation {
+    let conversation = makeConversation(Workspace(recordsDirectory: root.appending(path: "records")))
+    let session = Session(id: "existing", workingDirectory: project, updatedAt: .now)
+    session.transcript = try transcript(frames)
+    conversation.attach(session)
+    return conversation
   }
 
   /// Starts the process and waits for this start's outcome; a start that a later one replaces never settles.
@@ -122,7 +136,7 @@ struct ConversationTests {
     let conversation = makeConversation(workspace)
     let session = try await started(conversation).get()
 
-    conversation.close(after: nil)
+    conversation.close()
     try await until { workspace.session(session.id) == nil && session.live?.isRunning != true }
 
     #expect(conversation.isClosed)
@@ -136,10 +150,12 @@ struct ConversationTests {
     let workspace = try await makeWorkspace()
     let conversation = makeConversation(workspace)
     let session = try await started(conversation).get()
-    let sending = Task<Void, Never> { conversation.hasSent = true }
+    let (prompt, edited) = conversation.queue("Hello", attachments: [])
 
-    await conversation.close(after: sending).value
+    conversation.deliver(prompt, editing: edited, applying: nil, after: conversation.starting, steps: steps())
+    await conversation.close().value
 
+    #expect(conversation.hasSent)
     #expect(!conversation.isBlank)
     #expect(workspace.session(session.id) === session)
     #expect(session.live?.isRunning == true)
@@ -167,9 +183,12 @@ struct ConversationTests {
     let workspace = try await makeWorkspace()
     workspace.modelServers = ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists"))
     let conversation = makeConversation(workspace)
-    let first = try await started(conversation).get()
+    // Without a process there is nothing to start over.
+    #expect(!conversation.toggleWorktree())
+    #expect(conversation.worktree == nil)
 
-    conversation.toggleWorktree()
+    let first = try await started(conversation).get()
+    #expect(conversation.toggleWorktree())
     let worktree = try #require(conversation.worktree)
     #expect(worktree.wholeMatch(of: /theseus-[0-9a-f]{8}/) != nil)
     #expect(conversation.session == nil)
@@ -198,13 +217,18 @@ struct ConversationTests {
     #expect(third.customModel == nil)
     #expect(try await launchFlags(third).contains("--worktree \(renamed)"))
 
-    conversation.toggleWorktree()
+    // A conversation with a turn stays where it is.
+    #expect(!conversation.toggleWorktree())
+    #expect(conversation.worktree == renamed)
+
+    _ = try await started(conversation).get()
+    #expect(conversation.toggleWorktree())
     #expect(conversation.worktree == nil)
 
-    let fourth = try await started(conversation).get()
-    #expect(try await !launchFlags(fourth).contains("--worktree"))
+    let fifth = try await started(conversation).get()
+    #expect(try await !launchFlags(fifth).contains("--worktree"))
 
-    await fourth.live?.close()
+    await fifth.live?.close()
   }
 
   @Test func onlyAGitProjectCanUseAWorktree() throws {
@@ -217,5 +241,114 @@ struct ConversationTests {
     try FileManager.default.createDirectory(at: root.appending(path: ".git"), withIntermediateDirectories: true)
     #expect(makeConversation(workspace).canUseWorktree)
     #expect(!makeConversation(workspace, in: workspace.scratchDirectory).canUseWorktree)
+  }
+
+  @Test func draftMovesToTheSessionOnceAPromptIsSent() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let conversation = makeConversation(try await makeWorkspace())
+    #expect(conversation.draftId == "new " + project.path)
+
+    let session = try await started(conversation).get()
+    #expect(conversation.draftId == "new " + project.path)
+
+    _ = conversation.queue("Hello", attachments: [])
+    #expect(conversation.draftId == session.id)
+
+    await session.live?.close()
+    #expect(try attached([]).draftId == "existing")
+  }
+
+  @Test func echoedPromptsLeaveSent() throws {
+    let conversation = try attached([])
+    let first = conversation.queue("First", attachments: []).prompt
+    let second = conversation.queue("Second", attachments: []).prompt
+    let session = try #require(conversation.session)
+    session.transcript = try transcript([.object(["type": "user", "isReplay": true, "uuid": .string(first.uuid), "timestamp": "2026-11-20T10:00:00.000Z", "message": ["content": "First"], "parent_tool_use_id": nil])])
+
+    conversation.syncWithTranscript()
+
+    #expect(conversation.sent == [second])
+  }
+
+  @Test func editKeepsTheFirstDraftUntilAnotherVersionTakesItsTurn() throws {
+    let conversation = try attached([prompt("One"), said("1"), finished(), prompt("Two", at: "10:01:00"), said("2"), finished()])
+    let turns = try #require(conversation.session?.transcript.turns)
+
+    #expect(conversation.beginEdit(of: turns[1].id, resumingAt: "a-1", draft: "typed", attachments: []))
+    #expect(conversation.beginEdit(of: turns[0].id, resumingAt: "a-0", draft: "Two", attachments: []))
+    #expect(conversation.edit?.promptId == "u-10:00:00")
+    #expect(conversation.edit?.draft == "typed")
+    #expect(!conversation.beginEdit(of: 99, resumingAt: "a-9", draft: "", attachments: []))
+
+    conversation.syncWithTranscript()
+    #expect(conversation.edit != nil)
+
+    conversation.session?.transcript = try transcript([prompt("One again", at: "10:02:00")])
+    conversation.syncWithTranscript()
+    #expect(conversation.edit == nil)
+
+    let again = try #require(conversation.session?.transcript.turns.first?.id)
+    #expect(conversation.beginEdit(of: again, resumingAt: "a-0", draft: "typed", attachments: []))
+    #expect(conversation.cancelEdit()?.draft == "typed")
+    #expect(conversation.edit == nil)
+  }
+
+  @Test func promptsComeBackInTheOrderTheyWereSent() async throws {
+    let conversation = try attached([prompt("One"), said("1"), finished()])
+    let turn = try #require(conversation.session?.transcript.turns.first?.id)
+    var returned: [String] = []
+    let record: @MainActor (SentPrompt, String, SendFailure?) -> Void = { prompt, prefix, failure in
+      #expect(prefix.isEmpty)
+
+      if let failure { Issue.record("Failed: \(failure)") }
+
+      returned.append(prompt.text)
+    }
+
+    #expect(conversation.beginEdit(of: turn, resumingAt: "a-0", draft: "", attachments: []))
+    let (first, edited) = conversation.queue("First", attachments: [])
+    #expect(conversation.edit == nil)
+    #expect(conversation.rewinding?.turn == turn)
+
+    let slow = Task<Session, any Error> {
+      try await Task.sleep(for: .milliseconds(200))
+      throw Declined()
+    }
+    conversation.deliver(first, editing: edited, applying: nil, after: slow, steps: steps(record))
+
+    let (second, _) = conversation.queue("Second", attachments: [])
+    conversation.deliver(second, editing: nil, applying: nil, after: nil, steps: steps(record))
+    await conversation.sending?.value
+
+    #expect(returned == ["First", "Second"])
+    #expect(conversation.sent.isEmpty)
+    // The conversation was not taken back, so the draft still edits the turn.
+    #expect(conversation.edit?.turn == turn)
+    #expect(conversation.rewinding == nil)
+  }
+
+  @Test func editQueuedTakesBackOnlyThePromptsTheCLIStillHolds() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let conversation = makeConversation(try await makeWorkspace())
+    let session = try await started(conversation).get()
+
+    // The fake CLI's "hold" turn runs on, so the prompt after it waits in the CLI's queue.
+    for text in ["hold", "Waiting"] {
+      let (prompt, edited) = conversation.queue(text, attachments: [])
+      conversation.deliver(prompt, editing: edited, applying: nil, after: conversation.starting, steps: steps())
+    }
+
+    let running = try #require(conversation.sent.first)
+    var returned: [String] = []
+
+    // The cancels go out in the order the prompts were sent, so the running one is refused before the waiting one comes back.
+    conversation.editQueued(returned: { returned.append($0.text) }, failed: { error in Issue.record("Failed: \(error)") })
+    try await until { returned == ["Waiting"] }
+    #expect(returned == ["Waiting"])
+    #expect(conversation.sent == [running])
+
+    await session.live?.close()
   }
 }

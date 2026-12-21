@@ -9,6 +9,9 @@ pending_permission = {}
 host_asks = {}
 lingering = []
 turns = []
+# A "hold" turn never finishes, and the prompts that come in after it wait here by uuid until a cancel takes them back.
+holding = []
+held = {}
 models = {"default": "claude-test", "small": "claude-small", "opus": "claude-opus"}
 
 def flag(name, default):
@@ -128,6 +131,8 @@ def control(request_id, request):
     success(request_id, {"echo": request})
   elif subtype == "slow":
     pass
+  elif subtype == "cancel_async_message":
+    success(request_id, {"cancelled": held.pop(request.get("message_uuid"), None) is not None})
   else:
     error(request_id, "Unsupported control request subtype: " + str(subtype))
 
@@ -192,6 +197,8 @@ def prompt(text):
   elif text == "linger":
     lingering.append(True)
     result("linger")
+  elif text == "hold":
+    holding.append(True)
   elif text == "flags":
     result(" ".join(sys.argv[1:]))
   elif text == "stream":
@@ -249,7 +256,10 @@ for line in sys.stdin:
     images = [block for block in content if isinstance(block, dict) and block.get("type") in ("image", "document")]
     if images:
       emit({"type": "system", "subtype": "attachments", "blocks": images})
-    prompt(text)
+    if holding:
+      held[frame.get("uuid")] = text
+    else:
+      prompt(text)
 
 # Ignores stdin closing, so only a signal ends the process.
 if lingering:
