@@ -124,17 +124,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.menu.delegate = self
       return item
     case .sessionBack, .sessionForward:
-      let isBack = identifier == .sessionBack
-      let title = String(localized: isBack ? .menuConversationBack : .menuConversationForward)
-      let action = isBack ? #selector(ProjectsWindowController.goBack(_:)) : #selector(ProjectsWindowController.goForward(_:))
-      let item = HistoryToolbarItem(itemIdentifier: identifier)
-      item.label = title
-      item.toolTip = withShortcut(title, action)
-      item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
-      item.showsIndicator = false
-      item.menu = isBack ? backMenu : forwardMenu
-      item.target = host
-      item.action = action
+      let item = HistoryToolbarItem(identifier, menu: identifier == .sessionBack ? backMenu : forwardMenu, target: host)
       item.isNavigational = true
       return item
     case .nextNeedingAttention:

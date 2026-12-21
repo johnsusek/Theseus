@@ -115,17 +115,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     }
 
     if itemIdentifier == .sessionBack || itemIdentifier == .sessionForward {
-      let isBack = itemIdentifier == .sessionBack
-      let title = String(localized: isBack ? .menuConversationBack : .menuConversationForward)
-      let item = HistoryToolbarItem(itemIdentifier: itemIdentifier)
-      item.label = title
-      item.toolTip = withShortcut(title, isBack ? #selector(ConversationNavigator.goBack(_:)) : #selector(ConversationNavigator.goForward(_:)))
-      item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
-      item.showsIndicator = false
-      item.menu = isBack ? backMenu : forwardMenu
-      item.target = host.navigator
-      item.action = isBack ? #selector(ConversationNavigator.goBack(_:)) : #selector(ConversationNavigator.goForward(_:))
-      return item
+      return HistoryToolbarItem(itemIdentifier, menu: itemIdentifier == .sessionBack ? backMenu : forwardMenu, target: host.navigator)
     }
 
     if itemIdentifier == .sidebarSeparator {
@@ -266,5 +256,20 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
 /// Back or Forward, enabled only while its target says there is somewhere to go, since an NSMenuToolbarItem stays enabled for its menu.
 final class HistoryToolbarItem: NSMenuToolbarItem {
+  /// Back for `.sessionBack`, else Forward, sending `goBack(_:)` or `goForward(_:)` to `target`, with `menu` on a long press.
+  convenience init(_ identifier: NSToolbarItem.Identifier, menu: NSMenu, target: AnyObject) {
+    let isBack = identifier == .sessionBack
+    let title = String(localized: isBack ? .menuConversationBack : .menuConversationForward)
+    let action = isBack ? #selector(ConversationNavigator.goBack(_:)) : #selector(ConversationNavigator.goForward(_:))
+    self.init(itemIdentifier: identifier)
+    label = title
+    toolTip = withShortcut(title, action)
+    image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
+    showsIndicator = false
+    self.menu = menu
+    self.target = target
+    self.action = action
+  }
+
   override func validate() { isEnabled = (target as? NSToolbarItemValidation)?.validateToolbarItem(self) ?? true }
 }
