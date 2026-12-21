@@ -49,10 +49,12 @@ public final class Session: Identifiable {
   @ObservationIgnored public private(set) var transcriptRevision = 0
 
   /// The directory the CLI ran in: the project, or one of its worktrees.
-  public internal(set) var workingDirectory: URL
+  public private(set) var workingDirectory: URL {
+    didSet { worktree = ClaudePaths.worktree(of: workingDirectory)?.name }
+  }
   /// The worktree name when the session ran in `<project>/.claude/worktrees/<name>`.
-  public internal(set) var worktree: String?
-  public internal(set) var gitBranch: String?
+  public private(set) var worktree: String?
+  public private(set) var gitBranch: String?
   public internal(set) var createdAt: Date?
   public internal(set) var updatedAt: Date
   /// The title the CLI saved, from `/rename` or its own naming.
@@ -102,7 +104,7 @@ public final class Session: Identifiable {
   /// When a turn last ended in a process this app ran.
   public internal(set) var turnEndedAt: Date?
   /// The desktop app's view of the session, from `Workspace.readDesktop`. Nil for a session it does not have.
-  public internal(set) var desktop: DesktopMarks?
+  public private(set) var desktop: DesktopMarks?
   /// The read of the transcript from disk, in flight or done. A session started here has nothing to read.
   @ObservationIgnored var historyLoad: Task<Void, any Error>?
   @ObservationIgnored var opening: Task<LiveSession, any Error>?
@@ -170,11 +172,29 @@ public final class Session: Identifiable {
   init(id: String, workingDirectory: URL, updatedAt: Date, createdAt: Date? = nil, settings: SessionSettings = SessionSettings(), customModel: CustomModelRef? = nil) {
     self.id = id
     self.workingDirectory = workingDirectory
+    self.worktree = ClaudePaths.worktree(of: workingDirectory)?.name
     self.updatedAt = updatedAt
     self.createdAt = createdAt
     self.settings = settings
     self.customModel = customModel
   }
+
+  /// Takes what the session's transcript says about it, and the desktop app's view of it.
+  func apply(_ summary: TranscriptSummary, desktop: DesktopMarks?) {
+    transcriptFile = summary.file
+    workingDirectory = summary.workingDirectory
+    gitBranch = summary.gitBranch
+    createdAt = summary.createdAt
+    updatedAt = summary.updatedAt
+    customTitle = summary.customTitle
+    lastPrompt = summary.lastPrompt
+    closing = summary.closing
+    ask = summary.ask
+    tail = summary.tail
+    self.desktop = desktop
+  }
+
+  func setDesktop(_ marks: DesktopMarks?) { desktop = marks }
 
   private func noteLastTurn() {
     let last = transcript.turns.last

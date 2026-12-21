@@ -26,7 +26,6 @@ public final class Workspace {
   public var recordsURL: URL { records.recordsURL }
   /// The CLIs this app launched, for `OrphanRecovery`.
   @ObservationIgnored public let launchesURL: URL
-  @ObservationIgnored private let summaryCache: URL?
   public var foldersURL: URL { records.foldersURL }
   /// The Scratch project. Sessions run in any `scratch-<date>-<hex>` folder, such as the desktop app's "This computer" sessions, file
   /// under it, and `start(in:)` makes it on first use.
@@ -54,33 +53,23 @@ public final class Workspace {
   @ObservationIgnored public var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   /// Called with each file a session's own Write, Edit, MultiEdit or NotebookEdit call saved, its subagents' calls included.
   @ObservationIgnored public var onFileWritten: @MainActor (URL) -> Void = { _ in }
-  @ObservationIgnored private var sessionsById: [String: Session] = [:]
   @ObservationIgnored private var deferredHistory: (session: Session, release: Task<Void, Never>)?
   @ObservationIgnored private let records: RecordStore
+  @ObservationIgnored private let index: SessionIndex
   @ObservationIgnored private let usage = AccountUsage()
-  @ObservationIgnored private var desktopSessions = DesktopSessions()
-  @ObservationIgnored private var desktopMarks: [String: DesktopMarks] = [:]
-  /// Each subagent's parent: the session, or the agent, whose Agent call started it.
-  @ObservationIgnored private var agentParents: [String: String] = [:]
-  @ObservationIgnored private var agentCallers: [String: AgentSummary.Caller] = [:]
-  /// When each subagent's transcript or meta last changed, as last read.
-  @ObservationIgnored private var agentStamps: [String: Date] = [:]
-  /// Sessions whose process stopped since subagents were last read. They are read once more, since the CLI marks its last agents
-  /// finished as it exits.
-  @ObservationIgnored private var stoppedSinceAgentRead: Set<String> = []
-  /// Each project folder's date when `discoverTranscripts` last listed it.
-  @ObservationIgnored private var folderStamps: [URL: Date] = [:]
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil) {
-    self.projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
+    let projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
+    let desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
+    self.projectsDirectory = projectsDirectory
     self.sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     self.records = RecordStore(directory: recordsDirectory)
+    self.index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
     self.launchesURL = recordsDirectory.appending(path: "launches.json")
     self.scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
-    self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
+    self.desktopSessionsDirectory = desktopSessionsDirectory
     self.installation = installation
-    self.summaryCache = summaryCache
     self.notes = notes
   }
 
@@ -103,7 +92,7 @@ public final class Workspace {
     }
   }
 
-  public func session(_ id: String) -> Session? { sessionsById[id] }
+  public func session(_ id: String) -> Session? { index.sessions[id] }
 
   /// The titles set through `rename`, by session id, from `records.json` in `recordsDirectory`; empty before the first record is saved.
   nonisolated public static func titles(in recordsDirectory: URL) throws -> [String: String] {
@@ -114,67 +103,15 @@ public final class Workspace {
   public func reload() async throws {
     records.reload()
 
-    let known = Set(sessionsById.keys)
-    let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory, cache: summaryCache)
-    self.unreadable = unreadable + unlisted
-    // Ownership reconciliation can add a session whose transcript appeared after the scan listed the folders; it stays, with its record.
-    let added = Set(sessionsById.keys).subtracting(known)
-
-    var seen = Set<String>()
-
-    for summary in summaries {
-      seen.insert(summary.id)
-      apply(summary)
-    }
-
-    for found in agents {
-      seen.insert(found.summary.id)
-      apply(found)
-    }
-
-    // A session started here has no transcript until its first turn, so live ones stay until `close` drops them. Sessions in a folder
-    // that failed to list stay too, since their transcripts may still be there.
-    let folders = Set(unlisted.map(\.standardizedFileURL))
-    sessionsById = sessionsById.filter { entry in
-      let inUnlisted = entry.value.transcriptFile.map { file in
-        let folder = file.deletingLastPathComponent().standardizedFileURL
-        return folders.contains(folder) || (entry.value.agent != nil && folders.contains(folder.deletingLastPathComponent().deletingLastPathComponent()))
-      } ?? false
-      return seen.contains(entry.key) || added.contains(entry.key) || entry.value.live != nil || inUnlisted
-    }
-    agentCallers = agentCallers.filter { sessionsById[$0.key] != nil }
+    let scan = try await index.scan()
+    unreadable = scan.unreadable + scan.unlisted
+    let seen = index.merge(scan)
 
     // A session that was given settings and then never ran, in an app that quit without closing it, left a record and no transcript.
     // Records are pruned only after a scan that listed every folder, or a read failure would drop them for good.
-    if unlisted.isEmpty { records.prune { onDisk.contains($0) || seen.contains($0) || added.contains($0) || sessionsById[$0]?.live != nil } }
+    if scan.unlisted.isEmpty { records.prune { scan.onDisk.contains($0) || seen.contains($0) || scan.added.contains($0) || index.sessions[$0]?.live != nil } }
 
     rebuild()
-  }
-
-  private func apply(_ summary: TranscriptSummary) {
-    let session = sessionsById[summary.id] ?? Session(id: summary.id, workingDirectory: summary.workingDirectory, updatedAt: summary.updatedAt)
-    session.transcriptFile = summary.file
-    session.workingDirectory = summary.workingDirectory
-    session.gitBranch = summary.gitBranch
-    session.createdAt = summary.createdAt
-    session.updatedAt = summary.updatedAt
-    session.customTitle = summary.customTitle
-    session.lastPrompt = summary.lastPrompt
-    session.closing = summary.closing
-    session.ask = summary.ask
-    session.tail = summary.tail
-    session.desktop = desktopMarks[summary.id]
-    sessionsById[summary.id] = session
-  }
-
-  private func apply(_ found: AgentSummary) {
-    apply(found.summary)
-    let session = sessionsById[found.summary.id]
-    session?.agent = found.agent
-    session?.customTitle = found.description
-    agentParents[found.summary.id] = found.parentId
-    agentCallers[found.summary.id] = found.caller
-    agentStamps[found.summary.id] = found.stamp
   }
 
   /// Starts a new session in `directory`, as a subsession of `parent` when given, filed in the project folder `folderId`, with
@@ -190,7 +127,7 @@ public final class Workspace {
 
     session.live = makeLive(options, session)
     session.historyLoad = Task {}
-    sessionsById[session.id] = session
+    index.insert(session)
     rebuild()
 
     do {
@@ -303,7 +240,7 @@ public final class Workspace {
     }
 
     // The exit of a process that is being replaced must not release the history its replacement is about to start from.
-    session.live?.onExit = { [weak self] session in self?.stoppedSinceAgentRead.insert(session.id) }
+    session.live?.onExit = { [weak self] session in self?.index.noteStopped(session.id) }
     // An idle process exits as its input closes. One with a turn or a task running would wait for it, and that work is being left.
     await session.live?.close(timeout: .seconds(2))
     session.live = nil
@@ -313,7 +250,7 @@ public final class Workspace {
   /// not sent its first prompt has none, so its history is read from the session it forked from.
   private func transcriptFile(of session: Session) async -> URL? {
     if let file = session.transcriptFile { return file }
-    if let file = await Self.summaries(of: [session.id], in: projectsDirectory).first?.file { return file }
+    if let file = await index.summaries(of: [session.id]).first?.file { return file }
     guard let source = session.forkedFrom else { return nil }
 
     return await transcriptFile(of: source)
@@ -503,9 +440,9 @@ public final class Workspace {
     guard session.releasesHistory, deferredHistory?.session !== session, session.live?.isRunning != true, session.opening == nil, !session.children.contains(where: { $0.agent != nil && $0.historyLoad != nil }) else { return }
 
     if session.transcriptFile == nil, !session.transcript.turns.isEmpty,
-       let summary = await Self.summaries(of: [session.id], in: projectsDirectory).first,
+       let summary = await index.summaries(of: [session.id]).first,
        !Task.isCancelled, session.releasesHistory, session.live?.isRunning != true, session.opening == nil {
-      apply(summary)
+      index.apply(summary)
     }
 
     guard !Task.isCancelled, session.releasesHistory, deferredHistory?.session !== session, session.transcriptFile != nil, session.live?.isRunning != true, session.opening == nil else { return }
@@ -534,28 +471,28 @@ public final class Workspace {
 
   package func reconcileOwners(_ registrations: [SessionRegistration], cutOff: [String] = []) async {
     let owners = Dictionary(registrations.map { ($0.sessionId, $0.owner) }, uniquingKeysWith: { _, latest in latest })
-    let missingFiles = (Array(owners.keys) + cutOff).filter { sessionsById[$0]?.transcriptFile == nil && sessionsById[$0]?.live?.isRunning != true }
+    let missingFiles = (Array(owners.keys) + cutOff).filter { index.sessions[$0]?.transcriptFile == nil && index.sessions[$0]?.live?.isRunning != true }
 
     // A new session has no transcript until its first message, so it is looked for again on each call until one appears.
     if !missingFiles.isEmpty {
-      let summaries = await Self.summaries(of: missingFiles, in: projectsDirectory).filter {
-        sessionsById[$0.id]?.transcriptFile == nil && sessionsById[$0.id]?.live?.isRunning != true
+      let summaries = await index.summaries(of: missingFiles).filter {
+        index.sessions[$0.id]?.transcriptFile == nil && index.sessions[$0.id]?.live?.isRunning != true
       }
 
       if !summaries.isEmpty {
-        summaries.forEach(apply)
+        summaries.forEach(index.apply)
         rebuild()
       }
     }
 
-    for session in sessionsById.values {
+    for session in index.sessions.values {
       let wasOwned = session.owner != nil
       // This app's own processes register too.
       let owner = session.live?.isRunning == true ? nil : owners[session.id]
 
       if session.owner != owner { session.owner = owner }
 
-      if wasOwned, owner == nil { stoppedSinceAgentRead.insert(session.id) }
+      if wasOwned, owner == nil { index.noteStopped(session.id) }
 
       guard owner != nil || wasOwned, let file = session.transcriptFile else { continue }
 
@@ -579,67 +516,23 @@ public final class Workspace {
       // An unopened transcript still follows the other process's activity and renames.
       let previousStamp = session.summaryStamp
       let currentOwner = session.owner
-      guard let (summary, stamp) = await Self.changedOwnerSummary(of: file, owner: currentOwner, since: previousStamp),
-            sessionsById[session.id] === session, session.transcriptFile == file, session.owner == currentOwner,
+      guard let (summary, stamp) = await SessionIndex.changedOwnerSummary(of: file, owner: currentOwner, since: previousStamp),
+            index.sessions[session.id] === session, session.transcriptFile == file, session.owner == currentOwner,
             session.summaryStamp == previousStamp, session.live?.isRunning != true else { continue }
 
       session.summaryStamp = stamp
-      apply(summary)
+      index.apply(summary)
     }
 
-    await readAgents()
+    if await index.readAgents() { rebuild() }
 
-    for session in cutOff.compactMap({ sessionsById[$0] }) { onLeftoverStopped(session) }
-  }
-
-  /// Adds the subagents that sessions with a process started since the last read, and re-reads the ones that changed.
-  private func readAgents() async {
-    let stopped = stoppedSinceAgentRead
-    stoppedSinceAgentRead = []
-    let active = sessionsById.values.filter { $0.agent == nil && ($0.live?.isRunning == true || $0.owner != nil || stopped.contains($0.id)) }
-    guard !active.isEmpty else { return }
-
-    // Sessions started here have no transcript until their first turn; publishing it as soon as it is found lets search index them.
-    let unfound = active.filter { $0.transcriptFile == nil }.map(\.id)
-
-    if !unfound.isEmpty {
-      for (id, file) in await Self.transcripts(of: unfound, in: projectsDirectory) where sessionsById[id]?.transcriptFile == nil { sessionsById[id]?.transcriptFile = file }
-    }
-
-    let folders = active.compactMap { session in session.transcriptFile.map { (id: session.id, folder: $0.deletingLastPathComponent()) } }
-    let found = await Self.agents(of: folders, unchanged: agentStamps, callers: agentCallers)
-    guard !found.isEmpty else { return }
-
-    // An agent that only wrote more updates its own row; a new one, or one under a different parent, files sessions again.
-    let refiles = found.contains { sessionsById[$0.summary.id] == nil || agentParents[$0.summary.id] != $0.parentId }
-
-    for agent in found { apply(agent) }
-
-    if refiles { rebuild() }
+    for session in cutOff.compactMap({ index.sessions[$0] }) { onLeftoverStopped(session) }
   }
 
   /// Reads when each session's last turn ended in the desktop app and whether it was on screen since. Call it again when the desktop
   /// app launches or quits, since the session it showed last counts as on screen only while it runs.
   public func readDesktop(appIsRunning: Bool) async {
-    let (marks, reader) = await Self.readDesktop(desktopSessions, desktopSessionsDirectory, appIsRunning: appIsRunning)
-    desktopSessions = reader
-    desktopMarks = marks
-
-    var parentsChanged = false
-
-    for session in sessionsById.values where session.desktop != marks[session.id] {
-      parentsChanged = parentsChanged || session.desktop?.parentId != marks[session.id]?.parentId
-      session.desktop = marks[session.id]
-    }
-
-    if parentsChanged { rebuild() }
-  }
-
-  @concurrent
-  private static func readDesktop(_ reader: DesktopSessions, _ directory: URL, appIsRunning: Bool) async -> ([String: DesktopMarks], DesktopSessions) {
-    var reader = reader
-    let marks = reader.read(directory, appIsRunning: appIsRunning)
-    return (marks, reader)
+    if await index.readDesktop(appIsRunning: appIsRunning) { rebuild() }
   }
 
   /// Records that the session is on screen now. Saves only when it was unread.
@@ -764,29 +657,30 @@ public final class Workspace {
       self.usage.take(usage)
     }) { [weak self] session in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
-      guard let self, sessionsById[session.id] != nil else { return }
+      guard let self, index.sessions[session.id] != nil else { return }
 
       try records.saveLive(session)
     }
 
     live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
     live.onExit = { [weak self] session in
-      self?.stoppedSinceAgentRead.insert(session.id)
+      self?.index.noteStopped(session.id)
       Task { await self?.releaseHiddenHistory(session) }
     }
     return live
   }
 
   private func forget(_ session: Session) throws {
-    sessionsById[session.id] = nil
+    index.remove(session.id)
     rebuild()
     try records.forget(session.id)
   }
 
   /// Files every session under its project, applies records and links subsessions to their parents.
   private func rebuild() {
+    let sessionsById = index.sessions
     let existing = Dictionary(uniqueKeysWithValues: projects.map { ($0.path, $0) })
-    let parentIds = sessionsById.compactMapValues { records.parentId(of: $0.id) ?? $0.desktop?.parentId ?? agentParents[$0.id] }
+    let parentIds = sessionsById.compactMapValues { records.parentId(of: $0.id) ?? $0.desktop?.parentId ?? index.agentParent(of: $0.id) }
     var grouped: [URL: [Session]] = [:]
     var children: [String: [Session]] = [:]
 
@@ -806,8 +700,6 @@ public final class Workspace {
         }
       }
 
-      let worktree = ClaudePaths.worktree(of: session.workingDirectory)
-      session.worktree = worktree?.name
       grouped[project(of: session.workingDirectory), default: []].append(session)
     }
 
@@ -855,211 +747,9 @@ public final class Workspace {
     return try reader.read(file, leavesLastTurnOpen: false, keepsAgentsActive: false) ?? Transcript()
   }
 
-  @concurrent
-  private static func changedOwnerSummary(of file: URL, owner: SessionOwner?, since previous: HistoryStamp?) async -> (TranscriptSummary, HistoryStamp)? {
-    let attributes: [FileAttributeKey: Any]
-
-    do {
-      attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
-    } catch {
-      log.error("Transcript \(file.path, privacy: .public) not stamped: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-
-    let stamp = HistoryStamp(modified: attributes[.modificationDate] as? Date, size: (attributes[.size] as? NSNumber)?.intValue, leavesTurnOpen: owner?.isBusy == true, isOwned: owner != nil)
-    guard stamp != previous, let summary = await Self.summary(of: file) else { return nil }
-
-    return (summary, stamp)
-  }
-
-  @concurrent
-  private static func summary(of file: URL) async -> TranscriptSummary? {
-    do {
-      return try TranscriptSummary.read(file)
-    } catch CocoaError.fileNoSuchFile {
-      return nil
-    } catch {
-      log.error("Transcript \(file.path, privacy: .public) not summarized: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
   /// Adds the sessions whose transcripts appeared since the last scan with no process registered for them, such as a short `claude -p`
-  /// run that came and went between two reads. Only a project folder whose date moved, as it does when it gains a file, is listed.
+  /// run that came and went between two reads.
   public func discoverTranscripts() async {
-    // Transcripts the last reload could not read are not tried again on every change.
-    let known = Set(sessionsById.keys).union(unreadable.map { $0.deletingPathExtension().lastPathComponent })
-    let (found, stamps) = await Self.unknownTranscripts(in: projectsDirectory, since: folderStamps, known: known)
-    var added = false
-
-    for (folder, files) in found {
-      var complete = true
-
-      for file in files {
-        // A transcript just created can have no complete line yet; its folder is listed again next time.
-        guard let summary = await Self.summary(of: file) else {
-          complete = false
-          continue
-        }
-
-        if sessionsById[summary.id] == nil {
-          apply(summary)
-          added = true
-        }
-      }
-
-      if complete { folderStamps[folder] = stamps[folder] }
-    }
-
-    for (folder, stamp) in stamps where found[folder] == nil { folderStamps[folder] = stamp }
-
-    if added { rebuild() }
-  }
-
-  /// The transcripts, by folder, of sessions not in `known`, in the project folders whose dates differ from `stamps`, and every folder's
-  /// date.
-  @concurrent
-  private static func unknownTranscripts(in directory: URL, since stamps: [URL: Date], known: Set<String>) async -> ([URL: [URL]], [URL: Date]) {
-    let files = FileManager.default
-    var found: [URL: [URL]] = [:]
-    var dates: [URL: Date] = [:]
-    var folders: [URL] = []
-
-    do {
-      folders = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey], options: .skipsHiddenFiles)
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-    }
-
-    for folder in folders {
-      do {
-        let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey])
-        guard values.isDirectory == true, let date = values.contentModificationDate else { continue }
-
-        dates[folder] = date
-        guard stamps[folder] != date else { continue }
-
-        let unknown = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" && !known.contains($0.deletingPathExtension().lastPathComponent) }
-
-        if !unknown.isEmpty { found[folder] = unknown }
-      } catch {
-        log.error("Project \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-      }
-    }
-
-    return (found, dates)
-  }
-
-  /// The summaries of the given sessions' transcripts, for those that have one yet.
-  @concurrent
-  private static func summaries(of ids: [String], in directory: URL) async -> [TranscriptSummary] {
-    await transcripts(of: ids, in: directory).values.compactMap { file in
-      do {
-        return try TranscriptSummary.read(file)
-      } catch {
-        log.error("Transcript \(file.path, privacy: .public) not summarized: \(error.localizedDescription, privacy: .public)")
-        return nil
-      }
-    }
-  }
-
-  /// The transcript of each of the given sessions that has one yet, by id, looked for in every project folder.
-  @concurrent
-  private static func transcripts(of ids: [String], in directory: URL) async -> [String: URL] {
-    var folders: [URL] = []
-
-    do {
-      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-    }
-
-    let found = ids.compactMap { id in folders.lazy.map { $0.appending(path: "\(id).jsonl") }.first { FileManager.default.fileExists(atPath: $0.path) }.map { (id, $0) } }
-    return Dictionary(found, uniquingKeysWith: { first, _ in first })
-  }
-
-  /// The subagents of the given sessions, each in its transcript's folder, whose transcript or meta changed since the dates in `unchanged`.
-  @concurrent
-  private static func agents(of sessions: [(id: String, folder: URL)], unchanged: [String: Date], callers: [String: AgentSummary.Caller]) async -> [AgentSummary] {
-    sessions.flatMap { session -> [AgentSummary] in
-      do {
-        return try AgentSummary.read(of: session.id, in: session.folder, unchanged: unchanged, callers: callers).summaries
-      } catch {
-        log.error("Subagents for \(session.id, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-        return []
-      }
-    }
-  }
-
-  @concurrent
-  /// The readable transcripts, their subagents, the ones that failed to read, the id of every transcript file, readable or not, and the
-  /// folders that failed to list.
-  private static func scan(_ directory: URL, cache: URL?) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>, [URL]) {
-    let files = FileManager.default
-    var unlisted: [URL] = []
-    var transcripts: [URL] = []
-
-    for folder in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
-      var isFolder: ObjCBool = false
-      guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else { continue }
-
-      do {
-        transcripts += try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" }
-      } catch {
-        log.error("Project \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-        unlisted.append(folder)
-      }
-    }
-
-    let cached = cache.map(TranscriptSummaryCache.load) ?? [:]
-
-    return await withTaskGroup(of: (URL, Result<TranscriptSummaryCache.Read, any Error>, Result<AgentSummary.Scan, any Error>).self) { group in
-      var summaries: [TranscriptSummary] = []
-      var agents: [AgentSummary] = []
-      var unreadable: [URL] = []
-      var entries: [String: TranscriptSummaryCache.Entry] = [:]
-      var onDisk = Set(transcripts.map { $0.deletingPathExtension().lastPathComponent })
-
-      for file in transcripts {
-        group.addTask {
-          let agents = Result { try AgentSummary.read(of: file.deletingPathExtension().lastPathComponent, in: file.deletingLastPathComponent(), unchanged: [:]) }
-          let summary: Result<TranscriptSummaryCache.Read, any Error> = Result {
-            if cache == nil { return (try TranscriptSummary.read(file), nil) }
-
-            return try TranscriptSummaryCache.read(file, cached: cached[file.path])
-          }
-          return (file, summary, agents)
-        }
-      }
-
-      for await (file, result, found) in group {
-        switch found {
-        case .success(let scan):
-          agents += scan.summaries
-          onDisk.formUnion(scan.ids)
-          unreadable += scan.unreadable
-        case .failure(let error):
-          let directory = AgentSummary.directory(of: file.deletingPathExtension().lastPathComponent, in: file.deletingLastPathComponent())
-          log.error("Subagents \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-          unlisted.append(directory)
-        }
-
-        switch result {
-        case .success(let read):
-          if let summary = read.summary { summaries.append(summary) }
-
-          entries[file.path] = read.entry
-        case .failure: unreadable.append(file)
-        }
-      }
-
-      if let cache, !Task.isCancelled, entries != cached { TranscriptSummaryCache.save(entries, to: cache) }
-
-      return (summaries, agents, unreadable, onDisk, unlisted)
-    }
+    if await index.discover(skipping: unreadable) { rebuild() }
   }
 }
