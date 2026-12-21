@@ -516,7 +516,7 @@ final class ExtensionLoader {
   /// The person's click on the panel's card: the app is granted every capability its manifest declares now that this Theseus knows.
   func grantApp(_ folder: URL) throws {
     let path = ExtensionRegistry.key(for: folder)
-    let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { AppCapability(rawValue: $0.key) != nil }
+    let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { TheseusCore.ArtifactCapability(rawValue: $0.key) != nil }
     let saved = editRegistry { $0.artifacts[path, default: .init()].granted = known }
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
 

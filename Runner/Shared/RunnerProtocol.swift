@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Host) import TheseusExtensionKit
 
 /// What Theseus asks of its extension runner over the connection to the runner's process: an encoded `RunnerCall`, answered with
 /// data, why it failed, or both, or an encoded `RunnerPost`, which takes no answer.
@@ -47,7 +48,7 @@ enum RunnerPost: RunnerMessage {
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
   case setWindow(id: String, snapshot: Data?)
   /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
-  case setCapabilities(artifact: String, capabilities: [String])
+  case setCapabilities(artifact: String, capabilities: [ArtifactCapability])
 }
 
 /// Loads a build of `artifact`, the artifact's id, and makes its `Main()`, with the capabilities it was granted. `drafts` are the
@@ -57,7 +58,7 @@ struct RunnerLoad: Codable, Sendable {
   var dylib: String
   var symbol: String
   var generation: Int
-  var capabilities: [String]
+  var capabilities: [ArtifactCapability]
   var wipe: Bool
   var files: Data
   var drafts: Data?

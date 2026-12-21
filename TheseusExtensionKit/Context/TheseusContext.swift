@@ -25,7 +25,7 @@ public final class TheseusContext {
   @ObservationIgnored nonisolated private let window: ExtensionWindow
   @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
   /// Observed, so views reading the project draw again when an approval changes the capabilities.
-  private var granted: Set<String> = []
+  private var granted: Set<ArtifactCapability> = []
   /// The members read without their capability, each logged once.
   @ObservationIgnored private var refused: Set<String> = []
 
@@ -45,7 +45,7 @@ public final class TheseusContext {
   nonisolated static let unloaded = TheseusContext()
 
   /// The capabilities Theseus granted the artifact, as declared in its artifact.json. Theseus checks requests too.
-  @_spi(Host) public var capabilities: Set<String> {
+  @_spi(Host) public var capabilities: Set<ArtifactCapability> {
     get { granted }
     set { granted = newValue }
   }
@@ -77,7 +77,7 @@ public final class TheseusContext {
     guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
 
     let request = ContextRequest.transcript(conversation: conversation)
-    guard declares(request.name) else { throw ContextFailure(message: Self.refusal(request.name, needs: "conversations")) }
+    try admit(request)
 
     return try JSONDecoder().decode([TheseusMessage].self, from: try await host.request(request))
   }
@@ -105,7 +105,7 @@ public final class TheseusContext {
     guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
 
     let call = ContextRequest.fetch(request)
-    guard declares(call.name, "fetch") else { throw ContextFailure(message: Self.refusal(call.name, needs: "fetch")) }
+    try admit(call)
 
     do {
       return try JSONDecoder().decode(TheseusResponse.self, from: try await host.request(call))
@@ -121,7 +121,7 @@ public final class TheseusContext {
     guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
 
     let call = ContextRequest.ask(prompt)
-    guard declares(call.name, "ask") else { throw ContextFailure(message: Self.refusal(call.name, needs: "ask")) }
+    try admit(call)
 
     do {
       return try JSONDecoder().decode(String.self, from: try await host.request(call))
@@ -170,7 +170,7 @@ public final class TheseusContext {
   }
 
   /// Whether the artifact declared the capability `member` needs. A member read without it logs that once and gets nothing.
-  private func declares(_ member: String, _ capability: String = "conversations") -> Bool {
+  private func declares(_ member: String, _ capability: ArtifactCapability = .conversations) -> Bool {
     guard host != nil, !granted.contains(capability) else { return true }
 
     if refused.insert(member).inserted { log(Self.refusal(member, needs: capability)) }
@@ -178,7 +178,14 @@ public final class TheseusContext {
     return false
   }
 
-  static func refusal(_ member: String, needs capability: String) -> String { "\(member) needs \"\(capability)\" under \"capabilities\" in artifact.json." }
+  /// Throws for a request whose capability the artifact did not declare.
+  private func admit(_ request: ContextRequest) throws {
+    guard let capability = request.capability, !declares(request.name, capability) else { return }
+
+    throw ContextFailure(message: Self.refusal(request.name, needs: capability))
+  }
+
+  static func refusal(_ member: String, needs capability: ArtifactCapability) -> String { "\(member) needs \"\(capability.rawValue)\" under \"capabilities\" in artifact.json." }
 
   func perform(_ request: ContextRequest) {
     guard let host, request.capability.map({ declares(request.name, $0) }) ?? true else { return }
@@ -199,37 +206,31 @@ struct ContextFailure: LocalizedError {
 }
 
 extension ContextRequest {
-  /// The member that made the request, for the console.
-  var name: String {
+  /// The member that made the request, for the console, and the capability the request needs, nil for one every artifact may make.
+  private var member: (name: String, capability: ArtifactCapability?) {
     switch self {
-    case .transcript: "transcript(of:)"
-    case .send: "send(_:to:)"
-    case .startConversation: "startConversation(prompt:)"
-    case .insertIntoPrompt: "insertIntoPrompt(_:)"
-    case .open: "open(_:)"
-    case .openConversation: "open(conversation:)"
-    case .openTab: "open(tab:)"
-    case .showList: "show(list:)"
-    case .openWindow: "openWindow(id:)"
-    case .fetch: "fetch(_:)"
-    case .ask: "ask(_:)"
-    case .copy: "copy(_:)"
-    case .thumbnail: "AttachmentImage"
-    case .trashAttachment: "trash(attachment:)"
+    case .transcript: ("transcript(of:)", .conversations)
+    case .send: ("send(_:to:)", .conversations)
+    case .startConversation: ("startConversation(prompt:)", .conversations)
+    case .insertIntoPrompt: ("insertIntoPrompt(_:)", .conversations)
+    // A file is the project's, which only an app that reads the project knows of.
+    case .open(let url): ("open(_:)", url.isFileURL ? .conversations : .open)
+    case .openConversation: ("open(conversation:)", .conversations)
+    case .openTab: ("open(tab:)", nil)
+    case .showList: ("show(list:)", nil)
+    case .openWindow: ("openWindow(id:)", nil)
+    case .fetch: ("fetch(_:)", .fetch)
+    case .ask: ("ask(_:)", .ask)
+    case .copy: ("copy(_:)", nil)
+    case .thumbnail: ("AttachmentImage", nil)
+    case .trashAttachment: ("trash(attachment:)", nil)
     }
   }
 
-  /// The capability the request needs, nil for one every artifact may make. Theseus checks the same.
-  @_spi(Host) public var capability: String? {
-    switch self {
-    case .transcript, .send, .startConversation, .insertIntoPrompt, .openConversation: "conversations"
-    // A file is the project's, which only an app that reads the project knows of.
-    case .open(let url): url.isFileURL ? "conversations" : "open"
-    case .openTab, .showList, .openWindow, .copy, .thumbnail, .trashAttachment: nil
-    case .fetch: "fetch"
-    case .ask: "ask"
-    }
-  }
+  var name: String { member.name }
+
+  /// Theseus refuses the request unless it granted this capability.
+  @_spi(Host) public var capability: ArtifactCapability? { member.capability }
 }
 
 extension EnvironmentValues {

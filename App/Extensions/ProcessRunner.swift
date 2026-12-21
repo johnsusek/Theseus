@@ -25,8 +25,8 @@ final class ProcessRunner: ArtifactRunner {
   /// An app has no project window, so it never gets one's state.
   func setWindow(id: String, snapshot: Data?) {}
 
-  func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
-    connection?.post(.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.map(\.rawValue).sorted()))
+  func setCapabilities(folder: URL, capabilities: Set<ArtifactCapability>) {
+    connection?.post(.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.forRunner))
   }
 
   /// The app's Dock tile shows `icns` from now on.
@@ -62,7 +62,7 @@ final class ProcessRunner: ArtifactRunner {
 
   func loadReport(folder: URL) async throws -> Data { try await call(.loadReport(artifact: LocalArtifact.id(for: folder))) }
 
-  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
+  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<ArtifactCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
     guard connection != nil else { throw CancellationError() }
 
     let files = try await prepare()
@@ -78,7 +78,7 @@ final class ProcessRunner: ArtifactRunner {
     try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
     try FileManager.default.copyItem(at: dylib, to: staged)
 
-    let load = RunnerLoad(artifact: LocalArtifact.id(for: folder), dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: false, files: files, drafts: drafts)
+    let load = RunnerLoad(artifact: LocalArtifact.id(for: folder), dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.forRunner, wipe: false, files: files, drafts: drafts)
     let contents = try JSONDecoder().decode(RunnerContents.self, from: await call(.load(load)))
     guard contents.isValid else { throw ToolFailure("The app declared invalid tabs, lists or windows.") }
 

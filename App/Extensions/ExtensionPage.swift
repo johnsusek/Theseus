@@ -327,7 +327,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
 
 extension AppGrants {
   /// A line per capability, those in `new` marked as new.
-  func approvalLines(marking new: Set<AppCapability>) -> [String] {
+  func approvalLines(marking new: Set<ArtifactCapability>) -> [String] {
     let lines = capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
       let line = switch capability {
       case .conversations: String(localized: .artifactApprovalConversations)

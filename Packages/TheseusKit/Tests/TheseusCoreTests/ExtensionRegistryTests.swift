@@ -224,6 +224,10 @@ extension ExtensionRegistry {
     #expect(grants.hosts == ["api.example.com", "*.cdn.example"])
   }
 
+  @Test func capabilitiesKeepTheirNamesInManifests() {
+    #expect(ArtifactCapability.allCases.map(\.rawValue) == ["conversations", "open", "fetch", "ask"])
+  }
+
   @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
     let declared = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Snippets", "capabilities": {"conversations": {}, "teleport": {}}}"#.utf8)).grants
     let bare = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Tip Calc"}"#.utf8)).grants

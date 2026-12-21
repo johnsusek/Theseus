@@ -18,14 +18,14 @@ final class Runner {
   /// The windows Theseus has sent, by id.
   @ObservationIgnored private var windows: [String: ExtensionWindow] = [:]
   /// The capabilities Theseus granted each artifact with its newest build, by artifact id.
-  @ObservationIgnored private var grants: [String: Set<String>] = [:]
+  @ObservationIgnored private var grants: [String: Set<ArtifactCapability>] = [:]
   /// The connection from Theseus, which takes what extensions log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
   /// An app's shell opens its own windows. A runner has none, so it leaves this nil and Theseus refuses the request.
   @ObservationIgnored var openWindow: ((String) throws -> Void)?
   @ObservationIgnored private var containerArtifact: String?
 
-  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
+  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: Set<ArtifactCapability>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
     guard containerArtifact == nil || containerArtifact == artifact else { throw RunnerFailure(description: "The runner already runs another artifact.") }
     // Two loads waiting on one runner start can arrive in either order.
     guard generation >= extensions[artifact]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
@@ -140,7 +140,7 @@ final class Runner {
     for context in contexts[artifact, default: [:]].values { context.cancelTasks() }
   }
 
-  func setCapabilities(_ capabilities: Set<String>, for artifact: String) {
+  func setCapabilities(_ capabilities: Set<ArtifactCapability>, for artifact: String) {
     grants[artifact] = capabilities
 
     for context in contexts[artifact, default: [:]].values { context.capabilities = capabilities }
