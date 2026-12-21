@@ -17,7 +17,7 @@ extension ConversationController {
     let custom = session?.customModel
     // A custom-model conversation has no Claude models for a shortcode to pick.
     let match = custom == nil ? left : nil
-    let code = match?.shortcode.keeping(appliedPicks.settings.effort, among: models)
+    let code = match?.shortcode.keeping(conversation.appliedPicks.settings.effort, among: conversation.models)
     let text = String(draft.dropFirst(match?.length ?? 0)).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty || !attachments.isEmpty else { return }
 

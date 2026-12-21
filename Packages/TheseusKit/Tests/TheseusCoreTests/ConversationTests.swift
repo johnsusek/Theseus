@@ -195,12 +195,13 @@ struct ConversationTests {
     try await until { workspace.session(first.id) == nil && first.live?.isRunning != true }
     #expect(workspace.session(first.id) == nil)
 
+    // A blank conversation can switch once its process has answered `initialize`.
     let second = try await started(conversation).get()
-    #expect(try await launchFlags(second).contains("--worktree \(worktree)"))
+    try await until { second.live?.initializeInfo != nil }
 
     // No server in Settings has this id, so the launch that got the custom model refuses it.
     let model = CustomModelRef(serverId: UUID(), modelId: "model")
-    conversation.switchProvider(to: model)
+    #expect(conversation.switchProvider(to: model))
     #expect(conversation.customModel == model)
     #expect(conversation.worktree != worktree)
 
@@ -211,7 +212,8 @@ struct ConversationTests {
 
     #expect(missing == model)
 
-    conversation.switchProvider(to: nil)
+    // A failed start can switch too.
+    #expect(conversation.switchProvider(to: nil))
     let renamed = try #require(conversation.worktree)
     let third = try await started(conversation).get()
     #expect(third.customModel == nil)
@@ -219,7 +221,9 @@ struct ConversationTests {
 
     // A conversation with a turn stays where it is.
     #expect(!conversation.toggleWorktree())
+    #expect(!conversation.switchProvider(to: model))
     #expect(conversation.worktree == renamed)
+    #expect(conversation.customModel == nil)
 
     _ = try await started(conversation).get()
     #expect(conversation.toggleWorktree())
@@ -348,6 +352,30 @@ struct ConversationTests {
     try await until { returned == ["Waiting"] }
     #expect(returned == ["Waiting"])
     #expect(conversation.sent == [running])
+
+    await session.live?.close()
+  }
+
+  @Test func stoppedSessionTakesPicksUntilAPromptIsOnItsWay() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let conversation = makeConversation(try await makeWorkspace())
+    #expect(!conversation.canPick)
+    #expect(!conversation.canSwitchProvider)
+
+    let session = try await started(conversation).get()
+    try await until { session.live?.initializeInfo != nil }
+    #expect(!conversation.awaitsLaunch)
+    #expect(conversation.canPick)
+    #expect(conversation.canSwitchProvider)
+
+    let stopped = try attached([])
+    #expect(stopped.awaitsLaunch)
+    #expect(stopped.canPick)
+    #expect(!stopped.canSwitchProvider)
+
+    _ = stopped.queue("Hello", attachments: [])
+    #expect(!stopped.canPick)
 
     await session.live?.close()
   }

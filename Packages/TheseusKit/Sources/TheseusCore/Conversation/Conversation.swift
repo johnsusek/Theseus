@@ -31,6 +31,7 @@ public final class Conversation {
   /// The edit a send is taking the conversation back for, which keeps the later turns out of sight until the session has let them go.
   @ObservationIgnored public private(set) var rewinding: PromptEdit?
   @ObservationIgnored public private(set) var isClosed = false
+  @ObservationIgnored public let pickState = ConversationPickState()
   /// Counts the starts, so only the newest one's session becomes the conversation's.
   @ObservationIgnored public private(set) var generation = 0
   /// Only a project in a git repository can start a conversation in a worktree.
@@ -117,11 +118,15 @@ public final class Conversation {
   }
 
   /// Moves the next start to `ref`, or to Claude when nil. Discarding the old process removes its worktree, so the new one gets a
-  /// worktree of its own.
-  public func switchProvider(to ref: CustomModelRef?) {
+  /// worktree of its own. False when the conversation can no longer move.
+  public func switchProvider(to ref: CustomModelRef?) -> Bool {
+    guard canSwitchProvider else { return false }
+
     customModel = ref
 
     if worktree != nil { worktree = Self.worktreeName() }
+
+    return true
   }
 
   /// The window is closing. A conversation that has sent a prompt keeps its process; one that never did is discarded once the send in
@@ -257,6 +262,54 @@ public final class Conversation {
     defer { edit = nil }
 
     return edit
+  }
+
+  // MARK: Picks
+
+  /// No process runs this conversation, so its picks are the settings its next launch passes.
+  public var awaitsLaunch: Bool { session?.live?.isRunning != true }
+  /// The Claude models to pick from: the running process's, else the list the last one reported. A custom-model process reports
+  /// its aliases resolved to the server's model, so its conversation lists the last Claude ones.
+  public var models: [InitializeInfo.Model] {
+    guard session?.customModel == nil else { return InitializeInfo.Model.lastReported }
+
+    return session?.live?.initializeInfo?.models ?? InitializeInfo.Model.lastReported
+  }
+  public var appliedPicks: ConversationPickState.Values { pickState.applied(to: session, among: models) }
+
+  /// A running process takes picks once it has answered `initialize`. A stopped one takes them until a prompt is on its way, since its launch reads them then.
+  public var canPick: Bool {
+    guard let session, session.owner == nil, session.agent == nil else { return false }
+
+    return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
+  }
+
+  /// A conversation can move between Claude and a custom model until its first prompt, since its process starts over with nothing lost.
+  /// One whose start failed has no session, and can move too.
+  public var canSwitchProvider: Bool { (canPick || startFailed) && isBlank && sent.isEmpty }
+  /// The custom model the session runs on, or the one a failed start was for.
+  public var pickedCustomModel: CustomModelRef? { session?.customModel ?? customModel }
+
+  /// The CLI's switch to another model while it holds, the pick that undoes it (the session's own when it names the model switched
+  /// from) and the title of the item that makes that pick.
+  public var modelFallback: (fallback: ModelFallback, value: String, title: String)? {
+    guard let session, session.customModel == nil, let fallback = session.modelFallback else { return nil }
+
+    let models = models
+    let model = models.model(applied: fallback.original, preferredValue: session.settings.model)
+    return (fallback, model?.value ?? fallback.original, switchBackTitle(modelName(model, id: fallback.original, among: models)))
+  }
+
+  /// Every server's last fetched models, in Settings order, which the model menu also lists.
+  public var cachedCustomModels: [CustomModelRef] {
+    let store = workspace.modelServers
+
+    do {
+      return try store.servers().flatMap { server in try (store.cachedModels(of: server.id) ?? []).map { CustomModelRef(serverId: server.id, modelId: $0.id) } }
+    } catch {
+      log.error("Custom models not read for shortcodes: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
   }
 
   /// Puts a prompt that was not sent back for the view, forgetting the paths it was to go out with.

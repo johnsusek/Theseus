@@ -37,7 +37,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var loggedIssues = 0
   private let contextPopover = ControlPopover()
   private(set) lazy var viewer = Viewer(conversation: self, store: app.viewerStore)
-  let pickState = ConversationPickState()
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var historyLoading: Task<Void, Never>?
   /// The turn a search result asked for, shown once the history is on screen.
@@ -233,7 +232,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// Starts the blank conversation's process over on `ref`, or on Claude when nil.
   func switchProvider(to ref: CustomModelRef?) {
-    conversation.switchProvider(to: ref)
+    guard conversation.switchProvider(to: ref) else { return }
+
     start()
   }
 
@@ -431,7 +431,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
     var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
-    input.switchBack = modelFallback.map { ($0.fallback.itemId, $0.title) }
+    input.switchBack = conversation.modelFallback.map { ($0.fallback.itemId, $0.title) }
     let cut = edit ?? rewinding
 
     // A prompt being edited hides its turn and the ones after it, which run on until the edit is sent.
@@ -690,14 +690,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     app.showConversation(agent, in: host)
   }
 
-  // MARK: Model, effort and permission mode
-
-  /// A running process takes picks once it has answered `initialize`. A stopped one takes them until a prompt is on its way, since its launch reads them then.
-  var canPick: Bool {
-    guard let session, session.owner == nil, session.agent == nil else { return false }
-
-    return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
-  }
+  // MARK: Menus
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     if let valid = validatePick(menuItem) { return valid }
