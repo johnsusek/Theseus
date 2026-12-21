@@ -1,9 +1,11 @@
 import Darwin
 import Foundation
+import Observation
 import UniformTypeIdentifiers
 
-/// A Viewer edit and the exact version of the file it was based on.
-@MainActor
+/// A Viewer edit and the exact version of the file it was based on. Every editor that has the file open shares it and follows its
+/// text, unsaved state and conflict through Observation.
+@MainActor @Observable
 public final class ViewerFileDraft {
   public struct DiscardCheck {
     private let draft: ViewerFileDraft
@@ -87,10 +89,14 @@ public final class ViewerFileDraft {
   private var baseline: Snapshot {
     didSet { dirtyCheck = nil }
   }
-  /// `isDirty` at a revision of the text, since every editor and tab asks after each keystroke and a large file compares slowly.
-  private var dirtyCheck: (revision: Int, isDirty: Bool)?
+  /// `isDirty` at a revision of the text, since every editor and tab asks after each keystroke and a large file compares slowly. Not
+  /// followed, since `isDirty` writes it while an observer reads.
+  @ObservationIgnored private var dirtyCheck: (revision: Int, isDirty: Bool)?
 
   public var isDirty: Bool {
+    // Read first, so an observer also follows a save or a disk read, which change the baseline and not the text.
+    let baseline = self.baseline
+
     if let dirtyCheck, dirtyCheck.revision == revision { return dirtyCheck.isDirty }
 
     // String equality ignores differences between canonically equivalent Unicode sequences. Saving must preserve the bytes.
@@ -143,6 +149,20 @@ public final class ViewerFileDraft {
     return held.values.compactMap(\.draft).filter { draft in
       let key = draft.url.standardizedFileURL.path
       return draft.isDirty && (key == path || key.hasPrefix(path + "/"))
+    }
+  }
+
+  /// Saves the unsaved edits to the file at `url` or to files inside it, so a rename or move takes the edits with it. A draft the disk
+  /// changed under is marked as in conflict.
+  public static func saveDrafts(under url: URL) throws {
+    for draft in dirtyDrafts(under: url) {
+      do {
+        try draft.save()
+      } catch {
+        if (error as? Failure) == .changedOnDisk { draft.hasConflict = true }
+
+        throw error
+      }
     }
   }
 

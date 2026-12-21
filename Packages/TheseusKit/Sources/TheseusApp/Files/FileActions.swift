@@ -193,7 +193,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
     do {
       // Unsaved Viewer edits would stay with the old path, where they could no longer be saved.
-      try ViewerFileView.saveDrafts(under: source)
+      try ViewerFileDraft.saveDrafts(under: source)
       try FileManager.default.moveItem(at: source, to: destination)
     } catch {
       return showError(error, .rename, names: [source.lastPathComponent])
