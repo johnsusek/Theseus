@@ -23,7 +23,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   /// A page scrolls under the toolbar, so the column starts at the top of the view unless the find bar shows.
   private lazy var columnUnderToolbar = column.topAnchor.constraint(equalTo: view.topAnchor)
   private lazy var columnBelowToolbar = column.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
-  private var isConfirmingDrafts = false
 
   override func loadView() {
     view = NSView()
@@ -220,92 +219,14 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     toolbar.markdownSource = viewer.selected?.kind == .file && fileView.canShowSource ? fileView.showsSource : nil
   }
 
-  // MARK: File editing
+  // MARK: File
 
-  /// Saving or discarding updates the drafts, which other conversations' Viewers share, so none of them asks about the same edits again.
-  func confirmClosingFileDrafts(_ files: [URL]? = nil, in window: NSWindow?) async -> Bool {
-    let urls = files ?? fileView.dirtyDraftURLs
-    guard let first = urls.first else { return true }
-    let checks = urls.map { ($0, fileView.discardCheck(at: $0)) }
+  var showsMarkdownSource: Bool { fileView.showsSource }
+  var canShowMarkdownSource: Bool { fileView.canShowSource }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: urls.count == 1 ? .viewerUnsavedFile(name: first.lastPathComponent) : .viewerUnsavedFiles(count: urls.count))
-    alert.addButton(withTitle: String(localized: urls.count == 1 ? .menuFileSave : .viewerSaveAllFiles))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
-
-    // The draft can sit in a conversation or tab that is not on screen, where the alert alone does not say which edit it means.
-    let isShown = viewer.map { $0.isVisible && $0.selected?.fileURL == first && NSApp.isActive && $0.conversation.window?.isVisible == true } ?? false
-
-    if !isShown { alert.addButton(withTitle: String(localized: .viewerReviewChanges)) }
-
-    switch await draftResponse(to: alert, in: window) {
-    case .alertFirstButtonReturn:
-      for url in urls {
-        do {
-          try fileView.saveDraft(at: url)
-        } catch {
-          // Quit and Save All ask with no window, so the failing draft comes forward and the error names it.
-          reveal(url)
-          let alert = NSAlert()
-          alert.alertStyle = .warning
-          alert.messageText = String(localized: .viewerSaveNamedFileFailed(name: url.lastPathComponent))
-          alert.informativeText = error.localizedDescription
-          _ = await draftResponse(to: alert, in: viewer?.conversation.window ?? window)
-          return false
-        }
-      }
-
-      return true
-    case .alertThirdButtonReturn:
-      if let (url, _) = checks.first(where: { url, check in
-        guard let check else { return true }
-
-        return !fileView.canDiscard(check, at: url)
-      }) {
-        reveal(url)
-        return false
-      }
-
-      for url in urls { fileView.discardDraft(at: url) }
-
-      return true
-    case NSApplication.ModalResponse(NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1):
-      reveal(first)
-      return false
-    default:
-      return false
-    }
-  }
-
-  /// Brings this Viewer's conversation forward with the file's tab selected.
-  private func reveal(_ url: URL) {
-    guard let viewer else { return }
-
-    let conversation = viewer.conversation
-    conversation.host.navigator.show(conversation)
-    conversation.host.window?.makeKeyAndOrderFront(nil)
-    NSApp.activate()
-    viewer.show(.file(url))
-  }
-
-  func confirmReloadingFile(_ url: URL, in window: NSWindow?) async -> Bool {
-    let alert = NSAlert()
-    alert.messageText = String(localized: .viewerReloadFileTitle)
-    alert.informativeText = String(localized: .viewerReloadFileDetail(name: url.lastPathComponent))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
-    return await draftResponse(to: alert, in: window) == .alertSecondButtonReturn
-  }
-
-  private func draftResponse(to alert: NSAlert, in window: NSWindow?) async -> NSApplication.ModalResponse? {
-    guard !isConfirmingDrafts else { return nil }
-
-    isConfirmingDrafts = true
-    defer { isConfirmingDrafts = false }
-    guard let window, window.isVisible else { return alert.runModal() }
-
-    return await alert.beginSheetModal(for: window)
+  func toggleMarkdownSource() {
+    fileView.toggleSource()
+    refreshToolbar()
   }
 
   /// Turns the selected tab into its address field, once a Viewer just shown is in its window.

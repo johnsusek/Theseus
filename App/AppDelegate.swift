@@ -271,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     Task {
       for conversation in conversations {
-        guard await conversation.viewer.confirmClosingFileDrafts(in: nil) else {
+        guard await conversation.viewer.drafts.confirmClosing(in: nil) else {
           sender.reply(toApplicationShouldTerminate: false)
           return
         }

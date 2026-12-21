@@ -735,14 +735,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     guard !isConfirmingClose else { return false }
-    guard conversations.contains(where: { $0.viewer.hasUnsavedFileDrafts }) else { return true }
+    guard conversations.contains(where: { $0.viewer.drafts.hasUnsaved }) else { return true }
 
     isConfirmingClose = true
     Task {
       defer { isConfirmingClose = false }
 
       for conversation in conversations {
-        guard await conversation.viewer.confirmClosingFileDrafts(in: sender) else { return }
+        guard await conversation.viewer.drafts.confirmClosing(in: sender) else { return }
       }
 
       sender.close()

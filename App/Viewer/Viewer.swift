@@ -25,6 +25,8 @@ final class Viewer: NSObject {
   /// The file browser's commands, for the file showing.
   let fileActions = FileActions()
   let viewController = ViewerViewController()
+  /// The unsaved edits of the files in the tabs, and the alerts that ask about them.
+  private(set) lazy var drafts = ViewerDrafts(files: viewController.fileView, viewer: self)
   /// The off-screen window that holds the view while the conversation's window does not.
   var shelf: NSWindow?
   unowned let conversation: ConversationController
@@ -136,7 +138,7 @@ final class Viewer: NSObject {
 
     let paths = removed.map(\.standardizedFileURL.path)
     let gone = tabs.group.items.map(\.id).filter { id in
-      guard let item = item(id), item.kind == .file, viewController.fileView.dirtyDraftURL(at: URL(filePath: item.address)) == nil else { return false }
+      guard let item = item(id), item.kind == .file, drafts.unsaved(at: URL(filePath: item.address)) == nil else { return false }
 
       return paths.contains { item.address == $0 || item.address.hasPrefix($0 + "/") }
     }
@@ -164,7 +166,7 @@ final class Viewer: NSObject {
     let leaving = session.syncPins(pinnedTabs: tabs.group.items.filter(\.isPinned).map(\.id), open: ids, shown: pinned)
 
     for id in leaving {
-      if viewController.fileView.dirtyDraftURL(at: item(id)?.fileURL) != nil {
+      if drafts.unsaved(at: item(id)?.fileURL) != nil {
         tabs.group.setPinned(false, for: id)
       } else {
         tabs.discard(id)
@@ -453,14 +455,14 @@ final class Viewer: NSObject {
     var next = tabs
     mutate(&next)
     let removing = tabs.group.items.map(\.id).filter { !next.contains($0) }
-    let drafts = viewController.fileView.dirtyDraftURLs(at: removing.lazy.compactMap { self.item($0)?.fileURL })
-    guard !drafts.isEmpty else {
+    let unsaved = drafts.unsaved(at: removing.lazy.compactMap { self.item($0)?.fileURL })
+    guard !unsaved.isEmpty else {
       applyTabs(next, unpinning: pin)
       return nil
     }
 
     return Task { [weak self] in
-      guard let self, await viewController.confirmClosingFileDrafts(drafts, in: conversation.window), !isClosed else { return false }
+      guard let self, await drafts.confirmClosing(unsaved, in: conversation.window), !isClosed else { return false }
 
       var updated = tabs
       mutate(&updated)
@@ -491,7 +493,7 @@ final class Viewer: NSObject {
   }
 
   private func releaseTabContents(_ id: String, closingPane: Bool = true) {
-    if let url = item(id)?.fileURL { viewController.fileView.closeDraft(at: url) }
+    if let url = item(id)?.fileURL { drafts.close(url) }
 
     if closingPane, let address = item(id).flatMap({ ModAddress($0.address) }) { modPages.closePane(address) }
 
@@ -516,15 +518,8 @@ final class Viewer: NSObject {
 
     guard id == selectedId, item.kind != .native else { return }
     guard let url = item.fileURL else { return present(id) }
-    guard let draft = viewController.fileView.dirtyDraftURL(at: url) else { return viewController.reloadFile() }
-    guard let check = viewController.fileView.discardCheck(at: draft) else { return }
 
-    Task { [weak self] in
-      guard let self, await viewController.confirmReloadingFile(draft, in: conversation.window), !isClosed, id == selectedId else { return }
-      guard viewController.fileView.canDiscard(check, at: draft) else { return }
-
-      viewController.reloadFile(discardingDraft: true)
-    }
+    drafts.reloadFile(url, tab: id)
   }
 
   /// Selects the next or previous tab, around the ends.
@@ -569,18 +564,11 @@ final class Viewer: NSObject {
 
   // MARK: File drafts
 
-  var hasUnsavedFileDrafts: Bool { viewController.fileView.hasDirtyDrafts }
-
-  func confirmClosingFileDrafts(in window: NSWindow?) async -> Bool {
-    await viewController.confirmClosingFileDrafts(in: window)
-  }
-
   func updateFileDraftIndicators() {
-    let file = viewController.fileView
-    let hasDrafts = file.hasDirtyDrafts
+    let hasDrafts = drafts.hasUnsaved
 
     for tab in tabs.group.items {
-      let edited = hasDrafts && file.dirtyDraftURL(at: item(tab.id)?.fileURL) != nil
+      let edited = hasDrafts && drafts.unsaved(at: item(tab.id)?.fileURL) != nil
 
       if tab.isEdited != edited { tabs.group.setEdited(edited, for: tab.id) }
     }
@@ -665,8 +653,8 @@ final class Viewer: NSObject {
     // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
     let old = kept.first { $0.kind == .file && item($0.id)?.address == source.path }?.id ?? pins.first { $0.address == source.path }?.id
 
-    if let old, viewController.fileView.dirtyDraftURL(at: source) == nil {
-      viewController.fileView.closeDraft(at: source)
+    if let old, drafts.unsaved(at: source) == nil {
+      drafts.close(source)
       session.history.rename(old, to: entry)
 
       if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }

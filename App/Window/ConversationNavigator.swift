@@ -44,7 +44,7 @@ final class ConversationNavigator: NSObject, NSMenuItemValidation, NSToolbarItem
     onPresent(conversation)
 
     for dropped in before where !history.entries.contains(where: { $0 === dropped }) {
-      if dropped.viewer.hasUnsavedFileDrafts { drafts.append(dropped) } else { dropped.close() }
+      if dropped.viewer.drafts.hasUnsaved { drafts.append(dropped) } else { dropped.close() }
     }
   }
 

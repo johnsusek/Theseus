@@ -106,8 +106,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func toggleMarkdownSource(_ sender: Any?) {
     guard isVisible, selected?.kind == .file else { return }
 
-    viewController.fileView.toggleSource()
-    viewController.refreshToolbar()
+    viewController.toggleMarkdownSource()
   }
 
   @objc func viewerBack(_ sender: Any?) {
@@ -142,15 +141,11 @@ extension Viewer: NSMenuItemValidation {
     reload(selected.id)
   }
 
-  private var canSaveViewerFile: Bool {
-    isVisible && viewController.fileView.dirtyDraftURL(at: selected?.fileURL) != nil
-  }
-
   @objc func saveViewerFile(_ sender: Any?) {
-    guard isVisible, let draft = viewController.fileView.dirtyDraftURL(at: selected?.fileURL) else { return }
+    guard isVisible, let draft = drafts.unsaved(at: selected?.fileURL) else { return }
 
     do {
-      try viewController.fileView.saveDraft(at: draft)
+      try drafts.save(draft)
     } catch {
       showError(error, as: String(localized: .viewerSaveFileFailed), on: conversation.window)
     }
@@ -358,9 +353,8 @@ extension Viewer: NSMenuItemValidation {
     case #selector(showNextUnsavedViewerTab(_:)):
       return nextUnsavedTab != nil
     case #selector(toggleMarkdownSource(_:)):
-      let file = viewController.fileView
-      menuItem.state = file.showsSource ? .on : .off
-      return isVisible && selected?.kind == .file && file.canShowSource
+      menuItem.state = viewController.showsMarkdownSource ? .on : .off
+      return isVisible && selected?.kind == .file && viewController.canShowMarkdownSource
     case #selector(viewerBack(_:)):
       return canGoBack
     case #selector(viewerForward(_:)):
@@ -374,7 +368,7 @@ extension Viewer: NSMenuItemValidation {
       menuItem.title = String(localized: shown?.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
       return isVisible && selected.map(supportsReload) == true
     case #selector(saveViewerFile(_:)):
-      return canSaveViewerFile
+      return isVisible && drafts.unsaved(at: selected?.fileURL) != nil
     case #selector(copyItemAddress(_:)):
       return target(menuItem).map { $0.kind != .file } == true && (isVisible || menuItem.representedObject != nil)
     case #selector(openItemInBrowser(_:)):
