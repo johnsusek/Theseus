@@ -273,7 +273,7 @@ The source for each layer:
 - Compile profile: `compileProfile` in [ArtifactSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ArtifactSources.swift)
 - Link download and import: [AppDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppDownload.swift) and [AppImport.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppImport.swift)
 - Approval: [ArtifactRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ArtifactRegistry.swift)
-- Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerPool.swift) and [ExtensionRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ExtensionRunner.swift)
+- Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerPool.swift) and [PoolRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/PoolRunner.swift)
 - Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ContextService.swift)
 - Network rules: [AppFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
 - Confined Claude sessions: [AppAsk.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/AppAsk.swift)

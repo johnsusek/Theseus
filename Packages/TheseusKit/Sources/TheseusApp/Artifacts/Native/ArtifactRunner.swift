@@ -16,4 +16,4 @@ protocol ArtifactRunner: AnyObject {
   func setWindow(id: String, snapshot: Data?)
 }
 
-extension ExtensionRunner: ArtifactRunner {}
+extension PoolRunner: ArtifactRunner {}

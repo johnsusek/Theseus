@@ -232,7 +232,7 @@ final class ContextHost: ExtensionHost {
   private func post(_ call: HostPost) {
     do {
       let message = try call.message()
-      (Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol)?.post(message)
+      (Runner.shared.host?.remoteObjectProxy as? ArtifactRunnerHostProtocol)?.post(message)
     } catch {
       NSLog("A message to Theseus was not encoded: %@", String(describing: error))
     }
@@ -243,7 +243,7 @@ final class ContextHost: ExtensionHost {
     let message = try call.message()
 
     return try await withCheckedThrowingContinuation { continuation in
-      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerHostProtocol
+      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ArtifactRunnerHostProtocol
       guard let proxy else { return continuation.resume(throwing: RunnerFailure(description: "Theseus is disconnected.")) }
 
       proxy.send(message) { data, failure in continuation.resume(returning: (data, failure)) }
@@ -253,7 +253,7 @@ final class ContextHost: ExtensionHost {
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it. An app's shell answers some of them its own way and adds calls of
 /// its own. It holds no state, so it is sendable.
-class RunnerService: NSObject, ExtensionRunnerProtocol, @unchecked Sendable {
+class RunnerService: NSObject, ArtifactRunnerProtocol, @unchecked Sendable {
   func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
     let decoded: RunnerCall
 

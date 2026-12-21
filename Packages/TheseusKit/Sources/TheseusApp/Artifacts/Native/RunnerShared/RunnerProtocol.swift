@@ -8,15 +8,15 @@ import TheseusCore
 
 /// What Theseus asks of its extension runner over the connection to the runner's process: an encoded `RunnerCall`, answered with
 /// data, why it failed, or both, or an encoded `RunnerPost`, which takes no answer.
-@objc(ExtensionRunnerProtocol)
-protocol ExtensionRunnerProtocol {
+@objc(ArtifactRunnerProtocol)
+protocol ArtifactRunnerProtocol {
   func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
   func post(_ call: Data)
 }
 
 /// What the runner tells Theseus over the same connection: an encoded `HostCall`, answered the same way, or an encoded `HostPost`.
-@objc(ExtensionRunnerHostProtocol)
-protocol ExtensionRunnerHostProtocol {
+@objc(ArtifactRunnerHostProtocol)
+protocol ArtifactRunnerHostProtocol {
   func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
   func post(_ call: Data)
 }

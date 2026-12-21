@@ -252,7 +252,7 @@ final class NativePageView: NSView, NSMenuItemValidation {
 
   private static func moduleCacheEmpty() -> Bool {
     do {
-      return try FileManager.default.contentsOfDirectory(atPath: ExtensionRunner.moduleCache.path).isEmpty
+      return try FileManager.default.contentsOfDirectory(atPath: PoolRunner.moduleCache.path).isEmpty
     } catch {
       // A missing folder means no build has run yet.
       return true

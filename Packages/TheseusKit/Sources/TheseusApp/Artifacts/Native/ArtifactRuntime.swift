@@ -54,7 +54,7 @@ public final class ArtifactRuntime {
 
     self.services = services
     localArtifacts = services.localArtifacts
-    builds = ArtifactBuilds(sdk: sdk, directory: ExtensionRunner.buildCache, moduleCache: ExtensionRunner.moduleCache)
+    builds = ArtifactBuilds(sdk: sdk, directory: PoolRunner.buildCache, moduleCache: PoolRunner.moduleCache)
   }
 
   /// The runner identity an artifact's tab or list shows a scene of, known once its runner has started.

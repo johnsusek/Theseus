@@ -8,9 +8,9 @@ import SwiftUI
 struct RunnerExtension: AppExtension {
   var configuration: AppExtensionSceneConfiguration {
     AppExtensionSceneConfiguration(TabScenes(), configuration: ConnectionHandler(onConnection: { connection in
-      connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
+      connection.exportedInterface = NSXPCInterface(with: ArtifactRunnerProtocol.self)
       connection.exportedObject = RunnerService()
-      connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
+      connection.remoteObjectInterface = NSXPCInterface(with: ArtifactRunnerHostProtocol.self)
       connection.resume()
       // NSXPCConnection is thread safe but not marked Sendable.
       nonisolated(unsafe) let host = connection

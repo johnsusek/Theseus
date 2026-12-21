@@ -17,7 +17,7 @@ struct RunnerHostCalls: Sendable {
 /// Takes what an artifact logs, the data files it writes and its context's requests, which arrive off the main thread. Calls from a
 /// process the slot has since let go of are refused. An app's process gets the same, with its hello. Every message is untrusted: one
 /// that is too large, does not decode or exceeds its limits counts against the gate and is refused.
-class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
+class RunnerHost: NSObject, ArtifactRunnerHostProtocol {
   /// The largest message is a full set of drafts.
   static let messageLimit = HostPost.draftsLimit + (1 << 20)
 
@@ -296,7 +296,7 @@ struct RunnerTimeout: LocalizedError {
 extension NSXPCConnection {
   func post(_ call: RunnerPost) {
     do {
-      (remoteObjectProxy as? ExtensionRunnerProtocol)?.post(try call.message())
+      (remoteObjectProxy as? ArtifactRunnerProtocol)?.post(try call.message())
     } catch {
       log.error("A runner call was not encoded: \(error.localizedDescription, privacy: .public)")
     }
@@ -316,7 +316,7 @@ extension NSXPCConnection {
     }
     defer { deadline.cancel() }
 
-    guard let proxy = remoteObjectProxyWithErrorHandler({ @Sendable error in result.finish(throwing: error) }) as? ExtensionRunnerProtocol else {
+    guard let proxy = remoteObjectProxyWithErrorHandler({ @Sendable error in result.finish(throwing: error) }) as? ArtifactRunnerProtocol else {
       throw ToolFailure(words.disconnected)
     }
 

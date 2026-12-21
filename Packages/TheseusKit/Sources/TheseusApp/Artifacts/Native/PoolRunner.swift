@@ -9,7 +9,7 @@ import TheseusStorage
 /// use, loads builds into it and says when it exits; ExtensionKit reports any exit, a crash or not, the same way. Everything the
 /// process sends is taken as coming from the artifact the pool gave it.
 @MainActor
-final class ExtensionRunner {
+final class PoolRunner {
   static let buildCache = AppPaths.caches.appending(path: "Extensions", directoryHint: .isDirectory)
   static let moduleCache = AppPaths.caches.appending(path: "ExtensionModules", directoryHint: .isDirectory)
 
@@ -159,8 +159,8 @@ final class ExtensionRunner {
       let connection = try process.makeXPCConnection()
       defer { if !accepted { connection.invalidate() } }
 
-      connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
-      connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
+      connection.remoteObjectInterface = NSXPCInterface(with: ArtifactRunnerProtocol.self)
+      connection.exportedInterface = NSXPCInterface(with: ArtifactRunnerHostProtocol.self)
       let current: @MainActor @Sendable () -> Bool = { [weak self] in
         guard let self, activeAttempt == attempt, let peer else { return false }
 
@@ -177,7 +177,7 @@ final class ExtensionRunner {
       // Establish the transport before reading its kernel-supplied PID. The probe carries no artifact data.
       if connection.processIdentifier <= 0 {
         // XPC calls the handler on its own queue when the process dies during the probe, so it must not be main-actor isolated.
-        let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable _ in } as? ExtensionRunnerProtocol
+        let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable _ in } as? ArtifactRunnerProtocol
         proxy?.send(try RunnerCall.probe.message()) { _, _ in }
       }
 

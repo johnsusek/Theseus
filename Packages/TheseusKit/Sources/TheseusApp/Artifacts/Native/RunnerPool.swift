@@ -5,15 +5,15 @@ import Foundation
 /// runner is taken, an idle artifact can give up its runner.
 @MainActor
 final class RunnerPool {
-  let runners: [ExtensionRunner]
+  let runners: [PoolRunner]
   /// The artifact folder each busy slot runs.
   private var held: [Int: URL] = [:]
 
-  init(calls: RunnerHostCalls) { runners = (1...8).map { ExtensionRunner(slot: $0, host: calls) } }
+  init(calls: RunnerHostCalls) { runners = (1...8).map { PoolRunner(slot: $0, host: calls) } }
 
   func folder(in slot: Int) -> URL? { held[slot] }
 
-  func runner(of folder: URL) -> ExtensionRunner? {
+  func runner(of folder: URL) -> PoolRunner? {
     let path = folder.standardizedFileURL.path
     return held.first { $0.value.path == path }.flatMap { slot, _ in runners.first { $0.slot == slot } }
   }
@@ -22,11 +22,11 @@ final class RunnerPool {
   func identity(of folder: URL) -> AppExtensionIdentity? { runner(of: folder)?.identity }
 
   /// The runners that are running an artifact now, with its folder.
-  var busy: [(runner: ExtensionRunner, folder: URL)] { runners.compactMap { runner in held[runner.slot].map { (runner, $0) } } }
+  var busy: [(runner: PoolRunner, folder: URL)] { runners.compactMap { runner in held[runner.slot].map { (runner, $0) } } }
 
   /// The artifact's runner: the one it has, a free one, or the one of the artifact `oldest` picks, which is stopped and named as
   /// `evicted`. A nil choice leaves the pool as it is.
-  func claim(_ folder: URL, oldest: ([URL]) -> URL?) -> (runner: ExtensionRunner, evicted: URL?)? {
+  func claim(_ folder: URL, oldest: ([URL]) -> URL?) -> (runner: PoolRunner, evicted: URL?)? {
     let folder = folder.standardizedFileURL
 
     if let runner = runner(of: folder) { return (runner, nil) }
