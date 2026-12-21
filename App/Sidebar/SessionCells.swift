@@ -24,6 +24,7 @@ final class SidebarCell: NSTableCellView {
   private static let buttonHeight = {
     let button = NSButton(title: "X", target: nil, action: nil)
     button.controlSize = .small
+    button.prefersCompactControlSizeMetrics = true
     return button.fittingSize.height
   }()
   static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
@@ -114,6 +115,7 @@ final class SidebarCell: NSTableCellView {
       let measured = buttonWidths[title] ?? {
         let button = NSButton(title: title, target: nil, action: nil)
         button.controlSize = .small
+        button.prefersCompactControlSizeMetrics = true
         buttonWidths[title] = button.fittingSize.width
         return button.fittingSize.width
       }()
@@ -257,6 +259,7 @@ final class SidebarCell: NSTableCellView {
     buttons = (question?.choices ?? []).map { title in
       let button = NSButton(title: title, target: self, action: #selector(pressed(_:)))
       button.controlSize = .small
+      button.prefersCompactControlSizeMetrics = true
       button.lineBreakMode = .byTruncatingTail
       addSubview(button)
       return button
