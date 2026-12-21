@@ -148,7 +148,7 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-      - path: Packages/TheseusKit/Sources/TheseusApp/Extensions/RunnerShared/AppRendezvousProtocol.swift
+      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared/AppRendezvousProtocol.swift
     dependencies:
       - package: TheseusKit
         product: ClaudeWorkspace
@@ -181,7 +181,7 @@ targets:
       # The package builds the same folder as a module of its own, only for its tests.
       - path: Packages/TheseusKit/Sources/TheseusExtensionKit
       # The types TheseusCore shares with the kit, compiled here too; under SPI here, as TheseusCore cannot import the kit.
-      - path: Packages/TheseusKit/Sources/TheseusCore/Extensions/KitShared
+      - path: Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/KitShared
     settings:
       base:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
@@ -209,7 +209,7 @@ targets:
       - path: Runner/Sources/Container.swift
       - path: Runner/Sources/ArtifactSaveStatus.swift
       - path: Runner/Sources/Tools
-      - path: Packages/TheseusKit/Sources/TheseusApp/Extensions/RunnerShared
+      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:
@@ -272,7 +272,7 @@ targetTemplates:
     platform: macOS
     sources:
       - path: Runner/Sources
-      - path: Packages/TheseusKit/Sources/TheseusApp/Extensions/RunnerShared
+      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:

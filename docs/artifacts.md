@@ -270,13 +270,13 @@ codesign -d --entitlements - /Applications/Theseus.app/Contents/Extensions/These
 The source for each layer:
 
 - Runner entitlements: the `Runner` template in [project.yml](../project.yml)
-- Compile profile: `compileProfile` in [ExtensionSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Extensions/ExtensionSources.swift)
+- Compile profile: `compileProfile` in [ExtensionSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ExtensionSources.swift)
 - Link download and import: [AppDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppDownload.swift) and [AppImport.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppImport.swift)
-- Approval: [ExtensionRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Extensions/ExtensionRegistry.swift)
-- Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/RunnerPool.swift) and [ExtensionRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/ExtensionRunner.swift)
-- Capability checks: [ExtensionContext.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/ExtensionContext.swift)
+- Approval: [ExtensionRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ExtensionRegistry.swift)
+- Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerPool.swift) and [ExtensionRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ExtensionRunner.swift)
+- Capability checks: [ExtensionContext.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ExtensionContext.swift)
 - Network rules: [AppFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
-- Confined Claude sessions: [AppAsk.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/AppAsk.swift)
+- Confined Claude sessions: [AppAsk.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/AppAsk.swift)
 
 ### Other ways of running unread code
 
