@@ -81,7 +81,10 @@ public struct LocalArtifact: Equatable, Sendable {
   /// A web artifact's `artifact://` page, or a native artifact's first tab.
   public var url: URL { isNative ? MountAddress(artifact: id).url : URL(string: "\(Self.scheme)://\(id)/")! }
 
-  public static func id(for folder: URL) -> String { SHA256.hash(data: Data(canonicalFolder(folder).path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
+  public static func id(for folder: URL) -> String { folderId(canonicalFolder(folder).path) }
+
+  /// 16 hex characters of the SHA-256 of `key`, which names an artifact's folder or a linked app's.
+  static func folderId(_ key: String) -> String { String(hash(Data(key.utf8)).prefix(16)) }
 
   /// The folder's real path, with symlinks resolved and each name in the letter case the volume keeps, so every spelling of one folder
   /// is one artifact. It is standardized as the source list is, which writes /private/var as /var. A folder that does not exist keeps

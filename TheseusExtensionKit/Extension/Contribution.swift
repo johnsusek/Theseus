@@ -5,30 +5,22 @@ public protocol Contribution {}
 
 /// A tab in the Viewer showing the artifact's view. With no title, the tab takes the artifact's name.
 public struct ViewerTab: Contribution {
-  @_spi(Host) public let id: String
-  @_spi(Host) public let title: String
-  @_spi(Host) public let systemImage: String
+  @_spi(Host) public let mount: Mount
   @_spi(Host) public let content: @MainActor () -> AnyView
 
   public init<Content: View>(_ title: String = "", systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
-    self.id = id ?? title
-    self.title = title
-    self.systemImage = systemImage
+    mount = Mount(id: id ?? title, title: title, systemImage: systemImage)
     self.content = { AnyView(content()) }
   }
 }
 
 /// A list in the project window's sidebar, picked by its own segment above the sidebar, showing the artifact's view.
 public struct SidebarList: Contribution {
-  @_spi(Host) public let id: String
-  @_spi(Host) public let title: String
-  @_spi(Host) public let systemImage: String
+  @_spi(Host) public let mount: Mount
   @_spi(Host) public let content: @MainActor () -> AnyView
 
   public init<Content: View>(_ title: String, systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
-    self.id = id ?? title
-    self.title = title
-    self.systemImage = systemImage
+    mount = Mount(id: id ?? title, title: title, systemImage: systemImage)
     self.content = { AnyView(content()) }
   }
 }
@@ -37,13 +29,11 @@ public struct SidebarList: Contribution {
 /// the others open from the Window menu and with `theseus.openWindow(id:)`. `.toolbar`, `.navigationTitle` and `.searchable` draw in
 /// the window's own toolbar. An artifact shown in Theseus's Viewer has no windows.
 public struct AppWindow: Contribution {
-  @_spi(Host) public let id: String
-  @_spi(Host) public let title: String
+  @_spi(Host) public let mount: Mount
   @_spi(Host) public let content: @MainActor () -> AnyView
 
   public init<Content: View>(_ title: String = "", id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
-    self.id = id ?? title
-    self.title = title
+    mount = Mount(id: id ?? title, title: title, systemImage: "")
     self.content = { AnyView(content()) }
   }
 }

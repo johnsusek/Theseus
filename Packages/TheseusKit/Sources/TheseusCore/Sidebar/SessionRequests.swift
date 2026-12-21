@@ -52,10 +52,21 @@ extension Session {
   }
 
   /// Answers the only question of a request a row listed with one of its options.
-  public func answerQuestion(_ request: PermissionRequest, _ label: String) {
-    guard let question = request.questions.first else { return }
+  public func answerQuestion(_ request: PermissionRequest, _ label: String) { answer(request, with: label) }
 
-    live?.respond(to: request, with: .answer([question.question: label], to: request))
+  /// Answers a request with typed text: one question takes it as the answer, a form of several takes it as the user's own words in
+  /// place of picking, and a permission request is denied with it as the reason.
+  public func answer(_ request: PermissionRequest, with text: String) {
+    let questions = request.questions
+    let decision: PermissionDecision = if RequestKind(request) == .permission {
+      .deny(message: "The user denied this request and said: \(text)")
+    } else if questions.count == 1 {
+      .answer([questions[0].question: text], to: request)
+    } else {
+      .deny(message: ownWordsPrefix + text)
+    }
+
+    live?.respond(to: request, with: decision)
   }
 }
 

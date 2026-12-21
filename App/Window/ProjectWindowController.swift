@@ -96,7 +96,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     showsViewer = isProject && UserDefaults.standard.bool(forKey: Self.showsViewerKey)
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
-    let state = ProjectWindowState(project: project, notes: isProject ? app.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? app.files(in: project) : nil, pins: app.linkStore)
+    let state = ProjectWindowState(project: project, notes: isProject ? app.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? app.files(in: project) : nil, triggers: app.triggers, pins: app.linkStore)
     split = ProjectSplitController(state: state, servers: servers)
     let window: NSWindow
 
@@ -191,7 +191,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
     sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
     sidebar.onNest = { [unowned self] in nestSessions($0, under: $1) }
-    sidebar.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
@@ -199,16 +198,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       app.showConversation(session, in: self)
     }
     container.triggers.commandTarget = self
-    container.triggerItems = { [weak self] in
-      guard let self else { return [] }
-
-      return app.triggers.items(in: app.files(in: project))
-    }
-    container.refreshTriggers = { [weak self, weak container] in
-      guard let self, let container else { return }
-
-      container.triggers.show(container.triggerItems(), agentOn: app.triggers.agentStatus == .enabled)
-    }
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.files.actions.pinProject = project
@@ -543,7 +532,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let entries = projectEntries(app.workspace.projects, open: app.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
     var items: [NSMenuItem] = []
 
-    for (title, group) in recencySections(entries, date: \.lastActive) {
+    for (title, group) in dateSections(entries, date: \.lastActive, byHour: false) {
       items.append(.sectionHeader(title: title))
       items += projectItems([group], action: #selector(AppDelegate.showProject(_:)), target: app)
     }
@@ -707,8 +696,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func refreshSidebar() {
     guard !isClosed, let container = split.container else { return }
 
-    let style = container.commands.style
-    let query = container.commands.query
+    let style = projectState.commands.style
+    let query = projectState.commands.query
     let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, now: .now)
     listed.sessions = layout.orderedSessions
 

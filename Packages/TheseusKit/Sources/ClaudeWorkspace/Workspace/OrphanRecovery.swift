@@ -26,7 +26,7 @@ package enum OrphanRecovery {
       }
 
       let launch = Launch(pid: pid, started: started.timeIntervalSince1970)
-      let parent = parentPid(of: pid)
+      let parent = kernelRecord(of: pid)?.kp_eproc.e_ppid
 
       if parent == getpid() { launches.append(launch) }
 
@@ -47,15 +47,6 @@ package enum OrphanRecovery {
     if launches != saved { writeLaunches(launches, to: launchesURL) }
 
     return (remaining, cutOff)
-  }
-
-  private static func parentPid(of pid: Int32) -> Int32? {
-    var info = kinfo_proc()
-    var size = MemoryLayout<kinfo_proc>.stride
-    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-    guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
-
-    return info.kp_eproc.e_ppid
   }
 
   static func readLaunches(_ url: URL) -> [Launch] {

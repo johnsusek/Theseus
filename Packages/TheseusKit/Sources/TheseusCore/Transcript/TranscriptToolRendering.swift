@@ -9,7 +9,7 @@ private let agentEndings = [
   "killed": (verb: "Background subagent stopped", name: "SubagentStopped")
 ]
 
-extension TranscriptBuilder {
+extension TurnBuilding {
   /// The rows a prompt the app or a subagent sent reads as, each folding with the calls around it. An empty `name` leaves a row out of a group's summary.
   /// A note that a session this one started finished a turn reads "Message from nested session" and its title, and opens to its report;
   /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
@@ -17,7 +17,7 @@ extension TranscriptBuilder {
   /// Its notice that it ended reads "Background subagent completed · Seed transcripts · took 4m 1s", with the branch of a worktree it worked in
   /// after that and its path as the tooltip, or says it failed or was stopped. It opens to the report the notice carries when no hand-back brought it; otherwise a click shows
   /// the subagent's conversation.
-  func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
+  func messages(id: String, text: String, kind: PromptKind, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
     if let handback {
       let task = context.agents.values.first { $0.taskId == handback.agentId }
       let row = ToolRow(id: id, verb: String(localized: .transcriptMessageFromSubagent), target: task?.description ?? "", isExpanded: isOpen(id))
@@ -28,21 +28,17 @@ extension TranscriptBuilder {
     let rowId = { rows.isEmpty ? id : "\(id)#\(rows.count)" }
 
     // One prompt can carry several notices, each in tags of its own.
-    for notice in text.matches(of: /<task-notification>([\s\S]*?)<\/task-notification>/) {
-      let body = notice.1
-      guard let fields = body.firstMatch(of: /<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>[\s\S]*?<summary>([^<]*)<\/summary>/),
-            let ending = agentEndings[String(fields.2)],
-            !EnglishMarkers.isWaitingOnBackgroundWork(String(fields.3)),
-            let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == String(fields.1) }) else { continue }
+    for notice in kind.notices {
+      guard let ending = notice.status.flatMap({ agentEndings[$0] }), let summary = notice.summary, !EnglishMarkers.isWaitingOnBackgroundWork(summary),
+            let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == notice.taskId }) else { continue }
 
-      let took = body.firstMatch(of: /<duration_ms>(\d+)<\/duration_ms>/).flatMap { Int($0.1) }.map { "took " + durationText(.milliseconds($0)) }
-      let branch = body.firstMatch(of: /<worktreeBranch>([^<]+)<\/worktreeBranch>/).map { "on " + $0.1 }
-      let report = body.firstMatch(of: /<result>([\s\S]*?)<\/result>/).map { String($0.1).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+      let took = notice.duration.map { "took " + durationText($0) }
+      let branch = notice.worktreeBranch.map { "on " + $0 }
       var row = ToolRow(id: rowId(), verb: [ending.verb, task.description, took, branch].compactMap { $0 }.joined(separator: " \u{B7} "), target: "", isExpanded: isOpen(rowId()))
-      row.tooltip = body.firstMatch(of: /<worktreePath>([^<]+)<\/worktreePath>/).map { String($0.1) } ?? ""
+      row.tooltip = notice.worktreePath ?? ""
 
-      guard report.isEmpty || context.handedBack.contains(String(fields.1)) else {
-        rows.append((row, [.report(report)], ending.name))
+      guard notice.report.isEmpty || context.handedBack.contains(notice.taskId) else {
+        rows.append((row, [.report(notice.report)], ending.name))
         continue
       }
 
@@ -64,15 +60,18 @@ extension TranscriptBuilder {
 
     return rows
   }
+}
 
+extension ConversationBuilder {
   /// A run of calls as one summary sentence, "Ran 4 commands, edited a file, 1 failed", or as the `live` activity while the turn runs.
-  func group(_ run: ArraySlice<Entry>, live: Activity?, into elements: inout [TranscriptElement], context: Context) {
+  func group(_ run: ArraySlice<Entry>, live: Activity?, context: Context) -> [TranscriptElement] {
+    var elements: [TranscriptElement] = []
     var rows: [(row: ToolRow, detail: [DetailBlock])] = []
     var calls: [(name: String, target: String)] = []
 
     for entry in run {
-      if case .prompt(let id, let text, _, _, _, let handback) = entry {
-        for message in messages(id: id, text: text, handback: handback, context: context) {
+      if case .prompt(let id, let text, let kind, _, _, _, let handback) = entry {
+        for message in messages(id: id, text: text, kind: kind, handback: handback, context: context) {
           rows.append((message.row, message.row.isExpanded ? message.detail : []))
 
           if !message.name.isEmpty { calls.append((message.name, "")) }
@@ -84,7 +83,7 @@ extension TranscriptBuilder {
       let row = row(id: id, name: name, input: input, kind: kind, call: call, context: context)
       rows.append((row, row.isExpanded ? toolDetail(id: id, name: name, input: input, kind: kind, call: call) : []))
       // A Write that replaced a file counts as an edit. A call that did not do its work counts apart, at the summary's end.
-      if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(kind, call: call) ? [ToolName.edit] : phraseNames(name, input: input)).map { ($0, toolPath(name, input: input) ?? row.target) } }
+      if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(kind, call: call) ? [ToolName.edit] : phraseNames(name, input: input)).map { ($0, toolPath(kind, input: input) ?? row.target) } }
     }
 
     let id = "group/\(rows[0].row.id)"
@@ -99,7 +98,7 @@ extension TranscriptBuilder {
     let file = reads.count == 1 && summary.hasSuffix("read \(reads.first!)") ? reads.first! : ""
     let header = GroupRow(id: id, summary: summary, file: file, added: rows.reduce(0) { $0 + $1.row.added }, removed: rows.reduce(0) { $0 + $1.row.removed }, isExpanded: isExpanded, activity: live, thumbnails: rows.flatMap(\.row.thumbnails))
     elements.append(TranscriptElement(id: id, kind: .group(header)))
-    guard isExpanded else { return }
+    guard isExpanded else { return elements }
 
     // The header's activity already names a lone running call, so its row would say the same thing twice; only its detail follows.
     let isNamedByHeader = live != nil && rows.count == 1 && rows[0].row.state == .running
@@ -115,6 +114,8 @@ extension TranscriptBuilder {
         elements.append(TranscriptElement(id: "\(entry.row.id)/detail", kind: .detail(entry.detail), spacing: isNamedByHeader ? 8 : 0, box: BoxSlot(isFirst: isNamedByHeader, isLast: isLast)))
       }
     }
+
+    return elements
   }
 
   /// The questions with the answers picked, or one row when the user answered in the chat instead.
@@ -179,18 +180,15 @@ extension TranscriptBuilder {
       built.elements.append(open)
     }
   }
+}
 
+extension TurnBuilding {
   func row(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?, context: Context) -> ToolRow {
     guard let call else { return buildRow(id: id, name: name, input: input, kind: kind, call: nil, context: context) }
 
     let isPending = context.pending.contains { $0.toolUseId == id }
-    let key = CallCache.RowKey(call: CallCache.CallState(call), level: level, isOpen: isOpen(id), isPending: isPending, isRunning: context.layout.isRunning, agent: agentState(context.agents[id], isLive: context.isLive))
-
-    if let kept = calls.rows[id], kept.key == key { return kept.row }
-
-    let row = buildRow(id: id, name: name, input: input, kind: kind, call: call, context: context)
-    calls.rows[id] = (key, row)
-    return row
+    let key = CallCache.RowKey(call: CallCache.CallState(call), level: level, isOpen: isOpen(id), isPending: isPending, isRunning: context.layout.isRunning, agent: AgentState(context.agents[id], isLive: context.isLive))
+    return calls.rows.value(id, key: key) { buildRow(id: id, name: name, input: input, kind: kind, call: call, context: context) }
   }
 
   private func buildRow(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?, context: Context) -> ToolRow {
@@ -273,7 +271,7 @@ extension TranscriptBuilder {
     if let command = input["command"]?.string, [.shell, .terminal].contains(kind) {
       row.copy = CopySource(title: String(localized: .transcriptCopyCommand), text: command)
       tips.append(command)
-    } else if let path = toolPath(name, input: input) {
+    } else if let path = toolPath(kind, input: input) {
       row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
       tips.append(path)
     } else if kind == .shownFile, let path = input["path"]?.string {
@@ -322,7 +320,7 @@ extension TranscriptBuilder {
   }
 
   /// A Write whose file already existed, which the CLI reports as an update.
-  private func isUpdate(_ kind: ToolKind, call: ToolCall?) -> Bool {
+  fileprivate func isUpdate(_ kind: ToolKind, call: ToolCall?) -> Bool {
     kind == .file(.write) && call?.output?["type"]?.string == "update"
   }
 }

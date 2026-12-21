@@ -51,12 +51,18 @@ package struct SessionRegistration: Decodable, Sendable {
 
   /// When the process with `pid` started, or nil when it cannot be read.
   static func startTime(of pid: Int32) -> Date? {
-    var info = kinfo_proc()
-    var size = MemoryLayout<kinfo_proc>.stride
-    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-    guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+    guard let start = kernelRecord(of: pid)?.kp_proc.p_un.__p_starttime else { return nil }
 
-    let start = info.kp_proc.p_un.__p_starttime
     return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
   }
+}
+
+/// The kernel's record of the process with `pid`, nil when it cannot be read.
+func kernelRecord(of pid: Int32) -> kinfo_proc? {
+  var info = kinfo_proc()
+  var size = MemoryLayout<kinfo_proc>.stride
+  var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+  guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+
+  return info
 }

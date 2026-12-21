@@ -18,7 +18,7 @@ public enum TranscriptRenderWindow {
         switch item.content {
         case .text(let text), .thinking(let text): cost += text.utf8.count
         case .toolCall(let id): cost += bytes(in: transcript.toolCall(id)?.result ?? [])
-        case .prompt(let blocks, _, _): cost += bytes(in: blocks)
+        case .prompt(let blocks, _, _, _): cost += bytes(in: blocks)
         default: break
         }
 

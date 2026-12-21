@@ -24,14 +24,14 @@ public final class ConversationPickState {
 
   public func displayedEffort(_ applied: String?) -> String? { held?.effort ?? applied }
 
-  /// Pending picks override the applied settings. A shortcode still in the draft overrides the model and effort.
-  public func displayed(_ applied: Values, among models: [InitializeInfo.Model], draft: String) -> Values {
+  /// Pending picks override the applied settings. `code`, a shortcode still in the draft, overrides the model and effort.
+  public func displayed(_ applied: Values, among models: [InitializeInfo.Model], code: Shortcode?) -> Values {
     var settings = applied.settings
     settings.effort = displayedEffort(settings.effort)
     settings.permissionMode = held?.permissionMode ?? settings.permissionMode
     settings.fastMode = held?.fastMode ?? settings.fastMode
 
-    let code = Shortcode.prefix(of: draft, among: models, keeping: settings.effort)?.shortcode
+    let code = code?.keeping(settings.effort, among: models)
 
     if let code { settings.effort = code.effort }
 

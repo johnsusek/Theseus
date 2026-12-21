@@ -4,13 +4,12 @@ import TheseusCore
 /// What the conversation on screen has done, as a second transcript that lists only its edits, images and the files it
 /// showed, sent or linked. Its rows open files and pages as the conversation's own do.
 final class ActivityPanel: NSViewController {
-  let transcript = TranscriptView()
+  let transcript = TranscriptView(builder: { TranscriptBuilder(activity: ActivityBuilder()) }, style: .activity)
   /// The conversation listed, which the transcript's clicks go to.
   private(set) weak var conversation: ConversationController?
   private let empty = NSTextField(labelWithString: String(localized: .activityEmpty))
 
   override func loadView() {
-    transcript.scope = .activity
     transcript.canFork = false
     transcript.canReply = false
     transcript.textView.setAccessibilityLabel(String(localized: .toolbarActivity))

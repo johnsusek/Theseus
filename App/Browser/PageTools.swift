@@ -9,7 +9,7 @@ import TheseusUI
 enum PageTools {
   /// The widest picture a tool hands the model; a wider page is scaled down to it.
   private static let widestPicture = 1568.0
-  static let tools: Set<BrowserTools.Tool> = [.readPage, .find, .getPageText, .formInput, .readConsoleMessages, .computer]
+  static let tools: [BrowserTools.Tool] = [.readPage, .find, .getPageText, .computer, .formInput, .readConsoleMessages]
 
   static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, on page: some ToolPage) async throws -> HostToolResult {
     switch tool {

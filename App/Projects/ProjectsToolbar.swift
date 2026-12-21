@@ -79,16 +79,15 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   func showAttention() {
     guard let item = items[.nextNeedingAttention] else { return }
 
-    let listed = host.pane == nil ? host.list.listedSessions.filter { !$0.isArchived } : []
-    let waits = listed.contains { $0.activityState == .waiting }
-    item.isEnabled = waits || listed.contains(where: \.isUnread)
+    let counts = AttentionCounts(host.pane == nil ? host.list.listedSessions.filter { !$0.isArchived } : [])
+    item.isEnabled = counts.needingAttention > 0
 
     guard item.isEnabled else {
       item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: item.label)
       return
     }
 
-    let palette = NSImage.SymbolConfiguration(paletteColors: [waits ? .systemOrange : .systemBlue, .labelColor])
+    let palette = NSImage.SymbolConfiguration(paletteColors: [counts[.waiting] > 0 ? .systemOrange : .systemBlue, .labelColor])
     item.image = NSImage(systemSymbolName: "tray.badge", accessibilityDescription: item.label)?.withSymbolConfiguration(palette)
   }
 

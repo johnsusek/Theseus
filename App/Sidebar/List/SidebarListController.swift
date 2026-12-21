@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 import TheseusUI
 
 /// How a sidebar list's headers hold their rows.
@@ -26,8 +27,10 @@ struct SidebarOpenGestures: OptionSet {
 /// A sidebar list of `Row`s in sections, as a subclass describes them. The controller owns the outline, its scroll view and the centered
 /// empty label, keeps one outline item per row id across reloads, remembers which headers the user closed and which rows the user opened,
 /// keeps the selection through a reload, and makes the header cells. A subclass overrides `sections()`, `cell(for:shown:)`, and as it
-/// needs them `children(of:)`, `lines(of:)`, `menuItems(for:)`, `open(_:)`, `canSelect(_:)` and `typeSelectTitle(of:)`, and calls
-/// `relist()` when its rows change.
+/// needs them `children(of:)`, `lines(of:)`, `menuItems(for:)`, `open(_:)`, `canSelect(_:)`, `didToggle(_:isOpen:)` and
+/// `typeSelectTitle(of:)`, and calls `relist()` when its rows change. Given a link store and a `linkProject`, rows that are
+/// `SidebarRow`s list under Pinned in pin order when pinned, show their bookmark badge, and give their links to `selectedLinks` and
+/// `linkItems(for:)`.
 class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   /// Rows under an optional header. A section without rows is left out.
   struct Section {
@@ -62,6 +65,9 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   private let above: NSView?
   private let below: NSView?
   private let id: (Row) -> AnyHashable
+  private let links: LinkStore?
+  /// The project's pins, by `pinKey`, when the rows were last listed.
+  private var listedPins: [String] = []
   private var top: [AnyObject] = []
   private var nested: [ObjectIdentifier: [AnyObject]] = [:]
   private var items: [AnyHashable: Item] = [:]
@@ -78,13 +84,18 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   var showsEmpty = false {
     didSet { empty.isHidden = !showsEmpty }
   }
+  /// Text from the filter bar, which `sections()` narrows the rows by; a list without the bar leaves it empty.
+  var query = "" {
+    didSet { if query != oldValue { relist() } }
+  }
 
   /// `label` names the list for VoiceOver, `empty` is the line shown while `showsEmpty`, and `id` tells rows apart across reloads.
   /// `reopens` opens every header and every row with children again on each relist, as a list of results does. `rowSize` is the
   /// outline's row size style, which sets its row height. `above` and `below` sit across the list's width over and under the rows, with
-  /// any insets they need of their own.
-  init<Key: Hashable>(label: String, empty: String, headers: SidebarHeaderStyle = .collapsible, opensOn: SidebarOpenGestures, reopens: Bool = false, rowSize: NSTableView.RowSizeStyle = .default, above: NSView? = nil, below: NSView? = nil, id: @escaping (Row) -> Key) {
+  /// any insets they need of their own. `links` holds the pins and bookmarks of rows with links.
+  init<Key: Hashable>(label: String, empty: String, headers: SidebarHeaderStyle = .collapsible, opensOn: SidebarOpenGestures, reopens: Bool = false, rowSize: NSTableView.RowSizeStyle = .default, above: NSView? = nil, below: NSView? = nil, links: LinkStore? = nil, id: @escaping (Row) -> Key) {
     self.label = label
+    self.links = links
     self.empty = NSTextField(labelWithString: empty)
     headerStyle = headers
     self.opensOn = opensOn
@@ -169,8 +180,14 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   /// Whether `row` can be selected; headers never can.
   func canSelect(_ row: Row) -> Bool { true }
 
+  /// The user opened or closed `row`. A reload or `setOpen(_:where:)` opening or closing it does not call this.
+  func didToggle(_ row: Row, isOpen: Bool) {}
+
   /// What typing a row's first letters matches, or nil to leave the row out.
   func typeSelectTitle(of row: Row) -> String? { nil }
+
+  /// The project the rows' links belong to; nil leaves the rows without links.
+  var linkProject: URL? { nil }
 
   // MARK: What a list calls
 
@@ -182,9 +199,68 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
 
   var selectedRows: [Row] { outline.selectedRowIndexes.compactMap { row(at: $0) } }
 
+  /// Moves the keyboard into the rows.
+  func focus() { view.window?.makeFirstResponder(outline) }
+
+  /// The selected rows' links, which Pin and Add Bookmark act on in a list that is a `LinkSource`.
+  var selectedLinks: [ItemLink] {
+    guard let project = linkProject else { return [] }
+
+    return selectedRows.compactMap { ($0 as? any SidebarRow)?.link(in: project) }
+  }
+
+  /// Pin and Add Bookmark for `row`, aimed at `target` or up the responder chain; none for a row without a link.
+  func linkItems(for row: Row, target: AnyObject? = nil) -> [NSMenuItem] {
+    guard let project = linkProject, let link = (row as? any SidebarRow)?.link(in: project) else { return [] }
+
+    return linkMenuItems([link], target: target)
+  }
+
+  /// Lists the rows again when the project's pins change, sliding them when `animated`, and shows the bookmark badges again when the
+  /// bookmarks change, while `activation` lasts.
+  func followLinks(_ activation: SidebarActivation, animated: Bool = false) {
+    keepCurrent(activation) { [weak self] _ in
+      guard let self, let links else { return }
+
+      _ = links.bookmarks
+      guard pinKeys() == listedPins else { return relist(animated: animated) }
+
+      refreshCells()
+    }
+  }
+
+  /// The project's pins, by `pinKey`, in pin order.
+  private func pinKeys() -> [String] {
+    guard let links, let project = linkProject else { return [] }
+
+    return links.pins(in: project).map { ItemLink.pinKey($0.kind, $0.key) }
+  }
+
+  /// `sections` with the pinned rows taken out to a Pinned section on top, in pin order. While Pinned shows, a section without a header
+  /// takes the list's name.
+  private func pinning(_ sections: [Section]) -> [Section] {
+    guard links != nil else { return sections }
+
+    listedPins = pinKeys()
+    let key = { (row: Row) in (row as? any SidebarRow)?.pinKey ?? "" }
+    let split = pinnedFirst(sections.flatMap(\.rows), pinned: listedPins, key: key)
+    guard !split.pinned.isEmpty else { return sections }
+
+    let pinned = Set(listedPins)
+    return [Section(String(localized: SidebarSection.pinnedTitle), rows: split.pinned)] + sections.map { Section($0.header ?? label, rows: $0.rows.filter { !pinned.contains(key($0)) }) }
+  }
+
+  /// Shows whether `row`'s thing is bookmarked in its cell.
+  private func showBookmark(of row: Row, in view: NSView?) {
+    guard let cell = view as? SidebarRowCell, let links, let project = linkProject, let linked = row as? any SidebarRow else { return }
+
+    cell.bookmark.isBookmarked = links.isBookmarked(linked, in: project)
+  }
+
   /// Selects and shows the row with `id` without opening it, in place of any row an earlier call waits for. A row not shown yet is
-  /// selected once it shows when `waits`, else left.
-  func select(_ id: some Hashable, waits: Bool) {
+  /// selected once it shows when `waits`, else left. Returns whether the row shows selected now.
+  @discardableResult
+  func select(_ id: some Hashable, waits: Bool) -> Bool {
     let key = AnyHashable(id)
     pending = nil
     var index = -1
@@ -192,10 +268,11 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
     if let item = items[key] { index = outline.row(forItem: item) }
 
     guard index >= 0 else {
-      guard waits else { return }
+      guard waits else { return false }
 
       pending = key
-      return relist()
+      relist()
+      return pending == nil
     }
 
     let wasReloading = isReloading
@@ -203,6 +280,7 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
     outline.selectRowIndexes([index], byExtendingSelection: false)
     isReloading = wasReloading
     outline.scrollRowToVisible(index)
+    return true
   }
 
   /// Opens or closes every listed row that `matches` and has children, and remembers that as the user's choice.
@@ -254,7 +332,7 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
       return item
     }
 
-    for section in sections() where !section.rows.isEmpty {
+    for section in pinning(sections()) where !section.rows.isEmpty {
       let rows = section.rows.map(item(for:))
 
       guard let title = section.header else {
@@ -343,7 +421,7 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
     for index in 0..<outline.numberOfRows {
       guard let row = row(at: index), let view = outline.view(atColumn: 0, row: index, makeIfNecessary: false) else { continue }
 
-      _ = cell(for: row, shown: view)
+      showBookmark(of: row, in: cell(for: row, shown: view))
     }
   }
 
@@ -406,7 +484,9 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
 
     guard let item = item as? Item else { return nil }
 
-    return cell(for: item.row, shown: nil)
+    let view = cell(for: item.row, shown: nil)
+    showBookmark(of: item.row, in: view)
+    return view
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
@@ -416,7 +496,10 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
 
     if let header = item as? SidebarHeader { collapsed.remove(header.title) }
 
-    if let item = item as? Item { opened.insert(item.id) }
+    guard let item = item as? Item else { return }
+
+    opened.insert(item.id)
+    didToggle(item.row, isOpen: true)
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
@@ -426,7 +509,10 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
 
     if let header = item as? SidebarHeader { collapsed.insert(header.title) }
 
-    if let item = item as? Item { opened.remove(item.id) }
+    guard let item = item as? Item else { return }
+
+    opened.remove(item.id)
+    didToggle(item.row, isOpen: false)
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {

@@ -332,6 +332,9 @@ extension Thumbnail {
   /// The image decoded to fill a frame of `points`, at 320 pixels for a small frame and up to 2560 for a large one.
   @MainActor public func image(fitting points: NSSize) -> CGImage? { image(maxPixels: max(points.width, points.height) * 2 <= 320 ? 320 : 2560) }
 
+  /// The image decoded at its full size, for a card that shows it across its width however tall it is.
+  @MainActor public var fullSizeImage: CGImage? { pixelSize.flatMap { image(maxPixels: Int(max($0.width, $0.height))) } }
+
   @MainActor private func image(maxPixels: Int) -> CGImage? {
     let key = "\(id)@\(maxPixels)" as NSString
     if let decoded = decodedThumbnails.object(forKey: key), decoded.data == data { return decoded.image }

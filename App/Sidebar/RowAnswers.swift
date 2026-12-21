@@ -2,17 +2,32 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 
-extension AppDelegate {
-  /// A row's or tile's button: picks the option of the one question the session waits on, or sends the choice as the reply to its
-  /// `wrap_up` question, opening its process first, as the transcript card's buttons do.
-  func answer(_ session: Session, with choice: String, in window: NSWindow?) {
-    guard let question = session.rowQuestion, question.choices.contains(choice) else { return }
+/// A pick for a row's question: an option of the request `requestId` names, or the reply to a `wrap_up` question while that is nil.
+struct RowAnswer {
+  let session: Session
+  let requestId: String?
+  let choice: String
+}
 
-    if let requestId = question.requestId {
+extension AppDelegate {
+  /// A row's, tile's or history row's answer, sent up the responder chain by a pull-down whose picked item holds the `RowAnswer`, or a
+  /// button whose cell does. It picks the request's option, or sends the choice as the reply to the `wrap_up` question, opening the
+  /// session's process first, as the transcript card's buttons do.
+  @objc func answerRow(_ sender: NSControl) {
+    let held = (sender as? NSPopUpButton)?.selectedItem?.representedObject ?? sender.cell?.representedObject
+    guard let picked = held as? RowAnswer else { return }
+
+    let session = picked.session
+
+    if let requestId = picked.requestId {
       guard let request = session.live?.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
 
-      return session.answerQuestion(request, choice)
+      return session.answerQuestion(request, picked.choice)
     }
+
+    guard let question = session.rowQuestion, question.requestId == nil, question.choices.contains(picked.choice) else { return }
+
+    let window = sender.window
 
     Task {
       do {
@@ -20,7 +35,7 @@ extension AppDelegate {
         // Something sent meanwhile, here or in the conversation, already moved past the question.
         guard session.ask != nil else { return }
 
-        try await live.send(choice)
+        try await live.send(picked.choice)
       } catch {
         guard !(error is ProjectTrust.Declined) else { return }
 

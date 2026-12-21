@@ -171,7 +171,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: title)
       // Follows the project on screen, whose list the menu sorts.
       keepCurrent(item) { [weak split] item in
-        guard let commands = split?.container?.commands else { return }
+        guard let commands = split?.container?.sessions.commands else { return }
 
         item.menu = SidebarMenu.order.menu(commands)
       }
@@ -249,12 +249,12 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.action = #selector(ProjectWindowController.showNextNeedingAttention(_:))
     let attention = host.app.attention
     keepCurrent(item) { item in
-      let status = attention.status
+      let counts = attention.counts
 
-      if status == .none {
+      if counts.needingAttention == 0 {
         item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
       } else {
-        let palette = NSImage.SymbolConfiguration(paletteColors: [status == .waiting ? .systemOrange : .systemBlue, .labelColor])
+        let palette = NSImage.SymbolConfiguration(paletteColors: [counts[.waiting] > 0 ? .systemOrange : .systemBlue, .labelColor])
         item.image = NSImage(systemSymbolName: "tray.badge", accessibilityDescription: title)?.withSymbolConfiguration(palette)
       }
 

@@ -43,18 +43,12 @@ extension TurnTail {
       stop = .failed
     }
 
-    let reply = transcript.messages.last { message in
-      guard case .assistant(let reply) = message.kind else { return false }
-
-      return reply.parentToolUseId == nil && reply.message.model != "<synthetic>" && message.raw["message"]?["usage"] != nil
-    }
-
-    if let reply, case .assistant(let body) = reply.kind, let usage = reply.raw["message"]?["usage"] {
+    if let last = transcript.lastReply(where: { $0.raw["message"]?["usage"] != nil }), let usage = last.message.raw["message"]?["usage"] {
       contextTokens = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].compactMap { usage[$0]?.int }.reduce(0, +)
-      model = body.message.model
+      model = last.reply.message.model
     }
 
-    let scheduled = turn.toolCallIds.reversed().lazy.compactMap(transcript.toolCall).first { $0.name == "ScheduleWakeup" && $0.output != nil }
+    let scheduled = turn.toolCallIds.reversed().lazy.compactMap(transcript.toolCall).first { $0.name == ToolName.scheduleWakeup && $0.output != nil }
     wakeup = Self.wakeup(scheduledFor: scheduled?.output?["scheduledFor"]?.number)
   }
 }

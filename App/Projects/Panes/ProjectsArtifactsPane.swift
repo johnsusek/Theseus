@@ -1,10 +1,10 @@
 import AppKit
 import TheseusCore
+import TheseusStorage
 import TheseusUI
 
 /// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page.
 final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
-  private static let orderKey = "ProjectsArtifactsOrder"
   unowned let app: AppDelegate
   private let listing: ArtifactsListing
   private let table: PaneTable<ListedArtifact>
@@ -16,7 +16,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
 
   init(app: AppDelegate) {
     let listing = ArtifactsListing(app: app)
-    let order: ArtifactOrder = storedSetting(Self.orderKey) ?? ArtifactOrder()
+    let order: ArtifactOrder = AppSettings.shared.read(.projectsArtifactsOrder) ?? ArtifactOrder()
     self.app = app
     self.listing = listing
     self.order = order
@@ -75,7 +75,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
     guard let descriptor = table.order, let column = descriptor.key.flatMap(ArtifactColumn.init) else { return }
 
     order = ArtifactOrder(column: column, ascending: descriptor.ascending)
-    storeSetting(order, Self.orderKey)
+    AppSettings.shared.write(order, .projectsArtifactsOrder)
     relist()
   }
 

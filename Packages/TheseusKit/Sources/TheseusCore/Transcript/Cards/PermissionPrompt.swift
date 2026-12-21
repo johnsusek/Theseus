@@ -22,11 +22,12 @@ public struct PermissionPrompt: Equatable {
   public var isPlan = false
 
   public init(toolName: String, displayName: String?, input: JSONValue, description: String?, suggestions: [PermissionUpdate], projectName: String, fileExists: Bool) {
-    let file = toolPath(toolName, input: input).map { URL(filePath: $0).lastPathComponent } ?? ""
+    let kind = ToolKind(name: toolName, input: input)
+    let file = toolPath(kind, input: input).map { URL(filePath: $0).lastPathComponent } ?? ""
     let language = codeLanguage(ofFile: file)
     checkbox = suggestionLabel(suggestions, projectName: projectName)
 
-    switch ToolKind(name: toolName, input: input) {
+    switch kind {
     case .plan:
       title = String(localized: .permissionPlanTitle)
       symbol = "list.bullet.clipboard"

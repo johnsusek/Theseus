@@ -1,8 +1,30 @@
 import CoreServices
 import Foundation
 
-/// Folders the search does not enter: dependencies and build output.
-private let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
+/// Folders no walk of an artifact or project tree enters: dependencies and build output.
+let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
+
+/// Calls `visit` with each item under `root`, leaving out hidden items, the insides of packages and the folders named in `skipped` with
+/// all they hold. Returns false when the walk could not start or could not read part of the tree.
+@discardableResult
+func walkTree(_ root: URL, skipping skipped: Set<String> = skippedFolders, _ visit: (URL) -> Void) -> Bool {
+  var complete = true
+  let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) { _, _ in
+    complete = false
+    return true
+  }
+  guard let walk else { return false }
+
+  for case let url as URL in walk {
+    if skipped.contains(url.lastPathComponent) {
+      walk.skipDescendants()
+    } else {
+      visit(url)
+    }
+  }
+
+  return complete
+}
 
 /// Session activity can prompt a rescan when no window watches the project. Reuse its directory listing until the tree changes.
 public actor ArtifactDiscovery {
@@ -60,35 +82,22 @@ private struct ArtifactFolders {
     for root in roots {
       folders.append(Folder(root))
 
-      let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) { _, _ in
-        complete = false
-        return true
-      }
-
-      guard let walk else {
-        complete = false
-        continue
-      }
-
-      for case let url as URL in walk {
+      let walked = walkTree(root) { url in
         do {
-          guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+          guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { return }
         } catch CocoaError.fileReadNoSuchFile {
           complete = false
-          continue
+          return
         } catch {
           complete = false
           log.error("Could not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-          continue
-        }
-
-        if skippedFolders.contains(url.lastPathComponent) {
-          walk.skipDescendants()
-          continue
+          return
         }
 
         folders.append(Folder(url))
       }
+
+      if !walked { complete = false }
     }
 
     self.roots = roots

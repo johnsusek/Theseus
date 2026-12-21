@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeWorkspace
 import Testing
 import TheseusCore
 @testable import TheseusRenderer
@@ -77,8 +78,6 @@ struct TranscriptRendererTests {
   }
 
   @Test func promptImagesSitAboveTheBubbleAtTheRightEdge() {
-    var renderer = self.renderer
-    renderer.promptImage = { _, _ in NSTextAttachment() }
     let image = Thumbnail(id: "p/0", data: Data())
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Which?", images: [image, image]), spacing: 22))
     let alone = renderer.attributedString(for: TranscriptElement(id: "q", kind: .prompt("", images: [image])))
@@ -92,9 +91,6 @@ struct TranscriptRendererTests {
   }
 
   @Test func promptFilesFollowItsImagesAboveTheBubble() {
-    var renderer = self.renderer
-    renderer.promptImage = { _, _ in NSTextAttachment() }
-    renderer.promptFile = { _ in NSTextAttachment() }
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Look", images: [Thumbnail(id: "p/0", data: Data())], files: [URL(filePath: "/tmp")]), spacing: 22))
     let indent = paragraphStyle(text)?.headIndent ?? 0
 
@@ -147,11 +143,10 @@ struct TranscriptRendererTests {
 
   @Test func runningRowsCarryAMarkAndFailedRowsSaySo() {
     var marks: [RunningMark] = []
+    let source = StubAttachments()
+    source.onMark = { marks.append($0) }
     var renderer = TranscriptRenderer()
-    renderer.mark = {
-      marks.append($0)
-      return NSTextAttachment()
-    }
+    renderer.attachments = source
 
     let running = renderer.attributedString(for: TranscriptElement(id: "t1", kind: .tool(ToolRow(id: "t1", verb: "Running", target: "swift test", state: .running))))
     let waiting = renderer.attributedString(for: TranscriptElement(id: "t2", kind: .tool(ToolRow(id: "t2", verb: "Editing", target: "A.swift", state: .waiting))))
@@ -178,12 +173,11 @@ struct TranscriptRendererTests {
 
   @Test func liveGroupsShowTheActivityAndTimerAndRowsShowThumbnails() {
     var clocks: [Bool?] = []
+    let source = StubAttachments()
+    source.onClock = { clocks.append($0) }
     var renderer = TranscriptRenderer()
     renderer.columnWidth = 600
-    renderer.clock = { _, chevron in
-      clocks.append(chevron)
-      return NSTextAttachment()
-    }
+    renderer.attachments = source
 
     let live = renderer.attributedString(for: TranscriptElement(id: "g", kind: .group(GroupRow(id: "g", summary: "Ran 2 commands", added: 3, activity: Activity(text: "Building the app", since: .now)))))
     let row = renderer.attributedString(for: TranscriptElement(id: "t1", kind: .tool(ToolRow(id: "t1", verb: "Read", target: "a.png", thumbnails: [Thumbnail(id: "t1/0", data: Data())]))))
@@ -218,11 +212,10 @@ struct TranscriptRendererTests {
 
   @Test func cardsAreOneAttachment() {
     var asked: [String] = []
+    let source = StubAttachments()
+    source.onCard = { asked.append($0) }
     var renderer = TranscriptRenderer()
-    renderer.card = { element in
-      asked.append(element.id)
-      return NSTextAttachment()
-    }
+    renderer.attachments = source
 
     let text = renderer.attributedString(for: TranscriptElement(id: "permission/r1", kind: .permission(requestId: "r1"), spacing: 8))
 
@@ -232,17 +225,17 @@ struct TranscriptRendererTests {
   }
 
   @Test func permissionBodyTintsAnEdit() {
-    let body = renderer.permissionBody(.diff([" keep", "-old", "+new"]))
+    let body = TranscriptRenderer.permissionBody(.diff([" keep", "-old", "+new"]))
 
     #expect(body.string == "keep\nold\nnew")
     #expect([0, 5, 9].map { (body.attribute(.decoration, at: $0, effectiveRange: nil) as? DecorationValue)?.decoration.fill } == [nil, .removed, .added])
   }
 
   @Test func hunkHeadersNumberTheLines() {
-    let body = renderer.permissionBody(.diff(["@@ -3,2 +3,3 @@", " keep", "-old", "+new", "+more", "@@ -9,1 +10,1 @@", " ten"]))
+    let body = TranscriptRenderer.permissionBody(.diff(["@@ -3,2 +3,3 @@", " keep", "-old", "+new", "+more", "@@ -9,1 +10,1 @@", " ten"]))
 
     #expect(body.string == "\t3\tkeep\n\t4\told\n\t4\tnew\n\t5\tmore\n\t\t\u{22EF}\n\t10\tten")
-    #expect(renderer.permissionBody(.diff(["+a", "+b"])).string == "\t1\ta\n\t2\tb")
+    #expect(TranscriptRenderer.permissionBody(.diff(["+a", "+b"])).string == "\t1\ta\n\t2\tb")
   }
 
   @Test func patchesUnderAFileNameAreColored() {
@@ -260,5 +253,41 @@ struct TranscriptRendererTests {
 
     #expect((copy.attribute(.decoration, at: copy.length - 2, effectiveRange: nil) as? DecorationValue)?.decoration.fill == .code)
     #expect((copy.attribute(.codeBlock, at: copy.length - 2, effectiveRange: nil) as? CodeBlockValue)?.code == "let code = 1")
+  }
+}
+
+/// Makes every attachment empty, and reports the marks, clock chevrons and cards a renderer asks for.
+@MainActor
+final class StubAttachments: AttachmentSource {
+  var onMark: (RunningMark) -> Void = { _ in }
+  var onClock: (Bool?) -> Void = { _ in }
+  /// Gets the id of the card's element.
+  var onCard: (String) -> Void = { _ in }
+
+  func taskCard(_ steps: [PlanStep]) -> NSTextAttachment { NSTextAttachment() }
+  func pageCard(_ page: PageCard) -> NSTextAttachment { NSTextAttachment() }
+  func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment { NSTextAttachment() }
+  func sendNowCard() -> NSTextAttachment { NSTextAttachment() }
+  func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment { NSTextAttachment() }
+  func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment { NSTextAttachment() }
+  func thumbnail(_ thumbnail: Thumbnail, size: NSSize) -> NSTextAttachment { NSTextAttachment() }
+  func promptImage(_ images: [Thumbnail], at index: Int) -> NSTextAttachment { NSTextAttachment() }
+  func promptFile(_ url: URL) -> NSTextAttachment { NSTextAttachment() }
+  func picture(_ image: SentFile, columnWidth: CGFloat) -> NSTextAttachment { NSTextAttachment() }
+  func sentFileCard(_ file: SentFile) -> NSTextAttachment { NSTextAttachment() }
+
+  func permissionCard(requestId: String) -> NSTextAttachment {
+    onCard("permission/\(requestId)")
+    return NSTextAttachment()
+  }
+
+  func mark(_ running: RunningMark) -> NSTextAttachment {
+    onMark(running)
+    return NSTextAttachment()
+  }
+
+  func clock(since: Date, chevron: Bool?) -> NSTextAttachment {
+    onClock(chevron)
+    return NSTextAttachment()
   }
 }

@@ -34,7 +34,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
   /// The capabilities and fetch hosts of an approved manifest, so the page for a changed one can mark what it adds.
   public struct Approved: Codable, Equatable, Sendable {
-    public var capabilities: Set<AppCapability>
+    public var capabilities: Set<ArtifactCapability>
     public var hosts: Set<String>
 
     public init(_ grants: AppGrants) {
@@ -43,7 +43,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     }
 
     /// The capabilities of `grants` this approval did not cover: one it lacks, or `fetch` with a host it lacks.
-    public func added(in grants: AppGrants) -> Set<AppCapability> {
+    public func added(in grants: AppGrants) -> Set<ArtifactCapability> {
       var added = grants.capabilities.subtracting(capabilities)
 
       if grants.capabilities.contains(.fetch), !Set(grants.hosts).isSubset(of: hosts) {
@@ -51,19 +51,6 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
       }
 
       return added
-    }
-  }
-
-  /// A Viewer tab or sidebar list as a build declared it.
-  public struct Mount: Codable, Hashable, Sendable {
-    public var id: String
-    public var title: String
-    public var systemImage: String
-
-    public init(id: String, title: String, systemImage: String) {
-      self.id = id
-      self.title = title
-      self.systemImage = systemImage
     }
   }
 
@@ -156,7 +143,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     for (name, options) in manifest.capabilities ?? [:] {
       guard let grant = granted[name] else { continue }
 
-      kept[name] = name == AppCapability.fetch.rawValue ? .init(hosts: (options.hosts ?? []).filter { (grant.hosts ?? []).contains($0) }) : options
+      kept[name] = name == ArtifactCapability.fetch.rawValue ? .init(hosts: (options.hosts ?? []).filter { (grant.hosts ?? []).contains($0) }) : options
     }
 
     return AppGrants(declared: kept)
@@ -177,7 +164,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
       let hosts = (options.hosts ?? []).filter { !(grant.hosts ?? []).contains($0) }
 
-      if name == AppCapability.fetch.rawValue, !hosts.isEmpty { pending[name] = .init(hosts: hosts) }
+      if name == ArtifactCapability.fetch.rawValue, !hosts.isEmpty { pending[name] = .init(hosts: hosts) }
     }
 
     return pending

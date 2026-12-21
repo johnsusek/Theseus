@@ -1,28 +1,26 @@
 import AppKit
 import ClaudeEngine
 import SwiftUI
+import TheseusStorage
 
 /// Settings from the Settings window, kept in UserDefaults.
 @MainActor @Observable
 final class GeneralSettings {
   static let shared = GeneralSettings()
-  private static let promptSuggestionsKey = "PromptSuggestions"
-  private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
-  private static let usageThresholdColorsKey = "UsageThresholdColors"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
-  var promptSuggestions = UserDefaults.standard.bool(forKey: promptSuggestionsKey) {
-    didSet { UserDefaults.standard.set(promptSuggestions, forKey: Self.promptSuggestionsKey) }
+  var promptSuggestions = AppSettings.shared.read(.promptSuggestions) ?? false {
+    didSet { AppSettings.shared.write(promptSuggestions, .promptSuggestions) }
   }
 
   /// Adds Bypass Permissions to the mode menu. Applies from a conversation's next start or resume.
-  var allowsBypassPermissions = UserDefaults.standard.bool(forKey: allowsBypassPermissionsKey) {
-    didSet { UserDefaults.standard.set(allowsBypassPermissions, forKey: Self.allowsBypassPermissionsKey) }
+  var allowsBypassPermissions = AppSettings.shared.read(.allowsBypassPermissions) ?? false {
+    didSet { AppSettings.shared.write(allowsBypassPermissions, .allowsBypassPermissions) }
   }
 
   /// Colors the plan usage gauge orange and red as limits near their end. The gauge's context menu changes it.
-  var usageThresholdColors = UserDefaults.standard.object(forKey: usageThresholdColorsKey) as? Bool ?? true {
-    didSet { UserDefaults.standard.set(usageThresholdColors, forKey: Self.usageThresholdColorsKey) }
+  var usageThresholdColors = AppSettings.shared.read(.usageThresholdColors) ?? true {
+    didSet { AppSettings.shared.write(usageThresholdColors, .usageThresholdColors) }
   }
 
   /// Every launch turns on the task tools, leaves thinking text out as the desktop app does, and offers Bypass when Settings allows it.

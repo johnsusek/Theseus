@@ -9,15 +9,15 @@ extension ConversationController {
   /// A reply typed while Claude waits on a question answers it in the user's own words, rather than queueing behind it.
   func send() {
     // A custom model's code typed while the process started switches to it now, or, while the process still starts, waits in the draft.
-    takeShortcode()
-    guard !draftPicksCustomModel else { return NSSound.beep() }
+    let left = takeShortcode(sending: true)
+    guard left?.shortcode.customModel == nil else { return NSSound.beep() }
 
     let draft = content.prompt.draft
     let attachments = content.prompt.attachments
     let custom = session?.customModel
     // A custom-model conversation has no Claude models for a shortcode to pick.
-    let match = custom == nil ? Shortcode.prefix(of: draft, among: models, keeping: appliedPicks.settings.effort) : nil
-    let code = match?.shortcode
+    let match = custom == nil ? left : nil
+    let code = match?.shortcode.keeping(appliedPicks.settings.effort, among: models)
     let text = String(draft.dropFirst(match?.length ?? 0)).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty || !attachments.isEmpty else { return }
 
@@ -33,13 +33,11 @@ extension ConversationController {
     content.prompt.attachments = []
 
     // An edited prompt goes back to before the turn that asks, so it is no answer to the question.
-    if edit == nil, attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
-      let questions = question.questions
-      let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: ownWordsPrefix + text)
+    if edit == nil, attachments.isEmpty, let session, let question = session.live?.pendingPermissions.first(where: { RequestKind($0) == .question }) {
       if let code { pick(code) }
 
       content.transcript.followBottom()
-      return live.respond(to: question, with: decision)
+      return session.answer(question, with: text)
     }
 
     send(text, attachments: attachments, applying: code)

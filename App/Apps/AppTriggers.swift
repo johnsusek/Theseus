@@ -78,7 +78,7 @@ final class AppTriggers {
     }
 
     for (path, run) in runs {
-      if run.session.activityState != .idle {
+      if run.session.activityState.isBusy {
         if !run.sawWork { runs[path]?.sawWork = true }
 
         continue

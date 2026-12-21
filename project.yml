@@ -237,7 +237,10 @@ targets:
   TheseusExtensionKit:
     type: framework
     platform: macOS
-    sources: [TheseusExtensionKit]
+    sources:
+      - path: TheseusExtensionKit
+      # The types TheseusCore shares with the kit, compiled here too; under SPI here, as TheseusCore cannot import the kit.
+      - path: Packages/TheseusKit/Sources/TheseusCore/Extensions/KitShared
     settings:
       base:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES

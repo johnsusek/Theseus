@@ -4,75 +4,62 @@ import TheseusUI
 import Triggers
 
 /// A project window's triggers list: each trigger file with its state and its latest runs under it, or a line saying there are none.
-/// Pinned triggers list first under their own header. A click on a trigger shows its file; a click on a run opens the run's session.
-final class TriggerSidebar: SidebarListController<TriggerListRow>, LinkSource {
+/// Pinned triggers list first under Pinned, with the rest under the list's name. A click on a trigger shows its file; a click on a run opens the run's session.
+final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, LinkSource {
   private static let triggerCell = NSUserInterfaceItemIdentifier("TriggerCell")
   private static let runCell = NSUserInterfaceItemIdentifier("TriggerRunCell")
-  let project: URL
-  private let pins: LinkStore
+  private let files: ProjectFiles
+  private let triggers: Triggers
   var onTrigger: (TriggerItem) -> Void = { _ in }
   var onRun: (TriggerRun) -> Void = { _ in }
   weak var commandTarget: AnyObject?
-  /// Text from the filter field; only triggers whose name contains it list.
-  var query = "" {
-    didSet { if query != oldValue, isViewLoaded, !view.isHidden { show(all, agentOn: agentOn) } }
-  }
   private var all: [TriggerItem] = []
-  private var listed: [TriggerItem] = []
   private var agentOn = true
-  /// The pinned triggers' paths, in pin order.
-  private var pinnedPaths: [String] = []
-  /// The filter text the rows were last built for.
-  private var builtQuery = ""
 
-  init(project: URL, pins: LinkStore) {
-    self.project = project
-    self.pins = pins
-    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .click, id: \.id)
+  init(files: ProjectFiles, triggers: Triggers, pins: LinkStore) {
+    self.files = files
+    self.triggers = triggers
+    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .click, links: pins, id: \.id)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("TriggerSidebar is built in code") }
 
-  var selectedLinks: [ItemLink] {
-    selectedRows.compactMap { row in
-      guard case .trigger(let item) = row else { return nil }
+  override var linkProject: URL? { files.project }
 
-      return ItemLink(.trigger, project: project, key: item.path, title: item.name)
-    }
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .triggerNew), #selector(ProjectWindowController.newTrigger(_:)), nil)) }
+
+  /// Yellow while the project has triggers.
+  var tint: NSColor? { triggers.items(in: files).isEmpty ? nil : .systemYellow }
+
+  func activate(_ activation: SidebarActivation) {
+    keepCurrent(activation) { [weak self] _ in self?.refresh() }
+    followLinks(activation, animated: true)
   }
 
-  /// Lists the `items` the filter text matches. The rows are rebuilt only when a trigger or the agent changes; otherwise the visible
-  /// triggers refresh in place, so their next run times follow the clock.
-  func show(_ items: [TriggerItem], agentOn: Bool) {
-    all = items
-    let listed = query.isEmpty ? items : items.filter { $0.name.localizedStandardContains(query) }
-    let pinned = pins.pins(in: project).filter { $0.kind == .trigger }.map(\.key)
-    // Cells read their bookmark as the outline makes them; reading the bookmarks here refreshes the cells made already when one changes.
-    _ = pins.bookmarks
+  /// Lists the project's triggers. The rows are rebuilt only when a trigger or the agent changes; otherwise the visible triggers
+  /// refresh in place, so their next run times follow the clock.
+  private func refresh() {
+    let items = triggers.items(in: files)
+    let agentOn = triggers.agentStatus == .enabled
     showsEmpty = items.isEmpty
 
-    guard listed != self.listed || agentOn != self.agentOn || pinned != pinnedPaths else { return refreshCells() }
+    guard items != all || agentOn != self.agentOn else { return refreshCells() }
 
-    // A trigger added, removed, run or pinned animates; a new filter or the agent turning on or off rebuilds the rows at once.
-    let animates = agentOn == self.agentOn && query == builtQuery
-    self.listed = listed
+    // A trigger added, removed or run animates; the agent turning on or off rebuilds the rows at once.
+    let animates = agentOn == self.agentOn
+    all = items
     self.agentOn = agentOn
-    pinnedPaths = pinned
-    builtQuery = query
     relist(animated: animates)
   }
 
   /// Selects the trigger at `path` when it lists.
   func select(_ path: String) { select(TriggerListRow.ID.trigger(path), waits: false) }
 
-  /// The triggers, pinned ones first under their own header with the rest under another.
+  /// The triggers the filter text matches.
   override func sections() -> [Section] {
-    let split = pinnedFirst(listed, pinned: pinnedPaths) { URL(filePath: $0.path).standardizedFileURL.path }
-
-    guard !split.pinned.isEmpty else { return [Section(rows: split.rest.map(TriggerListRow.trigger))] }
-
-    return [Section(String(localized: SidebarSection.pinnedTitle), rows: split.pinned.map(TriggerListRow.trigger)), Section(String(localized: .sidebarTriggers), rows: split.rest.map(TriggerListRow.trigger))]
+    let listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) }
+    return [Section(rows: listed.map(TriggerListRow.trigger))]
   }
 
   /// A trigger's latest runs, newest first.
@@ -104,7 +91,6 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, LinkSource {
       cell.show(mark: item.mark(agentOn: agentOn))
       cell.show(title: item.name, subtitle: triggerStateText(item, agentOn: agentOn))
       cell.toolTip = item.registryError ?? item.path
-      cell.bookmark.isBookmarked = pins.isBookmarked(.trigger, project: project, key: item.path)
       return cell
     case .run(let run):
       let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.runCell, followsRowSize: true)
@@ -152,6 +138,6 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, LinkSource {
       return menuItem
     }
     let pauseAll = NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")
-    return items + linkMenuItems([ItemLink(.trigger, project: project, key: item.path, title: item.name)], target: commandTarget) + [.separator(), pauseAll]
+    return items + linkItems(for: row, target: commandTarget) + [.separator(), pauseAll]
   }
 }

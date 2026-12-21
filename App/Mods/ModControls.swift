@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import SwiftUI
 import TheseusCore
+import TheseusUI
 
 struct ModButton: View {
   let node: ModNode
@@ -26,22 +27,22 @@ struct ModButton: View {
 
   /// A shortcut from text such as `cmd+k`, `ctrl+shift+r` or `return`. Nil for text it can't read.
   static func shortcut(_ text: String) -> KeyboardShortcut? {
-    let modifierNames: [String: EventModifiers] = ["cmd": .command, "command": .command, "meta": .command, "ctrl": .control, "control": .control, "alt": .option, "option": .option, "opt": .option, "shift": .shift]
     let keyNames: [String: KeyEquivalent] = ["return": .return, "enter": .return, "escape": .escape, "esc": .escape, "space": .space, "tab": .tab, "delete": .delete, "backspace": .delete, "up": .upArrow, "down": .downArrow, "left": .leftArrow, "right": .rightArrow]
-    let parts = text.lowercased().split(separator: "+").map(String.init)
-    guard let last = parts.last else { return nil }
+    let parsed: (modifiers: NSEvent.ModifierFlags, key: String)
 
-    var modifiers: EventModifiers = []
-
-    for part in parts.dropLast() {
-      guard let modifier = modifierNames[part] else { return nil }
-
-      modifiers.insert(modifier)
+    do {
+      parsed = try BrowserKeys.parse(text)
+    } catch {
+      return nil
     }
 
-    if let key = keyNames[last] { return KeyboardShortcut(key, modifiers: modifiers) }
+    let flags: [(NSEvent.ModifierFlags, EventModifiers)] = [(.command, .command), (.control, .control), (.option, .option), (.shift, .shift)]
+    let modifiers = EventModifiers(flags.filter { parsed.modifiers.contains($0.0) }.map(\.1))
+    let key = parsed.key.lowercased()
 
-    guard last.count == 1, let character = last.first else { return nil }
+    if let named = keyNames[key] { return KeyboardShortcut(named, modifiers: modifiers) }
+
+    guard key.count == 1, let character = key.first else { return nil }
 
     return KeyboardShortcut(KeyEquivalent(character), modifiers: modifiers)
   }

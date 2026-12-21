@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 
 /// One launch.json configuration or tasks.json task as the Run sidebar shows it.
-struct ServerListRow: Equatable, Identifiable {
+struct ServerListRow: Equatable, Identifiable, SidebarRow {
   enum State { case stopped, starting, running, failed, done }
 
   var job: PreviewServers.JobID
@@ -16,6 +16,9 @@ struct ServerListRow: Equatable, Identifiable {
   var isTask: Bool { job.isTask }
   var id: String { (isTask ? "task/" : "server/") + name }
   var isRunning: Bool { state == .running || state == .starting }
+  var linkKind: ItemLink.Kind? { isTask ? .task : .server }
+  var linkKey: String { name }
+  var linkTitle: String { name }
 
   /// The status symbol, its spoken label and its color.
   var mark: (symbol: String, label: String, color: NSColor) {

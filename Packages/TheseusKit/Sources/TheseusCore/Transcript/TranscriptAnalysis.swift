@@ -66,10 +66,10 @@ extension TranscriptBuilder {
         if let handback = turn.handback { handedBack.insert(handback.agentId) }
 
         for item in turn.items {
-          if case .prompt(_, _, let handback?) = item.content { handedBack.insert(handback.agentId) }
+          if case .prompt(_, _, let handback?, _) = item.content { handedBack.insert(handback.agentId) }
         }
 
-        guard let run = ShellRun(prompt: turn.prompt?.text) else {
+        guard let run = turn.promptKind?.shell else {
           replied = turn
           continue
         }

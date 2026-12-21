@@ -339,12 +339,7 @@ public final class LiveSession {
           session.turnEndedAt = .now
 
           if let turn = session.transcript.turns.last {
-            let replies = session.transcript.messages[turn.messageRange].reversed().lazy.compactMap { message -> [ContentBlock]? in
-              guard case .assistant(let assistant) = message.kind, assistant.parentToolUseId == nil else { return nil }
-
-              return assistant.message.content
-            }
-            (session.closing, session.ask) = TranscriptSummary.closing(of: replies)
+            (session.closing, session.ask) = TranscriptSummary.closing(of: session.transcript.replies(in: turn.messageRange).lazy.map(\.reply.message.content))
           }
 
           session.tail = TurnTail(session.transcript)

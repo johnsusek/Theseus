@@ -45,8 +45,6 @@ final class SidebarCell: NSTableCellView {
   private var session: Session?
   private var question: RowQuestion?
   private var buttons: [NSButton] = []
-  /// A choice's button pressed in the row.
-  var onAnswer: (Session, String) -> Void = { _, _ in }
   /// Counts the sessions the cell has shown, which ends the mark observer of the one before.
   private var markGeneration = 0
   /// While true the title is plain editable text across the row, and refreshes leave it alone.
@@ -243,7 +241,8 @@ final class SidebarCell: NSTableCellView {
     // The question goes away once the answer lands; until then a second press would answer it twice.
     for button in buttons { button.isEnabled = false }
 
-    onAnswer(session, sender.title)
+    sender.cell?.representedObject = RowAnswer(session: session, requestId: question?.requestId, choice: sender.title)
+    NSApp.sendAction(#selector(AppDelegate.answerRow(_:)), to: nil, from: sender)
   }
 
   /// Puts a button in the row for each of the question's choices, enabled again for a new question.

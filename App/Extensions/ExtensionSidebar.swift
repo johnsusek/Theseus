@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+@_spi(Host) import TheseusExtensionKit
 
 /// The sidebar lists of native artifacts in a project window: each list's runner scene filling the list area. A list keeps its page
 /// while the window is open, so its state lasts across picks, but only the shown page's view is in the window, since a hidden scene
@@ -76,5 +77,22 @@ final class ExtensionSidebar: NSViewController {
     pages[address] = page
     page.start()
     return page
+  }
+}
+
+/// An artifact's list draws its own field if it wants one, so it has no filter text.
+extension ExtensionSidebar: SidebarList {
+  var query: String {
+    get { "" }
+    set {}
+  }
+
+  func focus() { view.window?.makeFirstResponder(shown?.view.remote) }
+
+  func activate(_ activation: SidebarActivation) {
+    guard case .extensionList(let address) = activation.kind else { return }
+
+    show(address)
+    activation.onEnd { [weak self] in self?.hide() }
   }
 }

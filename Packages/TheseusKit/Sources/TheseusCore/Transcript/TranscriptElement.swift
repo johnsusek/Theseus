@@ -88,24 +88,6 @@ public struct GroupRow: Equatable {
   }
 }
 
-/// A command the user ran from the desktop app, which records it as a prompt of its own: `<bash-input>` with its output. A command
-/// run remotely records only its output and `<bash-exit-code>`.
-public struct ShellRun: Equatable {
-  public var command: String?
-  public var output: String
-
-  public init?(prompt: String?) {
-    guard let prompt, prompt.hasPrefix("<bash-input>") || prompt.hasPrefix("<bash-stdout>") else { return nil }
-    guard let match = prompt.firstMatch(of: /^(?:<bash-input>([\s\S]*?)<\/bash-input>)?(?:<bash-stdout>([\s\S]*?)<\/bash-stdout>)?(?:<bash-stderr>([\s\S]*?)<\/bash-stderr>)?(?:<bash-exit-code>(\d+)<\/bash-exit-code>)?/) else { return nil }
-
-    let entities = [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")]
-    let decode = { (text: String) in entities.reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespacesAndNewlines) }
-    command = match.1.map { decode(String($0)) }
-    let failed = match.4.flatMap { Int($0) }.flatMap { $0 == 0 ? nil : "Exit code \($0)" }
-    output = ([match.2, match.3].compactMap { $0 }.map { decode(String($0).unwrappingOutput) } + [failed].compactMap { $0 }).filter { !$0.isEmpty }.joined(separator: "\n")
-  }
-}
-
 /// What a context menu's Copy item puts on the pasteboard.
 public struct CopySource: Equatable {
   public let title: String
@@ -392,9 +374,4 @@ public struct Activity: Equatable {
 /// How much of each turn's tool calls a transcript opens: Verbose opens every row that has rows of its own, Everything opens every row and shows durations.
 public enum TranscriptLevel: Int {
   case normal, verbose, everything
-}
-
-/// What a builder lists: the whole conversation, or only what it did (edits, commands, images, files shown and linked) for the Activity panel.
-public enum TranscriptScope {
-  case conversation, activity
 }

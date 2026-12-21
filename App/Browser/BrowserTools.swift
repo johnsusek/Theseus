@@ -17,15 +17,9 @@ enum BrowserTools {
     - Clicks and keys reach the page as real input. Every action replies with what it changed on the page, so read the page again only when that is not enough.
     - There is no hover. An alert, confirm or prompt the page raises during a tool call is dismissed and named in the reply.
     - Put steps you can predict into one browser_batch.
-    - A native artifact is a folder with an artifact.json and Swift files and no index.html, anywhere in the project, or in ~/Library/Application Support/Theseus/Apps/<name>/app/ for every project. Theseus compiles it, subfolders included, and runs it in a sandboxed process with no access to the user's files or the network. One file declares `struct Main: Artifact` with a `body` of mounts: `ViewerTab(systemImage: "symbol") { SomeView() }`, a Viewer tab titled with the artifact's name unless given a title first, and `SidebarList("Title", systemImage: "symbol") { SomeView() }`, a list with its own segment above the window's sidebar (`.listStyle(.sidebar)` matches the built-in lists). Files `import SwiftUI` and `import TheseusExtensionKit`; a view reads `@Environment(\\.theseus) var theseus` and logs with `theseus.log("text")`. It keeps state in JSON files in its folder's `data` subfolder with `@ArtifactFile("notes") var notes: [Note] = []` (Codable values), which writes `data/notes.json` when set and updates when the file changes on disk, so you can read and edit those files to change what it shows; `@ArtifactText("notes.md") var text: String` does the same with `data/notes.md`. A folder the user has not approved opens on its approval page, where the user clicks Open and decides whether you may read and control it; once you may, show_artifact builds the folder and opens its first tab, or shows its first sidebar list when it has no tab, and every save builds it again and swaps the running views, which resets their @State. An edit to artifact.json stops the artifact on an approval page until the user clicks Open, and a change to its sources made other than with your Write or Edit takes it out of your reach until the user allows you again. The tab tools work on its tab as on a page, and on a sidebar list named by the sidebar-N tabId that tabs_context and show_artifact give: read_page, find and get_page_text read its accessibility elements, computer clicks, types, scrolls and takes screenshots in the tab's points, and form_input sets a switch, slider, stepper, field or pop-up button by ref. A menu, popover or sheet that a click opens follows the tab's elements in read_page, a menu's items as MenuItem; reach what is in it with a left_click by ref, form_input or keys, since coordinates point only into the tab. read_console_messages returns what the artifact logged; navigate, javascript_tool, read_network_requests, file_upload and resize_window work only on web pages. A tool called right after an edit waits for the build, and its reply starts with the compiler's errors when the build failed, which show_artifact also reports.
-    - With `"capabilities": {"conversations": {}}` in its artifact.json, `theseus` also reaches the window's project, and views reading these update when they change: `project` (name, folder); `conversations` (id, title, lastActivity, isRunning; most recent first, no subagents or archived ones); `currentConversation` (nil for a new one); `try await transcript(of: id)` (messages with role, text and toolUses of name, input JSON and result); `events`, an AsyncStream of `.turnFinished(conversation:)` and `.conversationsChanged`, new per read; `send(_:to:)` to a conversation of the project, `startConversation(prompt:)` and `insertIntoPrompt(_:)`. Without the capability these read as empty and log why. Actions return at once and log a failure to the console. `open(_ url:)` shows a project file (with `conversations`) or an http(s) page (with `"open": {}`) in the Viewer, and SwiftUI's `Link` and `openURL` go through it. `"fetch": {"hosts": ["api.example.com"]}` allows `try await fetch(url)` or `fetch(TheseusRequest(...))` over HTTPS to those hosts, returning status, headers and body; `"ask": {}` allows `try await ask(prompt)`, a Haiku answer with no tools, 50 a day. `copy(_:)` sets the clipboard, which apps cannot read. Every artifact has `open(tab:)` and `show(list:)` for the artifact's own tabs and lists by id. `theseus.task { }` runs async work cancelled when the artifact reloads, is turned off or its window closes.
     """
 
   enum Tool: String, CaseIterable {
-    case previewStart = "preview_start"
-    case previewStop = "preview_stop"
-    case previewList = "preview_list"
-    case previewLogs = "preview_logs"
     case navigate
     case readPage = "read_page"
     case find
@@ -59,22 +53,6 @@ enum BrowserTools {
 
   static func definition(for tool: Tool) -> Definition {
     switch tool {
-    case .previewStart:
-      return Definition(description: "Starts a dev server by its name in .claude/launch.json and opens it in the Viewer, or opens `url` when no server is needed.", properties: [
-        "name": ["type": "string", "description": "A configuration's name in .claude/launch.json."],
-        "url": ["type": "string", "description": "An address or a file path to open instead, absolute or relative to the working directory."]
-      ], optional: ["name", "url"])
-    case .previewStop:
-      return Definition(description: "Stops a dev server that preview_start or the user started.", properties: ["serverId": ["type": "string"]])
-    case .previewList:
-      return Definition(description: "Lists this project's dev servers that preview_start or the user started, and the configurations launch.json offers.")
-    case .previewLogs:
-      return Definition(description: "Returns the end of a dev server's output.", properties: [
-        "serverId": ["type": "string"],
-        "lines": ["type": "integer", "minimum": 0, "description": "How many lines, 50 when left out."],
-        "level": ["type": "string", "enum": ["all", "error"], "description": "error keeps only lines containing error, exception, failed or fatal."],
-        "search": ["type": "string", "description": "Keeps only lines containing this text."]
-      ], optional: ["lines", "level", "search"])
     case .navigate:
       return Definition(description: "Loads an address or a file path in a tab, or goes `back` or `forward` in its history, and opens a tab when none is loaded.", properties: [
         "url": ["type": "string", "description": "An address, a file path absolute or relative to the working directory, or back or forward."], "tabId": tabId
@@ -154,22 +132,24 @@ enum BrowserTools {
 
   static func server(for session: Session, app: AppDelegate) -> HostServer {
     let toolbox = BrowserToolbox(session: session, app: app)
+    let tools = Tool.allCases.map { tool($0.rawValue, definition(for: $0), for: session, app: app, toolbox: toolbox) }
 
-    return HostServer(name: serverName, instructions: instructions, tools: Tool.allCases.map { tool in
-      let schema = definition(for: tool)
+    return HostServer(name: serverName, instructions: instructions, tools: PreviewTools.tools(for: session, app: app, toolbox: toolbox) + tools)
+  }
 
-      return hostTool(tool.rawValue, schema.description, schema.properties, optional: schema.optional, for: session) { call, session in
-        // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its notes asks here.
-        if !BrowserFileAccess.outsideFiles(tool.rawValue, call.arguments, project: session.workingDirectory, notes: app.workspace.notesFolder(for: session.workingDirectory)).isEmpty {
-          guard let live = session.live else { throw ToolFailure("The session has closed.") }
+  /// A tool of this server, which `toolbox` runs as it runs each step of a browser_batch.
+  static func tool(_ name: String, _ definition: Definition, for session: Session, app: AppDelegate, toolbox: BrowserToolbox) -> HostTool {
+    hostTool(name, definition.description, definition.properties, optional: definition.optional, for: session) { call, session in
+      // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its notes asks here.
+      if !BrowserFileAccess.outsideFiles(name, call.arguments, project: session.workingDirectory, notes: app.workspace.notesFolder(for: session.workingDirectory)).isEmpty {
+        guard let live = session.live else { throw ToolFailure("The session has closed.") }
 
-          let request = PermissionRequest(toolName: "mcp__\(serverName)__\(tool.rawValue)", input: call.arguments, toolUseId: call.toolUseId)
+        let request = PermissionRequest(toolName: "mcp__\(serverName)__\(name)", input: call.arguments, toolUseId: call.toolUseId)
 
-          if case .deny(let message, _) = await live.ask(request) { throw ToolFailure(message) }
-        }
-
-        return try await toolbox.run(tool.rawValue, call.arguments)
+        if case .deny(let message, _) = await live.ask(request) { throw ToolFailure(message) }
       }
-    })
+
+      return try await toolbox.run(name, call.arguments)
+    }
   }
 }

@@ -9,10 +9,9 @@ struct TranscriptActivityTests {
   let folder = URL(filePath: "/work/app/", directoryHint: .isDirectory)
 
   func activity(exists: @escaping (URL) -> Bool = { _ in true }) -> TranscriptBuilder {
-    var builder = makeBuilder()
-    builder.scope = .activity
-    builder.fileExists = exists
-    return builder
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+    return TranscriptBuilder(activity: ActivityBuilder(locale: Locale(identifier: "en_US"), fileExists: exists), calendar: calendar)
   }
 
   func shapes(_ transcript: Transcript, builder: inout TranscriptBuilder, attachedPaths: [String: [String]] = [:]) -> [String] {

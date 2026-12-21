@@ -349,15 +349,15 @@ public func toolDisplayName(_ name: String) -> String {
 }
 
 /// The file a file tool works on.
-public func toolPath(_ name: String, input: JSONValue) -> String? {
-  guard ToolName.files.contains(name) else { return nil }
+public func toolPath(_ kind: ToolKind, input: JSONValue) -> String? {
+  guard case .file = kind else { return nil }
 
   return input["file_path"]?.string ?? input["notebook_path"]?.string
 }
 
 /// What follows the verb in a tool row: a file name, a command cut to one line, a pattern.
 public func toolTarget(_ name: String, input: JSONValue) -> String {
-  if let path = toolPath(name, input: input) { return URL(filePath: path).lastPathComponent }
+  if let path = toolPath(ToolKind(name: name, input: input), input: input) { return URL(filePath: path).lastPathComponent }
 
   if name.hasPrefix(computer) || browserTool(name) == "computer", input["action"]?.string ?? "type" == "type", let text = input["text"]?.string { return oneLine(text, limit: 60) }
 
@@ -424,7 +424,7 @@ public func commandLine(_ command: String) -> String {
 
 /// A running call as a sentence: "Reading TerminalView.swift", or a command's description as written: "List the project folder".
 public func toolActivity(_ name: String, input: JSONValue) -> String {
-  if name == ToolName.bash, let description = input["description"]?.string, !description.isEmpty { return description }
+  if ToolKind(name: name, input: input) == .shell, let description = input["description"]?.string, !description.isEmpty { return description }
 
   return [toolPhrase(for: name).present, toolTarget(name, input: input)].filter { !$0.isEmpty }.joined(separator: " ")
 }

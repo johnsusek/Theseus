@@ -35,7 +35,7 @@ final class RequestDetailController: NSViewController {
 
     let prompt = PermissionPrompt(request, projectName: projectName)
     let state = PermissionCardState()
-    let card = PermissionCardView(prompt: prompt, body: TranscriptRenderer().permissionBody(prompt.body), bodyLimit: prompt.isPlan ? 420 : 220, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in
+    let card = PermissionCardView(prompt: prompt, body: TranscriptRenderer.permissionBody(prompt.body), bodyLimit: prompt.isPlan ? 420 : 220, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in
       answer(permissionDecision(for: request, allow: allow, always: state.always))
     }
     let size = NSSize(width: Self.width, height: card.height(for: Self.width))

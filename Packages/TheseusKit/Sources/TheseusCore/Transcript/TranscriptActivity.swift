@@ -2,11 +2,44 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-extension TranscriptBuilder {
+/// Builds only what each turn did, for the Activity panel: edits, commands, images, and files shown and linked, never the prompts, lines
+/// and cards under them.
+public struct ActivityBuilder: TurnBuilding {
+  var level = TranscriptLevel.normal
+  var toggled: Set<String> = []
+  var unfolded: Set<String> = []
+  let locale: Locale
+  let calls = CallCache()
+  let startsAtLatestTurns = false
+  let groupsCalls = false
+  /// Each change shows with one unchanged line around it.
+  let diffContext: Int? = 1
+  /// Whether a file an entry names still exists, read when its turn is built.
+  private let fileExists: (URL) -> Bool
+  private var files = ActivityFileCache()
+  var memos: [any Forgetting] { [calls.rows, calls.details, files.turns] }
+
+  public init(locale: Locale = .current, fileExists: @escaping (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) {
+    self.locale = locale
+    self.fileExists = fileExists
+  }
+
+  mutating func toggle(_ id: String) { toggleRow(id) }
+
+  mutating func fileIndex(of transcript: Transcript, folder: URL?) -> ActivityFileCache.Index { files.index(transcript, folder: folder) }
+
+  func opening(of turn: Turn, context: Context) -> Opening? { nil }
+
+  func tailElements(for input: TranscriptInput, tail: TranscriptBuilder.Tail) -> [TranscriptElement] {
+    guard tail.reachesEnd, let turn = tail.running else { return [] }
+
+    return buildTurn(turn, opening: nil, streaming: input.streaming, context: tail.context, groups: nil).elements
+  }
+
   /// What a turn did, in the order it did it, under a heading: files attached to its prompts, edits with their diffs, images its calls
   /// returned, files it sent or showed, pages it opened, and files its replies linked. A turn that did none of these has no elements at
   /// all. Commands, calls with no result yet, and calls that failed or were refused are left out.
-  func buildActivityTurn(_ turn: Turn, context: Context) -> BuiltTurn {
+  func buildTurn(_ turn: Turn, opening: Opening?, streaming: [StreamingMessage.Block], context: Context, groups: RunningGroups?) -> BuiltTurn {
     var built = BuiltTurn()
     // Images calls returned collect into one grid until something the panel shows comes between them.
     var images: [Thumbnail] = []
@@ -55,7 +88,7 @@ extension TranscriptBuilder {
 
       if let patch = patchLines(call.output), !patch.isEmpty {
         flushImages()
-        let path = toolPath(call.name, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
+        let path = toolPath(call.kind, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
         let continues = path != nil && lastEdit?.path == path && lastEdit?.count == built.elements.count
         let header = continues ? lastEdit?.header : nil
         add { edit(call, path: path, continues: continues, into: &built, context: context) }
@@ -65,19 +98,19 @@ extension TranscriptBuilder {
         lastEdit = path.map { ($0, built.elements.count, header ?? built.elements.count - 1) }
       } else if call.kind == .sentFile {
         flushImages()
-        add { single(.sentFile(id: id, call: call), into: &built, context: context) }
+        add { sentFiles(id: id, call: call, into: &built, context: context) }
       } else if call.kind == .page, let page = PageCard(id: id, call: call) {
         flushImages()
         add { built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page))) }
       } else if call.kind == .shownFile {
         flushImages()
-        add { single(.tool(id: id, name: call.name, input: call.input, kind: call.kind, call: call), into: &built, context: context) }
+        add { tool(id: id, name: call.name, input: call.input, kind: call.kind, call: call, into: &built, context: context) }
       } else {
         images += thumbnails(call.result ?? [], id: id)
       }
     }
 
-    if let run = ShellRun(prompt: turn.prompt?.text) {
+    if let run = turn.promptKind?.shell {
       add { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output))) }
     } else if let prompt = turn.prompt, turn.handback == nil, turn.origin != "task_notification" {
       attachments(prompt, id: "\(turn.id)/prompt", paths: attachedPaths(of: turn, context: context))
@@ -96,10 +129,10 @@ extension TranscriptBuilder {
           let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: path, copy: CopySource(title: String(localized: .transcriptCopyPath), text: path), file: path)
           add { built.elements.append(TranscriptElement(id: row.id, kind: .tool(row))) }
         }
-      case .prompt(let blocks, let origin, let handback):
+      case .prompt(let blocks, let origin, let handback, _):
         guard handback == nil, origin != "task_notification" else { break }
 
-        attachments(blocks, id: "\(turn.id)/\(index)", paths: context.attachedPaths[String(item.id.prefix { $0 != "#" })] ?? [])
+        attachments(blocks, id: "\(turn.id)/\(index)", paths: context.attachedPaths[item.messageId] ?? [])
       case .toolCall(let id):
         toolCall(id, in: context.transcript)
       default:
@@ -145,17 +178,17 @@ extension TranscriptBuilder {
 
   /// The first line of the turn's prompt, the command a user ran, or how a turn something else started reads.
   private func heading(of turn: Turn, context: Context) -> String {
-    if let run = ShellRun(prompt: turn.prompt?.text) { return run.command ?? oneLine(run.output, limit: 120) }
+    guard let prompt = turn.prompt?.text, let promptKind = turn.promptKind else { return "" }
 
-    guard let prompt = turn.prompt?.text else { return "" }
+    if let run = promptKind.shell { return run.command ?? oneLine(run.output, limit: 120) }
 
-    switch promptKind(prompt, images: [], paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: "", folder: context.folder) {
+    switch promptElement(prompt, kind: promptKind, images: [], paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: "", folder: context.folder) {
     case .prompt(let text, _, _, _, _)?:
       return text.split(whereSeparator: \.isNewline).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
     case .notice(_, let text, _, _, _, _)?:
       return text
     default:
-      let row = messages(id: "", text: prompt, handback: turn.handback, context: context).first?.row
+      let row = messages(id: "", text: prompt, kind: promptKind, handback: turn.handback, context: context).first?.row
       return row.map { [$0.verb, $0.target].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
     }
   }

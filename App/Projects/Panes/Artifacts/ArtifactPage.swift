@@ -32,9 +32,9 @@ private final class PresenceView: NSView {
   @objc private func windowChanged(_ notification: Notification) { onChange() }
 }
 
-/// Under the Artifacts table: the selected web artifact's page, served by the Viewer's `artifact://` handler, so the same approval and
-/// folder checks decide what loads. A native artifact runs only in a project window, which Open brings forward. A page loads only while
-/// the pane is on screen, so a hidden pane or a closed window runs no artifact's scripts.
+/// Under the Artifacts table: the selected web artifact's page, in a web view set up as the Viewer's and served by its `artifact://`
+/// handler, so the same approval and folder checks decide what loads. A native artifact runs only in a project window, which Open
+/// brings forward. A page loads only while the pane is on screen, so a hidden pane or a closed window runs no artifact's scripts.
 final class ArtifactPage: NSViewController, WKNavigationDelegate {
   unowned let app: AppDelegate
   private let note = NSTextField(labelWithString: String(localized: .projectsArtifactsNone))
@@ -134,10 +134,7 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
   }
 
   private func makeWebView() -> WKWebView {
-    let configuration = WKWebViewConfiguration()
-    configuration.setURLSchemeHandler(app.artifactScheme, forURLScheme: LocalArtifact.scheme)
-
-    let webView = WKWebView(frame: .zero, configuration: configuration)
+    let webView = WKWebView(frame: .zero, configuration: LivePage.configuration(artifacts: app.artifactScheme))
     webView.navigationDelegate = self
     webView.isInspectable = true
     webView.setAccessibilityLabel(String(localized: .viewerPage))

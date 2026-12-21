@@ -17,12 +17,12 @@ private struct Main: Artifact {
   @Test func windowsKeepTheirOrderAndTakeTheirTitleAsId() {
     let windows = Main().contributions.compactMap { $0 as? AppWindow }
 
-    #expect(windows.map(\.id) == ["", "floor-plan", "Rooms"])
-    #expect(windows.map(\.title) == ["", "Floor Plan", "Rooms"])
+    #expect(windows.map(\.mount.id) == ["", "floor-plan", "Rooms"])
+    #expect(windows.map(\.mount.title) == ["", "Floor Plan", "Rooms"])
   }
 
   @Test func contentsAcceptAnUntitledFirstWindowOnly() {
-    let item = { (id: String) in RunnerContents.Item(id: id, title: id, systemImage: "") }
+    let item = { (id: String) in Mount(id: id, title: id, systemImage: "") }
     let valid = RunnerContents(tabs: [], lists: [], windows: [item(""), item("floor-plan")], image: nil)
     let untitledSecond = RunnerContents(tabs: [], lists: [], windows: [item("main"), item("")], image: nil)
     let repeated = RunnerContents(tabs: [], lists: [], windows: [item("a"), item("a")], image: nil)

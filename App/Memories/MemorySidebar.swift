@@ -33,7 +33,7 @@ enum MemoryListRow {
 /// A project window's memories list: the instruction files a running conversation loaded, then each file of the project's Claude memory, reloaded when
 /// the folder changes, narrowed by the filter text and sorted and grouped as the bar's menu picks. A click shows the file; a memory whose conversation
 /// is still around links to it.
-final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValidation {
+final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NSMenuItemValidation {
   enum Order: Int, CaseIterable { case name, modified }
   enum Grouping: Int, CaseIterable { case none, type, date }
 
@@ -45,10 +45,6 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValid
   var onOpenSession: (Session) -> Void = { _ in }
   /// The session for an id, nil when its transcript is gone.
   var session: (String) -> Session? = { _ in nil }
-  /// Text from the filter field; only memories whose name or description contains it list.
-  var query = "" {
-    didSet { if query != oldValue { relist() } }
-  }
   private let project: URL
   private let folder: URL
   private let projects: URL
@@ -85,7 +81,16 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValid
     reading?.cancel()
   }
 
-  func activate() {
+  var barContent: FilterBarContent? { FilterBarContent(sortMenu: sortMenu) }
+
+  /// Follows the memory folder and the running session's instruction files while the list shows.
+  func activate(_ activation: SidebarActivation) {
+    activation.onEnd { [weak self] in
+      self?.watch?.cancel()
+      self?.watch = nil
+      self?.reading?.cancel()
+    }
+    keepCurrent(activation) { [weak self] _ in self?.refreshInstructions() }
     guard watch == nil else { return }
 
     refreshCells()
@@ -101,15 +106,9 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValid
     }
   }
 
-  func deactivate() {
-    watch?.cancel()
-    watch = nil
-    reading?.cancel()
-  }
-
   /// Asks the running session which instruction files it loaded. Called inside `keepCurrent`, so it runs again when the session's process starts and
   /// when a turn starts or ends.
-  func refreshInstructions() {
+  private func refreshInstructions() {
     let session = live().flatMap { $0.isRunning && $0.initializeInfo != nil ? $0 : nil }
     _ = session?.state
     reading?.cancel()
@@ -146,7 +145,7 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValid
   }
 
   /// Sort By and Group By, for the filter bar.
-  var sortMenu: NSMenu {
+  private var sortMenu: NSMenu {
     let item = { (title: String, action: Selector, tag: Int) in
       let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
       item.tag = tag
@@ -295,7 +294,7 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValid
 
         return Section(title, rows: members.map(MemoryListRow.memory))
       }
-    case .date: return [instructionSection] + recencySections(listed, date: \.modified).map { Section($0.title, rows: $0.items.map(MemoryListRow.memory)) }
+    case .date: return [instructionSection] + dateSections(listed, date: \.modified, byHour: false).map { Section($0.title, rows: $0.items.map(MemoryListRow.memory)) }
     }
   }
 

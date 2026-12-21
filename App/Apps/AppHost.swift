@@ -59,7 +59,7 @@ final class AppHost {
     var manifest = LocalArtifact.Manifest(name: "")
 
     do {
-      manifest = try LocalArtifact.read(folder).manifest
+      manifest = try ManifestCheck(folder: folder).manifest
     } catch {
       log.error("App manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
     }

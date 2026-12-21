@@ -218,7 +218,7 @@ struct TranscriptSummary: Codable, Equatable, Sendable {
 
     for content in contents {
       for block in content.reversed() {
-        if case .toolUse(_, let name, let input) = block, name.hasSuffix("__wrap_up"), let recap = input["recap"]?.string, !recap.isEmpty {
+        if case .toolUse(_, let name, let input) = block, ToolKind(name: name, input: input) == .wrapUp, let recap = input["recap"]?.string, !recap.isEmpty {
           let step = NextStep(input: input)
           return (recap, step.isAnswerable ? step : nil)
         }

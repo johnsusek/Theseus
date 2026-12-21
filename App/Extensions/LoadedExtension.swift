@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+@_spi(Host) import TheseusExtensionKit
 
 /// One native artifact folder as the app runs it: its build, what the newest build loaded in the runner declares, and the lines it
 /// logged.
@@ -11,7 +12,7 @@ final class LoadedExtension {
   /// The newest build's tabs and lists as the runner read them, nil until a build loads in the running runner.
   private(set) var contents: RunnerContents?
   /// The sidebar lists the newest loaded build declared, kept when the runner exits so their segments stay and show why it stopped.
-  private(set) var lists: [RunnerContents.Item] = []
+  private(set) var lists: [TheseusExtensionKit.Mount] = []
   private(set) var generation = 0
   /// The newest build sent to the runner, loaded or not.
   var requested = 0

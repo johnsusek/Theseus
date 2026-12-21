@@ -12,7 +12,7 @@ actor UsageProbe {
   private var waiting = false
 
   func start() async {
-    watch = FolderWatch([Workspace.configDirectory.appending(path: "projects").path], latency: 5) { [weak self] _ in Task { await self?.changed() } }
+    watch = FolderWatch([ClaudePaths.configDirectory.appending(path: "projects").path], latency: 5) { [weak self] _ in Task { await self?.changed() } }
     await changed()
   }
 

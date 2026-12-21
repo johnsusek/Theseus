@@ -39,21 +39,13 @@ public enum ExtensionSources {
   public static let entrySymbol = "theseusArtifact"
   public static let kitName = "TheseusExtensionKit"
 
-  /// Folders whose Swift files are not the artifact's own: dependencies, build output and the files the person handed an app.
-  private static let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist", "attachments"]
-
-  /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, dependencies and build output are left out.
+  /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, dependencies, build output and the files the
+  /// person handed an app are left out.
   public static func files(in folder: URL) -> [URL] {
-    guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
-
     var found: [URL] = []
 
-    for case let url as URL in walk {
-      if skippedFolders.contains(url.lastPathComponent) {
-        walk.skipDescendants()
-      } else if url.pathExtension == "swift" {
-        found.append(url.standardizedFileURL)
-      }
+    walkTree(folder, skipping: skippedFolders.union(["attachments"])) { url in
+      if url.pathExtension == "swift" { found.append(url.standardizedFileURL) }
     }
 
     return found.sorted { $0.path < $1.path }

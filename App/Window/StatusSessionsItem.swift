@@ -3,7 +3,7 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// A toolbar pull-down listing every project's conversations that show a status mark or were active in the last 15 minutes,
-/// grouped by project, with the count of those that need attention badged on its symbol.
+/// grouped by project, with the count of those waiting on you or failed badged on its symbol.
 @MainActor
 final class StatusSessionsItem: NSObject, NSMenuDelegate {
   typealias Group = (name: String, sessions: [(session: Session, mark: StatusMark?)])
@@ -27,38 +27,39 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     keepCurrent(self) { $0.showCount() }
   }
 
-  /// Sessions with a mark or active in the last 15 minutes, subagents left out, grouped by project. Sessions and projects order by
-  /// their most pressing mark, then the newest.
+  /// The summary's sessions with a mark or active in the last 15 minutes, grouped by project. Sessions and projects order by their
+  /// most pressing mark, then the newest.
   private var groups: [Group] {
     let recent = Date.now.addingTimeInterval(-15 * 60)
     let rank = { (mark: StatusMark?) in mark?.rawValue ?? StatusMark.allCases.count }
-    let groups: [Group] = host.app.workspace.projects.compactMap { project in
-      let sessions = project.sessions.filter { !$0.isArchived && $0.agent == nil }.compactMap { session -> (session: Session, mark: StatusMark?)? in
-        let mark = StatusMark(session)
-        // A blank conversation the app opened is not activity.
-        let isRecent = session.lastActive > recent && (session.live == nil || session.lastTurnStartedAt != nil)
-        return mark != nil || isRecent ? (session, mark) : nil
-      }
-      guard !sessions.isEmpty else { return nil }
-
-      return (project.path.lastPathComponent, sessions.sorted { (rank($0.mark), $1.session.lastActive) < (rank($1.mark), $0.session.lastActive) })
+    let shown = host.app.workspaceAttention.sessions.compactMap { session -> (session: Session, mark: StatusMark?)? in
+      let mark = StatusMark(session.state)
+      // A blank conversation the app opened is not activity.
+      let isRecent = session.lastActive > recent && (session.live == nil || session.lastTurnStartedAt != nil)
+      return mark != nil || isRecent ? (session, mark) : nil
+    }
+    let byProject = Dictionary(grouping: shown) { $0.session.project.map(ObjectIdentifier.init) }
+    let groups: [Group] = byProject.values.map { sessions in
+      (projectTitle(of: sessions[0].session), sessions.sorted { (rank($0.mark), $1.session.lastActive) < (rank($1.mark), $0.session.lastActive) })
     }
     let newest = { (group: Group) in group.sessions.map(\.session.lastActive).max() ?? .distantPast }
     return groups.sorted { (rank($0.sessions[0].mark), newest($1), $0.name) < (rank($1.sessions[0].mark), newest($0), $1.name) }
   }
 
   private func showCount() {
-    let badge = host.app.statusBadge
-    let count = badge.count
+    let counts = host.app.workspaceAttention.counts
+    // The badge counts conversations that wait on you or failed.
+    let count = counts[.waiting] + counts[.failed]
     let summary = String(localized: .toolbarStatusSessionsCount(count: count))
-    let active = badge.isDone || badge.isRunning
-    let symbol = NSImage(systemSymbolName: active ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right", accessibilityDescription: summary)
+    let isDone = counts[.unread] > 0
+    let isRunning = counts[.running] > 0
+    let symbol = NSImage(systemSymbolName: isDone || isRunning ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right", accessibilityDescription: summary)
     item.image = symbol
 
     // Filled while a conversation runs or finished unread. The left bubble is the palette's secondary layer: accent when unread, gray while running.
-    if badge.isDone {
+    if isDone {
       item.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .controlAccentColor]))
-    } else if badge.isRunning {
+    } else if isRunning {
       item.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .secondaryLabelColor]))
     }
 

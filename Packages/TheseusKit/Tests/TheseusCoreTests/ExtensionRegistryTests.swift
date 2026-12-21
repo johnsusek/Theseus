@@ -224,6 +224,10 @@ extension ExtensionRegistry {
     #expect(grants.hosts == ["api.example.com", "*.cdn.example"])
   }
 
+  @Test func capabilitiesKeepTheirNamesInManifests() {
+    #expect(ArtifactCapability.allCases.map(\.rawValue) == ["conversations", "open", "fetch", "ask"])
+  }
+
   @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
     let declared = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Snippets", "capabilities": {"conversations": {}, "teleport": {}}}"#.utf8)).grants
     let bare = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Tip Calc"}"#.utf8)).grants
@@ -268,6 +272,14 @@ extension ExtensionRegistry {
 
     try store.writeRegistry(registry)
     #expect(try store.readRegistry() == registry)
+  }
+
+  @Test func aRegistryWrittenWithItsOwnMountTypeStillReads() throws {
+    let written = Data(#"{"artifacts":{"/a/b":{"enabled":true,"crashed":false,"lists":[{"id":"Bills","title":"Bills","systemImage":"list.bullet"}],"manifestHash":"abc"}}}"#.utf8)
+    let registry = try JSONDecoder().decode(ExtensionRegistry.self, from: written)
+
+    #expect(registry.artifacts["/a/b"]?.lists == [Mount(id: "Bills", title: "Bills", systemImage: "list.bullet")])
+    #expect(registry.artifacts["/a/b"]?.manifestHash == "abc")
   }
 
   @Test func libraryEntriesAreTheVisibleFolders() throws {

@@ -45,25 +45,24 @@ extension ConversationController {
 
   /// A shortcode typed or pasted at the start of the draft applies at once and leaves the draft. One the session cannot take yet
   /// stays in the draft for its send to apply. Until the first prompt, a code can also move the conversation between Claude and a
-  /// custom model, starting its process over as the model menu does.
-  func takeShortcode() {
-    // Runs on every keystroke, so the server lists are read only once the draft starts with a word ending in a colon.
-    guard content.prompt.draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return }
-
+  /// custom model, starting its process over as the model menu does. Returns the code it leaves in the draft; taking one edits the
+  /// draft, whose own change reads what follows it. Custom models' codes, which read the server lists, count while a code could
+  /// switch to one, and on `sending` in any blank conversation, so a send holds back a code it cannot take yet.
+  @discardableResult
+  func takeShortcode(sending: Bool = false) -> (shortcode: Shortcode, length: Int)? {
     let current = pickedCustomModel
     let switches = canSwitchProvider
-    guard canPick || switches, current == nil || switches else { return }
+    guard let match = draftShortcode(custom: switches || (sending && isBlank && sent.isEmpty)) else { return nil }
+    guard canPick || switches, current == nil || switches, match.shortcode.customModel == nil || switches else { return match }
 
-    let effort = pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort)
-    guard let (code, length) = Shortcode.prefix(of: content.prompt.draft, among: models, custom: switches ? cachedCustomModels : [], keeping: effort) else { return }
+    let code = match.shortcode.keeping(pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort), among: models)
 
     if let ref = code.customModel {
-      content.prompt.consumePrefix(length)
-      guard ref != current else { return refresh() }
+      content.prompt.consumePrefix(match.length)
 
-      switchProvider(to: ref)
+      if ref != current { switchProvider(to: ref) }
     } else if current != nil || session == nil {
-      content.prompt.consumePrefix(length)
+      content.prompt.consumePrefix(match.length)
       SessionSettings.lastChosen.model = code.model
 
       if let effort = code.effort { SessionSettings.lastChosen.effort = effort }
@@ -71,17 +70,21 @@ extension ConversationController {
       switchProvider(to: nil)
     } else {
       pick(code)
-      content.prompt.consumePrefix(length)
+      content.prompt.consumePrefix(match.length)
     }
 
     refresh()
+    return nil
   }
 
-  /// The draft starts with a custom model's code that a blank conversation has not taken yet.
-  var draftPicksCustomModel: Bool {
-    guard isBlank, sent.isEmpty, content.prompt.draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return false }
+  /// The shortcode the draft starts with and the length of its prefix; a model-only code keeps no effort here. `custom` adds the
+  /// custom models' codes, which reads the server lists.
+  func draftShortcode(custom: Bool = false) -> (shortcode: Shortcode, length: Int)? {
+    let draft = content.prompt.draft
+    // Read on every keystroke, so codes are matched only once the draft starts with a word ending in a colon.
+    guard draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return nil }
 
-    return Shortcode.prefix(of: content.prompt.draft, among: models, custom: cachedCustomModels, keeping: nil)?.shortcode.customModel != nil
+    return Shortcode.prefix(of: draft, among: models, custom: custom ? cachedCustomModels : [])
   }
 
   /// Every server's last fetched models, in Settings order, which the model menu also lists.
@@ -102,8 +105,8 @@ extension ConversationController {
   }
 
   /// Before launch the row shows what the settings saved, and a pick shows at once, ahead of the session taking it. A shortcode
-  /// still in the draft shows the model and effort its send applies.
-  func showPicks() {
+  /// still in the draft, `code`, shows the model and effort its send applies.
+  func showPicks(_ code: Shortcode?) {
     guard let session else {
       // A failed start leaves no session, so the row keeps the custom model it failed on, for the next send to retry or a pick to change.
       guard startFailed, let customModel else { return }
@@ -117,7 +120,7 @@ extension ConversationController {
 
     let models = models
     let applied = pickState.applied(to: session, among: models)
-    let (settings, model) = pickState.displayed(applied, among: models, draft: content.prompt.draft)
+    let (settings, model) = pickState.displayed(applied, among: models, code: code)
     let mode = settings.permissionMode
 
     let levels = model?.supportedEffortLevels ?? []
@@ -153,12 +156,7 @@ extension ConversationController {
   private func agentPicks(_ agent: SessionAgent, of session: Session) -> PromptPicks {
     let root = session.agentRoot
     let call = root?.transcript.toolCall(agent.toolUseId)
-    let replied = session.transcript.messages.reversed().lazy.compactMap { message -> String? in
-      guard case .assistant(let reply) = message.kind else { return nil }
-
-      return reply.message.model
-    }.first
-    let modelId = replied ?? call?.input["model"]?.string ?? root?.live?.model ?? root?.settings.model
+    let modelId = session.transcript.lastReply()?.reply.message.model ?? call?.input["model"]?.string ?? root?.live?.model ?? root?.settings.model
     let effort = call?.input["effort"]?.string ?? root?.live?.effort ?? root?.settings.effort
     let model = modelId.flatMap { models.model(matching: $0) }
 
@@ -294,7 +292,7 @@ extension ConversationController {
   func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
     guard let session else { return }
 
-    pickState.change(in: session, workspace: app.workspace, remembers: remembers, edit, apply: apply, changed: showPicks) { error in
+    pickState.change(in: session, workspace: app.workspace, remembers: remembers, edit, apply: apply, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
       self.report(error, as: failure)
     }
   }

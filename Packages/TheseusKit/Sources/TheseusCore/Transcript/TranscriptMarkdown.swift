@@ -25,7 +25,7 @@ public func transcriptMarkdown(_ transcript: Transcript) -> String {
         guard let call = transcript.toolCall(id) else { continue }
 
         sections.append("> " + [toolPhrase(for: phraseNames(call.name, input: call.input)[0]).past, toolTarget(call.name, input: call.input)].filter { !$0.isEmpty }.joined(separator: " "))
-      case .prompt(let blocks, let origin, _):
+      case .prompt(let blocks, let origin, _, _):
         prompt(blocks, origin: origin)
       default:
         break

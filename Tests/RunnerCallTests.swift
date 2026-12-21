@@ -1,8 +1,29 @@
 import Foundation
 import Testing
 import TheseusCore
+@_spi(Host) import TheseusExtensionKit
 
 @Suite struct RunnerCallTests {
+  @Test func everyGrantedCapabilityReachesTheRunnerByName() throws {
+    let granted = Set(TheseusCore.ArtifactCapability.allCases)
+    let post = try RunnerPost(message: RunnerPost.setCapabilities(artifact: "a", capabilities: granted.forRunner).message())
+    guard case .setCapabilities(_, let capabilities) = post else { Issue.record("setCapabilities did not round-trip"); return }
+
+    #expect(capabilities.map(\.rawValue) == ["ask", "conversations", "fetch", "open"])
+  }
+
+  @Test func eachRequestNeedsTheCapabilityTheAppChecks() throws {
+    let page = try #require(URL(string: "https://example.com"))
+
+    #expect(ContextRequest.insertIntoPrompt("a").capability == .conversations)
+    #expect(ContextRequest.open(URL(filePath: "/tmp/notes.md")).capability == .conversations)
+    #expect(ContextRequest.open(page).capability == .open)
+    #expect(ContextRequest.fetch(TheseusRequest(url: page)).capability == .fetch)
+    #expect(ContextRequest.ask("a").capability == .ask)
+    #expect(ContextRequest.copy("a").capability == nil)
+    #expect(ContextRequest.openTab("a").capability == nil)
+  }
+
   @Test func callsWithoutValuesOrWithNilValuesRoundTrip() throws {
     guard case .probe = try RunnerCall(message: RunnerCall.probe.message()) else { Issue.record("probe did not round-trip"); return }
     guard case .setWindow(let id, let snapshot) = try RunnerPost(message: RunnerPost.setWindow(id: "w1", snapshot: nil).message()) else { Issue.record("setWindow did not round-trip"); return }

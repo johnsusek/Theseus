@@ -64,7 +64,7 @@ final class ViewMenuDelegate: NSObject, NSMenuDelegate {
           let anchor = menu.items.firstIndex(where: { $0.action == #selector(ProjectSplitController.showSidebarKind(_:)) && $0.tag == SidebarKind.skills.tag }) else { return }
 
     for (index, list) in lists.enumerated() {
-      let item = NSMenuItem(title: list.title, action: #selector(ProjectWindowController.showExtensionList(_:)), keyEquivalent: "")
+      let item = NSMenuItem(title: list.mount.title, action: #selector(ProjectWindowController.showExtensionList(_:)), keyEquivalent: "")
       item.target = host
       item.representedObject = list.address
       item.state = host.split.shows(.extensionList(list.address)) ? .on : .off

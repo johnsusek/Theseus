@@ -36,8 +36,7 @@ public final class CodeHighlighter {
   private static let dark = rules("atom-one-dark.css")
   /// Each span's color by the classes of it and its outer spans, nil where the theme leaves it plain.
   private var colors: [String: NSColor?] = [:]
-  private var cache: [Key: [Run]] = [:]
-  private var cachedBytes = 0
+  private var cache = ByteBudgetCache<Key, [Run]>(budget: 2_000_000)
 
   private init() {}
 
@@ -164,13 +163,8 @@ public final class CodeHighlighter {
       return []
     }
 
-    if cachedBytes > 2_000_000 {
-      cache = [:]
-      cachedBytes = 0
-    }
-
-    cache[key] = parsed.runs
-    cachedBytes += code.utf8.count
+    cache.trim()
+    cache.insert(parsed.runs, for: key, bytes: code.utf8.count)
     return parsed.runs
   }
 

@@ -18,14 +18,14 @@ final class Runner {
   /// The windows Theseus has sent, by id.
   @ObservationIgnored private var windows: [String: ExtensionWindow] = [:]
   /// The capabilities Theseus granted each artifact with its newest build, by artifact id.
-  @ObservationIgnored private var grants: [String: Set<String>] = [:]
+  @ObservationIgnored private var grants: [String: Set<ArtifactCapability>] = [:]
   /// The connection from Theseus, which takes what extensions log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
   /// An app's shell opens its own windows. A runner has none, so it leaves this nil and Theseus refuses the request.
   @ObservationIgnored var openWindow: ((String) throws -> Void)?
   @ObservationIgnored private var containerArtifact: String?
 
-  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
+  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: Set<ArtifactCapability>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
     guard containerArtifact == nil || containerArtifact == artifact else { throw RunnerFailure(description: "The runner already runs another artifact.") }
     // Two loads waiting on one runner start can arrive in either order.
     guard generation >= extensions[artifact]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
@@ -58,12 +58,7 @@ final class Runner {
     let tabs = contributions.compactMap { $0 as? ViewerTab }
     let lists = contributions.compactMap { $0 as? SidebarList }
     let windows = contributions.compactMap { $0 as? AppWindow }
-    let contents = RunnerContents(
-      tabs: tabs.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
-      lists: lists.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
-      windows: windows.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: "") },
-      image: Self.imageUUID(of: entry)?.uuidString
-    )
+    let contents = RunnerContents(tabs: tabs.map(\.mount), lists: lists.map(\.mount), windows: windows.map(\.mount), image: Self.imageUUID(of: entry)?.uuidString)
     guard contents.isValid else { throw RunnerFailure(description: "The app declared invalid tabs, lists or windows.") }
 
     stopTasks(artifact)
@@ -140,7 +135,7 @@ final class Runner {
     for context in contexts[artifact, default: [:]].values { context.cancelTasks() }
   }
 
-  func setCapabilities(_ capabilities: Set<String>, for artifact: String) {
+  func setCapabilities(_ capabilities: Set<ArtifactCapability>, for artifact: String) {
     grants[artifact] = capabilities
 
     for context in contexts[artifact, default: [:]].values { context.capabilities = capabilities }
@@ -177,9 +172,9 @@ struct RunningExtension {
   @MainActor
   func content(for scene: RunnerScene) -> AnyView? {
     switch scene.surface {
-    case .tab: tabs.first { $0.id == scene.item }?.content()
-    case .list: lists.first { $0.id == scene.item }?.content()
-    case .window: windows.first { $0.id == scene.item }?.content()
+    case .tab: tabs.first { $0.mount.id == scene.item }?.content()
+    case .list: lists.first { $0.mount.id == scene.item }?.content()
+    case .window: windows.first { $0.mount.id == scene.item }?.content()
     }
   }
 }

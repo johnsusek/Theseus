@@ -39,8 +39,8 @@ final class ExtensionRunner {
   func setWindow(id: String, snapshot: Data?) { connection?.post(.setWindow(id: id, snapshot: snapshot)) }
 
   /// Nothing is sent while the runner is not running; the next load carries the capabilities.
-  func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
-    connection?.post(.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.map(\.rawValue).sorted()))
+  func setCapabilities(folder: URL, capabilities: Set<ArtifactCapability>) {
+    connection?.post(.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.forRunner))
   }
 
   /// Hands the artifact the data files that changed. Nothing is sent while the runner is not running; the loader sends every file
@@ -56,7 +56,7 @@ final class ExtensionRunner {
 
   /// Loads a build into the runner, starting the runner first when it is not running. The artifact's data files go first, so its
   /// first view reads them.
-  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
+  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<ArtifactCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
     if connection == nil {
       if starting == nil {
         let token = UUID()
@@ -93,7 +93,7 @@ final class ExtensionRunner {
     // A failed or interrupted load can have already written into the container.
     if wipe { containerArtifact = nil }
 
-    let load = RunnerLoad(artifact: artifact, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: wipe, files: files, drafts: drafts)
+    let load = RunnerLoad(artifact: artifact, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.forRunner, wipe: wipe, files: files, drafts: drafts)
     let contents = try JSONDecoder().decode(RunnerContents.self, from: await call(.load(load), on: connection))
     guard contents.isValid else { throw ToolFailure("The app declared invalid tabs or lists.") }
 

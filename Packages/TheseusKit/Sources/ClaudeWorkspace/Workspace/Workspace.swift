@@ -89,13 +89,10 @@ public final class Workspace {
     var branch: String?
   }
 
-  /// The CLI's folder: `$CLAUDE_CONFIG_DIR`, or `~/.claude`.
-  nonisolated public static let configDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? URL.homeDirectory.appending(path: ".claude")
-
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil) {
-    self.projectsDirectory = projectsDirectory ?? Self.configDirectory.appending(path: "projects")
-    self.sessionsDirectory = sessionsDirectory ?? Self.configDirectory.appending(path: "sessions")
+    self.projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
+    self.sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     self.records = StoredValue(StoreFile(recordsDirectory.appending(path: "records.json")), default: [:])
     self.folders = StoredValue(StoreFile(recordsDirectory.appending(path: "folders.json")), default: [:])
     self.launchesURL = recordsDirectory.appending(path: "launches.json")
@@ -109,7 +106,7 @@ public final class Workspace {
   /// The project a session run in `directory` files under: Scratch for a scratch folder, a worktree's project, else the directory.
   private func project(of directory: URL) -> URL {
     let isScratch = directory.pathComponents.contains { $0.wholeMatch(of: Self.scratchName) != nil }
-    return isScratch ? scratchDirectory : Self.worktree(of: directory)?.project ?? directory.standardizedFileURL
+    return isScratch ? scratchDirectory : ClaudePaths.worktree(of: directory)?.project ?? directory.standardizedFileURL
   }
 
   /// The notes folder of the project that `directory` files under, made on first use. Nil when the workspace keeps none, or when it
@@ -427,14 +424,9 @@ public final class Workspace {
   /// LM Studio, under the one server whose cached list has that model. With several such servers it does not resume. With none it
   /// resumes on Claude, since a gateway alias or Bedrock ARN names a Claude model without saying so.
   private func matchCustomModel(_ session: Session) throws {
-    let reply = session.transcript.messages.last { message in
-      guard case .assistant(let reply) = message.kind else { return false }
+    guard let last = session.transcript.lastReply() else { return }
 
-      return reply.parentToolUseId == nil && reply.message.model != "<synthetic>"
-    }
-    guard let reply, case .assistant(let body) = reply.kind else { return }
-
-    let modelId = reply.raw["requestedModel"]?.string ?? body.message.model
+    let modelId = last.message.raw["requestedModel"]?.string ?? last.reply.message.model
     guard !modelId.contains("claude") else { return }
 
     let servers = try modelServers.servers().filter { try modelServers.cachedModels(of: $0.id)?.contains { $0.id == modelId } == true }
@@ -1000,7 +992,7 @@ public final class Workspace {
         }
       }
 
-      let worktree = Self.worktree(of: session.workingDirectory)
+      let worktree = ClaudePaths.worktree(of: session.workingDirectory)
       session.worktree = worktree?.name
       grouped[project(of: session.workingDirectory), default: []].append(session)
     }
@@ -1033,13 +1025,6 @@ public final class Workspace {
 
   /// The folder name the desktop app gives a session started on "This computer": `scratch-2026-11-26-0b4522`.
   private static let scratchName = /scratch-\d{4}-\d{2}-\d{2}-[0-9a-f]{6}/
-
-  /// Splits `<project>/.claude/worktrees/<name>[/...]` into the project and the worktree name.
-  nonisolated static func worktree(of directory: URL) -> (project: URL, name: String)? {
-    let components = directory.standardizedFileURL.pathComponents
-    guard let index = components.firstIndex(of: ".claude"), index + 2 < components.count, components[index + 1] == "worktrees" else { return nil }
-    return (URL(filePath: NSString.path(withComponents: Array(components[..<index])), directoryHint: .isDirectory), components[index + 2])
-  }
 
   @concurrent
   private static func readHistory(_ reader: TranscriptHistoryReader, _ file: URL, branch: String?, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) async throws -> (Transcript?, TranscriptHistoryReader) {

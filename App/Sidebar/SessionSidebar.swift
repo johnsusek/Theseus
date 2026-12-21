@@ -13,9 +13,11 @@ final class SidebarFolderItem {
 /// A conversation window's sidebar, with folders after Pinned and subsessions under their parent. A plain click or Return opens a
 /// single selection. Conversations drag onto another conversation to nest under it, onto a folder to file them, or anywhere outside
 /// the folders to take them out of folders and parents.
-final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
+final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private static let sessionType = NSPasteboard.PasteboardType("net.johnsolo.theseus.session")
   private let links: LinkStore
+  /// The sort, grouping and filter text the window's conversations list with.
+  let commands: SessionListCommands
   var onOpen: (Session) -> Void = { _ in }
   /// A title typed in a row; empty goes back to the CLI's own.
   var onRename: (Session, String) -> Void = { _, _ in }
@@ -25,8 +27,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var onFile: ([Session], String?) -> Void = { _, _ in }
   /// Sessions dropped on a conversation to nest under it, or nil to take them out of their parents.
   var onNest: ([Session], Session?) -> Void = { _, _ in }
-  /// A choice picked with a row's button for the question that row shows.
-  var onAnswer: (Session, String) -> Void = { _, _ in }
   /// The question each session row had when the outline last asked its height.
   private var questions: [ObjectIdentifier: RowQuestion] = [:]
   /// The session rows that had a status line then.
@@ -84,13 +84,27 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     return (outline.item(atRow: outline.selectedRow) as? SidebarFolderItem)?.folder
   }
 
-  init(links: LinkStore) {
+  init(links: LinkStore, commands: SessionListCommands) {
     self.links = links
+    self.commands = commands
     super.init(nibName: nil, bundle: nil)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SessionSidebar is built in code") }
+
+  /// The window lays the rows out again when the text changes.
+  var query: String {
+    get { commands.query }
+    set { commands.query = newValue }
+  }
+
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:)), nil), sortMenu: SidebarMenu.order.menu(commands)) }
+
+  func focus() { view.window?.makeFirstResponder(outline) }
+
+  /// The window lays the rows out while the list shows, so showing it starts nothing here.
+  func activate(_ activation: SidebarActivation) {}
 
   override func loadView() {
     outline.configureSidebar(column: "session", for: self, label: String(localized: SidebarSection.sessionsTitle))
@@ -490,7 +504,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard let session = item as? Session else { return nil }
 
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
-    cell.onAnswer = { [unowned self] in onAnswer($0, $1) }
     cell.show(session, style: style, size: rowSize, isBookmarked: links.isBookmarked(.conversation(session)))
     cell.isRenaming = renaming === session
     return cell

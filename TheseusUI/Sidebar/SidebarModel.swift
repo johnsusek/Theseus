@@ -2,6 +2,7 @@ import AppKit
 import ClaudeWorkspace
 import Observation
 import TheseusCore
+import TheseusStorage
 
 package enum SidebarStatus: Int, CaseIterable, Codable {
   case waiting, working, unread, idle
@@ -15,13 +16,16 @@ package enum SidebarStatus: Int, CaseIterable, Codable {
     }
   }
 
+  /// Made from the session's `state`; a session read while on screen keeps its unread rank, as `readInView` says.
   @MainActor
   package init(_ session: Session) {
-    switch session.activityState {
+    let state = session.state
+
+    switch state.activity {
     case .waiting: self = .waiting
     case .working: self = .working
     case .idle:
-      let unread = !session.isArchived && (session.isUnread || SidebarSettings.shared.readInView.contains(session.id))
+      let unread = !state.isArchived && (state.isUnread || SidebarSettings.shared.readInView.contains(session.id))
       self = unread ? .unread : .idle
     }
   }
@@ -86,43 +90,21 @@ package func sidebarMetrics(_ size: NSTableView.RowSizeStyle) -> (textPoints: Do
 package final class SidebarSettings {
   package static let shared = SidebarSettings()
 
-  package var style: SidebarStyle {
-    didSet { storeSetting(style, "SidebarStyle") }
+  package var style = AppSettings.shared.read(.sidebarStyle) ?? SidebarStyle() {
+    didSet { AppSettings.shared.write(style, .sidebarStyle) }
   }
-  package var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
-    didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
+  package var showsFilterBar = AppSettings.shared.read(.showsSidebarFilterBar) ?? true {
+    didSet { AppSettings.shared.write(showsFilterBar, .showsSidebarFilterBar) }
   }
   /// The sidebar lists left out of the picker and the View menu, by key, in every window.
-  package var hiddenLists = Set(UserDefaults.standard.stringArray(forKey: "SidebarHiddenLists") ?? []) {
-    didSet { UserDefaults.standard.set(hiddenLists.sorted(), forKey: "SidebarHiddenLists") }
+  package var hiddenLists = Set(AppSettings.shared.read(.sidebarHiddenLists) ?? [String]()) {
+    didSet { AppSettings.shared.write(hiddenLists.sorted(), .sidebarHiddenLists) }
   }
   /// Sessions marked read while on screen keep their unread rank until another session replaces them, or the sidebar loses focus if
   /// it opened them, or the app moves to the background.
   package var readInView: Set<String> = []
 
-  private init() {
-    style = storedSetting("SidebarStyle") ?? SidebarStyle()
-  }
-}
-
-/// A setting saved as JSON under `key`, nil when there is none or it cannot be read.
-package func storedSetting<Value: Decodable>(_ key: String) -> Value? {
-  guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-
-  do {
-    return try JSONDecoder().decode(Value.self, from: data)
-  } catch {
-    log.error("Saved setting \(key) unreadable, using the default: \(error)")
-    return nil
-  }
-}
-
-package func storeSetting(_ value: some Encodable, _ key: String) {
-  do {
-    UserDefaults.standard.set(try JSONEncoder().encode(value), forKey: key)
-  } catch {
-    log.error("Setting \(key, privacy: .public) not saved: \(error.localizedDescription, privacy: .public)")
-  }
+  private init() {}
 }
 
 /// A run of sidebar rows under an optional header, or a folder's sessions under the folder's row.
@@ -150,17 +132,24 @@ package struct SidebarLayout {
   }
 }
 
-/// The stretches of time Group By Date lists, newest first: the last hour, 2, 4 and 8 hours, today, yesterday, the previous week, older.
-package func dateSections(now: Date, calendar: Calendar = .current) -> [(title: String, start: Date)] {
+/// `items` under the stretch of time their `date` falls in, newest stretch first, each keeping the items' order and none left empty: the
+/// last hour, 2, 4 and 8 hours when `byHour`, then today, yesterday, the previous week and older.
+package func dateSections<Item>(_ items: [Item], date: (Item) -> Date, byHour: Bool, now: Date = .now, calendar: Calendar = .current) -> [(title: String, items: [Item])] {
   let today = calendar.startOfDay(for: now)
-  let hours = [1, 2, 4, 8]
+  let hours = byHour ? [1, 2, 4, 8] : []
   let starts = hours.map { now.addingTimeInterval(Double(-$0) * 3600) } + [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-  let titles = [String(localized: .Components.sidebarSectionLastHour)] + hours.dropFirst().map { String(localized: .Components.sidebarSectionLastHours(hours: $0)) } + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
-  return Array(zip(titles, starts))
-}
+  let hourTitles = hours.map { $0 == 1 ? String(localized: .Components.sidebarSectionLastHour) : String(localized: .Components.sidebarSectionLastHours(hours: $0)) }
+  let titles = hourTitles + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
+  var members = Array(repeating: [Item](), count: starts.count)
 
-/// The index of the first of `sections` that `date` falls in.
-package func dateSection(of date: Date, in sections: [(title: String, start: Date)]) -> Int? { sections.firstIndex { date >= $0.start } }
+  for item in items {
+    guard let index = starts.firstIndex(where: { date(item) >= $0 }) else { continue }
+
+    members[index].append(item)
+  }
+
+  return zip(titles, members).filter { !$0.1.isEmpty }.map { (title: $0.0, items: $0.1) }
+}
 
 /// Attention orders sessions by status (waiting, running, unread, idle), each newest first.
 @MainActor
@@ -226,11 +215,7 @@ package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], dr
     let hasHeadersAbove = !pinned.isEmpty || !listedFolders.isEmpty
     sections.append(SidebarSection(title: hasHeadersAbove ? String(localized: SidebarSection.sessionsTitle) : nil, sessions: rest))
   case .date:
-    let dates = dateSections(now: now, calendar: calendar)
-
-    for (index, date) in dates.enumerated() {
-      sections.append(SidebarSection(title: date.title, sessions: rest.filter { dateSection(of: $0.lastActive, in: dates) == index }))
-    }
+    sections += dateSections(rest, date: \.lastActive, byHour: true, now: now, calendar: calendar).map { SidebarSection(title: $0.title, sessions: $0.items) }
   case .status:
     for status in SidebarStatus.allCases {
       sections.append(SidebarSection(title: status.title, sessions: rest.filter { groups[ObjectIdentifier($0)] == status }))

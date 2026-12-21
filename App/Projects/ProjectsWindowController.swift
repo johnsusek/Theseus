@@ -1,12 +1,12 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusStorage
 import TheseusUI
 
 /// The Projects window: every project's conversations in one table, which the sidebar narrows to one project. Window > Projects
 /// shows it. The title names what the table lists, and the subtitle counts the conversations that wait, work or are unread.
 final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
-  private static let styleKey = "ProjectsStyle"
   unowned let app: AppDelegate
   let sidebar = ProjectsSidebar()
   let table = ConversationTable()
@@ -22,18 +22,17 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   /// The toolbar field's text, which a pane matches while it shows and the conversations match by title and project otherwise.
   private(set) var search = ""
   private(set) var layout = projectsLayout([]) { _ in true }
-  private var projectRows: [URL: ProjectRow] = [:]
   private var groupRows: [String: GroupRow] = [:]
   private var rowsWatch = 0
   private var cellsWatch = 0
   private var clock: Timer?
 
   /// How the table groups, orders and filters, from the View menu and the headers.
-  var style: ProjectsStyle = storedSetting(styleKey) ?? ProjectsStyle() {
+  var style: ProjectsStyle = AppSettings.shared.read(.projectsStyle) ?? ProjectsStyle() {
     didSet {
       guard style != oldValue else { return }
 
-      storeSetting(style, Self.styleKey)
+      AppSettings.shared.write(style, .projectsStyle)
       previewItem.isCollapsed = !style.showsPreview
       pane?.detailItem?.isCollapsed = !style.showsPreview
 
@@ -143,8 +142,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       for session in sessions { app.showConversation(session) }
     }
     tiles.onOpen = table.onOpen
-    tiles.onAnswer = { [unowned app, weak window] in app.answer($0, with: $1, in: window) }
-    sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
+    sidebar.projectMenu = { [unowned self] in projectMenuItems($0) }
     showPick()
   }
 
@@ -271,13 +269,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   }
 
   private func show(_ rows: ProjectsTable, scope: URL?) {
-    let projects = layout.projects.map { entry in
-      let row = projectRows[entry.project.path] ?? ProjectRow(entry)
-      row.conversations = entry
-      return row
-    }
-    projectRows = Dictionary(projects.map { ($0.path, $0) }) { first, _ in first }
-    sidebar.show(projects)
+    sidebar.show(layout.projects)
 
     // The sidebar went back to Conversations, since the project's row is gone or hidden.
     guard sidebar.scopePath == scope?.path else { return watchRows() }
@@ -315,9 +307,9 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     }
 
     let scope = sidebar.scope
-    let sessions = sidebar.section == .bookmarks ? bookmarkedSessions : scope?.conversations.sessions ?? layout.projects.flatMap { $0.sessions }
+    let sessions = sidebar.section == .bookmarks ? bookmarkedSessions : scope?.sessions ?? layout.projects.flatMap { $0.sessions }
 
-    window?.title = sidebar.section?.title ?? scope?.conversations.project.name ?? String(localized: .projectsConversations)
+    window?.title = sidebar.section?.title ?? scope?.project.name ?? String(localized: .projectsConversations)
     window?.subtitle = ConversationTally(sessions).text
   }
 
@@ -331,12 +323,6 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     guard let (session, request) = list.request(for: sender) else { return }
 
     session.answerPermission(request, allow: false)
-  }
-
-  func answerRow(_ sender: NSPopUpButton) {
-    guard let answer = sender.selectedItem?.representedObject as? RowAnswer else { return }
-
-    answer.session.answerQuestion(answer.request, answer.label)
   }
 
   /// A plan or several questions read in full in their own conversation, in its project's window.

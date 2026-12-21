@@ -125,38 +125,52 @@ extension ExtensionLoader {
   }
 
   /// Answers a context's request from a view of the artifact in `folder` shown in the window with id `windowId`. The folder is the one
-  /// the request's runner holds, never one the runner names.
+  /// the request's runner holds, never one the runner names. An app in its own process has no project window.
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
     guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
 
-    // Running means the manifest is the approved one, so what it declares now is what was granted.
+    // Running means the manifest is the approved one, so what it declares now is what was granted. The kit's capability is the twin
+    // of TheseusCore's by name.
     if let needed = request.capability {
-      guard let capability = AppCapability(rawValue: needed), grants(of: loaded.folder).allows(capability) else { throw ToolFailure("\(loaded.name) was not granted \(needed).") }
+      guard grants(of: loaded.folder).capabilities.contains(where: { $0.rawValue == needed.rawValue }) else { throw ToolFailure("\(loaded.name) was not granted \(needed.rawValue).") }
     }
 
-    if isAppConnected(loaded.folder) { return try await answerApp(request, loaded) }
+    let window: ProjectWindowController?
 
-    guard let window = mirrors.first(where: { $0.id == windowId })?.window, Self.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The artifact's window has closed.") }
+    if isAppConnected(loaded.folder) {
+      window = nil
+    } else {
+      guard let shown = mirrors.first(where: { $0.id == windowId })?.window, Self.isInScope(loaded.folder, project: shown.project) else { throw ToolFailure("The artifact's window has closed.") }
 
-    switch request {
-    case .copy, .open, .openConversation, .openTab, .showList:
-      guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
-        throw ToolFailure("Interact with this app before it can copy text or open a link, tab or list.")
+      switch request {
+      case .copy, .open, .openConversation, .openTab, .showList:
+        guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
+          throw ToolFailure("Interact with this app before it can copy text or open a link, tab or list.")
+        }
+      default:
+        break
       }
-    default:
-      break
+
+      window = shown
     }
 
-    let app = window.app
+    let projectWindow = { () throws -> ProjectWindowController in
+      guard let window else { throw ToolFailure("\(loaded.name) runs as an app, which has no project window, conversations, tabs or sidebar lists.") }
+
+      return window
+    }
 
     switch request {
     case .transcript(let id):
+      let window = try projectWindow()
       let session = try window.extensionSession(id)
 
-      let transcript = try await app.workspace.transcriptSnapshot(session)
+      let transcript = try await window.app.workspace.transcriptSnapshot(session)
       return try JSONEncoder().encode(Self.messages(transcript))
     case .send(let prompt, let id):
+      let window = try projectWindow()
+      let app = window.app
       try ExtensionConversationBudget.checkText(prompt)
       guard !id.isEmpty, id.utf8.count <= 128 else { throw ToolFailure("The app sent an invalid conversation id.") }
 
@@ -175,6 +189,7 @@ extension ExtensionLoader {
       conversation.send(prompt)
       budget.recordTurn(in: conversation)
     case .startConversation(let prompt):
+      let window = try projectWindow()
       try ExtensionConversationBudget.checkText(prompt)
       let budget = conversationBudget(for: loaded.folder)
       try budget.admitTurn()
@@ -185,6 +200,7 @@ extension ExtensionLoader {
       conversation.send(prompt)
       budget.recordTurn(in: conversation)
     case .insertIntoPrompt(let text):
+      let window = try projectWindow()
       try ExtensionConversationBudget.checkText(text)
       guard let conversation = window.current else { throw ToolFailure("The window shows no conversation.") }
       guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
@@ -195,6 +211,8 @@ extension ExtensionLoader {
       try conversationBudget(for: loaded.folder).admitInsert()
       conversation.content.prompt.draft += text
     case .open(let url):
+      guard let window else { return try openInBrowser(url, for: loaded) }
+
       if url.isFileURL {
         guard url.standardizedFileURL.path.hasPrefix(window.project.standardizedFileURL.path + "/") else { throw ToolFailure("open(_:) opens only files inside the project.") }
 
@@ -208,29 +226,25 @@ extension ExtensionLoader {
 
       window.current?.showInViewer(.page(url.absoluteString))
     case .openConversation(let id):
-      app.showConversation(try window.extensionSession(id), in: window)
+      let window = try projectWindow()
+      window.app.showConversation(try window.extensionSession(id), in: window)
     case .openTab(let id):
+      let window = try projectWindow()
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The artifact has no tab with the id \(id).") }
 
       window.current?.viewer.show(address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
     case .showList(let id):
+      let window = try projectWindow()
       guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The artifact has no sidebar list with the id \(id).") }
 
       window.split.showSidebar(.extensionList(address(of: loaded.folder, list: id)))
     case .openWindow:
+      _ = try projectWindow()
       throw ToolFailure("An artifact shown in Theseus has no windows.")
     case .thumbnail, .trashAttachment:
-      throw ToolFailure("An artifact shown in Theseus has no attachments.")
-    case .fetch, .ask, .copy:
-      return try await answerAnywhere(request, loaded)
-    }
+      guard window == nil else { throw ToolFailure("An artifact shown in Theseus has no attachments.") }
 
-    return Data("null".utf8)
-  }
-
-  /// What an artifact asks in a tab and an app in its own process alike.
-  private func answerAnywhere(_ request: ContextRequest, _ loaded: LoadedExtension) async throws -> Data {
-    switch request {
+      return try await answerAttachment(request, loaded)
     case .fetch(let call):
       let response = try await fetcher(for: loaded.folder).fetch(call.url, method: call.method, headers: call.headers, body: call.body)
 
@@ -241,36 +255,26 @@ extension ExtensionLoader {
       guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
 
       copyToPasteboard(text)
-      return Data("null".utf8)
-    default:
-      throw ToolFailure("\(loaded.name) asked for something only a project window answers.")
     }
+
+    return Data("null".utf8)
   }
 
   /// An app's process has no project window and Theseus cannot tell when the person last used it, so a link it opens shows its full
   /// address first, and then opens in the default browser.
-  private func answerApp(_ request: ContextRequest, _ loaded: LoadedExtension) async throws -> Data {
-    switch request {
-    case .fetch, .ask, .copy:
-      return try await answerAnywhere(request, loaded)
-    case .thumbnail, .trashAttachment:
-      return try await answerAttachment(request, loaded)
-    case .open(let url):
-      guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("An app's open(_:) takes an http or https address.") }
-      guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
-      guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
+  private func openInBrowser(_ url: URL, for loaded: LoadedExtension) throws -> Data {
+    guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("An app's open(_:) takes an http or https address.") }
+    guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
+    guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
 
-      loaded.askingToOpenLink = true
-      defer { loaded.askingToOpenLink = false }
+    loaded.askingToOpenLink = true
+    defer { loaded.askingToOpenLink = false }
 
-      let opening = ConsentSheet.ask(String(localized: .artifactLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .artifactApprovalOpen))
-      guard opening else { throw ToolFailure("The user did not open \(url.absoluteString).") }
+    let opening = ConsentSheet.ask(String(localized: .artifactLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .artifactApprovalOpen))
+    guard opening else { throw ToolFailure("The user did not open \(url.absoluteString).") }
 
-      NSWorkspace.shared.open(url)
-      return Data("null".utf8)
-    default:
-      throw ToolFailure("\(loaded.name) runs as an app, which has no project window, conversations, tabs or sidebar lists.")
-    }
+    NSWorkspace.shared.open(url)
+    return Data("null".utf8)
   }
 
   /// An app the user vouched for opens links without a question. Any other app's link shows its full address first, since the address
@@ -311,7 +315,7 @@ extension ExtensionLoader {
           guard let call = transcript.toolCall(id) else { continue }
 
           reply.toolUses.append(TheseusToolUse(name: call.name, input: Self.json(call.input), result: call.result?.text))
-        case .prompt(let blocks, _, _):
+        case .prompt(let blocks, _, _, _):
           if !reply.text.isEmpty || !reply.toolUses.isEmpty { messages.append(reply) }
 
           reply = TheseusMessage(role: .assistant, text: "")

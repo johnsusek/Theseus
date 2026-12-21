@@ -25,8 +25,6 @@ enum AppTools {
     }
   }()
 
-  private static let pageTools: [BrowserTools.Tool] = [.readPage, .find, .getPageText, .computer, .formInput, .readConsoleMessages]
-
   static func server(for session: Session, app: AppDelegate) -> HostServer {
     let folder = LocalArtifact.canonicalFolder(session.workingDirectory)
 
@@ -45,7 +43,7 @@ enum AppTools {
       return HostToolResult(windows.map { "- \($0.id): \($0.title)" }.joined(separator: "\n"))
     }
 
-    let page = pageTools.map { tool in
+    let page = PageTools.tools.map { tool in
       let definition = BrowserTools.definition(for: tool)
 
       return hostTool(tool.rawValue, definition.description, definition.properties, optional: definition.optional, for: session) { [weak app] call, _ in

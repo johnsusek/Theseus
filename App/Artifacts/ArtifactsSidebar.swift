@@ -3,18 +3,13 @@ import TheseusCore
 import TheseusUI
 
 /// A project window's artifacts list: the folders in the project with an `artifact.json`, then the library's, narrowed by the filter
-/// text, the pinned artifacts first under their own header. Picking a row shows it in the Viewer.
-final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
+/// text, the pinned artifacts first under Pinned. Picking a row shows it in the Viewer.
+final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("artifact")
   var onSelect: (LocalArtifact) -> Void = { _ in }
   /// The artifacts in the library, which every project lists; reading them follows the artifacts' changes.
   var library: () -> [LocalArtifact] = { [] }
-  /// Text from the filter field; only artifacts whose name or folder contains it list.
-  var query = "" {
-    didSet { if query != oldValue { relist() } }
-  }
-  let discovery: ProjectFiles
-  private let pins: LinkStore
+  private let discovery: ProjectFiles
   private var project: URL { discovery.project }
   /// Nil until the first search finishes.
   private var all: [LocalArtifact]?
@@ -22,18 +17,15 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
 
   init(discovery: ProjectFiles, pins: LinkStore) {
     self.discovery = discovery
-    self.pins = pins
-    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.selectionChange, .returnKey, .clickSelected], id: \.folder.path)
+    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.selectionChange, .returnKey, .clickSelected], links: pins, id: \.folder.path)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ArtifactsSidebar is built in code") }
 
-  private func link(_ artifact: LocalArtifact) -> ItemLink { .artifact(artifact.folder, project: project, title: artifact.manifest.name) }
+  override var linkProject: URL? { project }
 
   var selectedFolder: URL? { selectedRows.first?.folder }
-
-  var selectedLinks: [ItemLink] { selectedRows.map(link) }
 
   override func menuItems(for artifact: LocalArtifact) -> [NSMenuItem] {
     let host = view.window?.windowController as? ProjectWindowController
@@ -42,7 +34,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
     show.target = self
     show.representedObject = artifact.folder
     let commands = host?.current?.viewer.artifactMenuItems(folder: artifact.folder) ?? []
-    return linkMenuItems([link(artifact)]) + [.separator(), show] + commands
+    return linkItems(for: artifact) + [.separator(), show] + commands
   }
 
   @objc private func showFolder(_ sender: NSMenuItem) {
@@ -54,6 +46,11 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
       NSWorkspace.shared.activateFileViewerSelecting([folder])
     }
   }
+
+  var barContent: FilterBarContent? { FilterBarContent() }
+
+  /// Brown while the project has artifacts.
+  var tint: NSColor? { (discovery.artifacts ?? []).isEmpty ? nil : .systemBrown }
 
   func activate(_ activation: SidebarActivation) {
     keepCurrent(activation) { [weak self] _ in
@@ -68,13 +65,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
       showsEmpty = found?.isEmpty == true && foundLibrary.isEmpty
       relist()
     }
-    // The pins order the rows, which read their bookmark as the outline makes them, so a change to either relists.
-    keepCurrent(activation) { [weak self] _ in
-      guard let self else { return }
-
-      _ = pins.bookmarks
-      relist()
-    }
+    followLinks(activation)
   }
 
   /// Selects the artifact in `folder`, now or once the search finds it.
@@ -87,16 +78,10 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
     if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) }
   }
 
-  /// The pinned artifacts, then the project's under a header while something is pinned or the library has artifacts, then the library's.
+  /// The project's artifacts the filter text matches, under a header while the library has some, then the library's.
   override func sections() -> [Section] {
-    let pinned = pins.pins(in: project).filter { $0.kind == .artifact }.map(\.key)
-    let projectMatches = artifacts(all ?? [], matching: query).map { (artifact: $0, isLibrary: false) }
-    let libraryMatches = artifacts(libraryArtifacts, matching: query).map { (artifact: $0, isLibrary: true) }
-    let split = pinnedFirst(projectMatches + libraryMatches, pinned: pinned) { $0.artifact.folder.standardizedFileURL.path }
-    let rest = split.rest.filter { !$0.isLibrary }.map(\.artifact)
-    let libraryRows = split.rest.filter(\.isLibrary).map(\.artifact)
-    let restTitle = split.pinned.isEmpty && libraryRows.isEmpty ? nil : String(localized: .sidebarArtifacts)
-    return [Section(String(localized: SidebarSection.pinnedTitle), rows: split.pinned.map(\.artifact)), Section(restTitle, rows: rest), Section(String(localized: .sidebarLibrary), rows: libraryRows)]
+    let library = artifacts(libraryArtifacts, matching: query)
+    return [Section(library.isEmpty ? nil : String(localized: .sidebarArtifacts), rows: artifacts(all ?? [], matching: query)), Section(String(localized: .sidebarLibrary), rows: library)]
   }
 
   override func lines(of artifact: LocalArtifact) -> Int { 2 }
@@ -121,9 +106,14 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
     cell.subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     cell.subtitle.lineBreakMode = .byTruncatingMiddle
     cell.toolTip = folder
-    cell.bookmark.isBookmarked = pins.isBookmarked(.artifact, project: project, key: folder)
     return cell
   }
 
   override func open(_ artifact: LocalArtifact) { onSelect(artifact) }
+}
+
+extension LocalArtifact: SidebarRow {
+  var linkKind: ItemLink.Kind? { .artifact }
+  var linkKey: String { folder.standardizedFileURL.path }
+  var linkTitle: String { manifest.name }
 }

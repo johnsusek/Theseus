@@ -18,6 +18,7 @@ public enum ToolName {
   public static let sendUserFile = "SendUserFile"
   public static let reportFindings = "ReportFindings"
   public static let webFetch = "WebFetch"
+  public static let scheduleWakeup = "ScheduleWakeup"
 
   public static let wrapUp = "mcp__theseus__wrap_up"
   public static let showFile = "mcp__theseus__show_file"

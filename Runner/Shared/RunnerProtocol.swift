@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Host) import TheseusExtensionKit
 
 /// What Theseus asks of its extension runner over the connection to the runner's process: an encoded `RunnerCall`, answered with
 /// data, why it failed, or both, or an encoded `RunnerPost`, which takes no answer.
@@ -47,7 +48,7 @@ enum RunnerPost: RunnerMessage {
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
   case setWindow(id: String, snapshot: Data?)
   /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
-  case setCapabilities(artifact: String, capabilities: [String])
+  case setCapabilities(artifact: String, capabilities: [ArtifactCapability])
 }
 
 /// Loads a build of `artifact`, the artifact's id, and makes its `Main()`, with the capabilities it was granted. `drafts` are the
@@ -57,7 +58,7 @@ struct RunnerLoad: Codable, Sendable {
   var dylib: String
   var symbol: String
   var generation: Int
-  var capabilities: [String]
+  var capabilities: [ArtifactCapability]
   var wipe: Bool
   var files: Data
   var drafts: Data?
@@ -113,7 +114,7 @@ struct RunnerContents: Codable, Equatable, Sendable {
     Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && Self.valid(windows, allowsDefault: true) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
   }
 
-  private static func valid(_ items: [Item], allowsDefault: Bool) -> Bool {
+  private static func valid(_ items: [Mount], allowsDefault: Bool) -> Bool {
     guard items.count <= maxMounts, Set(items.map(\.id)).count == items.count else { return false }
 
     return items.enumerated().allSatisfy { index, item in
@@ -126,17 +127,10 @@ struct RunnerContents: Codable, Equatable, Sendable {
     value.utf8.count <= bytes && !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
   }
 
-  /// A Viewer tab, sidebar list or app window. A window has no symbol.
-  struct Item: Codable, Equatable, Sendable {
-    var id: String
-    var title: String
-    var systemImage: String
-  }
-
-  var tabs: [Item]
-  var lists: [Item]
+  var tabs: [Mount]
+  var lists: [Mount]
   /// The `AppWindow`s, which only an app's shell opens.
-  var windows: [Item]
+  var windows: [Mount]
   /// The Mach-O UUID of the build's image, which crash reports name images by.
   var image: String?
 }

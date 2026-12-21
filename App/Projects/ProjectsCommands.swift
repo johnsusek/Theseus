@@ -78,7 +78,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     }.first
     let latest = layout.projects.max { first, second in (first.sessions.map(\.lastActive).max() ?? .distantPast) < (second.sessions.map(\.lastActive).max() ?? .distantPast) }
 
-    return sidebar.scope?.conversations.project ?? selected ?? latest?.project
+    return sidebar.scope?.project ?? selected ?? latest?.project
   }
 
   @objc func newConversationInProject(_ sender: NSMenuItem) {
@@ -99,7 +99,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     let current = list.selectedSessions.last
     let start = listed.firstIndex { $0 === current }.map { $0 + 1 } ?? 0
 
-    return (listed[start...] + listed[..<start]).first { !$0.isArchived && ($0.activityState == .waiting || $0.isUnread) }
+    return (listed[start...] + listed[..<start]).first { $0.state.needsAttention }
   }
 
   /// The permission requests the sessions wait on, one each, oldest first.

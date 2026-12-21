@@ -26,7 +26,7 @@ struct ConfigRow: Equatable, Sendable {
   /// folder of per-project folders, which hold the memories; `reports` is what running conversations report about their MCP servers,
   /// by project path.
   static func read(_ section: ProjectsSection, projects: [URL], transcripts: URL, reports: [String: [McpServerStatus]]) -> [ConfigRow] {
-    let config = Workspace.configDirectory
+    let config = ClaudePaths.configDirectory
     let projects = projects.filter { FileManager.default.fileExists(atPath: $0.path) }
 
     switch section {
@@ -42,7 +42,7 @@ struct ConfigRow: Equatable, Sendable {
     case .plugins:
       return ClaudeConfig.plugins(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, note: $0.version, file: $0.file) }
     case .mcpServers:
-      return ClaudeConfig.servers(state: WorkspaceTrust.configURL, projects: projects).map { server in
+      return ClaudeConfig.servers(state: ClaudePaths.globalConfig, projects: projects).map { server in
         let status = server.status(in: reports)
         var text = server.definition
 

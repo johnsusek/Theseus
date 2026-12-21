@@ -26,16 +26,16 @@ struct ConversationPickStateTests {
     let applied = state.applied(to: session, among: models)
     #expect(applied.settings.effort == "low")
     #expect(applied.model?.value == "opus")
-    #expect(state.displayed(applied, among: models, draft: "").settings.effort == "high")
+    #expect(state.displayed(applied, among: models, code: nil).settings.effort == "high")
 
     state.finish()
-    let pending = state.displayed(applied, among: models, draft: "")
+    let pending = state.displayed(applied, among: models, code: nil)
     #expect(pending.settings.effort == "high")
     #expect(pending.settings.permissionMode == .plan)
 
     session.settings.permissionMode = .plan
     state.finish()
-    let finished = state.displayed(state.applied(to: session, among: models), among: models, draft: "")
+    let finished = state.displayed(state.applied(to: session, among: models), among: models, code: nil)
     #expect(finished.settings == session.settings)
     #expect(finished.settings.effort == "low")
   }
@@ -49,11 +49,11 @@ struct ConversationPickStateTests {
       settings.fastMode = false
     }
 
-    let sonnet = state.displayed(applied, among: models, draft: "s: Start")
+    let sonnet = state.displayed(applied, among: models, code: Shortcode.prefix(of: "s: Start", among: models)?.shortcode)
     #expect(sonnet.model?.value == "sonnet")
     #expect(sonnet.settings == SessionSettings(model: "sonnet", effort: "high", permissionMode: .plan, fastMode: false))
 
-    let haiku = state.displayed(applied, among: models, draft: "h: Start")
+    let haiku = state.displayed(applied, among: models, code: Shortcode.prefix(of: "h: Start", among: models)?.shortcode)
     #expect(haiku.model?.value == "haiku")
     #expect(haiku.settings.effort == nil)
   }

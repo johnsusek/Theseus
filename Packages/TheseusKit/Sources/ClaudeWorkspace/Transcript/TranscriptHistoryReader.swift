@@ -23,15 +23,19 @@ public struct TranscriptHistoryReader: Sendable {
         if entry.opensTurn { transcript.endTurn() }
 
         if let message = entry.message {
-          transcript.apply(message)
+          let read = transcript.apply(message)
 
           if let handback = Handback(origin: message.raw["origin"]) {
             waiting.remove(handback.agentId)
-          } else if case .user(let user) = message.kind, let notice = user.content.text.firstMatch(of: /<task-id>([^<]+)<\/task-id>[\s\S]*?<summary>([^<]*)<\/summary>/) {
-            if EnglishMarkers.isWaitingOnBackgroundWork(String(notice.2)) {
-              waiting.insert(String(notice.1))
-            } else {
-              waiting.remove(String(notice.1))
+          } else {
+            for notice in read?.notices ?? [] {
+              guard let summary = notice.summary else { continue }
+
+              if EnglishMarkers.isWaitingOnBackgroundWork(summary) {
+                waiting.insert(notice.taskId)
+              } else {
+                waiting.remove(notice.taskId)
+              }
             }
           }
         }

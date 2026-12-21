@@ -52,7 +52,7 @@ struct SessionStatusTests {
     all[1].transcript = try transcript([prompt("Go"), said("No"), ["type": "result", "subtype": "error_during_execution", "is_error": true, "num_turns": 1, "duration_ms": 10, "duration_api_ms": 4]])
 
     #expect(all.map(\.activityState) == [.idle, .idle])
-    #expect(all.map(\.rowStatus) == [.closed, .failed])
+    #expect(all.map { RowStatus($0.state) } == [.closed, .failed])
   }
 
   @Test func ownedSessionActivityFollowsTheOwner() {
@@ -62,9 +62,51 @@ struct SessionStatusTests {
     all[2].owner = SessionOwner(pid: 3, status: "idle", entrypoint: "claude-desktop")
 
     #expect(all.map(\.activityState) == [.waiting, .working, .idle])
-    #expect(all.map(\.rowStatus) == [.waiting, .running, .finished])
+    #expect(all.map { RowStatus($0.state) } == [.waiting, .running, .finished])
     #expect(!all[0].activityText.isEmpty)
     #expect(all[2].activityText.isEmpty)
+  }
+
+  @Test func everyStatusComesFromTheState() throws {
+    let all = sessions([("closed", 1), ("failed", 2), ("open", 3), ("busy", 4)])
+    all[1].transcript = try transcript([prompt("Go"), said("No"), ["type": "result", "subtype": "error_during_execution", "is_error": true, "num_turns": 1, "duration_ms": 10, "duration_api_ms": 4]])
+    all[2].owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
+    all[2].turnEndedAt = now
+    all[3].owner = SessionOwner(pid: 2, status: "busy", entrypoint: "cli")
+    let states = all.map(\.state)
+
+    #expect(states.map(\.isFailed) == [false, true, false, false])
+    #expect(states.map(\.isOpen) == [false, false, true, true])
+    #expect(states.map(RowStatus.init) == [.closed, .failed, .finished, .running])
+    #expect(states.map(StatusMark.init) == [nil, .failed, .unread, .running])
+    #expect(states.map(\.needsAttention) == [false, false, true, false])
+
+    all[2].isArchived = true
+    #expect(!all[2].state.needsAttention)
+    #expect(StatusMark(all[2].state) == .unread)
+  }
+
+  @Test func attentionSummaryCountsTheSessionsItsFilterPicks() async throws {
+    let all = sessions([("waiting", 1), ("unread", 2), ("archived", 3)])
+    all[0].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: "cli")
+    all[1].turnEndedAt = now
+    all[2].turnEndedAt = now
+    all[2].isArchived = true
+    let summary = AttentionSummary { all.filter { !$0.isArchived } }
+
+    #expect(summary.sessions.map(\.id) == ["waiting", "unread"])
+    #expect(summary.counts.marks == [.waiting: 1, .unread: 1])
+    #expect(summary.counts.needingAttention == 2)
+
+    all[0].owner = SessionOwner(pid: 1, status: "busy", entrypoint: "cli")
+    all[2].isArchived = false
+    let deadline = ContinuousClock.now + .seconds(5)
+
+    while summary.sessions.count < 3 || summary.counts[.running] == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+
+    #expect(summary.sessions.map(\.id) == ["waiting", "unread", "archived"])
+    #expect(summary.counts.marks == [.running: 1, .unread: 2])
+    #expect(summary.counts.needingAttention == 2)
   }
 
   @Test func ownerWaitingCountsInTheSidebarAndToolsBeforeTheConversationReadsItsTurn() throws {
@@ -73,8 +115,7 @@ struct SessionStatusTests {
     owned.unloadedHistory = (firstPrompt: "Go", lastStatus: .running, lastStartedAt: now)
 
     #expect(owned.activityState == .waiting)
-    #expect(owned.isWaitingInConversation)
-    #expect(owned.isWorkingForTools)
+    #expect(owned.activityState.isBusy)
     #expect(!owned.shouldStayAwake)
     #expect(!owned.isBusyInConversation)
 
@@ -83,7 +124,7 @@ struct SessionStatusTests {
 
     owned.transcript = try transcript([prompt("Go"), said("Stopped"), ["type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "duration_ms": 10, "duration_api_ms": 4]])
     #expect(!owned.isBusyInConversation)
-    #expect(owned.isWorkingForTools)
+    #expect(owned.activityState.isBusy)
   }
 
   @Test func activeAgentKeepsAwakeWhenItsOwnersTurnHasEnded() {
@@ -97,9 +138,9 @@ struct SessionStatusTests {
     #expect(root.activityState == .idle)
     #expect(!root.shouldStayAwake)
     #expect(agent.activityState == .working)
-    #expect(!agent.isWaitingInConversation)
+    #expect(agent.activityState != .waiting)
     #expect(agent.isBusyInConversation)
-    #expect(agent.isWorkingForTools)
+    #expect(agent.activityState.isBusy)
     #expect(agent.shouldStayAwake)
 
     agent.agent = SessionAgent(toolUseId: "call", type: nil, isFinished: true)
@@ -164,9 +205,8 @@ struct SessionStatusTests {
 
     #expect(live.state == .requiresAction)
     #expect(session.activityState == .waiting)
-    #expect(session.isWaitingInConversation)
     #expect(session.isBusyInConversation)
-    #expect(session.isWorkingForTools)
+    #expect(session.activityState.isBusy)
     #expect(session.shouldStayAwake)
 
     await live.close()

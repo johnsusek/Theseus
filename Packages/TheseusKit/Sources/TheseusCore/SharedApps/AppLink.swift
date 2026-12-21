@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import TheseusStorage
 
@@ -54,10 +53,7 @@ public struct AppLink: Equatable, Sendable {
 
   /// 16 hex characters of the SHA-256 of host, owner, repo and path, so one app keeps one folder across updates. Owner and repo are
   /// lowercased, as GitHub ignores their case.
-  public var id: String {
-    let key = [Self.host, owner.lowercased(), repo.lowercased(), path].joined(separator: "/")
-    return SHA256.hash(data: Data(key.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-  }
+  public var id: String { LocalArtifact.folderId([Self.host, owner.lowercased(), repo.lowercased(), path].joined(separator: "/")) }
 
   /// The app's folder in the library, and the folder that holds it beside `source.json`.
   public var entry: URL { LocalArtifacts.library.appending(path: id, directoryHint: .isDirectory) }

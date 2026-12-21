@@ -88,15 +88,6 @@ final class TranscriptView: NSView {
     }
   }
 
-  /// Set once, before anything is shown: the whole conversation, or only what it did.
-  var scope: TranscriptScope {
-    get { builder.scope }
-    set {
-      builder.scope = newValue
-      renderer.scope = newValue
-    }
-  }
-
   var isEmpty: Bool { text.isEmpty }
 
   /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
@@ -104,7 +95,9 @@ final class TranscriptView: NSView {
 
   private lazy var scrollView = TranscriptScrollView(textView: textView)
   private let layoutDelegate = TranscriptLayoutDelegate()
-  private var builder = TranscriptBuilder()
+  /// Makes the builder for a conversation shown for the first time: one for the whole conversation, or one for only what it did.
+  private let makeBuilder: () -> TranscriptBuilder
+  private var builder: TranscriptBuilder
   private var renderer = TranscriptRenderer()
   private var input = TranscriptInput()
   private var projectName = ""
@@ -180,8 +173,12 @@ final class TranscriptView: NSView {
     }
   }
 
-  init() {
+  init(builder makeBuilder: @escaping () -> TranscriptBuilder = { TranscriptBuilder() }, style: RenderStyle = .conversation) {
+    self.makeBuilder = makeBuilder
+    builder = makeBuilder()
     super.init(frame: .zero)
+    renderer.style = style
+    renderer.attachments = self
     textView.needsMoreHistory = { [weak self] in
       guard let self else { return false }
 
@@ -219,39 +216,6 @@ final class TranscriptView: NSView {
       hover(element?.turn)
       hoverPrompt(element)
       hoverCode()
-    }
-
-    renderer.card = { [unowned self] element in card(for: element) }
-    renderer.mark = { running in
-      let mark = running.mark
-      let size = mark.image?.size ?? .zero
-      return ViewAttachment(size: NSSize(width: max(ceil(size.width), 18), height: max(ceil(size.height), 14))) { MarkView(mark) }
-    }
-    renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
-    renderer.thumbnail = { [unowned self] thumbnail, size in
-      ViewAttachment(size: size) { [unowned self] in
-        ThumbnailView(thumbnail, size: size) { [unowned self] in
-          // Every image the main thread's tool calls returned, in order, so Quick Look's arrow keys step through them. Ids match the rows'.
-          let images = input.transcript.turns.flatMap(\.toolCallIds).flatMap { callId in thumbnails(input.transcript.toolCall(callId)?.result ?? [], id: callId) }
-          let shown = images.contains(thumbnail) ? images : [thumbnail]
-          textView.quickLook(shown.map { ImagePreview($0) }, at: shown.firstIndex(of: thumbnail) ?? 0)
-        }
-      }
-    }
-    renderer.promptImage = { [unowned self] images, index in
-      let size = TranscriptStyle.promptImageSize(images[index])
-      return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map { ImagePreview($0) }, at: index) } }
-    }
-    renderer.promptFile = { url in
-      ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { AttachmentTile(url: url, imageData: nil, side: TranscriptStyle.promptFileSide) }
-    }
-    renderer.picture = { [unowned self] image, width in
-      let size = SentImageView.size(of: image, columnWidth: width)
-      return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0) as NSURL], at: 0) } }
-    }
-
-    renderer.sentFile = { [unowned self] file in
-      ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } }
     }
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size, imageSize: TranscriptSettings.shared.imageSize) }
@@ -342,7 +306,7 @@ final class TranscriptView: NSView {
     case .line?: startsAtEnd = false
     }
 
-    if scope == .conversation, startsAtEnd { firstTurn = setRenderWindow(around: nil) }
+    if builder.startsAtLatestTurns, startsAtEnd { firstTurn = setRenderWindow(around: nil) }
 
     let modeChanged = builder.level != level
 
@@ -405,9 +369,7 @@ final class TranscriptView: NSView {
   /// Turns to another conversation after `takePlace`. One listed before comes back with its open rows where the reader left it;
   /// a new one starts with its rows as they open by default, at its end.
   func resume(_ place: Place?) {
-    var fresh = TranscriptBuilder()
-    fresh.scope = builder.scope
-    builder = place?.builder ?? fresh
+    builder = place?.builder ?? makeBuilder()
     suspendedScroll = place?.scroll ?? SavedScroll(position: .end, selection: [], firstTurn: 0)
   }
 
@@ -610,7 +572,7 @@ final class TranscriptView: NSView {
 
   /// Renders every element again at the sizes View > Font Size and, in the Activity panel, View > Image Size set.
   private func restyle(_ fontSize: Double, imageSize: Int) {
-    guard fontSize != self.fontSize || (scope == .activity && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
+    guard fontSize != self.fontSize || (renderer.style.followsImageSize && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
     self.fontSize = fontSize
     self.imageSize = imageSize
@@ -692,60 +654,6 @@ final class TranscriptView: NSView {
   }
 
   // MARK: Cards
-
-  private func card(for element: TranscriptElement) -> NSTextAttachment {
-    switch element.kind {
-    case .tasks(let tasks):
-      return ViewAttachment { TaskCardView(steps: tasks) }
-    case .page(let page):
-      return ViewAttachment { [unowned self] in PageCardView(page: page) { [unowned self] in onOpenPage(page.address) } }
-    case .widget(let widget):
-      return ViewAttachment { [unowned self] in
-        WidgetView(widget, onReply: { [unowned self] in onReply($0) }, onLink: { [unowned self] url in
-          if !onLink(url) { NSWorkspace.shared.open(url) }
-        }, onResize: { [unowned self] in relayout(element.id) })
-      }
-    case .sendNow:
-      return ViewAttachment { [unowned self] in SendNowView(onSend: { [unowned self] in onSendNow() }, onEdit: { [unowned self] in onEditQueued() }) }
-    case .footer(let footer):
-      guard let turn = element.turn else { return NSTextAttachment() }
-
-      return ViewAttachment { [unowned self] in TurnFooterView(footer: footer, turn: turn, isShown: turn == hoveredTurn) }
-    case .nextStep(let step):
-      return ViewAttachment { [unowned self] in
-        NextStepCardView(step: step, canReply: canReply, reply: { [unowned self] in onReply($0) }, close: { [unowned self] in
-          builder.dismissed.insert(element.id)
-          update(keepsPosition: true)
-          onCloseNextStep()
-        })
-      }
-    case .permission(let requestId):
-      guard let request = requests.first(where: { $0.requestId == requestId }) else { return NSTextAttachment() }
-
-      if RequestKind(request) == .question {
-        let state = questionStates[requestId] ?? QuestionFormState()
-        questionStates[requestId] = state
-
-        return ViewAttachment { [unowned self] in
-          QuestionCardView(questions: request.questions, state: state, leave: { [unowned self] in onLeaveCard() }) { [unowned self] answers in
-            onDecision(request, answers.map { .answer($0, to: request) } ?? .deny(message: "The user declined to answer."))
-          }
-        }
-      }
-
-      let prompt = PermissionPrompt(request, projectName: projectName)
-      let body = renderer.permissionBody(prompt.body)
-      let state = cardStates[requestId] ?? PermissionCardState()
-      cardStates[requestId] = state
-
-      return ViewAttachment { [unowned self] in
-        // A plan is read in full before it is approved, so it gets more room than a command or a diff.
-        PermissionCardView(prompt: prompt, body: body, bodyLimit: prompt.isPlan ? 360 : 320, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in answer(request, allow: allow) }
-      }
-    default:
-      return NSTextAttachment()
-    }
-  }
 
   /// Lays an element out again after a card in it changed its height.
   private func relayout(_ id: String) {
@@ -1077,5 +985,103 @@ extension TranscriptView: NSTextViewDelegate {
     builder.toggle(String(url.absoluteString.dropFirst(toggleScheme.count + 1)))
     update(keepsPosition: true)
     return true
+  }
+}
+
+extension TranscriptView: AttachmentSource {
+  func taskCard(_ steps: [PlanStep]) -> NSTextAttachment { ViewAttachment { TaskCardView(steps: steps) } }
+
+  func pageCard(_ page: PageCard) -> NSTextAttachment {
+    ViewAttachment { [unowned self] in PageCardView(page: page) { [unowned self] in onOpenPage(page.address) } }
+  }
+
+  func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment {
+    ViewAttachment { [unowned self] in
+      WidgetView(widget, onReply: { [unowned self] in onReply($0) }, onLink: { [unowned self] url in
+        if !onLink(url) { NSWorkspace.shared.open(url) }
+      }, onResize: { [unowned self] in relayout(id) })
+    }
+  }
+
+  func sendNowCard() -> NSTextAttachment {
+    ViewAttachment { [unowned self] in SendNowView(onSend: { [unowned self] in onSendNow() }, onEdit: { [unowned self] in onEditQueued() }) }
+  }
+
+  func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment {
+    guard let turn else { return NSTextAttachment() }
+
+    return ViewAttachment { [unowned self] in TurnFooterView(footer: footer, turn: turn, isShown: turn == hoveredTurn) }
+  }
+
+  func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment {
+    ViewAttachment { [unowned self] in
+      NextStepCardView(step: step, canReply: canReply, reply: { [unowned self] in onReply($0) }, close: { [unowned self] in
+        builder.toggle(id)
+        update(keepsPosition: true)
+        onCloseNextStep()
+      })
+    }
+  }
+
+  func permissionCard(requestId: String) -> NSTextAttachment {
+    guard let request = requests.first(where: { $0.requestId == requestId }) else { return NSTextAttachment() }
+
+    if RequestKind(request) == .question {
+      let state = questionStates[requestId] ?? QuestionFormState()
+      questionStates[requestId] = state
+
+      return ViewAttachment { [unowned self] in
+        QuestionCardView(questions: request.questions, state: state, leave: { [unowned self] in onLeaveCard() }) { [unowned self] answers in
+          onDecision(request, answers.map { .answer($0, to: request) } ?? .deny(message: "The user declined to answer."))
+        }
+      }
+    }
+
+    let prompt = PermissionPrompt(request, projectName: projectName)
+    let body = TranscriptRenderer.permissionBody(prompt.body, style: renderer.style)
+    let state = cardStates[requestId] ?? PermissionCardState()
+    cardStates[requestId] = state
+
+    return ViewAttachment { [unowned self] in
+      // A plan is read in full before it is approved, so it gets more room than a command or a diff.
+      PermissionCardView(prompt: prompt, body: body, bodyLimit: prompt.isPlan ? 360 : 320, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in answer(request, allow: allow) }
+    }
+  }
+
+  func mark(_ running: RunningMark) -> NSTextAttachment {
+    let mark = running.mark
+    let size = mark.image?.size ?? .zero
+    return ViewAttachment(size: NSSize(width: max(ceil(size.width), 18), height: max(ceil(size.height), 14))) { MarkView(mark) }
+  }
+
+  func clock(since: Date, chevron: Bool?) -> NSTextAttachment { ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
+
+  func thumbnail(_ thumbnail: Thumbnail, size: NSSize) -> NSTextAttachment {
+    ViewAttachment(size: size) { [unowned self] in
+      ThumbnailView(thumbnail, size: size) { [unowned self] in
+        // Every image the main thread's tool calls returned, in order, so Quick Look's arrow keys step through them. Ids match the rows'.
+        let images = input.transcript.turns.flatMap(\.toolCallIds).flatMap { callId in thumbnails(input.transcript.toolCall(callId)?.result ?? [], id: callId) }
+        let shown = images.contains(thumbnail) ? images : [thumbnail]
+        textView.quickLook(shown.map { ImagePreview($0) }, at: shown.firstIndex(of: thumbnail) ?? 0)
+      }
+    }
+  }
+
+  func promptImage(_ images: [Thumbnail], at index: Int) -> NSTextAttachment {
+    let size = TranscriptStyle.promptImageSize(images[index])
+    return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map { ImagePreview($0) }, at: index) } }
+  }
+
+  func promptFile(_ url: URL) -> NSTextAttachment {
+    ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { AttachmentTile(url: url, imageData: nil, side: TranscriptStyle.promptFileSide) }
+  }
+
+  func picture(_ image: SentFile, columnWidth: CGFloat) -> NSTextAttachment {
+    let size = SentImageView.size(of: image, columnWidth: columnWidth)
+    return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0) as NSURL], at: 0) } }
+  }
+
+  func sentFileCard(_ file: SentFile) -> NSTextAttachment {
+    ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } }
   }
 }

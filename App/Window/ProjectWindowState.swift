@@ -20,7 +20,7 @@ final class ProjectWindowState {
   @ObservationIgnored var recent: [Session] = []
 
   /// `notes` is the project's notes folder, which the Files sidebar lists above the project.
-  init(project: URL, notes: URL?, servers: WindowServers, discovery: ProjectFiles?, pins: LinkStore) {
+  init(project: URL, notes: URL?, servers: WindowServers, discovery: ProjectFiles?, triggers: Triggers, pins: LinkStore) {
     self.project = project
     viewSettings = ProjectViewSettings.of(project)
     commands = SessionListCommands()
@@ -31,6 +31,6 @@ final class ProjectWindowState {
 
     let git = UncommittedFiles(root: project)
     let files = FileSidebar(root: project, notes: notes, viewSettings: viewSettings, git: git, pins: pins)
-    container = SidebarContainer(sessions: SessionSidebar(links: pins), files: files, triggers: TriggerSidebar(project: project, pins: pins), memories: MemorySidebar(project: project, projects: Workspace.configDirectory.appending(path: "projects")), skills: SkillsSidebar(project: project), artifacts: ArtifactsSidebar(discovery: discovery, pins: pins), servers: ServerSidebar(servers: servers, pins: pins), commands: commands)
+    container = SidebarContainer(sessions: SessionSidebar(links: pins, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, pins: pins), memories: MemorySidebar(project: project, projects: ClaudePaths.configDirectory.appending(path: "projects")), skills: SkillsSidebar(project: project), artifacts: ArtifactsSidebar(discovery: discovery, pins: pins), servers: ServerSidebar(servers: servers, pins: pins))
   }
 }
