@@ -26,7 +26,6 @@ final class ConversationTileView: NSView {
   /// A button per choice of the last turn's `wrap_up` question.
   private let choices = NSStackView()
   private var shownChoices: [String] = []
-  var onAnswer: (Session, String) -> Void = { _, _ in }
   private let meter = NSProgressIndicator()
   private let tasks = NSTextField(labelWithString: "")
   private let place = NSTextField(labelWithString: "")
@@ -183,7 +182,8 @@ final class ConversationTileView: NSView {
     // The question goes away once the answer lands; until then a second press would answer it twice.
     for case let button as NSButton in choices.views { button.isEnabled = false }
 
-    onAnswer(session, sender.title)
+    sender.cell?.representedObject = RowAnswer(session: session, requestId: nil, choice: sender.title)
+    NSApp.sendAction(#selector(AppDelegate.answerRow(_:)), to: nil, from: sender)
   }
 
   /// What the request would do: a command, a file's content, a change with added lines green and removed lines red, or a question.
@@ -276,7 +276,6 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
   var onSelect: () -> Void = {}
   var onOpen: ([Session]) -> Void = { _ in }
   var onDelete: () -> Void = {}
-  var onAnswer: (Session, String) -> Void = { _, _ in }
   var menuItems: ([Session], [GroupRow]) -> [NSMenuItem] = { _, _ in [] }
 
   var selectedItems: [AnyObject] { collection.selectionIndexPaths.sorted().map { sections[$0.section].sessions[$0.item] } }
@@ -446,7 +445,6 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
     let item = collectionView.makeItem(withIdentifier: ConversationTileItem.identifier, for: indexPath)
     if let tile = (item as? ConversationTileItem)?.tile {
-      tile.onAnswer = { [unowned self] in onAnswer($0, $1) }
       tile.show(sections[indexPath.section].sessions[indexPath.item], showsProject: showsProject)
     }
 

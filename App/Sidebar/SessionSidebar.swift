@@ -27,8 +27,6 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
   var onFile: ([Session], String?) -> Void = { _, _ in }
   /// Sessions dropped on a conversation to nest under it, or nil to take them out of their parents.
   var onNest: ([Session], Session?) -> Void = { _, _ in }
-  /// A choice picked with a row's button for the question that row shows.
-  var onAnswer: (Session, String) -> Void = { _, _ in }
   /// The question each session row had when the outline last asked its height.
   private var questions: [ObjectIdentifier: RowQuestion] = [:]
   /// The session rows that had a status line then.
@@ -506,7 +504,6 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     guard let session = item as? Session else { return nil }
 
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
-    cell.onAnswer = { [unowned self] in onAnswer($0, $1) }
     cell.show(session, style: style, size: rowSize, isBookmarked: links.isBookmarked(.conversation(session)))
     cell.isRenaming = renaming === session
     return cell

@@ -724,12 +724,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     session.answerPermission(request, allow: false)
   }
 
-  func answerRow(_ sender: NSPopUpButton) {
-    guard let answer = sender.selectedItem?.representedObject as? RowAnswer else { return }
-
-    answer.session.answerQuestion(answer.request, answer.label)
-  }
-
   /// A plan or several questions read in full in their own conversation.
   func reviewRow(_ sender: NSControl) {
     guard let picked = content.historyPage.history.session(for: sender) else { return }

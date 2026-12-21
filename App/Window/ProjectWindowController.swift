@@ -191,7 +191,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
     sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
     sidebar.onNest = { [unowned self] in nestSessions($0, under: $1) }
-    sidebar.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
@@ -533,7 +532,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let entries = projectEntries(app.workspace.projects, open: app.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
     var items: [NSMenuItem] = []
 
-    for (title, group) in recencySections(entries, date: \.lastActive) {
+    for (title, group) in dateSections(entries, date: \.lastActive, byHour: false) {
       items.append(.sectionHeader(title: title))
       items += projectItems([group], action: #selector(AppDelegate.showProject(_:)), target: app)
     }

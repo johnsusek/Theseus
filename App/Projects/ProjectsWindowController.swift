@@ -143,7 +143,6 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       for session in sessions { app.showConversation(session) }
     }
     tiles.onOpen = table.onOpen
-    tiles.onAnswer = { [unowned app, weak window] in app.answer($0, with: $1, in: window) }
     sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
     showPick()
   }
@@ -331,12 +330,6 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     guard let (session, request) = list.request(for: sender) else { return }
 
     session.answerPermission(request, allow: false)
-  }
-
-  func answerRow(_ sender: NSPopUpButton) {
-    guard let answer = sender.selectedItem?.representedObject as? RowAnswer else { return }
-
-    answer.session.answerQuestion(answer.request, answer.label)
   }
 
   /// A plan or several questions read in full in their own conversation, in its project's window.

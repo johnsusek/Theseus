@@ -294,7 +294,7 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NS
 
         return Section(title, rows: members.map(MemoryListRow.memory))
       }
-    case .date: return [instructionSection] + recencySections(listed, date: \.modified).map { Section($0.title, rows: $0.items.map(MemoryListRow.memory)) }
+    case .date: return [instructionSection] + dateSections(listed, date: \.modified, byHour: false).map { Section($0.title, rows: $0.items.map(MemoryListRow.memory)) }
     }
   }
 

@@ -8,7 +8,6 @@ import TheseusUI
 @MainActor @objc protocol RowRequestActions {
   func allowRow(_ sender: NSControl)
   func denyRow(_ sender: NSControl)
-  func answerRow(_ sender: NSPopUpButton)
   func reviewRow(_ sender: NSControl)
 }
 
@@ -76,13 +75,6 @@ final class NameCellView: NSTableCellView {
   }
 }
 
-/// An option of a row's pull-down, with the request it answers.
-struct RowAnswer {
-  let session: Session
-  let request: PermissionRequest
-  let label: String
-}
-
 /// The Activity column: what the session is doing, and the smallest control that answers its request.
 /// Deny and Allow for a permission, a pull-down of the options for one question, Answer… for several, Review for a plan.
 final class ActivityCellView: NSTableCellView {
@@ -106,7 +98,7 @@ final class ActivityCellView: NSTableCellView {
     deny.toolTip = String(localized: .requestDenyTip)
     allow.toolTip = String(localized: .requestAllowTip)
     answer.controlSize = .small
-    answer.action = #selector(RowRequestActions.answerRow(_:))
+    answer.action = #selector(AppDelegate.answerRow(_:))
     answer.addItem(withTitle: String(localized: .requestAnswer))
     buttons.orientation = .horizontal
     buttons.spacing = 4
@@ -155,7 +147,7 @@ final class ActivityCellView: NSTableCellView {
       let item = NSMenuItem(title: option.label, action: nil, keyEquivalent: "")
       item.toolTip = option.description
       // The item names its session and request, since the rows can reload while the menu is open.
-      item.representedObject = RowAnswer(session: session, request: request, label: option.label)
+      item.representedObject = RowAnswer(session: session, requestId: request.requestId, choice: option.label)
       return item
     }
     answer.toolTip = tooltipText(questions[0].question)

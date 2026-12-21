@@ -180,11 +180,10 @@ package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: Project
     }
     return ProjectsTable(rows: .grouped(groups.filter { !$0.sessions.isEmpty }), children: children)
   case .date:
-    let sections = dateSections(now: now, calendar: calendar)
-    let groups = sections.enumerated().map { index, section in
-      ProjectsGroup(id: "date:\(index)", title: section.title, kind: .date, sessions: sessions.filter { dateSection(of: $0.lastActive, in: sections) == index })
+    let groups = dateSections(sessions, date: \.lastActive, byHour: true, now: now, calendar: calendar).map { section in
+      ProjectsGroup(id: "date:" + section.title, title: section.title, kind: .date, sessions: section.items)
     }
-    return ProjectsTable(rows: .grouped(groups.filter { !$0.sessions.isEmpty }), children: children)
+    return ProjectsTable(rows: .grouped(groups), children: children)
   }
 }
 

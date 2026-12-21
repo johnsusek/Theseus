@@ -132,17 +132,24 @@ package struct SidebarLayout {
   }
 }
 
-/// The stretches of time Group By Date lists, newest first: the last hour, 2, 4 and 8 hours, today, yesterday, the previous week, older.
-package func dateSections(now: Date, calendar: Calendar = .current) -> [(title: String, start: Date)] {
+/// `items` under the stretch of time their `date` falls in, newest stretch first, each keeping the items' order and none left empty: the
+/// last hour, 2, 4 and 8 hours when `byHour`, then today, yesterday, the previous week and older.
+package func dateSections<Item>(_ items: [Item], date: (Item) -> Date, byHour: Bool, now: Date = .now, calendar: Calendar = .current) -> [(title: String, items: [Item])] {
   let today = calendar.startOfDay(for: now)
-  let hours = [1, 2, 4, 8]
+  let hours = byHour ? [1, 2, 4, 8] : []
   let starts = hours.map { now.addingTimeInterval(Double(-$0) * 3600) } + [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-  let titles = [String(localized: .Components.sidebarSectionLastHour)] + hours.dropFirst().map { String(localized: .Components.sidebarSectionLastHours(hours: $0)) } + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
-  return Array(zip(titles, starts))
-}
+  let hourTitles = hours.map { $0 == 1 ? String(localized: .Components.sidebarSectionLastHour) : String(localized: .Components.sidebarSectionLastHours(hours: $0)) }
+  let titles = hourTitles + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
+  var members = Array(repeating: [Item](), count: starts.count)
 
-/// The index of the first of `sections` that `date` falls in.
-package func dateSection(of date: Date, in sections: [(title: String, start: Date)]) -> Int? { sections.firstIndex { date >= $0.start } }
+  for item in items {
+    guard let index = starts.firstIndex(where: { date(item) >= $0 }) else { continue }
+
+    members[index].append(item)
+  }
+
+  return zip(titles, members).filter { !$0.1.isEmpty }.map { (title: $0.0, items: $0.1) }
+}
 
 /// Attention orders sessions by status (waiting, running, unread, idle), each newest first.
 @MainActor
@@ -208,11 +215,7 @@ package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], dr
     let hasHeadersAbove = !pinned.isEmpty || !listedFolders.isEmpty
     sections.append(SidebarSection(title: hasHeadersAbove ? String(localized: SidebarSection.sessionsTitle) : nil, sessions: rest))
   case .date:
-    let dates = dateSections(now: now, calendar: calendar)
-
-    for (index, date) in dates.enumerated() {
-      sections.append(SidebarSection(title: date.title, sessions: rest.filter { dateSection(of: $0.lastActive, in: dates) == index }))
-    }
+    sections += dateSections(rest, date: \.lastActive, byHour: true, now: now, calendar: calendar).map { SidebarSection(title: $0.title, sessions: $0.items) }
   case .status:
     for status in SidebarStatus.allCases {
       sections.append(SidebarSection(title: status.title, sessions: rest.filter { groups[ObjectIdentifier($0)] == status }))
