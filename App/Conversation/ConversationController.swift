@@ -427,7 +427,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
       if localNetwork?.session != session.id || localNetwork?.process != process {
         do {
-          localNetwork = (session.id, process, try services.workspace.modelServers.server(custom.serverId)?.isOnLocalNetwork == true)
+          localNetwork = (session.id, process, try ModelServerStore().server(custom.serverId)?.isOnLocalNetwork == true)
         } catch {
           log.error("Reading model servers failed: \(error.localizedDescription)")
         }

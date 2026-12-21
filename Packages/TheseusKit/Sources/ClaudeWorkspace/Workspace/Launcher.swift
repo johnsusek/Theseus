@@ -9,7 +9,6 @@ final class Launcher {
   var appendSystemPrompt: @MainActor (URL?) -> String? = { _ in nil }
   var confinement: @MainActor (URL) -> ((inout SessionOptions) -> Void)? = { _ in nil }
   var promptSuggestions = false
-  var modelServers = ModelServerStore()
   var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   var onFileWritten: @MainActor (URL) -> Void = { _ in }
   /// Files the sessions under their projects again, after a session came or went.
@@ -18,16 +17,18 @@ final class Launcher {
   private let index: SessionIndex
   private let history: HistoryStore
   private let records: RecordStore
+  private let customModels: any CustomModelSource
   private let usage: AccountUsage
   private let installation: ClaudeInstallation?
   private let notes: ProjectNotes?
   private let scratchDirectory: URL
   private let sessionsDirectory: URL
 
-  init(index: SessionIndex, history: HistoryStore, records: RecordStore, usage: AccountUsage, installation: ClaudeInstallation?, notes: ProjectNotes?, scratchDirectory: URL, sessionsDirectory: URL) {
+  init(index: SessionIndex, history: HistoryStore, records: RecordStore, customModels: any CustomModelSource, usage: AccountUsage, installation: ClaudeInstallation?, notes: ProjectNotes?, scratchDirectory: URL, sessionsDirectory: URL) {
     self.index = index
     self.history = history
     self.records = records
+    self.customModels = customModels
     self.usage = usage
     self.installation = installation
     self.notes = notes
@@ -235,13 +236,9 @@ final class Launcher {
     guard let last = session.transcript.lastReply() else { return }
 
     let modelId = last.message.raw["requestedModel"]?.string ?? last.reply.message.model
-    guard !modelId.contains("claude") else { return }
+    guard !modelId.contains("claude"), let ref = try customModels.match(modelId: modelId) else { return }
 
-    let servers = try modelServers.servers().filter { try modelServers.cachedModels(of: $0.id)?.contains { $0.id == modelId } == true }
-    guard servers.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
-    guard let server = servers.first else { return }
-
-    try records.setCustomModel(CustomModelRef(serverId: server.id, modelId: modelId), of: session)
+    try records.setCustomModel(ref, of: session)
   }
 
   private func authorizedDirectory(_ directory: URL, using authorize: Workspace.LaunchAuthorization?) async throws -> URL {
@@ -336,12 +333,7 @@ final class Launcher {
     options.promptSuggestions = promptSuggestions
     options.agentProgressSummaries = true
 
-    if let custom = session.customModel {
-      guard let server = try modelServers.server(custom.serverId) else { throw CustomModelLaunch.Failure.serverMissing(custom) }
-
-      let model = try modelServers.cachedModels(of: server.id)?.first { $0.id == custom.modelId }
-      try CustomModelLaunch.apply(to: &options, server: server, model: model, modelId: custom.modelId, apiKey: ModelServerStore.apiKey(for: server.id))
-    }
+    if let custom = session.customModel { try customModels.apply(custom, to: &options) }
 
     configure(&options)
     confine?(&options)

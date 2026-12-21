@@ -31,7 +31,7 @@ let package = Package(
     .target(name: "StatsSnapshot", dependencies: ["TheseusStorage"]),
     .testTarget(name: "TheseusStorageTests", dependencies: ["TheseusStorage"]),
     .testTarget(name: "ClaudeWorkspaceTests", dependencies: ["ClaudeWorkspace"], resources: [.copy("Fixtures")]),
-    .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"]),
+    .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"], resources: [.copy("Fixtures")]),
     .testTarget(name: "TheseusRendererTests", dependencies: ["TheseusRenderer"]),
     .testTarget(name: "TriggersTests", dependencies: ["Triggers"])
   ],

@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records, folders and launches elsewhere. The Viewer
   /// state, links, attached paths, server records and search index stay in `AppPaths.support`.
-  init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard)) {
+  init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: ModelServerStore())) {
     self.workspace = workspace
     super.init()
     let services = services

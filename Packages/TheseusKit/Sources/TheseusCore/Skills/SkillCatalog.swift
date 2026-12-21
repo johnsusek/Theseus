@@ -1,3 +1,4 @@
+import ClaudeWorkspace
 import Foundation
 
 /// Joins a snapshot's two lists into skills. What the CLI reports is the source of truth; disk is read only for frontmatter, and for the file of a

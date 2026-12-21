@@ -73,12 +73,6 @@ public final class Workspace {
     set { launcher.promptSuggestions = newValue }
   }
 
-  /// The servers custom-model conversations run on, read on every launch.
-  public var modelServers: ModelServerStore {
-    get { launcher.modelServers }
-    set { launcher.modelServers = newValue }
-  }
-
   /// Called with each session whose turn was cut off when orphan recovery stopped a process an earlier launch of this app left running.
   public var onLeftoverStopped: @MainActor (Session) -> Void {
     get { launcher.onLeftoverStopped }
@@ -92,7 +86,8 @@ public final class Workspace {
   }
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil) {
+  /// `customModels` holds the servers custom-model conversations run on, read on every launch.
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil, customModels: any CustomModelSource) {
     let projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
     let sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     let desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
@@ -112,7 +107,7 @@ public final class Workspace {
     self.index = index
     self.history = history
     self.usage = usage
-    self.launcher = Launcher(index: index, history: history, records: records, usage: usage, installation: installation, notes: notes, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
+    self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, usage: usage, installation: installation, notes: notes, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
     launcher.rebuild = { [weak self] in self?.rebuild() }
   }
 

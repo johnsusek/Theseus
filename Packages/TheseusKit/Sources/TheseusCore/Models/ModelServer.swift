@@ -71,14 +71,3 @@ public struct ServerModel: Codable, Sendable, Hashable, Identifiable {
     self.images = images
   }
 }
-
-/// The server and model a conversation runs on, fixed at its first message.
-public struct CustomModelRef: Codable, Sendable, Hashable {
-  public var serverId: UUID
-  public var modelId: String
-
-  public init(serverId: UUID, modelId: String) {
-    self.serverId = serverId
-    self.modelId = modelId
-  }
-}

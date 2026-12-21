@@ -64,7 +64,7 @@ struct ConversationPickStateTests {
 
     if !canSave { try Data().write(to: folder) }
 
-    let workspace = Workspace(recordsDirectory: folder)
+    let workspace = Workspace(recordsDirectory: folder, customModels: ModelServerStore.inside(folder))
     let session = Session(id: "conversation", workingDirectory: folder, updatedAt: .now)
     let state = ConversationPickState()
     var events: [String] = []

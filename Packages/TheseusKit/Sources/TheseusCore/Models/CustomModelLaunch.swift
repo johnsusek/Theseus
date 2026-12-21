@@ -1,18 +1,8 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
-/// Points a launch at a `ModelServer` instead of Claude. Rebuilt from the current server entry on every launch and resume, so an
-/// edited URL or key applies to existing conversations.
-public enum CustomModelLaunch {
-  public enum Failure: Error, Sendable, Equatable {
-    /// The conversation's server was deleted from Settings.
-    case serverMissing(CustomModelRef)
-    /// Neither the model nor its server has a context size, so the CLI would assume a Claude-size window.
-    case contextMissing(server: String)
-    /// A conversation started outside Theseus on this model, which more than one server's cached list has.
-    case modelAmbiguous(String)
-  }
-
+extension CustomModelLaunch {
   /// Overwrites the Claude launch in `options` to run `modelId` on `server`, using `model`, its cached list entry, for the context size.
   public static func apply(to options: inout SessionOptions, server: ModelServer, model: ServerModel?, modelId: String, apiKey: String?) throws {
     guard let context = model?.contextTokens ?? server.contextTokens else { throw Failure.contextMissing(server: server.name) }
@@ -65,5 +55,22 @@ public enum CustomModelLaunch {
   private struct Settings: Encodable {
     let env: [String: String]
     let alwaysThinkingEnabled = false
+  }
+}
+
+extension ModelServerStore: CustomModelSource {
+  public func apply(_ ref: CustomModelRef, to options: inout SessionOptions) throws {
+    guard let server = try server(ref.serverId) else { throw CustomModelLaunch.Failure.serverMissing(ref) }
+
+    let model = try cachedModels(of: server.id)?.first { $0.id == ref.modelId }
+    try CustomModelLaunch.apply(to: &options, server: server, model: model, modelId: ref.modelId, apiKey: Self.apiKey(for: server.id))
+  }
+
+  /// The one server whose cached list has `modelId`. Several such servers throw, since the conversation could be on any of them.
+  public func match(modelId: String) throws -> CustomModelRef? {
+    let servers = try servers().filter { try cachedModels(of: $0.id)?.contains { $0.id == modelId } == true }
+    guard servers.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
+
+    return servers.first.map { CustomModelRef(serverId: $0.id, modelId: modelId) }
   }
 }

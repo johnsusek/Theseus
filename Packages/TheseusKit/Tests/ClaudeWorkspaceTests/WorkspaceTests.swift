@@ -12,18 +12,13 @@ struct WorkspaceTests {
   var sessionsDirectory: URL { root.appending(path: "sessions") }
   var desktopDirectory: URL { root.appending(path: "desktop") }
 
-  func makeWorkspace(summaryCache: URL? = nil) throws -> Workspace {
-    let script = try #require(Bundle.module.url(forResource: "fake_claude", withExtension: "py", subdirectory: "Fixtures"))
-    let workspace = Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), summaryCache: summaryCache)
-    workspace.modelServers = ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists"))
-    return workspace
-  }
+  /// A conversation's reference to a model on the one server `withServer` has.
+  let customModel = CustomModelRef(serverId: UUID(), modelId: "qwen/qwen3.8-27b")
+  var withServer: ModelServers { ModelServers(servers: [customModel.serverId]) }
 
-  /// Saves a server with a context size to the test store and returns a conversation's reference to one of its models.
-  func saveModelServer(_ workspace: Workspace) throws -> CustomModelRef {
-    let server = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://127.0.0.1:1234")), contextTokens: 32_768)
-    try workspace.modelServers.save([server])
-    return CustomModelRef(serverId: server.id, modelId: "qwen/qwen3.8-27b")
+  func makeWorkspace(summaryCache: URL? = nil, customModels: any CustomModelSource = ModelServers()) throws -> Workspace {
+    let script = try #require(Bundle.module.url(forResource: "fake_claude", withExtension: "py", subdirectory: "Fixtures"))
+    return Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), summaryCache: summaryCache, customModels: customModels)
   }
 
   /// Writes a transcript whose lines are the given frames, modified `age` seconds ago.
@@ -1108,7 +1103,7 @@ struct WorkspaceTests {
         Issue.record(error)
       }
     }
-    let workspace = Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, installation: ClaudeInstallation(executable: root.appending(path: "missing"), searchPath: "/usr/bin:/bin"))
+    let workspace = Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, installation: ClaudeInstallation(executable: root.appending(path: "missing"), searchPath: "/usr/bin:/bin"), customModels: ModelServers())
 
     await #expect(throws: (any Error).self) { try await workspace.start(in: FileManager.default.temporaryDirectory) }
     #expect(workspace.projects.isEmpty)
@@ -1331,8 +1326,8 @@ struct WorkspaceTests {
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
 
-    let workspace = try makeWorkspace()
-    let ref = try saveModelServer(workspace)
+    let workspace = try makeWorkspace(customModels: withServer)
+    let ref = customModel
     let session = try await workspace.start(in: repo, customModel: ref)
 
     #expect(session.customModel == ref)
@@ -1372,12 +1367,8 @@ struct WorkspaceTests {
 
   @Test func terminalConversationOnAListedModelResumesOnItsServer() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
-    let workspace = try makeWorkspace()
-    let ref = try saveModelServer(workspace)
-    let other = ModelServer(name: "OpenRouter", baseURL: try #require(URL(string: "https://openrouter.ai/api")), contextTokens: 200_000)
-    try workspace.modelServers.save(try workspace.modelServers.servers() + [other])
-    try workspace.modelServers.cache([ServerModel(id: ref.modelId)], of: ref.serverId)
-    try workspace.modelServers.cache([ServerModel(id: "openai/gpt-6")], of: other.id)
+    let ref = customModel
+    let workspace = try makeWorkspace(customModels: ModelServers(servers: [ref.serverId], matches: [ref.modelId: .success(ref)]))
     let session = try await terminalConversation(on: ref.modelId, in: workspace)
 
     let live = try await workspace.open(session)
@@ -1391,8 +1382,7 @@ struct WorkspaceTests {
 
   @Test func terminalConversationOnAnUnlistedModelResumesOnClaude() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
-    let workspace = try makeWorkspace()
-    _ = try saveModelServer(workspace)
+    let workspace = try makeWorkspace(customModels: withServer)
     let session = try await terminalConversation(on: "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc", in: workspace)
 
     let live = try await workspace.open(session)
@@ -1402,13 +1392,8 @@ struct WorkspaceTests {
 
   @Test func terminalConversationOnAModelTwoServersListDoesNotResume() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
-    let workspace = try makeWorkspace()
-    let ref = try saveModelServer(workspace)
-    let twin = ModelServer(name: "LM Studio 2", baseURL: try #require(URL(string: "http://127.0.0.1:1235")), contextTokens: 32_768)
-    try workspace.modelServers.save(try workspace.modelServers.servers() + [twin])
-
-    for serverId in [ref.serverId, twin.id] { try workspace.modelServers.cache([ServerModel(id: ref.modelId)], of: serverId) }
-
+    let ref = customModel
+    let workspace = try makeWorkspace(customModels: ModelServers(servers: [ref.serverId], matches: [ref.modelId: .failure(.modelAmbiguous(ref.modelId))]))
     let session = try await terminalConversation(on: ref.modelId, in: workspace)
 
     await #expect(throws: CustomModelLaunch.Failure.modelAmbiguous(ref.modelId)) { try await workspace.open(session) }
@@ -1417,8 +1402,7 @@ struct WorkspaceTests {
 
   @Test func terminalConversationOnClaudeResumesOnClaude() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
-    let workspace = try makeWorkspace()
-    _ = try saveModelServer(workspace)
+    let workspace = try makeWorkspace(customModels: withServer)
     let session = try await terminalConversation(on: "claude-opus-5-5", in: workspace)
 
     let live = try await workspace.open(session)
@@ -1431,8 +1415,8 @@ struct WorkspaceTests {
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
 
-    let workspace = try makeWorkspace()
-    let session = try await workspace.start(in: repo, customModel: try saveModelServer(workspace))
+    let workspace = try makeWorkspace(customModels: withServer)
+    let session = try await workspace.start(in: repo, customModel: customModel)
     let live = try #require(session.live)
     await live.readPlanUsage()
 
@@ -1446,9 +1430,9 @@ struct WorkspaceTests {
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try FileManager.default.createDirectory(at: projectsDirectory, withIntermediateDirectories: true)
 
-    let workspace = try makeWorkspace()
+    let workspace = try makeWorkspace(customModels: withServer)
     try await workspace.reload()
-    let ref = try saveModelServer(workspace)
+    let ref = customModel
     let source = try await workspace.start(in: repo, customModel: ref)
     try writeTranscript(source.id, folder: "-repo", lines: [
       ["type": "user", "uuid": "p1", "cwd": .string(repo.path), "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": "First"]],
@@ -1607,7 +1591,7 @@ struct WorkspaceTests {
 struct LiveWorkspaceTests {
   @Test func scansRealProjects() async throws {
     let records = FileManager.default.temporaryDirectory.appending(path: "claude-workspace-live-\(UUID().uuidString)")
-    let workspace = Workspace(recordsDirectory: records)
+    let workspace = Workspace(recordsDirectory: records, customModels: ModelServers())
     let clock = ContinuousClock()
     let elapsed = try await clock.measure { try await workspace.reload() }
     let sessions = workspace.projects.flatMap(\.sessions)
@@ -1622,7 +1606,7 @@ struct LiveWorkspaceTests {
     let root = FileManager.default.temporaryDirectory.appending(path: "claude-workspace-live-\(UUID().uuidString)")
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try FileManager.default.createDirectory(at: root.appending(path: "repo"), withIntermediateDirectories: true)
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"))
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), customModels: ModelServers())
     let session = try await workspace.start(in: root.appending(path: "repo"), settings: SessionSettings(model: "haiku", effort: "low", permissionMode: .plan))
     let live = try #require(session.live)
 
@@ -1648,7 +1632,7 @@ struct LiveWorkspaceTests {
   }
 
   @Test func loadsEveryRealHistory() async throws {
-    let workspace = Workspace(recordsDirectory: FileManager.default.temporaryDirectory.appending(path: "claude-workspace-live-\(UUID().uuidString)"))
+    let workspace = Workspace(recordsDirectory: FileManager.default.temporaryDirectory.appending(path: "claude-workspace-live-\(UUID().uuidString)"), customModels: ModelServers())
     try await workspace.reload()
     let sessions = workspace.projects.flatMap(\.sessions)
     var failures: [String] = []

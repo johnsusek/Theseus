@@ -12,7 +12,7 @@ struct LauncherTests {
   struct Refused: Error {}
 
   func makeLauncher(_ index: SessionIndex, records: RecordStore) -> Launcher {
-    Launcher(index: index, history: HistoryStore(index: index), records: records, usage: AccountUsage(historyFile: root.appending(path: "usage.jsonl")) { 0 }, installation: nil, notes: nil, scratchDirectory: recordsDirectory.appending(path: "Scratch"), sessionsDirectory: root.appending(path: "sessions"))
+    Launcher(index: index, history: HistoryStore(index: index), records: records, customModels: ModelServers(), usage: AccountUsage(historyFile: root.appending(path: "usage.jsonl")) { 0 }, installation: nil, notes: nil, scratchDirectory: recordsDirectory.appending(path: "Scratch"), sessionsDirectory: root.appending(path: "sessions"))
   }
 
   @Test func aRefusedLaunchLeavesNoSessionOrRecord() async throws {

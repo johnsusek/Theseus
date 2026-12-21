@@ -23,7 +23,7 @@ extension ConversationController {
 
     if let custom, attachments.contains(where: { $0.imageData != nil }) {
       do {
-        guard try services.workspace.modelServers.takesImages(custom) else { return report(ImagesRefused(model: custom.modelId), as: String(localized: .conversationSendFailed)) }
+        guard try ModelServerStore().takesImages(custom) else { return report(ImagesRefused(model: custom.modelId), as: String(localized: .conversationSendFailed)) }
       } catch {
         return report(error, as: String(localized: .conversationSendFailed))
       }
