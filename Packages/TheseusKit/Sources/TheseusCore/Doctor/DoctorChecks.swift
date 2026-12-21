@@ -216,7 +216,7 @@ private struct Examination {
 
       guard let executable, let name = configuration["name"] as? String else { continue }
 
-      let directory = PreviewServers.commandDirectory(configuration["cwd"] as? String, in: project)
+      let directory = LaunchFiles.directory(configuration["cwd"] as? String, in: project)
       guard !DoctorChecks.finds(executable, from: directory, home: home, searchPath: searchPath) else { continue }
 
       add(.launchCommandMissing, .servers, item: name, project: project, file: file, reason: .text(executable), text: DoctorChecks.describe(configuration))

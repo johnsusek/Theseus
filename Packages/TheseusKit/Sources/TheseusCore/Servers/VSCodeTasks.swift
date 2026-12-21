@@ -49,20 +49,19 @@ public struct VSCodeTask: Equatable {
   public let cwd: String?
   public let env: [String: String]?
 
-  public func directory(in project: URL) -> URL { PreviewServers.commandDirectory(cwd, in: project) }
+  public func directory(in project: URL) -> URL { LaunchFiles.directory(cwd, in: project) }
 }
 
-extension PreviewServers {
-  public static func tasks(in project: URL) throws -> [VSCodeTask] {
-    let file = tasksFile(in: project)
+extension LaunchFiles {
+  public func tasks() throws -> [VSCodeTask] {
     let entries: [TasksFile.Entry]
 
     do {
       let decoder = JSONDecoder()
       decoder.allowsJSON5 = true
-      entries = try decoder.decode(TasksFile.self, from: Data(contentsOf: file)).tasks ?? []
+      entries = try decoder.decode(TasksFile.self, from: Data(contentsOf: tasksFile)).tasks ?? []
     } catch {
-      throw ToolFailure("\(file.path) could not be read: \(error.localizedDescription)")
+      throw ToolFailure("\(tasksFile.path) could not be read: \(error.localizedDescription)")
     }
 
     return entries.compactMap { entry in
@@ -74,7 +73,7 @@ extension PreviewServers {
       switch entry.type {
       case "process": line = command.map { [$0] + args }
       case "npm": line = entry.script.map { ["npm", "run", $0] }
-      default: line = command.map { ["/bin/zsh", "-c", ([$0] + args.map(shellQuoted)).joined(separator: " ")] }
+      default: line = command.map { ["/bin/zsh", "-c", ([$0] + args.map(Self.shellQuoted)).joined(separator: " ")] }
       }
 
       guard let line, let name = entry.label ?? entry.script.map({ "npm: \($0)" }) else { return nil }

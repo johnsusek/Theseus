@@ -17,7 +17,7 @@ struct ProjectsServer {
   let address: String?
   let command: String
 
-  init(project: URL, projectName: String, name: String, configuration: PreviewServers.Configuration? = nil, run: PreviewServers.Run? = nil, problem: String? = nil) {
+  init(project: URL, projectName: String, name: String, configuration: LaunchFiles.Configuration? = nil, run: PreviewServers.Run? = nil, problem: String? = nil) {
     let entry = WindowServers.Entry(id: .server(name), run: run, configured: configuration != nil, configuredAddress: configuration?.address)
     self.project = project
     self.projectName = projectName

@@ -77,10 +77,10 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
     var found: [String: PreviewServers.Offer] = [:]
 
     for project in app.workspace.projects where !watched.contains(project.path.path) {
-      guard FileManager.default.fileExists(atPath: PreviewServers.file(in: project.path).path) else { continue }
+      guard FileManager.default.fileExists(atPath: LaunchFiles(project.path).launchFile.path) else { continue }
 
       do {
-        found[project.path.path] = PreviewServers.Offer(configurations: try PreviewServers.configurations(in: project.path))
+        found[project.path.path] = PreviewServers.Offer(configurations: try LaunchFiles(project.path).configurations())
       } catch {
         log.error("launch.json of \(project.path.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
         found[project.path.path] = PreviewServers.Offer(problem: error.localizedDescription)

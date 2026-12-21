@@ -61,7 +61,7 @@ enum PreviewTools {
 
       // A missing or malformed launch.json says so in the reply, with how to write one.
       do {
-        let names = try PreviewServers.configurations(in: project).map(\.name)
+        let names = try LaunchFiles(project).configurations().map(\.name)
         offered = "launch.json offers: \(names.isEmpty ? "nothing" : names.joined(separator: ", "))"
       } catch {
         offered = error.localizedDescription

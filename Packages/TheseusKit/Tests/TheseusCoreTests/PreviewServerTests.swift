@@ -8,7 +8,7 @@ import TheseusCore
   private func project(_ launchFile: String) throws -> URL {
     let folder = FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder.appending(path: ".claude"), withIntermediateDirectories: true)
-    try Data(launchFile.utf8).write(to: PreviewServers.file(in: folder))
+    try Data(launchFile.utf8).write(to: LaunchFiles(folder).launchFile)
     return folder
   }
 
@@ -35,27 +35,6 @@ import TheseusCore
     while kill(-group, 0) == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
 
     return kill(-group, 0) != 0
-  }
-
-  @Test func readsTheDesktopAppsFieldsAndComments() throws {
-    let folder = try project("""
-      {
-        // The desktop app takes comments.
-        "version": "0.0.1",
-        "configurations": [
-          {"name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173, "cwd": "site", "env": {"MODE": "dev"}},
-          {"name": "api", "program": "server.js", "args": ["--watch"]},
-          {"name": "app", "url": "https://app.localhost:3000"},
-        ]
-      }
-      """)
-    let configurations = try PreviewServers.configurations(in: folder)
-
-    #expect(configurations.map(\.name) == ["web", "api", "app"])
-    #expect(configurations.map(\.command) == [["npm", "run", "dev"], ["node", "server.js", "--watch"], nil])
-    #expect(configurations.map(\.address) == ["http://localhost:5173", "http://localhost:3000", "https://app.localhost:3000"])
-    #expect(configurations[0].env == ["MODE": "dev"])
-    #expect(configurations[0].directory(in: folder).path == folder.appending(path: "site").resolvingSymlinksInPath().path)
   }
 
   @Test func theLastUnwatchReleasesTheProjectsStreams() async throws {
@@ -85,13 +64,6 @@ import TheseusCore
     #expect(condition())
   }
 
-  @Test func namesTheFileWhenItIsMissingOrBroken() throws {
-    let missing = FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-none")
-
-    #expect(throws: ToolFailure.self) { try PreviewServers.configurations(in: missing) }
-    #expect(throws: ToolFailure.self) { try PreviewServers.configurations(in: try project("{\"configurations\": [{}]}")) }
-  }
-
   @Test func aServerThatQuitsReadsAsFailedAndOneStoppedDoesNot() async throws {
     let folder = try project("""
       {"configurations": [
@@ -108,7 +80,7 @@ import TheseusCore
         #expect(name == "broken")
         #expect(command == ["sh", "-c", "echo boom; exit 3"])
         #expect(directory.path == folder.resolvingSymlinksInPath().path)
-        let file = PreviewServers.file(in: folder)
+        let file = LaunchFiles(folder).launchFile
         let changed = try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: "echo boom", with: "echo changed")
         try Data(changed.utf8).write(to: file)
       }
@@ -244,33 +216,12 @@ import TheseusCore
     #expect(try await groupEnds(group))
     #expect(!FileManager.default.fileExists(atPath: record.path))
   }
+
   private func tasksProject(_ tasksFile: String) throws -> URL {
     let folder = FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder.appending(path: ".vscode"), withIntermediateDirectories: true)
-    try Data(tasksFile.utf8).write(to: PreviewServers.tasksFile(in: folder))
+    try Data(tasksFile.utf8).write(to: LaunchFiles(folder).tasksFile)
     return folder
-  }
-
-  @Test func readsVSCodeTasks() throws {
-    let folder = try tasksProject("""
-      {
-        // VS Code takes comments too.
-        "version": "2.0.0",
-        "tasks": [
-          {"label": "build", "type": "shell", "command": "make", "args": ["all", "a b", {"value": "it's", "quoting": "strong"}], "options": {"cwd": "app", "env": {"MODE": "dev"}}},
-          {"label": "install", "type": "process", "command": "${workspaceFolder}/install.sh", "osx": {"args": ["--mac"]}},
-          {"type": "npm", "script": "lint", "path": "web"},
-          {"label": "all", "dependsOn": ["build", "install"]},
-        ]
-      }
-      """)
-    let tasks = try PreviewServers.tasks(in: folder)
-
-    #expect(tasks.map(\.name) == ["build", "install", "npm: lint"])
-    #expect(tasks.map(\.command) == [["/bin/zsh", "-c", "make all 'a b' 'it'\\''s'"], ["${workspaceFolder}/install.sh", "--mac"], ["npm", "run", "lint"]])
-    #expect(tasks[0].env == ["MODE": "dev"])
-    #expect(tasks[0].directory(in: folder).path == folder.appending(path: "app").resolvingSymlinksInPath().path)
-    #expect(tasks[2].directory(in: folder).path == folder.appending(path: "web").resolvingSymlinksInPath().path)
   }
 
   @Test func aTaskThatExitsZeroIsDoneAndOneThatFailsIsNot() async throws {
@@ -301,7 +252,7 @@ import TheseusCore
       {"configurations": [{"name": "build", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "\(port)"], "port": \(port)}]}
       """)
     try FileManager.default.createDirectory(at: folder.appending(path: ".vscode"), withIntermediateDirectories: true)
-    try Data(#"{"tasks": [{"label": "build", "type": "shell", "command": "echo task-output"}]}"#.utf8).write(to: PreviewServers.tasksFile(in: folder))
+    try Data(#"{"tasks": [{"label": "build", "type": "shell", "command": "echo task-output"}]}"#.utf8).write(to: LaunchFiles(folder).tasksFile)
     let runner = PreviewServers(records: records())
     defer { runner.stopAll(in: folder) }
 

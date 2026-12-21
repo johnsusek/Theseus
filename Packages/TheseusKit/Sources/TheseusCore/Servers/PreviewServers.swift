@@ -7,41 +7,6 @@ import TheseusStorage
 @MainActor
 @Observable
 public final class PreviewServers {
-  public struct Configuration: Decodable, Equatable {
-    public var name: String
-    public var runtimeExecutable: String?
-    public var runtimeArgs: [String]?
-    /// A script run with node, in place of `runtimeExecutable`.
-    public var program: String?
-    public var args: [String]?
-    public var port: Int?
-    /// Where the server answers, when that is not `http://localhost:<port>`. A configuration with only this attaches to a server someone else runs.
-    public var url: String?
-    /// Relative to the project; `${workspaceFolder}` is the project.
-    public var cwd: String?
-    public var env: [String: String]?
-    /// When `port` is taken: false fails, anything else takes a free port and follows the address the server prints. `PORT` tells the
-    /// server the port it gets either way.
-    public var autoPort: Bool?
-
-    public var command: [String]? {
-      if let runtimeExecutable { return [runtimeExecutable] + (runtimeArgs ?? []) }
-
-      return program.map { ["node", $0] + (args ?? []) }
-    }
-
-    /// The page it serves, `http://localhost:3000` when it names neither.
-    public var address: String { url ?? "http://localhost:\(port ?? 3000)" }
-
-    public func directory(in project: URL) -> URL { PreviewServers.commandDirectory(cwd, in: project) }
-  }
-
-  nonisolated static func commandDirectory(_ cwd: String?, in project: URL) -> URL {
-    let path = cwd?.replacing("${workspaceFolder}", with: project.path)
-    let directory = path.map { $0.hasPrefix("/") ? URL(filePath: $0) : project.appending(path: $0) } ?? project
-    return directory.resolvingSymlinksInPath().standardizedFileURL
-  }
-
   public enum JobID: Hashable, Sendable {
     case server(String)
     case task(String)
@@ -67,12 +32,8 @@ public final class PreviewServers {
   }
 
   private enum Launch {
-    case server(Configuration, URL)
+    case server(LaunchFiles.Configuration, URL)
     case task(VSCodeTask)
-  }
-
-  private struct LaunchFile: Decodable {
-    var configurations: [Configuration]
   }
 
   /// The process groups one run of Theseus started, in `records/<its pid>.json`.
@@ -83,11 +44,11 @@ public final class PreviewServers {
 
   /// What a project's launch.json offers: its configurations, or why it cannot be read.
   public struct Offer: Equatable {
-    public var configurations: [Configuration] = []
+    public var configurations: [LaunchFiles.Configuration] = []
     public var tasks: [VSCodeTask] = []
     public var problem: String?
 
-    public init(configurations: [Configuration] = [], tasks: [VSCodeTask] = [], problem: String? = nil) {
+    public init(configurations: [LaunchFiles.Configuration] = [], tasks: [VSCodeTask] = [], problem: String? = nil) {
       self.configurations = configurations
       self.tasks = tasks
       self.problem = problem
@@ -160,32 +121,6 @@ public final class PreviewServers {
 
   public init(records: URL) { self.records = records }
 
-  public static func file(in project: URL) -> URL { project.appending(path: ".claude/launch.json") }
-
-  public static func tasksFile(in project: URL) -> URL { project.appending(path: ".vscode/tasks.json") }
-
-  public static func configurations(in project: URL) throws -> [Configuration] {
-    let file = file(in: project)
-    let data: Data
-
-    do {
-      data = try Data(contentsOf: file)
-    } catch CocoaError.fileReadNoSuchFile {
-      throw ToolFailure("\(file.path) does not exist. Write it as {\"version\": \"0.0.1\", \"configurations\": [{\"name\": \"dev\", \"runtimeExecutable\": \"npm\", \"runtimeArgs\": [\"run\", \"dev\"], \"port\": 5173}]}, then call preview_start with the name.")
-    } catch {
-      throw ToolFailure("\(file.path) could not be read: \(error.localizedDescription)")
-    }
-
-    do {
-      let decoder = JSONDecoder()
-      // The desktop app takes comments in the file.
-      decoder.allowsJSON5 = true
-      return try decoder.decode(LaunchFile.self, from: data).configurations
-    } catch {
-      throw ToolFailure("\(file.path) could not be read: \(error.localizedDescription)")
-    }
-  }
-
   /// Keeps `offers` current for the project, picking up edits by hand, by pulls and by the agent, until each `watch` has its `unwatch`.
   public func watch(_ project: URL) {
     let key = project.standardizedFileURL
@@ -196,7 +131,8 @@ public final class PreviewServers {
     }
 
     offers[key] = Self.offer(in: key)
-    let tasks = [Self.file(in: key), Self.tasksFile(in: key)].map { file in
+    let files = LaunchFiles(key)
+    let tasks = [files.launchFile, files.tasksFile].map { file in
       Task { [weak self] in
         for await _ in treeChanges(in: file.deletingLastPathComponent(), matching: file) {
           guard let self else { return }
@@ -227,10 +163,11 @@ public final class PreviewServers {
 
   /// A project with neither file offers nothing, and that is no problem.
   private static func offer(in project: URL) -> Offer {
+    let files = LaunchFiles(project)
     let has = { (file: URL) in FileManager.default.fileExists(atPath: file.path) }
 
     do {
-      return Offer(configurations: has(file(in: project)) ? try configurations(in: project) : [], tasks: has(tasksFile(in: project)) ? try tasks(in: project) : [])
+      return Offer(configurations: has(files.launchFile) ? try files.configurations() : [], tasks: has(files.tasksFile) ? try files.tasks() : [])
     } catch {
       return Offer(problem: error.localizedDescription)
     }
@@ -274,7 +211,7 @@ public final class PreviewServers {
 
     switch job {
     case .server(let name):
-      let configurations = try Self.configurations(in: project)
+      let configurations = try LaunchFiles(project).configurations()
       guard let configuration = configurations.first(where: { $0.name == name }) else {
         throw ToolFailure("launch.json has no configuration named \(name). It has: \(configurations.map(\.name).joined(separator: ", ")).")
       }
@@ -284,7 +221,7 @@ public final class PreviewServers {
 
       launch = .server(configuration, url)
     case .task(let name):
-      let tasks = try Self.tasks(in: project)
+      let tasks = try LaunchFiles(project).tasks()
       guard let task = tasks.first(where: { $0.name == name }) else {
         throw ToolFailure("tasks.json has no task named \(name). It has: \(tasks.map(\.name).joined(separator: ", ")).")
       }
