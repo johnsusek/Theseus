@@ -3,11 +3,11 @@ import TheseusCore
 import TheseusUI
 
 /// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an artifact's list, as
-/// Xcode picks its navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the
+/// Xcode picks its navigators, over the chosen list, over the filter bar. The choice and the filter bar are the window's own, saved with it. Each list keeps its own filter text; the
 /// Run, Search and native artifact lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
 /// context menu hides any list from it, in every window.
 final class SidebarContainer: NSViewController, NSMenuDelegate {
-  private static let kindKey = "SidebarKind"
+  private unowned let window: ProjectWindowState
   let sessions: SessionSidebar
   let files: FileSidebar
   let triggers: TriggerSidebar
@@ -40,7 +40,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, nativeLists: NativeSidebar) {
+  init(window: ProjectWindowState, sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, nativeLists: NativeSidebar) {
+    self.window = window
     self.sessions = sessions
     self.nativeLists = nativeLists
     self.files = files
@@ -51,7 +52,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     self.servers = servers
     super.init(nibName: nil, bundle: nil)
 
-    guard let saved = UserDefaults.standard.string(forKey: Self.kindKey).flatMap(SidebarKind.init(key:)) else { return }
+    guard let saved = window.sidebarList.flatMap(SidebarKind.init(key:)) else { return }
 
     if case .nativeList = saved {
       savedNativeList = saved
@@ -278,7 +279,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private func select(_ kind: SidebarKind) {
     savedNativeList = nil
     self.kind = kind
-    UserDefaults.standard.set(kind.key, forKey: Self.kindKey)
+    window.sidebarList = kind.key
     guard isViewLoaded else { return }
 
     showKind()
@@ -312,7 +313,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     let activation = SidebarActivation(next)
     self.activation = activation
     let content = child.barContent
-    showFilterBar(content != nil && SidebarSettings.shared.showsFilterBar)
+    showFilterBar(content != nil && window.showsFilterBar)
     child.activate(activation)
     guard let content else { return }
 
@@ -335,7 +336,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
   /// Hiding the bar also clears every query, so no hidden search narrows a list.
   private func followFilterBar() {
-    let shows = SidebarSettings.shared.showsFilterBar
+    let shows = window.showsFilterBar
     showFilterBar(shows && list(kind).barContent != nil)
     guard !shows else { return }
 

@@ -86,7 +86,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let isProject = style == .project
     showsViewer = saved?.showsViewer == true
     let servers = WindowServers(runner: services.previewServers)
-    let state = ProjectWindowState(project: project, notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, runtime: services.artifacts)
+    let state = ProjectWindowState(project: project, sidebar: saved?.sidebar ?? SidebarChoices(), notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, runtime: services.artifacts)
     split = ProjectSplitController(state: state, servers: servers, showsSidebar: saved?.showsSidebar ?? true)
     let window: NSWindow
 
@@ -167,10 +167,11 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       // Its rows are not saved, so a panel that was open comes back with a terminal.
       if saved?.showsBottomPanel == true { panel.toggle(in: project) }
 
-      // The panel opens and closes from commands, terminals and server logs, so each change saves the window.
-      keepCurrent(panel) { [services] panel in
-        _ = panel.isShown
-        services.windows.saveWindows()
+      // The bottom panel opens and closes from commands, terminals and server logs, and the lists and their commands set the sidebar
+      // choices, so each change of either saves the window.
+      keepCurrent(self) { controller in
+        _ = (controller.panel.isShown, controller.projectState.sidebar)
+        controller.services.windows.saveWindows()
       }
     }
     retitle()
@@ -405,7 +406,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// The sessions as the sidebar sorts and groups them, each with its status mark, then New Conversation;
   /// `shown` is the one on screen.
   private func sessionMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
-    let layout = sidebarLayout(conversationRoots.filter { !$0.isArchived }, folders: folders, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
+    let layout = sidebarLayout(conversationRoots.filter { !$0.isArchived }, folders: folders, drafts: draftSessions, style: projectState.sessionStyle, query: "", now: .now)
     var items: [NSMenuItem] = []
 
     for section in layout.sections where !section.sessions.isEmpty && !section.sessions.allSatisfy(\.isArchived) {
@@ -551,7 +552,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   func refreshSidebar() {
     guard !isClosed, let container = split.container else { return }
 
-    let style = projectState.commands.style
+    let style = projectState.sessionStyle
     let query = projectState.commands.query
     let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, filter: projectState.commands.filter, now: .now)
     listed.sessions = layout.orderedSessions
@@ -711,6 +712,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     state.showsJumpBar = !bars.jumpBar.isHidden
     state.showsHistoryBar = !bars.historyBar.isHidden
     state.showsBottomPanel = panel.isShown
+    state.sidebar = projectState.sidebar
     return state
   }
 

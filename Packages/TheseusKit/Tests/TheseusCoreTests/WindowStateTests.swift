@@ -82,10 +82,28 @@ struct WindowStateTests {
     #expect(onScreen(CGRect(x: 100, y: 100, width: 800, height: 600), screens: []).isEmpty)
   }
 
-  @Test func theSavedWindowsRoundTripThroughJSON() throws {
-    let saved = SavedWindows(open: [window("/a")], closed: [window("/b", x: 5)])
+  @Test func theSavedWindowsRoundTripThroughJSONWithTheirSidebars() throws {
+    var picked = window("/a")
+    picked.sidebar.list = "memories"
+    picked.sidebar.sessions.order = .title
+    picked.sidebar.sessions.grouping = .status
+    picked.sidebar.sessions.responseLines = 0
+    picked.sidebar.showsFilterBar = false
+    picked.sidebar.memoryOrder = .modified
+    picked.sidebar.memoryGrouping = .date
+    picked.sidebar.skillGrouping = .none
+    let saved = SavedWindows(open: [picked], closed: [window("/b", x: 5)])
     let decoded = try JSONDecoder().decode(SavedWindows.self, from: JSONEncoder().encode(saved))
 
     #expect(decoded == saved)
+    #expect(decoded.open.first?.sidebar == picked.sidebar)
+  }
+
+  @Test func aCopyKeepsTheSidebarChoices() {
+    var front = window("/c")
+    front.sidebar.sessions.grouping = .date
+    front.sidebar.memoryOrder = .modified
+
+    #expect(SavedWindows().start(for: "/new", front: [front]).sidebar == front.sidebar)
   }
 }

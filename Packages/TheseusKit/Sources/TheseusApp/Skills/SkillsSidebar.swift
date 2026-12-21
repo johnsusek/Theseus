@@ -7,24 +7,19 @@ import TheseusUI
 /// A project window's skills list: every skill a conversation in the project can use, as the CLI last reported them, grouped by where they come
 /// from and narrowed by the filter text. A click shows the skill's file.
 final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItemValidation {
-  enum Grouping: Int, CaseIterable { case none, source }
-
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("SkillCell")
   var onSelect: (URL) -> Void = { _ in }
   private let project: URL
   private var snapshot: SkillSnapshot?
   private var all: [Skill] = []
-  private var grouping = Grouping(rawValue: UserDefaults.standard.object(forKey: "SkillsSidebarGrouping") as? Int ?? Grouping.source.rawValue) ?? .source {
-    didSet {
-      UserDefaults.standard.set(grouping.rawValue, forKey: "SkillsSidebarGrouping")
-      relist()
-    }
-  }
+  /// The window's state, whose sidebar choices hold the list's grouping.
+  private unowned let window: ProjectWindowState
   /// The catalog read in progress, cancelled by a newer one so an older catalog never lands last.
   private var reading: Task<Void, Never>?
 
-  init(project: URL) {
+  init(project: URL, window: ProjectWindowState) {
     self.project = project
+    self.window = window
     snapshot = SkillSnapshot.load(for: project)
     super.init(label: String(localized: .sidebarSkills), empty: String(localized: .skillsEmpty), opensOn: .click, id: \.name)
     showsEmpty = true
@@ -32,6 +27,8 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItem
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SkillsSidebar is built in code") }
+
+  isolated deinit { reading?.cancel() }
 
   /// Takes the lists from the first running session that has reported both, and saves them when they changed. Called inside `keepCurrent`, so it
   /// runs again when a session starts or the CLI reports new commands or context usage.
@@ -58,11 +55,11 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItem
     reading?.cancel()
     guard let snapshot else { return show([]) }
 
-    reading = Task { [project] in
+    reading = Task { [weak self, project] in
       let skills = await Task.detached { SkillCatalog.skills(from: snapshot, project: project) }.value
       guard !Task.isCancelled else { return }
 
-      self.show(skills)
+      self?.show(skills)
     }
   }
 
@@ -84,14 +81,19 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItem
       return item
     }
     let menu = NSMenu(title: String(localized: .sidebarSortAndGroup))
-    menu.items = [.sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, Grouping.none.rawValue), item(String(localized: .skillsGroupingSource), Grouping.source.rawValue)]
+    menu.items = [.sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, SkillGrouping.none.rawValue), item(String(localized: .skillsGroupingSource), SkillGrouping.source.rawValue)]
     return menu
   }
 
-  @objc private func groupBy(_ sender: NSMenuItem) { grouping = Grouping(rawValue: sender.tag) ?? grouping }
+  @objc private func groupBy(_ sender: NSMenuItem) {
+    guard let grouping = SkillGrouping(rawValue: sender.tag) else { return }
+
+    window.skillGrouping = grouping
+    relist()
+  }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    if menuItem.action == #selector(groupBy(_:)) { menuItem.state = menuItem.tag == grouping.rawValue ? .on : .off }
+    if menuItem.action == #selector(groupBy(_:)) { menuItem.state = menuItem.tag == window.skillGrouping.rawValue ? .on : .off }
 
     return true
   }
@@ -112,7 +114,7 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItem
   override func sections() -> [Section] {
     let listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) || $0.description.localizedStandardContains(query) }
 
-    guard grouping == .source else { return [Section(rows: listed.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })] }
+    guard window.skillGrouping == .source else { return [Section(rows: listed.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })] }
 
     return Set(listed.map(\.group)).sorted().map { group in Section(title(of: group), rows: listed.filter { $0.group == group }) }
   }

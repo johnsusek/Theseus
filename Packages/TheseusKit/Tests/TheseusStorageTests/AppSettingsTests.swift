@@ -24,7 +24,6 @@ struct AppSettingsTests {
     (AppSettings.Key.promptSuggestions, "PromptSuggestions"),
     (.allowsBypassPermissions, "AllowsBypassPermissions"),
     (.usageThresholdColors, "UsageThresholdColors"),
-    (.showsSidebarFilterBar, "ShowsSidebarFilterBar"),
     (.sidebarHiddenLists, "SidebarHiddenLists"),
     (.transcriptFontSize, "TranscriptFontSize"),
     (.activityImageSize, "ActivityImageSize"),
@@ -40,7 +39,7 @@ struct AppSettingsTests {
     #expect(settings.read(key) == 7)
   }
 
-  @Test(arguments: [(AppSettings.Key.sidebarStyle, "SidebarStyle"), (.projectsStyle, "ProjectsStyle"), (.projectsArtifactsOrder, "ProjectsArtifactsOrder"), (.windows, "Windows")])
+  @Test(arguments: [(AppSettings.Key.projectsStyle, "ProjectsStyle"), (.projectsArtifactsOrder, "ProjectsArtifactsOrder"), (.windows, "Windows")])
   func aJSONKeyKeepsItsNameAndEncoding(key: AppSettings.Key, name: String) throws {
     #expect(settings.read(key) as Style? == nil)
 
@@ -82,11 +81,11 @@ struct AppSettingsTests {
   }
 
   @Test func unreadableJSONReadsAsNilAndStaysUntilTheNextWrite() {
-    defaults.set(Data("not json".utf8), forKey: "SidebarStyle")
-    #expect(settings.read(.sidebarStyle) as Style? == nil)
-    #expect(defaults.data(forKey: "SidebarStyle") == Data("not json".utf8))
+    defaults.set(Data("not json".utf8), forKey: "ProjectsStyle")
+    #expect(settings.read(.projectsStyle) as Style? == nil)
+    #expect(defaults.data(forKey: "ProjectsStyle") == Data("not json".utf8))
 
-    settings.write(Style(), .sidebarStyle)
-    #expect(settings.read(.sidebarStyle) == Style())
+    settings.write(Style(), .projectsStyle)
+    #expect(settings.read(.projectsStyle) == Style())
   }
 }

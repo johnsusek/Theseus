@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// A project window as it was last seen: its project, the session it showed once that had a turn, its frame and the panes it shows.
+/// A project window as it was last seen: its project, the session it showed once that had a turn, its frame, the panes it shows and
+/// its sidebar.
 public struct WindowState: Codable, Equatable, Sendable {
   public var project: String
   public var session: String?
@@ -14,6 +15,7 @@ public struct WindowState: Codable, Equatable, Sendable {
   public var showsJumpBar = false
   public var showsHistoryBar = false
   public var showsBottomPanel = false
+  public var sidebar = SidebarChoices()
 
   public init(project: String, session: String? = nil, frame: CGRect = .zero) {
     self.project = project

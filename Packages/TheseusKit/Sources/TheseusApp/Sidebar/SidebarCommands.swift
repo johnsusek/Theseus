@@ -95,28 +95,29 @@ func stopRunningAgents(_ sessions: [Session], window: NSWindow?) {
   }
 }
 
-/// Sort, grouping, filter and row commands for a project window's sidebar, whose filter is its own and the rest shared
-/// by every window. They apply while a project window is in front.
+/// Sort, grouping, filter and row commands for a project window's sidebar, which set the window's sidebar choices. They apply while a
+/// project window with a sidebar is in front.
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
   var query = ""
   var filter = ConversationFilter()
+  @ObservationIgnored private unowned let window: ProjectWindowState
 
-  var style: SidebarStyle {
-    get { SidebarSettings.shared.style }
-    set { if newValue != SidebarSettings.shared.style { SidebarSettings.shared.style = newValue } }
+  init(window: ProjectWindowState) {
+    self.window = window
+    super.init()
   }
 
   @objc func sortSidebar(_ sender: NSMenuItem) {
     guard let order = SidebarStyle.Order(rawValue: sender.tag) else { return }
 
-    style.order = order
+    window.sessionStyle.order = order
   }
 
   @objc func groupSidebar(_ sender: NSMenuItem) {
     guard let grouping = SidebarStyle.Grouping(rawValue: sender.tag) else { return }
 
-    style.grouping = grouping
+    window.sessionStyle.grouping = grouping
   }
 
   @objc func toggleSidebarFilter(_ sender: Any?) { filter.isOn.toggle() }
@@ -150,15 +151,17 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     return menu
   }
 
-  @objc func showResponseLines(_ sender: NSMenuItem) { style.responseLines = sender.tag }
+  @objc func showResponseLines(_ sender: NSMenuItem) { window.sessionStyle.responseLines = sender.tag }
 
-  @objc func toggleLastPrompt(_ sender: Any?) { style.showsPrompt.toggle() }
+  @objc func toggleLastPrompt(_ sender: Any?) { window.sessionStyle.showsPrompt.toggle() }
 
-  @objc func toggleStatusLine(_ sender: Any?) { style.showsStatus.toggle() }
+  @objc func toggleStatusLine(_ sender: Any?) { window.sessionStyle.showsStatus.toggle() }
 
-  @objc func toggleFilterBar(_ sender: Any?) { SidebarSettings.shared.showsFilterBar.toggle() }
+  @objc func toggleFilterBar(_ sender: Any?) { window.showsFilterBar.toggle() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    let style = window.sessionStyle
+
     switch menuItem.action {
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)):
@@ -169,10 +172,11 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     case #selector(showResponseLines(_:)): menuItem.state = menuItem.tag == style.responseLines ? .on : .off
     case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
     case #selector(toggleStatusLine(_:)): menuItem.title = String(localized: style.showsStatus ? .menuViewHideStatusLine : .menuViewShowStatusLine)
-    case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: SidebarSettings.shared.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
+    case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: window.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
     default: break
     }
 
-    return NSApp.mainWindow?.windowController is ProjectWindowController
+    // The quick conversation and an app's panel have no sidebar to change.
+    return window.container != nil && NSApp.mainWindow?.windowController is ProjectWindowController
   }
 }

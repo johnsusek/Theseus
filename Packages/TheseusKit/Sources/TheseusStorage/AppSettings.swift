@@ -6,9 +6,6 @@ import Foundation
 public struct AppSettings {
   public enum Key: Sendable, Equatable {
     case promptSuggestions, allowsBypassPermissions, usageThresholdColors
-    /// The session sidebar's `SidebarStyle`, as JSON.
-    case sidebarStyle
-    case showsSidebarFilterBar
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
     case transcriptFontSize, activityImageSize
@@ -29,8 +26,6 @@ public struct AppSettings {
       case .promptSuggestions: "PromptSuggestions"
       case .allowsBypassPermissions: "AllowsBypassPermissions"
       case .usageThresholdColors: "UsageThresholdColors"
-      case .sidebarStyle: "SidebarStyle"
-      case .showsSidebarFilterBar: "ShowsSidebarFilterBar"
       case .sidebarHiddenLists: "SidebarHiddenLists"
       case .transcriptFontSize: "TranscriptFontSize"
       case .activityImageSize: "ActivityImageSize"
@@ -43,7 +38,7 @@ public struct AppSettings {
       }
     }
 
-    var isJSON: Bool { [.sidebarStyle, .projectsStyle, .projectsArtifactsOrder, .windows].contains(self) }
+    var isJSON: Bool { [.projectsStyle, .projectsArtifactsOrder, .windows].contains(self) }
   }
 
   public static let shared = AppSettings(.standard)

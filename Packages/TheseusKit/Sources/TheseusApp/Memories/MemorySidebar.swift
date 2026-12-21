@@ -34,9 +34,6 @@ enum MemoryListRow {
 /// the folder changes, narrowed by the filter text and sorted and grouped as the bar's menu picks. A click shows the file; a memory whose conversation
 /// is still around links to it.
 final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NSMenuItemValidation {
-  enum Order: Int, CaseIterable { case name, modified }
-  enum Grouping: Int, CaseIterable { case none, type, date }
-
   private static let instructionCell = NSUserInterfaceItemIdentifier("InstructionCell")
   private static let memoryCell = NSUserInterfaceItemIdentifier("MemoryCell")
   var onSelect: (URL) -> Void = { _ in }
@@ -51,25 +48,16 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NS
   private var instructions = [MemoryListRow.Instruction(title: String(localized: .memoriesNoSession))]
   private var reading: Task<Void, Never>?
   private var all: [Memory] = []
-  private var order = Order(rawValue: UserDefaults.standard.integer(forKey: "MemorySidebarOrder")) ?? .name {
-    didSet {
-      UserDefaults.standard.set(order.rawValue, forKey: "MemorySidebarOrder")
-      relist()
-    }
-  }
-  private var grouping = Grouping(rawValue: UserDefaults.standard.integer(forKey: "MemorySidebarGrouping")) ?? .none {
-    didSet {
-      UserDefaults.standard.set(grouping.rawValue, forKey: "MemorySidebarGrouping")
-      relist()
-    }
-  }
+  /// The window's state, whose sidebar choices hold the list's order and grouping.
+  private unowned let window: ProjectWindowState
   private var watch: Task<Void, Never>?
   private let undoStack = UndoManager()
 
-  init(project: URL, projects: URL) {
+  init(project: URL, projects: URL, window: ProjectWindowState) {
     self.project = project
     folder = ClaudeConfig.memoryFolder(of: project, in: projects)
     self.projects = projects
+    self.window = window
     super.init(label: String(localized: .sidebarMemories), empty: String(localized: .memoriesEmpty), opensOn: .click, id: \.id)
   }
 
@@ -153,19 +141,29 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NS
       return item
     }
     let menu = NSMenu(title: String(localized: .sidebarSortAndGroup))
-    menu.items = [.sectionHeader(title: String(localized: .menuViewSortBy)), item(String(localized: .memoriesOrderName), #selector(sortBy(_:)), Order.name.rawValue), item(String(localized: .memoriesOrderModified), #selector(sortBy(_:)), Order.modified.rawValue), .separator(),
-      .sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, #selector(groupBy(_:)), Grouping.none.rawValue), item(String(localized: .memoriesGroupingType), #selector(groupBy(_:)), Grouping.type.rawValue), item(String(localized: .memoriesGroupingDate), #selector(groupBy(_:)), Grouping.date.rawValue)]
+    menu.items = [.sectionHeader(title: String(localized: .menuViewSortBy)), item(String(localized: .memoriesOrderName), #selector(sortBy(_:)), MemoryOrder.name.rawValue), item(String(localized: .memoriesOrderModified), #selector(sortBy(_:)), MemoryOrder.modified.rawValue), .separator(),
+      .sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, #selector(groupBy(_:)), MemoryGrouping.none.rawValue), item(String(localized: .memoriesGroupingType), #selector(groupBy(_:)), MemoryGrouping.type.rawValue), item(String(localized: .memoriesGroupingDate), #selector(groupBy(_:)), MemoryGrouping.date.rawValue)]
     return menu
   }
 
-  @objc private func sortBy(_ sender: NSMenuItem) { order = Order(rawValue: sender.tag) ?? order }
+  @objc private func sortBy(_ sender: NSMenuItem) {
+    guard let order = MemoryOrder(rawValue: sender.tag) else { return }
 
-  @objc private func groupBy(_ sender: NSMenuItem) { grouping = Grouping(rawValue: sender.tag) ?? grouping }
+    window.memoryOrder = order
+    relist()
+  }
+
+  @objc private func groupBy(_ sender: NSMenuItem) {
+    guard let grouping = MemoryGrouping(rawValue: sender.tag) else { return }
+
+    window.memoryGrouping = grouping
+    relist()
+  }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
-    case #selector(sortBy(_:)): menuItem.state = menuItem.tag == order.rawValue ? .on : .off
-    case #selector(groupBy(_:)): menuItem.state = menuItem.tag == grouping.rawValue ? .on : .off
+    case #selector(sortBy(_:)): menuItem.state = menuItem.tag == window.memoryOrder.rawValue ? .on : .off
+    case #selector(groupBy(_:)): menuItem.state = menuItem.tag == window.memoryGrouping.rawValue ? .on : .off
     case #selector(moveFilesToTrash(_:)): return target(menuItem) != nil
     case #selector(undo(_:)):
       menuItem.title = undoStack.undoMenuItemTitle
@@ -280,11 +278,11 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NS
   override func sections() -> [Section] {
     var listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) || $0.summary.localizedStandardContains(query) }
 
-    if order == .modified { listed.sort { $0.modified > $1.modified } }
+    if window.memoryOrder == .modified { listed.sort { $0.modified > $1.modified } }
 
     let instructionSection = Section(String(localized: .memoriesInstructions), rows: instructions.map(MemoryListRow.instruction))
 
-    switch grouping {
+    switch window.memoryGrouping {
     case .none: return [instructionSection, Section(String(localized: .sidebarMemories), rows: listed.map(MemoryListRow.memory))]
     case .type:
       return [instructionSection] + (Memory.types + [""]).compactMap { type -> Section? in

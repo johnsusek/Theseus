@@ -43,7 +43,7 @@ public struct ConversationFilter: Codable, Equatable, Sendable {
   public func keeps(_ session: Session) -> Bool { !isOn || statuses.contains(SidebarStatus(session)) || (keepsPinned && session.isPinned) }
 }
 
-/// How a conversation window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
+/// How a project window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
 public struct SidebarStyle: Codable, Equatable, Sendable {
   public enum Grouping: Int, CaseIterable, Codable, Sendable {
     case none, date, status
@@ -86,17 +86,11 @@ public struct SidebarStyle: Codable, Equatable, Sendable {
   public var hasStatusLine: Bool { showsStatus && !titleOnly }
 }
 
-/// The session sidebar's style, kept in UserDefaults, which every window draws apart from its filters.
+/// What every window's sidebar shares: the lists hidden from the picker, and the sessions read while on screen.
 @MainActor @Observable
 public final class SidebarSettings {
   public static let shared = SidebarSettings()
 
-  public var style = AppSettings.shared.read(.sidebarStyle) ?? SidebarStyle() {
-    didSet { AppSettings.shared.write(style, .sidebarStyle) }
-  }
-  public var showsFilterBar = AppSettings.shared.read(.showsSidebarFilterBar) ?? true {
-    didSet { AppSettings.shared.write(showsFilterBar, .showsSidebarFilterBar) }
-  }
   /// The sidebar lists left out of the picker and the View menu, by key, in every window.
   public var hiddenLists = Set(AppSettings.shared.read(.sidebarHiddenLists) ?? [String]()) {
     didSet { AppSettings.shared.write(hiddenLists.sorted(), .sidebarHiddenLists) }
