@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// Under the Doctor pane's table: the selected problem's mark, title and explanation, its Show In and Fix buttons, and the file or
 /// output behind it, read only.

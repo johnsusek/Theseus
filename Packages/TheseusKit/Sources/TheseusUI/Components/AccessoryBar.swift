@@ -1,10 +1,10 @@
 import AppKit
 
 /// A 28-point bar under the toolbar holding one `row` of controls from its leading edge. `JumpBar` and `HistoryBar` build on it.
-class AccessoryBar: NSSplitViewItemAccessoryViewController {
-  let row = NSStackView()
+open class AccessoryBar: NSSplitViewItemAccessoryViewController {
+  package let row = NSStackView()
 
-  override init(nibName: NSNib.Name?, bundle: Bundle?) {
+  override public init(nibName: NSNib.Name?, bundle: Bundle?) {
     super.init(nibName: nibName, bundle: bundle)
     // The standard insets add a gap above the bar, so its contents sit low.
     automaticallyAppliesContentInsets = false
@@ -14,9 +14,9 @@ class AccessoryBar: NSSplitViewItemAccessoryViewController {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("AccessoryBar is built in code") }
+  public required init?(coder: NSCoder) { fatalError("AccessoryBar is built in code") }
 
-  override func loadView() {
+  override open func loadView() {
     row.translatesAutoresizingMaskIntoConstraints = false
     let bar = NSView()
     bar.addSubview(row)

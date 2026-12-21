@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 extension PaneTable where Row == ConfigRow {
   /// A config pane's table: a row per item under the column titles its section gives. Updated sorts newest first; a version or a tool

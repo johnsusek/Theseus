@@ -4,14 +4,14 @@ import TheseusCore
 
 extension NSMenuItem {
   /// Sets the item's image and asks for it to show, since macOS 27 hides menu item images unless asked.
-  func showImage(_ image: NSImage?) {
+  package func showImage(_ image: NSImage?) {
     self.image = image
 
     if #available(macOS 27, *) { preferredImageVisibility = .visible }
   }
 
   /// Shows the shortcut the menu bar gives the same action, so a context menu teaches it.
-  @MainActor func showMenuBarShortcut() {
+  @MainActor package func showMenuBarShortcut() {
     guard let action, let shortcut = NSApp.mainMenu?.shortcutItem(for: action) else { return }
 
     keyEquivalent = shortcut.keyEquivalent
@@ -20,7 +20,7 @@ extension NSMenuItem {
 
   /// A conversation's item with its status `mark` and the mark's label as its tooltip. `slotted` centers the mark in a 16-point image
   /// that stays blank without one, so the names of one menu line up; otherwise the item shows the mark's own image, or none.
-  @MainActor static func session(_ session: Session, mark: Mark?, slotted: Bool, action: Selector, target: AnyObject) -> NSMenuItem {
+  @MainActor package static func session(_ session: Session, mark: Mark?, slotted: Bool, action: Selector, target: AnyObject) -> NSMenuItem {
     let item = NSMenuItem(title: session.rowTitle, action: action, keyEquivalent: "")
     item.target = target
     item.representedObject = session

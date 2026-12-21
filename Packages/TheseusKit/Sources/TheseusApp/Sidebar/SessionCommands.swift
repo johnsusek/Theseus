@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// A Move to Folder item's choice: the folder, nil for None, and the sessions a context menu took when it opened, nil for the selection.
 struct FolderMove {

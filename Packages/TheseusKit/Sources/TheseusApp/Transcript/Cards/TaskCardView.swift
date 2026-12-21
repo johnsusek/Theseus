@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// The task list in a bordered card: done, in progress with a moving mark, waiting on agents or sessions, and not started.
 /// A waiting step says under it how many of its agents still run, and a step handed to a session names it: "engine-images · Done".

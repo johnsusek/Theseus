@@ -1,4 +1,7 @@
 import Foundation
+#if SWIFT_PACKAGE
+import TheseusCore
+#endif
 
 /// What a `RecordBrowser`'s sidebar row shows: every record, the records of one group value, or the unused attachments.
 @_spi(Host)

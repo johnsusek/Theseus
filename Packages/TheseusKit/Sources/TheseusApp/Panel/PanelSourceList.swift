@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// The bottom panel's rows as a list, servers then terminals, over a bar with a + button that opens a new terminal. Picking a row shows its output;
 /// a click or Return on a terminal's row also gives its shell the keyboard, so the arrow keys can pass over terminals.

@@ -5,11 +5,11 @@ import TheseusStorage
 
 /// Settings from the Settings window, kept in UserDefaults.
 @MainActor @Observable
-final class GeneralSettings {
-  static let shared = GeneralSettings()
+public final class GeneralSettings {
+  public static let shared = GeneralSettings()
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
-  var promptSuggestions = AppSettings.shared.read(.promptSuggestions) ?? false {
+  public internal(set) var promptSuggestions = AppSettings.shared.read(.promptSuggestions) ?? false {
     didSet { AppSettings.shared.write(promptSuggestions, .promptSuggestions) }
   }
 
@@ -36,15 +36,15 @@ final class GeneralSettings {
 }
 
 /// The Settings window's tabs, in order.
-enum SettingsTab: Int {
+public enum SettingsTab: Int {
   case general, account, bookmarks, extensions, models
 }
 
 /// The Settings window: toolbar tabs over grouped forms.
-final class SettingsWindowController: NSWindowController {
+public final class SettingsWindowController: NSWindowController {
   private let tabs = NSTabViewController()
 
-  init(services: AppServices) {
+  public init(services: AppServices) {
     tabs.tabStyle = .toolbar
     tabs.canPropagateSelectedChildViewControllerTitle = true
     tabs.tabViewItems = [
@@ -62,9 +62,9 @@ final class SettingsWindowController: NSWindowController {
     super.init(window: window)
   }
 
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+  public required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-  func show(_ tab: SettingsTab) {
+  public func show(_ tab: SettingsTab) {
     tabs.selectedTabViewItemIndex = tab.rawValue
     showWindow(nil)
   }

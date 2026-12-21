@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 import TheseusRenderer
+import TheseusUI
 
 /// Makes the cards and other views the transcript's text holds, and keeps the unanswered requests with what each one's card has picked.
 @MainActor

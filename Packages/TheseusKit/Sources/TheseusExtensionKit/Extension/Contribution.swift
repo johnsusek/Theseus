@@ -1,4 +1,7 @@
 import SwiftUI
+#if SWIFT_PACKAGE
+import TheseusCore
+#endif
 
 /// A place an artifact's view shows, such as a Viewer tab. A contribution's id is its title unless it is given one.
 public protocol Contribution {}

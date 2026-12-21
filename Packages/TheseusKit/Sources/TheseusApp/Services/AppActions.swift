@@ -3,7 +3,7 @@ import AppKit
 /// The menu commands the app answers when no window takes them, which the app delegate implements. Menus and controls name these
 /// selectors and leave the target to the responder chain.
 @MainActor @objc
-protocol AppActions {
+public protocol AppActions {
   func showSettings(_ sender: Any?)
   func showProjects(_ sender: Any?)
   func newConversation(_ sender: Any?)

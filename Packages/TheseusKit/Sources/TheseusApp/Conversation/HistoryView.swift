@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// Return opens the selected session, or opens or closes the selected day. Esc leaves the history.
 final class HistoryOutlineView: ReturnOutlineView {

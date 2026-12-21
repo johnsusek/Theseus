@@ -30,9 +30,9 @@ struct TriggerItem: Equatable {
 /// Theseus's side of triggers: it registers the agent, lists each project's trigger files with their state and runs, and writes the
 /// registry that approves, pauses and revokes them. The agent does the running.
 @MainActor @Observable
-final class Triggers {
+public final class Triggers {
   let store: TriggerStore
-  private(set) var registry = TriggerRegistry()
+  public private(set) var registry = TriggerRegistry()
   private(set) var registryError: String?
   private(set) var agentStatus = SMAppService.Status.notRegistered
   /// Bumped when the registry or a run log changes on disk.
@@ -50,7 +50,7 @@ final class Triggers {
   }
 
   /// Registers the agent, which macOS may hold for approval in Login Items, and follows the shared folder.
-  func start() {
+  public func start() {
     Task { await registerAgent() }
 
     do {
@@ -200,7 +200,7 @@ final class Triggers {
 
   func togglePaused(_ path: String) { change { $0.triggers[path]?.paused.toggle() } }
 
-  func togglePausedAll() { change { $0.pausedAll.toggle() } }
+  public func togglePausedAll() { change { $0.pausedAll.toggle() } }
 
   func runNow(_ path: String) {
     do {

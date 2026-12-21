@@ -7,7 +7,7 @@ import TheseusUI
 /// Picking a session in the list swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers,
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
-final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
+public final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
   private static let showsViewerKey = "ShowsViewer"
   static let showsActivityKey = "ShowsActivity"
   private static let showsJumpBarKey = "ShowsJumpBar"
@@ -643,7 +643,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
 
   /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus, then the sidebar's list
   /// commands, Back and Forward, the session commands and the trigger commands.
-  override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+  override public func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
     if let current, let target = current.target(forAction: action) { return target }
 
     if projectState.commands.responds(to: action) { return projectState.commands }
@@ -657,7 +657,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     return super.supplementalTarget(forAction: action, sender: sender)
   }
 
-  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+  public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
@@ -678,7 +678,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
 
   // MARK: Window
 
-  func windowDidBecomeMain(_ notification: Notification) {
+  public func windowDidBecomeMain(_ notification: Notification) {
     services.windows.saveWindows()
 
     if isProject {
@@ -711,18 +711,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     UserDefaults.standard.set(!historyBar.isHidden, forKey: Self.showsHistoryBarKey)
   }
 
-  func windowDidChangeOcclusionState(_ notification: Notification) {
+  public func windowDidChangeOcclusionState(_ notification: Notification) {
     if isProject { refreshAges() }
   }
 
-  func windowDidMove(_ notification: Notification) { services.windows.saveWindows() }
+  public func windowDidMove(_ notification: Notification) { services.windows.saveWindows() }
 
-  func windowDidResize(_ notification: Notification) { services.windows.saveWindows() }
+  public func windowDidResize(_ notification: Notification) { services.windows.saveWindows() }
 
   /// A drag of the Viewer's divider changes the width a relaunch brings back.
   @objc private func viewerResized(_ notification: Notification) { services.windows.saveWindows() }
 
-  func windowShouldClose(_ sender: NSWindow) -> Bool {
+  public func windowShouldClose(_ sender: NSWindow) -> Bool {
     // The quick conversation and a panel hide, so they come back as they were left.
     switch style {
     case .project:
@@ -752,7 +752,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   }
 
   /// Every conversation closes with the window. One that has run a turn keeps its process; one that never sent a prompt is discarded.
-  func windowWillClose(_ notification: Notification) {
+  public func windowWillClose(_ notification: Notification) {
     guard !isClosed else { return }
 
     isClosed = true

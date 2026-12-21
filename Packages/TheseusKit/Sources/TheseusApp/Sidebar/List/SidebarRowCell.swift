@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// A sidebar list's row: a leading mark or image, the title with an optional subtitle under it, an optional view at the row's end, and
 /// the bookmark badge after everything. Hidden parts take no room.

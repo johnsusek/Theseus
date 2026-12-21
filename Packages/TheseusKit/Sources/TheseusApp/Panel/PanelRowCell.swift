@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// One row: its kind's symbol and its name, dimmed once the server has quit or the shell has exited, and a button at the end that
 /// shows while the row is selected or under the pointer: Stop or Start for a server, Close for a terminal.

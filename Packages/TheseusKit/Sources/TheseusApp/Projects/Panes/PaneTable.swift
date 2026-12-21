@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// A column of a section pane's table.
 @MainActor

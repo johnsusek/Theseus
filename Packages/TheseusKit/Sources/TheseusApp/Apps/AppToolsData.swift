@@ -2,7 +2,6 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
 
 /// The app server's data tools: a JavaScript function body over a collection's records, run by `DataScript` in a sandbox, that answers
 /// a question about all of them or changes many at once.

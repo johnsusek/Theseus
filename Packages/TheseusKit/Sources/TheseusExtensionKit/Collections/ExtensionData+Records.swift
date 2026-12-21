@@ -1,4 +1,7 @@
 import Foundation
+#if SWIFT_PACKAGE
+import TheseusCore
+#endif
 
 /// What the kit learned of a collection's record type the first time a view read it.
 struct RecordCollection {

@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import TheseusCore
+import TheseusUI
 
 /// Claude changing an app. `send_to_app`: files and text the user's agent hands an app become its data through Convert, a confined
 /// turn whose text never returns to the agent, and the data each send replaced is kept for one Undo Send. `edit_app`: a Claude run

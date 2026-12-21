@@ -2,16 +2,15 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
 
 /// The only tools an app's conversation gets: `build`, the data tools, and the page tools on the app's windows, named window-1,
 /// window-2 and so on in the order the app declares them.
 @MainActor
-enum AppTools {
+public enum AppTools {
   static let serverName = "app"
 
   /// The system prompt of every conversation in the library, from AppGuide.md in Theseus's bundle.
-  static let guide: String = {
+  public static let guide: String = {
     guard let url = Bundle.main.url(forResource: "AppGuide", withExtension: "md") else {
       log.error("AppGuide.md is missing from Theseus.app")
       return "AppGuide.md is missing from Theseus.app, so you have no guide to building this app. Tell the user so before anything else."

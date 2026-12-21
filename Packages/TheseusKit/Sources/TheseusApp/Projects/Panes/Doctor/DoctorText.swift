@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// How the Doctor pane names and explains a problem.
 extension DoctorProblem {

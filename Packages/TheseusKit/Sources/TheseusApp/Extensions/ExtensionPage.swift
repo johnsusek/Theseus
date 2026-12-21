@@ -1,7 +1,6 @@
 import AppKit
 import ExtensionKit
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
 
 /// A native artifact's Viewer tab or sidebar list: a scene of the runner showing the view from the newest build loaded there. The
 /// view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do

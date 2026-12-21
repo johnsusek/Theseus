@@ -1,18 +1,17 @@
 import AppKit
 import ExtensionFoundation
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
 
 /// Builds native artifact folders and loads each build into a runner of the pool, one sandboxed process per artifact. A runner that
 /// exits without Theseus asking crashed its artifact, which is turned off with a notice. It holds what the user decided (`trust`), what
 /// artifacts ask of Theseus (`context`) and Claude's changes to apps (`changes`).
 @MainActor @Observable
-final class ArtifactRuntime {
+public final class ArtifactRuntime {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let localArtifacts: LocalArtifacts
   /// Owns the runtime, so it is held unowned.
   @ObservationIgnored private unowned let services: AppServices
-  @ObservationIgnored private(set) lazy var trust = ArtifactTrust(runtime: self, localArtifacts: localArtifacts)
+  @ObservationIgnored public private(set) lazy var trust = ArtifactTrust(runtime: self, localArtifacts: localArtifacts)
   @ObservationIgnored private(set) lazy var context = ContextService(runtime: self, services: services)
   @ObservationIgnored private(set) lazy var changes = AppChanges(runtime: self)
   /// What runners and app processes send, filed by their slot.

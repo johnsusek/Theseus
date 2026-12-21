@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 import WebKit
 
 /// A page of a conversation's Viewer that is loaded now: its web view, how its loads end, and the dialogs the page raises. Claude's

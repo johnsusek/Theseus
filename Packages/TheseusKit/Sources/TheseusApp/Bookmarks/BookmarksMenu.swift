@@ -3,14 +3,14 @@ import TheseusCore
 
 /// Fills the Bookmarks menu below its commands when it opens: a section per project with bookmarks, the front window's project first.
 @MainActor
-final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
+public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
   /// Add Bookmark, Pin, Edit Bookmarks and the separator below them, which stay as built.
   static let commandCount = 4
   private let services: AppServices
 
-  init(services: AppServices) { self.services = services }
+  public init(services: AppServices) { self.services = services }
 
-  func menuNeedsUpdate(_ menu: NSMenu) {
+  public func menuNeedsUpdate(_ menu: NSMenu) {
     // AppKit also updates the menu while it looks for a shortcut, which only the commands have, so a key press skips the resolving.
     guard NSApp.currentEvent?.type != .keyDown else { return }
 

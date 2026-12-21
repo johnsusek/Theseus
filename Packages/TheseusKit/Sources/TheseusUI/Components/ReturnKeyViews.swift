@@ -6,15 +6,15 @@ extension NSEvent {
 }
 
 /// A table that hands Return, Space, and Delete or Forward Delete, to its owner when the owner takes them.
-final class ListTableView: NSTableView {
-  var onReturn: (() -> Void)?
-  var onSpace: (() -> Void)?
-  var onDelete: (() -> Void)?
+package final class ListTableView: NSTableView {
+  package var onReturn: (() -> Void)?
+  package var onSpace: (() -> Void)?
+  package var onDelete: (() -> Void)?
   /// When a typed character last went to type-select. AppKit doesn't say when its search ends, so a Space within a second of one
   /// continues the search, as in a name with a space, rather than reaching `onSpace`.
   private var lastTyped: TimeInterval = 0
 
-  override func keyDown(with event: NSEvent) {
+  override package func keyDown(with event: NSEvent) {
     if event.isReturn, let onReturn { return onReturn() }
 
     if event.charactersIgnoringModifiers == " ", event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty, event.timestamp - lastTyped > 1, let onSpace { return onSpace() }
@@ -33,10 +33,10 @@ final class ListTableView: NSTableView {
 }
 
 /// An outline that hands Return to its owner when the owner takes it.
-class ReturnOutlineView: NSOutlineView {
-  var onReturn: (() -> Void)?
+open class ReturnOutlineView: NSOutlineView {
+  package var onReturn: (() -> Void)?
 
-  override func keyDown(with event: NSEvent) {
+  override open func keyDown(with event: NSEvent) {
     if event.isReturn, let onReturn { return onReturn() }
 
     super.keyDown(with: event)

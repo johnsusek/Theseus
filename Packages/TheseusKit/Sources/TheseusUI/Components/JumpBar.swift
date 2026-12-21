@@ -2,18 +2,18 @@ import AppKit
 
 /// An Xcode-style jump bar: a row of `JumpBarSegment`s whose menus fill as they open. `ConversationJumpBar` and `FileJumpBar` build
 /// on it.
-class JumpBar: AccessoryBar {
-  private(set) var segments: [JumpBarSegment] = []
+open class JumpBar: AccessoryBar {
+  package private(set) var segments: [JumpBarSegment] = []
   /// The items of the menu of the segment at an index, and the one to open over the segment.
-  var fill: (_ index: Int) -> (items: [NSMenuItem], shown: NSMenuItem?) = { _ in ([], nil) }
+  package var fill: (_ index: Int) -> (items: [NSMenuItem], shown: NSMenuItem?) = { _ in ([], nil) }
 
-  override func loadView() {
+  override open func loadView() {
     super.loadView()
     row.spacing = 0
   }
 
   /// Shows one segment per item, labeled with its title and image.
-  func show(_ items: [NSMenuItem]) {
+  package func show(_ items: [NSMenuItem]) {
     loadViewIfNeeded()
 
     while segments.count < items.count {
@@ -39,7 +39,7 @@ class JumpBar: AccessoryBar {
 
   /// Cuts each title wider than `maxWidth` short with an ellipsis, keeping the whole title as its tooltip. Menus have no width limit
   /// of their own, so one long title would widen the whole menu.
-  func fitted(_ items: [NSMenuItem]) -> [NSMenuItem] {
+  package func fitted(_ items: [NSMenuItem]) -> [NSMenuItem] {
     let font = NSFont.menuFont(ofSize: 0)
     let width = { (text: String) in (text as NSString).size(withAttributes: [.font: font]).width }
 

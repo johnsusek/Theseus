@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import SwiftUI
+#if SWIFT_PACKAGE
+import TheseusCore
+#endif
 
 /// What Theseus does for an artifact's context, implemented by the runner for each artifact and window it shows in.
 @_spi(Host)
@@ -203,34 +206,6 @@ public final class TheseusContext {
 struct ContextFailure: LocalizedError {
   let message: String
   var errorDescription: String? { message }
-}
-
-extension ContextRequest {
-  /// The member that made the request, for the console, and the capability the request needs, nil for one every artifact may make.
-  private var member: (name: String, capability: ArtifactCapability?) {
-    switch self {
-    case .transcript: ("transcript(of:)", .conversations)
-    case .send: ("send(_:to:)", .conversations)
-    case .startConversation: ("startConversation(prompt:)", .conversations)
-    case .insertIntoPrompt: ("insertIntoPrompt(_:)", .conversations)
-    // A file is the project's, which only an app that reads the project knows of.
-    case .open(let url): ("open(_:)", url.isFileURL ? .conversations : .open)
-    case .openConversation: ("open(conversation:)", .conversations)
-    case .openTab: ("open(tab:)", nil)
-    case .showList: ("show(list:)", nil)
-    case .openWindow: ("openWindow(id:)", nil)
-    case .fetch: ("fetch(_:)", .fetch)
-    case .ask: ("ask(_:)", .ask)
-    case .copy: ("copy(_:)", nil)
-    case .thumbnail: ("AttachmentImage", nil)
-    case .trashAttachment: ("trash(attachment:)", nil)
-    }
-  }
-
-  var name: String { member.name }
-
-  /// Theseus refuses the request unless it granted this capability.
-  @_spi(Host) public var capability: ArtifactCapability? { member.capability }
 }
 
 extension EnvironmentValues {

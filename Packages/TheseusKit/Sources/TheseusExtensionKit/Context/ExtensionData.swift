@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import SwiftUI
+#if SWIFT_PACKAGE
+import TheseusCore
+#endif
 
 /// The data files in the `data` subfolder of an artifact's folder as the runner mirrors them: those directly in it and the records of its
 /// collections. One per artifact, shared by its contexts in every window. Edits go to Theseus, which checks and writes them.

@@ -6,7 +6,7 @@ import TheseusUI
 
 /// The Projects window: every project's conversations in one table, which the sidebar narrows to one project. Window > Projects
 /// shows it. The title names what the table lists, and the subtitle counts the conversations that wait, work or are unread.
-final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
+public final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
   let services: AppServices
   let sidebar = ProjectsSidebar()
   let table = ConversationTable()
@@ -63,7 +63,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   /// The conversations as the window shows them: in the table or as tiles.
   var list: ConversationList { style.showsTiles ? tiles : table }
 
-  init(services: AppServices) {
+  public init(services: AppServices) {
     self.services = services
     preview = ConversationPreview(services: services)
     previewItem = NSSplitViewItem(viewController: preview)
@@ -185,7 +185,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   }
 
   /// Edit > Find > Find… focuses the toolbar's field, unless a text view with the keyboard finds on its own.
-  override func performTextFinderAction(_ sender: Any?) {
+  override public func performTextFinderAction(_ sender: Any?) {
     guard (sender as? NSMenuItem)?.tag == NSTextFinder.Action.showFindInterface.rawValue else { return }
 
     toolbar?.focusSearch()
@@ -224,7 +224,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   required init?(coder: NSCoder) { fatalError("ProjectsWindowController is built in code") }
 
   /// Relative times move with the clock, so the cells refresh every 30 seconds while the window is open, and date groups with them.
-  override func showWindow(_ sender: Any?) {
+  override public func showWindow(_ sender: Any?) {
     super.showWindow(sender)
     watchRows()
     showPreview()
@@ -238,7 +238,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     }
   }
 
-  func windowWillClose(_ notification: Notification) {
+  public func windowWillClose(_ notification: Notification) {
     rowsWatch += 1
     cellsWatch += 1
     clock?.invalidate()

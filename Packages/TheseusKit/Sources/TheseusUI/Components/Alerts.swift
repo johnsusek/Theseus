@@ -3,7 +3,7 @@ import TheseusCore
 
 /// Puts up an error as a sheet on `window`, bringing the window forward, or logs it when there is no window to show it on.
 @MainActor
-func showError(_ error: any Error, as title: String, on window: NSWindow?) {
+package func showError(_ error: any Error, as title: String, on window: NSWindow?) {
   guard let window else { return log.error("\(title): \(error.localizedDescription)") }
 
   let alert = NSAlert()
@@ -18,7 +18,7 @@ func showError(_ error: any Error, as title: String, on window: NSWindow?) {
 /// Asks a question with `confirm` and Cancel as a sheet on `window`, or app-modal when there is none, and answers whether the person
 /// chose `confirm`. A sheet ends as a Cancel when its window closes or the asking task is cancelled.
 @MainActor
-func confirm(_ title: String, detail: String = "", confirm: String, on window: NSWindow?) async -> Bool {
+package func confirm(_ title: String, detail: String = "", confirm: String, on window: NSWindow?) async -> Bool {
   let alert = question(title, detail: detail, confirm: confirm)
 
   guard let window else { return alert.runModal() == .alertFirstButtonReturn }
@@ -28,7 +28,7 @@ func confirm(_ title: String, detail: String = "", confirm: String, on window: N
 
 /// Asks for a line of text in a field starting at `initial`, as a sheet on `window`, and answers nil on Cancel.
 @MainActor
-func askText(_ title: String, detail: String = "", initial: String, confirm: String, width: CGFloat = 260, on window: NSWindow) async -> String? {
+package func askText(_ title: String, detail: String = "", initial: String, confirm: String, width: CGFloat = 260, on window: NSWindow) async -> String? {
   let alert = question(title, detail: detail, confirm: confirm)
   let field = NSTextField(string: initial)
 
@@ -45,7 +45,7 @@ private func question(_ title: String, detail: String, confirm: String) -> NSAle
   alert.messageText = title
   alert.informativeText = detail
   alert.addButton(withTitle: confirm)
-  alert.addButton(withTitle: String(localized: .commonCancel)).keyEquivalent = "\u{1b}"
+  alert.addButton(withTitle: String(localized: .Components.commonCancel)).keyEquivalent = "\u{1b}"
   return alert
 }
 

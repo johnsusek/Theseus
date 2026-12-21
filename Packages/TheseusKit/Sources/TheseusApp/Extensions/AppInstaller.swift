@@ -1,10 +1,11 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// Installs and updates apps from links after the user reviews their source and grants in the originating project window, and
 /// removes them again.
 @MainActor
-final class AppInstaller {
+public final class AppInstaller {
   private unowned let runtime: ArtifactRuntime
   /// The open project windows.
   private let windows: () -> [ProjectWindowController]
@@ -16,7 +17,7 @@ final class AppInstaller {
     self.windows = windows
   }
 
-  func open(_ url: URL) async {
+  public func open(_ url: URL) async {
     weak var origin = frontWindow
     let hadOrigin = origin != nil
 

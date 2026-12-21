@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// The last turn's recap from the model's `wrap_up` call, with its question, where each button sends its title as the reply,
 /// and a close button that folds the card into a question row.

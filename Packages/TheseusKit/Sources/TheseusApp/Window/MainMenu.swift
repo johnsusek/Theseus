@@ -9,10 +9,10 @@ enum SessionMenu: Int {
 
 /// Disables the Conversation menu's Move to Folder, Model, Effort and Permission Mode submenus when they have nothing to offer.
 /// AppKit runs this on every key press, so the submenus fill themselves only when they open.
-final class SessionMenuDelegate: NSObject, NSMenuDelegate {
+public final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   private let submenus = SessionSubmenuDelegate()
 
-  func menuNeedsUpdate(_ menu: NSMenu) {
+  public func menuNeedsUpdate(_ menu: NSMenu) {
     let conversation = ProjectWindowController.front?.current
 
     for item in menu.items {
@@ -46,10 +46,10 @@ final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
 }
 
 @MainActor
-final class ViewMenuDelegate: NSObject, NSMenuDelegate {
+public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
   static let projectsOnly = NSUserInterfaceItemIdentifier("ProjectsOnly")
 
-  func menuNeedsUpdate(_ menu: NSMenu) {
+  public func menuNeedsUpdate(_ menu: NSMenu) {
     let showsProjects = [NSApp.keyWindow, NSApp.mainWindow].contains { $0?.windowController is ProjectsWindowController }
 
     for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.identifier == Self.projectsOnly { item.isHidden = !showsProjects }
@@ -83,7 +83,7 @@ extension ProjectWindowController {
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 /// `checkForUpdates` comes ready-made with its own target.
 @MainActor
-func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDelegate, appMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
+public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDelegate, appMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let apps = NSMenu(title: String(localized: .menuFileOpenApp))

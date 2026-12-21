@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 import Triggers
 
 /// A row of the triggers list: a trigger, or one run under its trigger, which has no link.

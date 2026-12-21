@@ -1,11 +1,17 @@
 import Foundation
 
+// TheseusCore and the extension kit both compile this file, so Theseus and the runner read a context's requests as the same types;
+// the kit shows its host parts only to its host.
+
 /// The project of the window a view shows in.
 public struct TheseusProject: Codable, Equatable, Sendable {
   public var name: String
   public var folder: URL
 
-  @_spi(Host) public init(name: String, folder: URL) {
+  #if !SWIFT_PACKAGE
+  @_spi(Host)
+  #endif
+  public init(name: String, folder: URL) {
     self.name = name
     self.folder = folder
   }
@@ -19,7 +25,10 @@ public struct TheseusConversation: Codable, Equatable, Sendable, Identifiable {
   /// A turn is running or waiting on the user.
   public var isRunning: Bool
 
-  @_spi(Host) public init(id: String, title: String, lastActivity: Date, isRunning: Bool) {
+  #if !SWIFT_PACKAGE
+  @_spi(Host)
+  #endif
+  public init(id: String, title: String, lastActivity: Date, isRunning: Bool) {
     self.id = id
     self.title = title
     self.lastActivity = lastActivity
@@ -37,7 +46,10 @@ public struct TheseusMessage: Codable, Equatable, Sendable {
   public var text: String
   public var toolUses: [TheseusToolUse]
 
-  @_spi(Host) public init(role: Role, text: String, toolUses: [TheseusToolUse] = []) {
+  #if !SWIFT_PACKAGE
+  @_spi(Host)
+  #endif
+  public init(role: Role, text: String, toolUses: [TheseusToolUse] = []) {
     self.role = role
     self.text = text
     self.toolUses = toolUses
@@ -51,7 +63,10 @@ public struct TheseusToolUse: Codable, Equatable, Sendable {
   /// Nil while the tool runs.
   public var result: String?
 
-  @_spi(Host) public init(name: String, input: String, result: String?) {
+  #if !SWIFT_PACKAGE
+  @_spi(Host)
+  #endif
+  public init(name: String, input: String, result: String?) {
     self.name = name
     self.input = input
     self.result = result
@@ -67,7 +82,9 @@ public enum TheseusEvent: Equatable, Sendable {
 }
 
 /// A window as Theseus sends it to the runner, which keeps it in an `ExtensionWindow`.
+#if !SWIFT_PACKAGE
 @_spi(Host)
+#endif
 public struct WindowSnapshot: Codable, Equatable, Sendable {
   public var project: TheseusProject
   public var conversations: [TheseusConversation]
@@ -81,7 +98,9 @@ public struct WindowSnapshot: Codable, Equatable, Sendable {
 }
 
 /// What a context asks of Theseus on behalf of a view in one window.
+#if !SWIFT_PACKAGE
 @_spi(Host)
+#endif
 public enum ContextRequest: Codable, Sendable {
   case transcript(conversation: String)
   case send(prompt: String, conversation: String)

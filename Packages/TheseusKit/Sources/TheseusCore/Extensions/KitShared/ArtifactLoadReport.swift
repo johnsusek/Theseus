@@ -1,11 +1,23 @@
 import Foundation
 
+// TheseusCore and the extension kit both compile this file; the kit shows it only to its host. In the package the kit is a module
+// apart from TheseusCore, so the inits it calls are spelled out there.
+
 /// What the kit found in the record files of the collections the artifact's views have read so far.
+#if !SWIFT_PACKAGE
 @_spi(Host)
+#endif
 public struct ArtifactLoadReport: Codable, Equatable, Sendable {
   public struct Failure: Codable, Equatable, Sendable {
     public var path: String
     public var reason: String
+
+    #if SWIFT_PACKAGE
+    package init(path: String, reason: String) {
+      self.path = path
+      self.reason = reason
+    }
+    #endif
   }
 
   public struct Collection: Codable, Equatable, Sendable {
@@ -17,6 +29,16 @@ public struct ArtifactLoadReport: Codable, Equatable, Sendable {
     public var undecodableCount: Int
     /// The keys records carry that the record type does not have, with how many records carry each.
     public var unknownKeys: [String: Int]
+
+    #if SWIFT_PACKAGE
+    package init(name: String, records: Int, undecodable: [Failure], undecodableCount: Int, unknownKeys: [String: Int]) {
+      self.name = name
+      self.records = records
+      self.undecodable = undecodable
+      self.undecodableCount = undecodableCount
+      self.unknownKeys = unknownKeys
+    }
+    #endif
 
     /// One line for the artifact's console.
     public var summary: String {
@@ -35,4 +57,10 @@ public struct ArtifactLoadReport: Codable, Equatable, Sendable {
   }
 
   public var collections: [Collection]
+
+  #if SWIFT_PACKAGE
+  package init(collections: [Collection]) {
+    self.collections = collections
+  }
+  #endif
 }

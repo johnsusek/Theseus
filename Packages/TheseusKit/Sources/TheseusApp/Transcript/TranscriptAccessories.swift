@@ -1,6 +1,7 @@
 import AppKit
 import TheseusCore
 import TheseusRenderer
+import TheseusUI
 
 /// A small borderless symbol button for the transcript's code blocks and turn footers.
 @MainActor

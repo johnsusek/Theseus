@@ -7,16 +7,16 @@ import UserNotifications
 /// session waits on. Clicking one brings its conversation or its project's window forward, or asks to approve the trigger; a request's
 /// buttons and reply field answer it without bringing Theseus forward. The app delegate makes it and sets it as the center's delegate.
 @MainActor
-final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
+public final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
   private let services: AppServices
   private lazy var requests = RequestNotifications(workspace: services.workspace)
 
-  init(services: AppServices) {
+  public init(services: AppServices) {
     self.services = services
   }
 
   /// Asks to show notifications, then follows the requests sessions wait on.
-  func start() {
+  public func start() {
     Task.detached { _ = await Self.authorize([.alert, .sound, .badge]) }
     requests.start()
   }
@@ -44,7 +44,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
   }
 
   /// Posts a notification for a server that quit on its own, unless a window showing that project is in front.
-  func announce(_ server: PreviewServers.Run) {
+  public func announce(_ server: PreviewServers.Run) {
     let isWatched = NSApp.isActive && services.windows.all.contains { $0.window?.isMainWindow == true && $0.servers.project == server.project }
     guard !isWatched else { return }
 
@@ -62,7 +62,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
-  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+  public nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     let userInfo = response.notification.request.content.userInfo
     let id = userInfo["session"] as? String
     let project = userInfo["project"] as? String
@@ -103,5 +103,5 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
   }
 
   /// Called only while Theseus is frontmost, where notifications stay hidden; they still reach Notification Center.
-  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.list] }
+  public nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.list] }
 }

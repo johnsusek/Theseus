@@ -4,12 +4,12 @@ import SwiftUI
 
 /// A limit's burn: the small size shows the chart under its title with the run-out time, the medium adds axes, the percent
 /// used beside the current line's end and the forecast's value at its end.
-package struct BurnView: View {
+public struct BurnView: View {
   let curve: BurnCurve
   let title: LocalizedStringResource
   let isMedium: Bool
 
-  package init(curve: BurnCurve, title: LocalizedStringResource, isMedium: Bool) {
+  public init(curve: BurnCurve, title: LocalizedStringResource, isMedium: Bool) {
     self.curve = curve
     self.title = title
     self.isMedium = isMedium
@@ -17,7 +17,7 @@ package struct BurnView: View {
 
   private var runsOut: String? { curve.runsOut?.formatted(curve.isWeekly ? .dateTime.weekday(.abbreviated).hour().minute() : .dateTime.hour().minute()) }
 
-  package var body: some View {
+  public var body: some View {
     if let credits = curve.credits {
       CreditsView(burn: credits, title: title, isMedium: isMedium)
     } else if isMedium {
@@ -163,7 +163,7 @@ extension StatsSnapshot {
   /// What the gallery and the placeholder show before the agent has written anything: 53 hours into a week with three earlier weeks,
   /// the weekly limit running out Thursday and Fable lasting to the reset; 3 hours into a session that runs out before its reset; and
   /// four large contexts.
-  package static let sample: StatsSnapshot = {
+  public static let sample: StatsSnapshot = {
     func curve(_ limit: LimitID, length: TimeInterval, elapsed: Double, finals: [Double], current: Double, end: BurnCurve.Point) -> BurnCurve {
       let start = Date.now.addingTimeInterval(-elapsed * 3600)
       let hours = length / 3600

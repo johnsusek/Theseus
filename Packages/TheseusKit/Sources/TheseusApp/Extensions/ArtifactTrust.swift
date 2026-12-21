@@ -1,12 +1,12 @@
 import AppKit
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
+import TheseusUI
 
 /// What the user decided about each native artifact: whether it may run and with what grants, whether Claude may read and drive it,
 /// and the registry that records it. Every registry edit goes through the runtime, which then starts or stops each artifact whose
 /// approval the edit changed.
 @MainActor
-final class ArtifactTrust {
+public final class ArtifactTrust {
   struct ManifestChanged: Error {}
 
   private unowned let runtime: ArtifactRuntime
@@ -222,7 +222,7 @@ final class ArtifactTrust {
 
   /// A Theseus session's Write, Edit, MultiEdit or NotebookEdit saved `file`, so a source of an artifact the user vouched for keeps
   /// its vouch. Changes made any other way are outside edits.
-  func sessionWrote(_ file: URL) {
+  public func sessionWrote(_ file: URL) {
     let path = LocalArtifact.canonicalFolder(file).path
     guard decisions.registry.artifacts.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) else { return }
 
@@ -238,7 +238,7 @@ final class ArtifactTrust {
     guard let contents = loaded.contents else { return }
 
     let path = loaded.folder.path
-    let lists = contents.lists.map { TheseusCore.Mount(id: $0.id, title: $0.title, systemImage: $0.systemImage) }
+    let lists = contents.lists
     guard decisions.registry.artifacts[path]?.lists != lists else { return }
 
     editRegistry { $0.artifacts[path, default: .init()].lists = lists }

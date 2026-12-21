@@ -1,6 +1,5 @@
 import Foundation
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
 
 /// What a runner's process may ask of Theseus, answered for the artifact its slot holds.
 struct RunnerHostCalls: Sendable {
@@ -283,10 +282,10 @@ extension RunnerCall {
   }
 }
 
-/// The kit compiles TheseusCore's capability declaration as its own, so the runner's capabilities are their twins by name.
+/// The kit compiles TheseusCore's capability declaration as its own, so the runner decodes these by name as its own.
 extension Set<TheseusCore.ArtifactCapability> {
-  /// The capabilities as the runner's kit declares them, in name order.
-  var forRunner: [TheseusExtensionKit.ArtifactCapability] { map(\.rawValue).sorted().compactMap(TheseusExtensionKit.ArtifactCapability.init(rawValue:)) }
+  /// The capabilities in name order.
+  var forRunner: [TheseusCore.ArtifactCapability] { sorted { $0.rawValue < $1.rawValue } }
 }
 
 struct RunnerTimeout: LocalizedError {

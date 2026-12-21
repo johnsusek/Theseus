@@ -277,8 +277,8 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
 /// Fills the menu bar's Servers menu from the project window in front, when the menu opens and when a key press may be one of its shortcuts.
 @MainActor
-final class ServersMenuDelegate: NSObject, NSMenuDelegate {
-  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = ProjectWindowController.front?.servers.menuItems() ?? [WindowServers.placeholder] }
+public final class ServersMenuDelegate: NSObject, NSMenuDelegate {
+  public func menuNeedsUpdate(_ menu: NSMenu) { menu.items = ProjectWindowController.front?.servers.menuItems() ?? [WindowServers.placeholder] }
 
-  func menuWillOpen(_ menu: NSMenu) { ProjectWindowController.front?.servers.seeFailures() }
+  public func menuWillOpen(_ menu: NSMenu) { ProjectWindowController.front?.servers.seeFailures() }
 }

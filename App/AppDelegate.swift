@@ -2,10 +2,10 @@ import AppKit
 import ClaudeWorkspace
 import CoreSpotlight
 import Sparkle
+import TheseusApp
 import TheseusCore
 import TheseusRenderer
 import TheseusStorage
-import TheseusUI
 import UserNotifications
 
 @MainActor

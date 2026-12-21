@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// A sidebar list's outline: hands Return, and a click on the row already selected, to its list when the list takes them.
 final class SidebarListOutline: ReturnOutlineView {

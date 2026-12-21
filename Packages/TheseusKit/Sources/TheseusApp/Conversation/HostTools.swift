@@ -5,7 +5,7 @@ import TheseusCore
 
 /// The tools Theseus serves to each session's CLI, and the system prompt that tells the model about them and the app.
 @MainActor
-enum HostTools {
+public enum HostTools {
   static let prompt = """
     You are running inside Theseus, a native macOS app that shows this conversation as a styled transcript.
     - When you mention a file, write it as a markdown link whose target is the path relative to the working directory, with an optional :line suffix, for example [Markdown.swift](App/Markdown.swift:42). The user can click it to open the file.
@@ -19,7 +19,7 @@ enum HostTools {
     """
 
   /// The prompt for a session whose project has a notes folder.
-  static func prompt(notes: URL?) -> String {
+  public static func prompt(notes: URL?) -> String {
     guard let notes else { return prompt }
 
     return prompt + """
@@ -30,7 +30,7 @@ enum HostTools {
 
   static let serverName = "theseus"
 
-  static func servers(for session: Session, services: AppServices) -> [HostServer] {
+  public static func servers(for session: Session, services: AppServices) -> [HostServer] {
     // An app's conversation is confined to its folder and gets only the app's own tools.
     if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppTools.server(for: session, services: services)] }
 

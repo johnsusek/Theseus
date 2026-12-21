@@ -7,22 +7,22 @@ import UserNotifications
 /// then saves those sessions for the next launch to resume, as the desktop app does. The app delegate makes it and forwards its
 /// terminate callbacks.
 @MainActor
-final class QuitCoordinator {
+public final class QuitCoordinator {
   /// Sessions that were mid-turn at quit.
   private static let resumeKey = "ResumeAtLaunch"
   /// Sessions that were waiting on a permission, question or plan approval at quit.
   private static let resumeWaitingKey = "ResumeWaitingAtLaunch"
-  private static let resumeWorkingPrompt = "The app was quit while you were working. Please continue from where you left off."
+  @usableFromInline static let resumeWorkingPrompt = "The app was quit while you were working. Please continue from where you left off."
   private static let resumeWaitingPrompt = "The app was quit while your last request to the user (a permission, question or plan approval) was waiting. It was never answered, so nothing was approved. Make the same request again and wait for the answer."
 
   private let services: AppServices
 
-  init(services: AppServices) {
+  public init(services: AppServices) {
     self.services = services
   }
 
   /// Asks before quitting mid-turn and about unsaved Viewer files, then replies later, once everything has stopped.
-  func shouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+  public func shouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     // A turn waiting on a permission, question or plan approval is in progress too.
     let busy = runningLive().filter { $0.state != .idle }.compactMap(\.session)
 
@@ -83,7 +83,7 @@ final class QuitCoordinator {
   private func runningLive() -> [LiveSession] { services.workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning) }
 
   /// Closes the windows' terminals and stops the artifact runners as the app exits.
-  func willTerminate() {
+  public func willTerminate() {
     for window in services.windows.all { window.closeTerminals() }
 
     services.windows.quick?.closeTerminals()
@@ -93,7 +93,7 @@ final class QuitCoordinator {
   /// Continues the turns that quitting cut off once `firstScan` has found them, with the prompt and origin the desktop app sends, so the
   /// transcript shows it as a notice. A turn that was waiting on the user is told its request went unanswered, so Claude asks again rather
   /// than take a relaunch as consent.
-  func resumeQuitTurns(after firstScan: Task<Void, Never>) {
+  public func resumeQuitTurns(after firstScan: Task<Void, Never>) {
     let working = UserDefaults.standard.stringArray(forKey: Self.resumeKey) ?? []
     let waiting = UserDefaults.standard.stringArray(forKey: Self.resumeWaitingKey) ?? []
     UserDefaults.standard.removeObject(forKey: Self.resumeKey)
@@ -110,7 +110,7 @@ final class QuitCoordinator {
   }
 
   /// Continues a turn cut off by a quit, or by a crash or force quit that left its CLI running.
-  func resumeCutOffTurn(_ session: Session, prompt: String = resumeWorkingPrompt) {
+  public func resumeCutOffTurn(_ session: Session, prompt: String = resumeWorkingPrompt) {
     Task {
       do {
         let live = try await services.workspace.open(session, configure: GeneralSettings.configureLaunch)

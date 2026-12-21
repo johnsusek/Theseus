@@ -1,6 +1,9 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+#if SWIFT_PACKAGE
+import TheseusCore
+#endif
 
 /// An attachment's picture, fit in a square `size` points wide, for the path a record holds. Theseus makes the thumbnail and the kit
 /// keeps it, so a path shown twice is fetched once. A file that is no image shows its type's icon, and a path that names no attachment

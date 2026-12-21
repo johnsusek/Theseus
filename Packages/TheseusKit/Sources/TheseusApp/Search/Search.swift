@@ -6,7 +6,7 @@ import TheseusStorage
 
 /// Search across projects: runs the indexer whenever the sessions change and opens what a result points at.
 @MainActor
-final class Search {
+public final class Search {
   let progress = SearchProgress()
   private let indexer: SearchIndexer
   private unowned let services: AppServices
@@ -21,7 +21,7 @@ final class Search {
 
   /// Indexes now, and a few seconds after the sessions or trigger files change. Changes while a pass waits join it, so a busy session elsewhere
   /// cannot hold the index back.
-  func start() {
+  public func start() {
     Task { [indexer] in await indexer.setUp { Task { @MainActor [weak self] in self?.schedule() } } }
 
     // A turn here moves `updatedAt` at most twice a minute, so a short turn is caught by its root process going idle. `activityState` is
@@ -136,7 +136,7 @@ final class Search {
   }
 
   /// A result picked in system Spotlight.
-  func open(_ activity: NSUserActivity) -> Bool {
+  public func open(_ activity: NSUserActivity) -> Bool {
     guard activity.activityType == CSSearchableItemActionType, let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let target = SearchTarget(identifier: identifier) else { return false }
 
     open(target, query: nil, from: nil)

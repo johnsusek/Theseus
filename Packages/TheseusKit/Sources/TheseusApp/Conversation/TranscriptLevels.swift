@@ -5,8 +5,8 @@ import TheseusStorage
 
 /// Transcript levels picked for single conversations, by session id, over their project's level from View > Transcript.
 @MainActor @Observable
-final class TranscriptLevels {
-  static let shared = TranscriptLevels()
+public final class TranscriptLevels {
+  public static let shared = TranscriptLevels()
   private var levels = AppSettings.shared.read(.transcriptLevelOverrides) ?? [String: Int]() {
     didSet { AppSettings.shared.write(levels, .transcriptLevelOverrides) }
   }
@@ -17,7 +17,7 @@ final class TranscriptLevels {
   func set(_ level: TranscriptLevel?, for session: String) { levels[session] = level?.rawValue }
 
   /// Drops the levels of sessions that no longer exist, such as ones whose transcripts the CLI cleaned up.
-  func prune(keeping exists: (String) -> Bool) {
+  public func prune(keeping exists: (String) -> Bool) {
     let kept = levels.filter { exists($0.key) }
     if kept.count != levels.count { levels = kept }
   }

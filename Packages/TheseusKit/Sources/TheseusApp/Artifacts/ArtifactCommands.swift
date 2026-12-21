@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// Keep as App, Undo Send, Allow Claude, Show Source and Remove for a native artifact: the one a menu item names by its tab id or
 /// folder, or for the menu bar, the one the sidebar shows or the Viewer has selected. Menu bar items reach a conversation's commands

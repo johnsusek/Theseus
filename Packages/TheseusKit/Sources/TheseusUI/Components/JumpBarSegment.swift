@@ -3,7 +3,7 @@ import AppKit
 /// One segment of a `JumpBar`, as in Xcode: an icon, a name and an indicator, on a rounded fill while the pointer is over it. The
 /// indicator is a chevron toward the next segment at rest and pop-up arrows while hovered or open. A click opens a menu of the
 /// items `fill` gives, with the shown one over the segment.
-final class JumpBarSegment: NSControl {
+package final class JumpBarSegment: NSControl {
   var fill: () -> (items: [NSMenuItem], shown: NSMenuItem?) = { ([], nil) }
   private let choices = NSMenu()
   private let icon = NSImageView()
@@ -62,7 +62,7 @@ final class JumpBarSegment: NSControl {
     needsDisplay = true
   }
 
-  override func draw(_ dirtyRect: NSRect) {
+  override package func draw(_ dirtyRect: NSRect) {
     guard isHovered || isOpen else { return }
 
     NSColor.tertiarySystemFill.setFill()
@@ -70,33 +70,33 @@ final class JumpBarSegment: NSControl {
   }
 
   /// The icon and name are parts of this one control, for clicks and tooltips alike.
-  override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+  override package func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
 
-  override func mouseEntered(with event: NSEvent) {
+  override package func mouseEntered(with event: NSEvent) {
     isHovered = true
     update()
   }
 
-  override func mouseExited(with event: NSEvent) {
+  override package func mouseExited(with event: NSEvent) {
     isHovered = false
     update()
   }
 
   /// Opens on mouse-down, as a pop-up button does, so a drag that starts here can pick an item.
-  override func mouseDown(with event: NSEvent) { open() }
+  override package func mouseDown(with event: NSEvent) { open() }
 
-  override func performClick(_ sender: Any?) { open() }
+  override package func performClick(_ sender: Any?) { open() }
 
-  override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled }
+  override package var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled }
 
-  override func keyDown(with event: NSEvent) {
+  override package func keyDown(with event: NSEvent) {
     guard event.charactersIgnoringModifiers == " " else { return super.keyDown(with: event) }
 
     open()
   }
 
-  override var focusRingMaskBounds: NSRect { bounds }
-  override func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill() }
+  override package var focusRingMaskBounds: NSRect { bounds }
+  override package func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill() }
 
   private func open() {
     let (items, shown) = fill()
@@ -109,11 +109,11 @@ final class JumpBarSegment: NSControl {
     update()
   }
 
-  override func isAccessibilityElement() -> Bool { true }
-  override func accessibilityRole() -> NSAccessibility.Role? { .popUpButton }
-  override func accessibilityLabel() -> String? { name.stringValue }
+  override package func isAccessibilityElement() -> Bool { true }
+  override package func accessibilityRole() -> NSAccessibility.Role? { .popUpButton }
+  override package func accessibilityLabel() -> String? { name.stringValue }
 
-  override func accessibilityPerformPress() -> Bool {
+  override package func accessibilityPerformPress() -> Bool {
     open()
     return true
   }

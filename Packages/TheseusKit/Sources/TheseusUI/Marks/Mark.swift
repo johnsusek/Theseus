@@ -2,8 +2,8 @@ import AppKit
 
 /// A status symbol as every list and the transcript draw it: hierarchical in its tint, with an optional variable value drawn as color
 /// or as a filling ring, and a motion that Reduce Motion stills.
-struct Mark: Equatable {
-  enum Motion {
+package struct Mark: Equatable {
+  package enum Motion {
     /// Variable Color, iterative: once without end, or once every two seconds.
     case still, continuous, periodic
     /// Variable Color, cumulative, without end.
@@ -11,20 +11,30 @@ struct Mark: Equatable {
   }
 
   /// The size of a status dot.
-  static let dotSize = 7.0
+  package static let dotSize = 7.0
 
-  var symbol: String
-  var tint = NSColor.secondaryLabelColor
-  var value: Double?
-  var draws = false
-  var motion = Motion.still
-  var size = 13.0
-  var label: String?
+  package var symbol: String
+  package var tint: NSColor
+  package var value: Double?
+  package var draws: Bool
+  package var motion: Motion
+  package var size: Double
+  package var label: String?
+
+  package init(symbol: String, tint: NSColor = .secondaryLabelColor, value: Double? = nil, draws: Bool = false, motion: Motion = .still, size: Double = 13.0, label: String? = nil) {
+    self.symbol = symbol
+    self.tint = tint
+    self.value = value
+    self.draws = draws
+    self.motion = motion
+    self.size = size
+    self.label = label
+  }
 
   /// A dot, such as an unread session's or a changed file's.
-  static func dot(_ tint: NSColor, label: String?) -> Mark { Mark(symbol: "circle.fill", tint: tint, size: dotSize, label: label) }
+  package static func dot(_ tint: NSColor, label: String?) -> Mark { Mark(symbol: "circle.fill", tint: tint, size: dotSize, label: label) }
 
-  var image: NSImage? {
+  package var image: NSImage? {
     let configuration = NSImage.SymbolConfiguration(pointSize: size, weight: .regular).applying(NSImage.SymbolConfiguration(hierarchicalColor: tint)).applying(NSImage.SymbolConfiguration(variableValueMode: draws ? .draw : .color))
     let image = value.map { NSImage(systemSymbolName: symbol, variableValue: $0, accessibilityDescription: label) } ?? NSImage(systemSymbolName: symbol, accessibilityDescription: label)
     return image?.withSymbolConfiguration(configuration)
@@ -32,10 +42,10 @@ struct Mark: Equatable {
 }
 
 /// Shows a mark, or nothing for nil.
-final class MarkView: NSImageView {
+package final class MarkView: NSImageView {
   private var mark: Mark?
 
-  init(_ mark: Mark? = nil) {
+  package init(_ mark: Mark? = nil) {
     super.init(frame: .zero)
     imageScaling = .scaleNone
     setContentHuggingPriority(.required, for: .horizontal)
@@ -46,7 +56,7 @@ final class MarkView: NSImageView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("MarkView is built in code") }
 
-  func show(_ mark: Mark?) {
+  package func show(_ mark: Mark?) {
     let old = self.mark
     self.mark = mark
     isHidden = mark == nil

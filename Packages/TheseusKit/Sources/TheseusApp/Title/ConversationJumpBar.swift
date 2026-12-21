@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// The jump bar across the top of the conversation: the project, then the conversation on screen.
 final class ConversationJumpBar: JumpBar {

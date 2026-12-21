@@ -1,10 +1,11 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// File > New Theseus App… and File > Open App.
 extension AppServices {
   /// Asks for a name, makes the app and opens it.
-  func newTheseusApp() {
+  public func newTheseusApp() {
     let alert = NSAlert()
     let field = NSTextField(string: "")
 
@@ -35,7 +36,7 @@ extension AppServices {
   }
 
   /// Opens the app an Open App item holds.
-  func openApp(_ sender: NSMenuItem) {
+  public func openApp(_ sender: NSMenuItem) {
     guard let folder = sender.representedObject as? URL else { return }
 
     Task {
@@ -64,12 +65,12 @@ func presentAppError(_ error: any Error, as title: String) {
 
 /// Fills File > Open App with the library's apps by name as it opens.
 @MainActor
-final class OpenAppMenuDelegate: NSObject, NSMenuDelegate {
+public final class OpenAppMenuDelegate: NSObject, NSMenuDelegate {
   private let services: AppServices
 
-  init(services: AppServices) { self.services = services }
+  public init(services: AppServices) { self.services = services }
 
-  func menuNeedsUpdate(_ menu: NSMenu) {
+  public func menuNeedsUpdate(_ menu: NSMenu) {
     let items = AppHost.apps.map { folder in
       let item = NSMenuItem(title: services.extensionLoader.name(of: folder), action: #selector(AppActions.openApp(_:)), keyEquivalent: "")
       item.representedObject = folder
@@ -86,5 +87,5 @@ final class OpenAppMenuDelegate: NSObject, NSMenuDelegate {
     menu.items = items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
   }
 
-  func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
+  public func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 }

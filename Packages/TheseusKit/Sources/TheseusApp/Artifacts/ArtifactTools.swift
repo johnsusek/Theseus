@@ -2,7 +2,6 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
 
 /// The host tools that show an artifact and change a native artifact's data or code.
 @MainActor

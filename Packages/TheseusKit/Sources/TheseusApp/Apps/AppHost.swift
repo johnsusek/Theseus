@@ -5,7 +5,7 @@ import TheseusCore
 /// where the app's shell asks for it, and gives the loader a `ProcessRunner` for each process that says hello. At launch it writes again
 /// every bundle that a newer Theseus would write differently.
 @MainActor
-final class AppHost {
+public final class AppHost {
   private let loader: ArtifactRuntime
   /// By library id.
   private var listeners: [String: AppListener] = [:]
@@ -32,7 +32,7 @@ final class AppHost {
   /// The library's apps, sorted by name.
   static var apps: [URL] { LocalArtifacts.libraryFolders().filter(AppBundle.isApp) }
 
-  func start() {
+  public func start() {
     Task {
       for folder in Self.apps {
         do {

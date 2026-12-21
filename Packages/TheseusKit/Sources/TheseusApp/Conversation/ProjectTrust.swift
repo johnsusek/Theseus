@@ -1,10 +1,11 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// Asks before Claude starts in a folder the CLI has not trusted, because a project's settings can run commands (hooks, MCP servers,
 /// a status line) as soon as the process starts. Conversations waiting on the same trust root share one sheet.
-@MainActor enum ProjectTrust {
+@MainActor public enum ProjectTrust {
   struct Declined: Error {}
   struct Required: LocalizedError {
     let folder: URL
@@ -16,7 +17,7 @@ import TheseusCore
   private static let commandFiles = [".claude/settings.json", ".claude/settings.local.json", ".mcp.json", ".claude/launch.json"]
 
   /// Sessions in the library load no settings and no MCP servers (`AppConfinement`), so their folders have nothing to trust.
-  static func require(_ folder: URL) throws {
+  public static func require(_ folder: URL) throws {
     if LocalArtifacts.isInLibrary(folder) { return }
     guard try WorkspaceTrust.isTrusted(folder) else { throw Required(folder: folder) }
   }
@@ -45,6 +46,6 @@ import TheseusCore
     if !found.isEmpty { text += "\n\n" + found.joined(separator: "\n") }
 
     // The module name picks the shared question over this type's own `confirm`.
-    return await Theseus.confirm(String(localized: .trustTitle(name: folder.lastPathComponent)), detail: text, confirm: String(localized: .trustConfirm), on: window)
+    return await TheseusUI.confirm(String(localized: .trustTitle(name: folder.lastPathComponent)), detail: text, confirm: String(localized: .trustConfirm), on: window)
   }
 }

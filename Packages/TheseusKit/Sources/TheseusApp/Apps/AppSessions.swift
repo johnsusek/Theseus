@@ -10,7 +10,7 @@ import TheseusCore
 /// that asks for more than the app was granted puts a card in it. Each turn saves a version as it starts, when the folder changed since
 /// the last, and one as it ends, named by its prompt.
 @MainActor
-final class AppSessions {
+public final class AppSessions {
   private unowned let services: AppServices
   /// The conversations that run a turn, by session id, with their app folders' paths.
   private var running: [String: (folder: String, session: Session)] = [:]
@@ -23,7 +23,7 @@ final class AppSessions {
 
   private var loader: ArtifactRuntime { services.extensionLoader }
 
-  func start() {
+  public func start() {
     keepCurrent(self) { $0.follow() }
     services.appTriggers.start()
     services.appHost.onEvent = { [weak self] folder, event in self?.handle(event, of: folder) }

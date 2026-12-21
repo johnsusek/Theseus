@@ -2,16 +2,16 @@ import StatsSnapshot
 import SwiftUI
 
 /// The conversations of the last 7 days that went above 200k tokens of context, newest first, under a title with their count.
-package struct LargeContextsView: View {
+public struct LargeContextsView: View {
   let contexts: [LargeContext]
   let rows: Int
 
-  package init(contexts: [LargeContext], rows: Int) {
+  public init(contexts: [LargeContext], rows: Int) {
     self.contexts = contexts
     self.rows = rows
   }
 
-  package var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(alignment: .firstTextBaseline) {
         Text(.Widgets.widgetLargeContextsTitle).font(.headline.weight(.semibold))

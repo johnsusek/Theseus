@@ -1,4 +1,7 @@
 import SwiftUI
+#if SWIFT_PACKAGE
+import TheseusCore
+#endif
 
 /// A collection's records in a sidebar, a table and an inspector, the first window of most apps. The sidebar lists All, each value of
 /// `group` with its count, and New Files while unused attachments exist. Clicking a header sorts, cells and the inspector edit, the

@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// The sheet that asks the user to let an artifact do something. Return does nothing and the confirming button stays disabled for
 /// the first half second, so a key press meant for the view underneath can't confirm a sheet the artifact raised at that moment.

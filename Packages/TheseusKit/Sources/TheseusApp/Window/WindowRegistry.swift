@@ -6,7 +6,7 @@ import TheseusCore
 /// The open project windows and the quick conversation's window: finds, opens and lists them and their conversations for code that
 /// works across windows, saves the list on every change and opens it again at launch. Made by `AppServices` at first use.
 @MainActor @Observable
-final class WindowRegistry {
+public final class WindowRegistry {
   private static let savedWindowsKey = "OpenWindows"
   /// Standardized project paths to when a window last opened them, for Open Recent.
   private static let projectOpenedKey = "ProjectOpenedAt"
@@ -37,7 +37,7 @@ final class WindowRegistry {
   var openProjects: [URL] { all.map(\.project) }
 
   /// The projects Open Recent lists, most recently opened first.
-  var recentProjects: [ProjectEntry] {
+  public var recentProjects: [ProjectEntry] {
     let opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) as? [String: Date] ?? [:]
     return TheseusCore.recentProjects(services.workspace.projects, open: openProjects, opened: opened) { FileManager.default.fileExists(atPath: $0.path) }
   }
@@ -73,7 +73,7 @@ final class WindowRegistry {
 
   /// Opens the project windows that were open at quit, in their frames and front to back, once `firstScan` has found their sessions.
   /// A session that no longer exists comes back as a blank conversation, and a project folder that no longer exists does not come back.
-  func restoreWindows(after firstScan: Task<Void, Never>) {
+  public func restoreWindows(after firstScan: Task<Void, Never>) {
     var saved: [SavedWindow] = []
 
     do {
@@ -128,7 +128,7 @@ final class WindowRegistry {
   }
 
   /// Opens a blank conversation in `folder`, in the project's front window when it has one.
-  func openConversation(in folder: URL) {
+  public func openConversation(in folder: URL) {
     let project = folder.standardizedFileURL
 
     // A library app is no project; it opens as the app.
@@ -155,7 +155,7 @@ final class WindowRegistry {
 
   /// Folders opened from Finder or the Dock answer an open Open panel, so the panel goes. A folder that launched the app waits for
   /// `firstScan`, since its conversation saves records.json and would replace the records the scan has not read yet.
-  func open(_ folders: [URL], after firstScan: Task<Void, Never>) {
+  public func open(_ folders: [URL], after firstScan: Task<Void, Never>) {
     projectPanel?.cancel(nil)
 
     Task {
@@ -230,7 +230,7 @@ final class WindowRegistry {
 
   /// Brings `preferred` forward when it shows the project, else the project's front window, or opens one.
   @discardableResult
-  func showProject(at url: URL, preferring preferred: ProjectWindowController? = nil) -> ProjectWindowController {
+  public func showProject(at url: URL, preferring preferred: ProjectWindowController? = nil) -> ProjectWindowController {
     let project = url.standardizedFileURL
     guard let host = preferred?.project == project ? preferred : window(for: project) else { return openWindow(for: project) }
 
@@ -239,7 +239,7 @@ final class WindowRegistry {
   }
 
   /// The floating Scratch window, made with a blank conversation the first time.
-  func showQuickConversation() {
+  public func showQuickConversation() {
     if let quick {
       quick.window?.makeKeyAndOrderFront(nil)
       quick.window?.makeFirstResponder(quick.current?.focusView)
@@ -253,7 +253,7 @@ final class WindowRegistry {
   }
 
   /// A blank conversation in the last project, or the Open panel.
-  func newConversation() {
+  public func newConversation() {
     var isFolder: ObjCBool = false
 
     guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return openProject() }
@@ -262,7 +262,7 @@ final class WindowRegistry {
   }
 
   /// The Open panel, brought forward when it is already open.
-  func openProject() {
+  public func openProject() {
     if let projectPanel { return projectPanel.makeKeyAndOrderFront(nil) }
 
     let panel = NSOpenPanel()
@@ -281,7 +281,7 @@ final class WindowRegistry {
   }
 
   /// A click on the Dock icon brings back a minimized window when none is showing, and opens nothing.
-  func reopen(isAppHidden: Bool) {
+  public func reopen(isAppHidden: Bool) {
     let projectWindows = all.compactMap(\.window)
 
     // A hidden app's windows are not visible either; unhiding brings them back.

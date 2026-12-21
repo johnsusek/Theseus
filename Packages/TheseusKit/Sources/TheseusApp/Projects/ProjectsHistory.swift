@@ -5,7 +5,7 @@ import TheseusCore
 /// Forward, Cmd-[ and Cmd-], and the toolbar's buttons, whose menus list the places in each direction.
 extension ProjectsWindowController: NSToolbarItemValidation {
   /// Back and Forward, which `HistoryToolbarItem` asks; the window's other items show its state themselves.
-  func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
+  public func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
     switch item.action {
     case #selector(goBack(_:)): canGoBack
     case #selector(goForward(_:)): canGoForward

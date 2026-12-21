@@ -1,5 +1,10 @@
 import Foundation
+// Theseus reads the types from TheseusCore and the runners and app shells from the kit, which compile the same files.
+#if SWIFT_PACKAGE
+import TheseusCore
+#else
 @_spi(Host) import TheseusExtensionKit
+#endif
 
 /// What Theseus asks of its extension runner over the connection to the runner's process: an encoded `RunnerCall`, answered with
 /// data, why it failed, or both, or an encoded `RunnerPost`, which takes no answer.

@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 extension ItemLink {
   /// A conversation's link, in the project its sidebar lists it under.

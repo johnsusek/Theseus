@@ -274,7 +274,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     }
   }
 
-  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+  public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let sessions = commandSessions(menuItem)
 
     switch menuItem.action {

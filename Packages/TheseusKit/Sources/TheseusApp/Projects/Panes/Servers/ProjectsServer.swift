@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// A launch.json server of one project as the Servers pane lists it, read when the row is made, or a launch.json that can't be read.
 @MainActor

@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// A pick for a row's question: an option of the request `requestId` names, or the reply to a `wrap_up` question while that is nil.
 struct RowAnswer {
@@ -13,7 +14,7 @@ extension AppServices {
   /// A row's, tile's or history row's answer, sent up the responder chain by a pull-down whose picked item holds the `RowAnswer`, or a
   /// button whose cell does. It picks the request's option, or sends the choice as the reply to the `wrap_up` question, opening the
   /// session's process first, as the transcript card's buttons do.
-  func answer(_ sender: NSControl) {
+  public func answer(_ sender: NSControl) {
     let held = (sender as? NSPopUpButton)?.selectedItem?.representedObject ?? sender.cell?.representedObject
     guard let picked = held as? RowAnswer else { return }
 

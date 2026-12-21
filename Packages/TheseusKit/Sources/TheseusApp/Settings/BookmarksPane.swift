@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// The Settings tab listing the bookmarks: drag to reorder, Delete to remove. Changes save as they are made.
 @MainActor

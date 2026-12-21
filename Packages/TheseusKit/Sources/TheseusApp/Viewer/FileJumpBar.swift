@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// The jump bar across the top of the Viewer while it shows a file: the project, then each folder down to the file. Each menu lists
 /// the folder its segment sits in, with folders as submenus.

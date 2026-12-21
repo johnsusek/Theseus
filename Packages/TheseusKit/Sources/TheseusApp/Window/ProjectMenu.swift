@@ -3,7 +3,7 @@ import TheseusCore
 
 /// Items for each group of projects, separated: the folder icon and name, with a badge counting the sessions that need input. Each item carries its folder.
 @MainActor
-func projectItems(_ groups: [[ProjectEntry]], action: Selector, target: AnyObject?) -> [NSMenuItem] {
+public func projectItems(_ groups: [[ProjectEntry]], action: Selector, target: AnyObject?) -> [NSMenuItem] {
   var items: [NSMenuItem] = []
 
   for group in groups where !group.isEmpty {

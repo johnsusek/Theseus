@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 /// The pane of Skills, Agents, Memories, Instructions, Plugins, MCP Servers, Hooks or Permissions: a table of the section's items at user scope and in every project,
 /// over the selected item's file, read-only but for the switches of plugins and MCP servers. It reads them again when it shows and when the window comes forward. An MCP server's status

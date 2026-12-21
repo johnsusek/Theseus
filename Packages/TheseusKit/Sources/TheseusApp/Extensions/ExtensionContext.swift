@@ -2,7 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
+import TheseusUI
 
 /// A project window as the runners know it: an id that scenes in the window carry, and the state last sent to each runner.
 @MainActor
@@ -150,8 +150,7 @@ final class ContextService {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
     guard let loaded = runtime.loadedExtension(at: folder), runtime.trust.approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
 
-    // Running means the manifest is the approved one, so what it declares now is what was granted. The kit's capability is the twin
-    // of TheseusCore's by name.
+    // Running means the manifest is the approved one, so what it declares now is what was granted.
     if let needed = request.capability {
       guard runtime.trust.grants(of: loaded.folder).capabilities.contains(where: { $0.rawValue == needed.rawValue }) else { throw ToolFailure("\(loaded.name) was not granted \(needed.rawValue).") }
     }
