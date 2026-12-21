@@ -3,9 +3,9 @@ import Testing
 @testable import TheseusCore
 
 @MainActor
-@Suite struct ExtensionTests {
+@Suite struct ArtifactBuildTests {
   private func folder(_ files: [String: String]) throws -> URL {
-    let folder = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let folder = FileManager.default.temporaryDirectory.appending(path: "ArtifactBuildTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     for (path, text) in files {
       let file = folder.appending(path: path)
@@ -23,22 +23,22 @@ import Testing
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let root = folder.standardizedFileURL.path
-    #expect(ExtensionSources.files(in: folder).map { String($0.path.dropFirst(root.count + 1)) } == ["Main.swift", "Shared/Deep/Cell.swift", "Shared/Row.swift", "data/Kept.swift"])
+    #expect(ArtifactSources.files(in: folder).map { String($0.path.dropFirst(root.count + 1)) } == ["Main.swift", "Shared/Deep/Cell.swift", "Shared/Row.swift", "data/Kept.swift"])
   }
 
   @Test func theStampChangesWithAFile() throws {
     let folder = try folder(["Main.swift": main])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let before = ExtensionSources.stamp(of: ExtensionSources.files(in: folder))
+    let before = ArtifactSources.stamp(of: ArtifactSources.files(in: folder))
     try Data((main + "// more\n").utf8).write(to: folder.appending(path: "Main.swift"))
 
-    #expect(ExtensionSources.stamp(of: ExtensionSources.files(in: folder)) != before)
+    #expect(ArtifactSources.stamp(of: ArtifactSources.files(in: folder)) != before)
   }
 
   @Test func moduleNamesAreIdentifiers() {
-    #expect(ExtensionSources.moduleName(id: "serving-scaler", generation: 3) == "Ext_serving_scaler_3")
-    #expect(ExtensionSources.moduleName(id: "Café 2", generation: 12) == "Ext_Caf__2_12")
+    #expect(ArtifactSources.moduleName(id: "serving-scaler", generation: 3) == "Ext_serving_scaler_3")
+    #expect(ArtifactSources.moduleName(id: "Café 2", generation: 12) == "Ext_Caf__2_12")
   }
 
   @Test func addressesNameTheArtifactAndItsMount() throws {
@@ -146,7 +146,7 @@ import Testing
       error: link command failed with exit code 1
       """
 
-    #expect(ExtensionSources.diagnostics(in: output, folder: folder, files: files, entry: entry) == [
+    #expect(ArtifactSources.diagnostics(in: output, folder: folder, files: files, entry: entry) == [
       CompilerDiagnostic(file: URL(filePath: "/ext/Main.swift"), line: 12, severity: .error, message: "cannot convert value of type 'String' to specified type 'Int'"),
       CompilerDiagnostic(file: URL(filePath: "/ext/Shared/Row.swift"), line: 3, severity: .warning, message: "variable 'count' was never mutated"),
       CompilerDiagnostic(severity: .error, message: "No file declares struct Main: Artifact."),
@@ -163,7 +163,7 @@ import Testing
       Shared/../Main.swift:4:1: error: a compiled file by another path
       """
 
-    #expect(ExtensionSources.diagnostics(in: output, folder: folder, files: [URL(filePath: "/ext/Main.swift")]) == [
+    #expect(ArtifactSources.diagnostics(in: output, folder: folder, files: [URL(filePath: "/ext/Main.swift")]) == [
       CompilerDiagnostic(severity: .error, message: "forged with sourceLocation"),
       CompilerDiagnostic(severity: .warning, message: "outside the folder"),
       CompilerDiagnostic(severity: .note, message: "not compiled"),
@@ -173,22 +173,22 @@ import Testing
 
   @Test func theCompilerNamesSourcesRelativeToTheFolder() {
     let folder = URL(filePath: "/Users/someone/Code/board", directoryHint: .isDirectory)
-    let toolchain = ExtensionSources.Toolchain(swiftc: URL(filePath: "/usr/bin/swiftc"), sdk: URL(filePath: "/sdk", directoryHint: .isDirectory))
-    let arguments = ExtensionSources.compilerArguments(
+    let toolchain = ArtifactSources.Toolchain(swiftc: URL(filePath: "/usr/bin/swiftc"), sdk: URL(filePath: "/sdk", directoryHint: .isDirectory))
+    let arguments = ArtifactSources.compilerArguments(
       files: [folder.appending(path: "Main.swift"), folder.appending(path: "Shared/Row.swift")], entry: URL(filePath: "/cache/ArtifactEntry.swift"), output: URL(filePath: "/cache/1.dylib"), module: "Ext_1",
-      sdk: ExtensionSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), toolchain: toolchain, profile: URL(filePath: "/cache/compile.sb"), sources: folder, cache: URL(filePath: "/modules"))
+      sdk: ArtifactSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), toolchain: toolchain, profile: URL(filePath: "/cache/compile.sb"), sources: folder, cache: URL(filePath: "/modules"))
 
     #expect(Array(arguments.suffix(3)) == ["./Main.swift", "./Shared/Row.swift", "/cache/ArtifactEntry.swift"])
     #expect(arguments.filter { $0.contains("board") } == ["SOURCES=\(folder.path)"])
   }
 
   @Test func theEntryHandsOverMain() {
-    #expect(ExtensionSources.entrySource.contains("ArtifactBox(Main.self)"))
+    #expect(ArtifactSources.entrySource.contains("ArtifactBox(Main.self)"))
   }
 
   @Test func artifactBuildsAreKeptApartByFolder() {
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-ids-\(UUID().uuidString)", directoryHint: .isDirectory)
-    let builds = ExtensionBuilds(sdk: ExtensionSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ArtifactBuildTests-ids-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let builds = ArtifactBuilds(sdk: ArtifactSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let one = builds.build(for: URL(filePath: "/a/board"))
     let two = builds.build(for: URL(filePath: "/b/board"))
 
@@ -197,7 +197,7 @@ import Testing
   }
 
   /// A stand-in for the kit the app embeds: its module where the compiler looks for it, and its binary as a framework to link.
-  private func standInKit(in root: URL) throws -> ExtensionSDK {
+  private func standInKit(in root: URL) throws -> ArtifactSDK {
     let modules = root.appending(path: "SDK", directoryHint: .isDirectory)
     let frameworks = root.appending(path: "Frameworks", directoryHint: .isDirectory)
     let framework = frameworks.appending(path: "TheseusExtensionKit.framework", directoryHint: .isDirectory)
@@ -223,11 +223,11 @@ import Testing
     compiler.waitUntilExit()
     #expect(compiler.terminationStatus == 0)
 
-    return ExtensionSDK(modules: modules, frameworks: frameworks)
+    return ArtifactSDK(modules: modules, frameworks: frameworks)
   }
 
   /// Waits for the build that a change to the folder starts.
-  private func settled(_ build: ExtensionBuild, after earlier: ExtensionBuildResult?) async throws -> ExtensionBuildResult? {
+  private func settled(_ build: ArtifactBuild, after earlier: ArtifactBuildResult?) async throws -> ArtifactBuildResult? {
     for _ in 0..<600 where build.isBuilding || build.result == earlier { try await Task.sleep(for: .milliseconds(100)) }
 
     return build.result
@@ -235,10 +235,10 @@ import Testing
 
   @Test func aBuildCompilesAndThenReportsAnError() async throws {
     let folder = try folder(["Main.swift": main, "Shared/Where.swift": "public let here = #filePath\n"])
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ArtifactBuildTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
-    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let builds = ArtifactBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let build = builds.build(for: folder)
     let observer = NSObject()
     var changes = 0
@@ -270,10 +270,10 @@ import Testing
   @Test func aSourceNamedLikeAnOptionIsRefused() async throws {
     let folder = try folder(["Main.swift": main, "-I.swift": ""])
     // The refusal comes before anything is written here.
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ArtifactBuildTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let builds = ExtensionBuilds(sdk: ExtensionSDK(modules: scratch, frameworks: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let builds = ArtifactBuilds(sdk: ArtifactSDK(modules: scratch, frameworks: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let build = builds.build(for: folder)
     let observer = NSObject()
 
@@ -289,10 +289,10 @@ import Testing
 
   @Test func aColdReopenChecksSourcesBeforeCallingTheOldBuildCurrent() async throws {
     let folder = try folder(["Main.swift": main])
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ArtifactBuildTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
-    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let builds = ArtifactBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let build = builds.build(for: folder)
     let observer = NSObject()
 
@@ -318,10 +318,10 @@ import Testing
 
   @Test func aHeldBuildWaitsUntilAskedOrReleased() async throws {
     let folder = try folder(["Main.swift": main])
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ArtifactBuildTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
-    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let builds = ArtifactBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let build = builds.build(for: folder)
     let observer = NSObject()
 
@@ -356,10 +356,10 @@ import Testing
 
   @Test func aBuildEndingAfterTheLastObserverLeftIsNotCurrent() async throws {
     let folder = try folder(["Main.swift": main])
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ArtifactBuildTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
-    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let builds = ArtifactBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let build = builds.build(for: folder)
     let observer = NSObject()
 

@@ -114,7 +114,7 @@ public final class AppSessions {
       services.appTriggers.connected(folder)
 
       // A new app has nothing to show but its panel.
-      if ExtensionSources.files(in: folder).isEmpty { services.appPanels.show(folder) }
+      if ArtifactSources.files(in: folder).isEmpty { services.appPanels.show(folder) }
     case .ended:
       services.appPanels.ended(folder)
       services.appTriggers.ended(folder)

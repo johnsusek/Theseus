@@ -192,7 +192,7 @@ public final class AppHost {
   func show(_ folder: URL) async throws -> (loaded: NativeArtifact, errors: [CompilerDiagnostic])? {
     try await open(folder)
 
-    guard !ExtensionSources.files(in: folder).isEmpty else { return nil }
+    guard !ArtifactSources.files(in: folder).isEmpty else { return nil }
 
     for _ in 0..<300 where !loader.isAppConnected(folder) {
       try await Task.sleep(for: .milliseconds(100))

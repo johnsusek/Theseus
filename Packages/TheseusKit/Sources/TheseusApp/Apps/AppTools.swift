@@ -105,7 +105,7 @@ public enum AppTools {
 
     if !pending.isEmpty { notes.append("artifact.json asks for more than the app was granted, so the user sees a card in this panel to allow it. Until they do, the app runs without:\n" + pending.map { "- \($0)" }.joined(separator: "\n")) }
 
-    guard !ExtensionSources.files(in: folder).isEmpty else { return (notes + ["The app has no Swift files yet, so there is nothing to build."]).joined(separator: "\n\n") }
+    guard !ArtifactSources.files(in: folder).isEmpty else { return (notes + ["The app has no Swift files yet, so there is nothing to build."]).joined(separator: "\n\n") }
 
     if !loader.isAppConnected(folder) {
       try await services.appHost.open(folder)

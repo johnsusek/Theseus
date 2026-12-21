@@ -20,7 +20,7 @@ public struct CompilerDiagnostic: Equatable, Sendable {
 }
 
 /// Where the extension compiler finds the kit: the module copied out of the app bundle and the framework the app embeds.
-public struct ExtensionSDK: Sendable {
+public struct ArtifactSDK: Sendable {
   public var modules: URL
   public var frameworks: URL
 
@@ -31,7 +31,7 @@ public struct ExtensionSDK: Sendable {
 }
 
 /// The Swift files of a native artifact's folder, and what Theseus adds to compile them.
-public enum ExtensionSources {
+public enum ArtifactSources {
   /// The type an artifact declares for the app to load.
   public static let entryType = "Main"
   public static let entryFilename = "ArtifactEntry.swift"
@@ -127,7 +127,7 @@ public enum ExtensionSources {
   /// in a sandbox of its own, which cannot start inside this one, so `-disable-sandbox` turns that off; the plugins stay inside this
   /// sandbox. The compile runs in `sources` and names each file by its path there, so neither `#filePath` nor the build holds the
   /// folder's path.
-  public static func compilerArguments(files: [URL], entry: URL, output: URL, module: String, sdk: ExtensionSDK, toolchain: Toolchain, profile: URL, sources: URL, cache: URL) -> [String] {
+  public static func compilerArguments(files: [URL], entry: URL, output: URL, module: String, sdk: ArtifactSDK, toolchain: Toolchain, profile: URL, sources: URL, cache: URL) -> [String] {
     // Sandbox rules match real paths, so /var/folders must be named as /private/var/folders.
     let real = { (url: URL) in realpath(url.path, nil).map { pointer in defer { free(pointer) }; return String(cString: pointer) } ?? url.path }
     let relative = files.map { file -> String in "./" + file.path.dropFirst(sources.path.count + 1) }

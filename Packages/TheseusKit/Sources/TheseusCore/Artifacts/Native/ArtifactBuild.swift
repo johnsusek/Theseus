@@ -3,7 +3,7 @@ import Subprocess
 import System
 
 /// How the last compile of a native artifact ended.
-public enum ExtensionBuildResult: Equatable, Sendable {
+public enum ArtifactBuildResult: Equatable, Sendable {
   case built(dylib: URL, generation: Int)
   /// The compiler refused the sources. `output` is everything it printed.
   case failed(diagnostics: [CompilerDiagnostic], output: String)
@@ -14,13 +14,13 @@ public enum ExtensionBuildResult: Equatable, Sendable {
 /// Compiles one native artifact's folder whenever its Swift files change. A change during a build queues one more build, however many
 /// changes there were.
 @MainActor
-public final class ExtensionBuild {
+public final class ArtifactBuild {
   public let folder: URL
   /// The artifact's id, a hash of its folder's path, so folders of one name never share builds.
   public let id: String
   private let directory: URL
-  private unowned let builds: ExtensionBuilds
-  public private(set) var result: ExtensionBuildResult?
+  private unowned let builds: ArtifactBuilds
+  public private(set) var result: ArtifactBuildResult?
   public private(set) var isBuilding = false
   /// `result` was built from the folder's current sources. False after a cold start until `current()` checks, and during a build.
   public var isCurrent: Bool { verified && !isBuilding }
@@ -36,7 +36,7 @@ public final class ExtensionBuild {
   /// already running finishes.
   public var isHeld = false
 
-  init(folder: URL, id: String, directory: URL, builds: ExtensionBuilds) {
+  init(folder: URL, id: String, directory: URL, builds: ArtifactBuilds) {
     self.folder = folder
     self.id = id
     self.directory = directory
@@ -62,7 +62,7 @@ public final class ExtensionBuild {
 
     if isBuilding {
       needsBuild = true
-    } else if ExtensionSources.stamp(of: ExtensionSources.files(in: folder)) != builtStamp {
+    } else if ArtifactSources.stamp(of: ArtifactSources.files(in: folder)) != builtStamp {
       folderChanged()
     } else if !verified {
       verified = true
@@ -97,8 +97,8 @@ public final class ExtensionBuild {
     while needsBuild {
       needsBuild = false
 
-      let files = ExtensionSources.files(in: folder)
-      let stamp = ExtensionSources.stamp(of: files)
+      let files = ArtifactSources.files(in: folder)
+      let stamp = ArtifactSources.stamp(of: files)
       guard stamp != builtStamp else { continue }
 
       builtStamp = stamp
@@ -159,8 +159,8 @@ public final class ExtensionBuild {
     for changed in observers.values { changed() }
   }
 
-  private func compile(_ files: [URL], generation: Int) async -> ExtensionBuildResult {
-    let entry = directory.appending(path: ExtensionSources.entryFilename)
+  private func compile(_ files: [URL], generation: Int) async -> ArtifactBuildResult {
+    let entry = directory.appending(path: ArtifactSources.entryFilename)
     let output = directory.appending(path: "\(generation).dylib")
 
     var compiledSuccessfully = false
@@ -175,9 +175,9 @@ public final class ExtensionBuild {
 
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      try Data(ExtensionSources.entrySource.utf8).write(to: entry, options: .atomic)
+      try Data(ArtifactSources.entrySource.utf8).write(to: entry, options: .atomic)
 
-      let toolchain: ExtensionSources.Toolchain
+      let toolchain: ArtifactSources.Toolchain
 
       do {
         toolchain = try await builds.toolchain()
@@ -186,16 +186,16 @@ public final class ExtensionBuild {
       }
 
       let profile = try builds.profile()
-      let module = ExtensionSources.moduleName(id: id, generation: generation)
-      let arguments = ExtensionSources.compilerArguments(files: files, entry: entry, output: output, module: module, sdk: builds.sdk, toolchain: toolchain, profile: profile, sources: folder, cache: builds.moduleCache)
+      let module = ArtifactSources.moduleName(id: id, generation: generation)
+      let arguments = ArtifactSources.compilerArguments(files: files, entry: entry, output: output, module: module, sdk: builds.sdk, toolchain: toolchain, profile: profile, sources: folder, cache: builds.moduleCache)
       let environment = Environment.inherit.updating(["TMPDIR": directory.path + "/"])
       let sources = FilePath(folder.path)
 
       let compiled = try await withThrowingTaskGroup { group in
         group.addTask { try await Subprocess.run(.path("/usr/bin/sandbox-exec"), arguments: Arguments(arguments), environment: environment, workingDirectory: sources, output: .string(limit: 1 << 20), error: .string(limit: 1 << 20)) }
         group.addTask {
-          try await Task.sleep(for: ExtensionBuilds.timeLimit)
-          throw ToolFailure("The compile ran past \(ExtensionBuilds.timeLimit) and was stopped.")
+          try await Task.sleep(for: ArtifactBuilds.timeLimit)
+          throw ToolFailure("The compile ran past \(ArtifactBuilds.timeLimit) and was stopped.")
         }
 
         // The first to finish wins; cancelling the other stops the compiler or the timer.
@@ -206,10 +206,10 @@ public final class ExtensionBuild {
       let printed = [compiled.standardError, compiled.standardOutput].compactMap(\.self).joined().trimmingCharacters(in: .whitespacesAndNewlines)
 
       if !compiled.terminationStatus.isSuccess {
-        let sourceErrors = ExtensionSources.diagnostics(in: printed, folder: folder, files: files + [entry]).contains { $0.severity == .error && $0.file != nil }
+        let sourceErrors = ArtifactSources.diagnostics(in: printed, folder: folder, files: files + [entry]).contains { $0.severity == .error && $0.file != nil }
         guard sourceErrors else { return .unavailable(printed.isEmpty ? "The Swift compiler stopped without reporting an error." : printed) }
 
-        return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, folder: folder, files: files, entry: entry), output: printed)
+        return .failed(diagnostics: ArtifactSources.diagnostics(in: printed, folder: folder, files: files, entry: entry), output: printed)
       }
 
       compiledSuccessfully = true
@@ -224,17 +224,17 @@ public final class ExtensionBuild {
 /// The app's native artifact builds, one per folder. Build numbers count up across every artifact for the whole launch, so no two
 /// builds loaded into the runner share a module name or a file.
 @MainActor
-public final class ExtensionBuilds {
-  let sdk: ExtensionSDK
+public final class ArtifactBuilds {
+  let sdk: ArtifactSDK
   private let directory: URL
   /// Clang modules the compiler builds from the SDK, shared by every artifact's compile.
   let moduleCache: URL
-  private var builds: [String: ExtensionBuild] = [:]
+  private var builds: [String: ArtifactBuild] = [:]
   private var generation = 0
 
   /// `directory` holds a folder of builds per artifact. What an earlier launch left there is removed, since only builds made in this
   /// launch are ever loaded. `moduleCache` sits outside it and is kept, since building it takes the first compile several seconds.
-  public init(sdk: ExtensionSDK, directory: URL, moduleCache: URL) {
+  public init(sdk: ArtifactSDK, directory: URL, moduleCache: URL) {
     self.sdk = sdk
     self.directory = directory
     self.moduleCache = moduleCache
@@ -253,15 +253,15 @@ public final class ExtensionBuilds {
 
   nonisolated static let timeLimit = Duration.seconds(60)
 
-  private var found: ExtensionSources.Toolchain?
+  private var found: ArtifactSources.Toolchain?
 
   /// The compiler and SDK, looked up once a launch.
-  func toolchain() async throws -> ExtensionSources.Toolchain {
+  func toolchain() async throws -> ArtifactSources.Toolchain {
     if let found { return found }
 
     async let swiftc = xcrun(["--sdk", "macosx", "--find", "swiftc"])
     async let sdk = xcrun(["--sdk", "macosx", "--show-sdk-path"])
-    let toolchain = ExtensionSources.Toolchain(swiftc: URL(filePath: try await swiftc), sdk: URL(filePath: try await sdk, directoryHint: .isDirectory))
+    let toolchain = ArtifactSources.Toolchain(swiftc: URL(filePath: try await swiftc), sdk: URL(filePath: try await sdk, directoryHint: .isDirectory))
 
     found = toolchain
     return toolchain
@@ -281,17 +281,17 @@ public final class ExtensionBuilds {
     let file = directory.appending(path: "compile.sb")
 
     try FileManager.default.createDirectory(at: moduleCache, withIntermediateDirectories: true)
-    try Data(ExtensionSources.compileProfile.utf8).write(to: file, options: .atomic)
+    try Data(ArtifactSources.compileProfile.utf8).write(to: file, options: .atomic)
     return file
   }
 
-  public func build(for folder: URL) -> ExtensionBuild {
+  public func build(for folder: URL) -> ArtifactBuild {
     let folder = folder.standardizedFileURL
 
     if let build = builds[folder.path] { return build }
 
     let id = LocalArtifact.id(for: folder)
-    let build = ExtensionBuild(folder: folder, id: id, directory: directory.appending(path: id, directoryHint: .isDirectory), builds: self)
+    let build = ArtifactBuild(folder: folder, id: id, directory: directory.appending(path: id, directoryHint: .isDirectory), builds: self)
     builds[folder.path] = build
     return build
   }

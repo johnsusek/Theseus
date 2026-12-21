@@ -270,7 +270,7 @@ codesign -d --entitlements - /Applications/Theseus.app/Contents/Extensions/These
 The source for each layer:
 
 - Runner entitlements: the `Runner` template in [project.yml](../project.yml)
-- Compile profile: `compileProfile` in [ExtensionSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ExtensionSources.swift)
+- Compile profile: `compileProfile` in [ArtifactSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ArtifactSources.swift)
 - Link download and import: [AppDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppDownload.swift) and [AppImport.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppImport.swift)
 - Approval: [ArtifactRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ArtifactRegistry.swift)
 - Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerPool.swift) and [ExtensionRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ExtensionRunner.swift)

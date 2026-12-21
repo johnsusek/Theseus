@@ -7,7 +7,7 @@ import TheseusCore
 /// artifacts ask of Theseus (`context`) and Claude's changes to apps (`changes`).
 @MainActor @Observable
 public final class ArtifactRuntime {
-  @ObservationIgnored private let builds: ExtensionBuilds
+  @ObservationIgnored private let builds: ArtifactBuilds
   @ObservationIgnored private let localArtifacts: LocalArtifacts
   /// Owns the runtime, so it is held unowned.
   @ObservationIgnored private unowned let services: AppServices
@@ -50,11 +50,11 @@ public final class ArtifactRuntime {
 
   init(services: AppServices) {
     let bundle = Bundle.main.bundleURL.appending(path: "Contents", directoryHint: .isDirectory)
-    let sdk = ExtensionSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
+    let sdk = ArtifactSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
 
     self.services = services
     localArtifacts = services.localArtifacts
-    builds = ExtensionBuilds(sdk: sdk, directory: ExtensionRunner.buildCache, moduleCache: ExtensionRunner.moduleCache)
+    builds = ArtifactBuilds(sdk: sdk, directory: ExtensionRunner.buildCache, moduleCache: ExtensionRunner.moduleCache)
   }
 
   /// The runner identity an artifact's tab or list shows a scene of, known once its runner has started.
@@ -311,7 +311,7 @@ public final class ArtifactRuntime {
 
     do {
       let capabilities = trust.grants(of: loaded.folder).capabilities
-      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
+      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ArtifactSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
         guard self.runner(of: loaded.folder) === runner, trust.approval(of: loaded.folder) == .on,
               let store = stores[path] else { throw CancellationError() }
 

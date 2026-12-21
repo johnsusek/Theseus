@@ -5,7 +5,7 @@ import TheseusCore
 /// logged.
 @MainActor
 final class NativeArtifact {
-  let build: ExtensionBuild
+  let build: ArtifactBuild
   /// The manifest's name, read again whenever a build loads.
   private(set) var name: String
   /// The newest build's tabs and lists as the runner read them, nil until a build loads in the running runner.
@@ -39,7 +39,7 @@ final class NativeArtifact {
   var folder: URL { build.folder }
   var id: String { build.id }
 
-  init(build: ExtensionBuild, name: String) {
+  init(build: ArtifactBuild, name: String) {
     self.build = build
     self.name = name
   }

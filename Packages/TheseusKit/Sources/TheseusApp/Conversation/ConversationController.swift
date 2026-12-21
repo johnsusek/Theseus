@@ -84,7 +84,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
   /// A new conversation's placeholder; in the panel of an app with no Swift files yet, the question that starts it.
   private var newPlaceholder: String {
-    if case .appPanel = host.style, ExtensionSources.files(in: project).isEmpty { return String(localized: .appPanelPlaceholder) }
+    if case .appPanel = host.style, ArtifactSources.files(in: project).isEmpty { return String(localized: .appPanelPlaceholder) }
 
     return String(localized: .conversationPlaceholderNew)
   }

@@ -286,13 +286,13 @@ extension ArtifactRegistry {
     let parent = temporaryFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    #expect(ExtensionSources.folders(in: parent).isEmpty)
+    #expect(ArtifactSources.folders(in: parent).isEmpty)
 
     for name in ["tip-calc", "Serving 10", "serving-2", ".hidden"] { try FileManager.default.createDirectory(at: parent.appending(path: name), withIntermediateDirectories: true) }
 
     try Data().write(to: parent.appending(path: "registry.json"))
 
-    #expect(ExtensionSources.folders(in: parent).map(\.lastPathComponent) == ["Serving 10", "serving-2", "tip-calc"])
+    #expect(ArtifactSources.folders(in: parent).map(\.lastPathComponent) == ["Serving 10", "serving-2", "tip-calc"])
   }
 
   @Test func anAppKeepsRunningWithItsOldGrantsWhenItsManifestAsksForMore() throws {
