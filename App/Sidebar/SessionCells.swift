@@ -203,14 +203,15 @@ final class SidebarCell: NSTableCellView {
     let trailing = bounds.width - 4
     var top = Self.top(style, size)
     let badgeRight = bounds.width - 6
-    let titleRight = (bookmark.isHidden ? trailing : badgeRight - 16) - (worktree.isHidden ? 0 : 15)
+    let worktreeRight = bookmark.isHidden ? badgeRight : badgeRight - 16
+    let titleRight = worktree.isHidden ? (bookmark.isHidden ? trailing : badgeRight - 16) : worktreeRight - 15
     let markWidth = mark.isHidden ? 0 : mark.intrinsicContentSize.width
     let titleLeft = mark.isHidden ? leading : leading + markWidth + 4
     let titleWidth = isRenaming ? titleRight - titleLeft : min(ceil(title.fittingSize.width), titleRight - titleLeft)
 
     mark.frame = NSRect(x: leading, y: top, width: markWidth, height: lineHeight)
     title.frame = NSRect(x: titleLeft, y: top, width: max(0, titleWidth), height: lineHeight)
-    worktree.frame = NSRect(x: title.frame.maxX + 3, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
+    worktree.frame = NSRect(x: worktreeRight - 12, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     bookmark.frame = NSRect(x: badgeRight - 12, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     top += title.frame.height + 2
 
