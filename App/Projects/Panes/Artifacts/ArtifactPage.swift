@@ -36,7 +36,7 @@ private final class PresenceView: NSView {
 /// handler, so the same approval and folder checks decide what loads. A native artifact runs only in a project window, which Open
 /// brings forward. A page loads only while the pane is on screen, so a hidden pane or a closed window runs no artifact's scripts.
 final class ArtifactPage: NSViewController, WKNavigationDelegate {
-  unowned let app: AppDelegate
+  private let services: AppServices
   private let note = NSTextField(labelWithString: String(localized: .projectsArtifactsNone))
   private let open = NSButton(title: String(localized: .projectsArtifactsOpen), target: nil, action: nil)
   private let placeholder = NSStackView()
@@ -49,8 +49,8 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
   /// The page came on screen.
   var onAppear: () -> Void = {}
 
-  init(app: AppDelegate) {
-    self.app = app
+  init(services: AppServices) {
+    self.services = services
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -119,7 +119,7 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
 
     // The handler serves only registered folders.
     do {
-      try app.localArtifacts.register(page.folder)
+      try services.localArtifacts.register(page.folder)
     } catch {
       log.error("Artifact \(page.folder.path, privacy: .public) not registered: \(error.localizedDescription, privacy: .public)")
       close()
@@ -134,7 +134,7 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
   }
 
   private func makeWebView() -> WKWebView {
-    let webView = WKWebView(frame: .zero, configuration: LivePage.configuration(artifacts: app.artifactScheme))
+    let webView = WKWebView(frame: .zero, configuration: LivePage.configuration(artifacts: services.artifactScheme))
     webView.navigationDelegate = self
     webView.isInspectable = true
     webView.setAccessibilityLabel(String(localized: .viewerPage))

@@ -14,11 +14,12 @@ struct ConversationTests {
 
   let root = URL.temporaryDirectory.appending(path: "ConversationTests-\(UUID())")
   var project: URL { root.appending(path: "project") }
+  var modelServers: ModelServerStore { .inside(root) }
 
   func makeWorkspace() async throws -> Workspace {
     let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "ClaudeWorkspaceTests/Fixtures/fake_claude.py")
     let installation = ClaudeInstallation(executable: fixture, searchPath: "/usr/bin:/bin")
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: installation)
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: installation, customModels: modelServers)
     try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
     try FileManager.default.createDirectory(at: root.appending(path: "projects"), withIntermediateDirectories: true)
     try await workspace.reload()
@@ -36,7 +37,7 @@ struct ConversationTests {
 
   /// A conversation of a session that already exists, whose transcript holds `frames`.
   func attached(_ frames: [JSONValue]) throws -> Conversation {
-    let conversation = makeConversation(Workspace(recordsDirectory: root.appending(path: "records")))
+    let conversation = makeConversation(Workspace(recordsDirectory: root.appending(path: "records"), customModels: modelServers))
     let session = Session(id: "existing", workingDirectory: project, updatedAt: .now)
     session.transcript = try transcript(frames)
     conversation.attach(session)
@@ -164,7 +165,7 @@ struct ConversationTests {
   }
 
   @Test func existingSessionCountsAsSentAndNeedsNoStart() async throws {
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"))
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), customModels: modelServers)
     let conversation = makeConversation(workspace)
     let session = Session(id: "existing", workingDirectory: project, updatedAt: .now)
 
@@ -177,11 +178,25 @@ struct ConversationTests {
     #expect(try await conversation.starting?.value === session)
   }
 
+  @Test func customModelLaunchesWithItsServersSettings() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let server = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://127.0.0.1:1234")), contextTokens: 32_768)
+    try modelServers.save([server])
+    let workspace = try await makeWorkspace()
+    let session = try await workspace.start(in: project, customModel: CustomModelRef(serverId: server.id, modelId: "qwen/qwen3.8-27b"))
+    let flags = try await launchFlags(session)
+
+    #expect(flags.contains("--model qwen/qwen3.8-27b"))
+    #expect(flags.contains(#""ANTHROPIC_BASE_URL":"http://127.0.0.1:1234""#))
+    #expect(flags.contains(#""CLAUDE_CODE_MAX_CONTEXT_TOKENS":"32768""#))
+    await session.live?.close()
+  }
+
   @Test func worktreeAndProviderReachTheNextLaunch() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let workspace = try await makeWorkspace()
-    workspace.modelServers = ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists"))
     let conversation = makeConversation(workspace)
     // Without a process there is nothing to start over.
     #expect(!conversation.toggleWorktree())
@@ -238,7 +253,7 @@ struct ConversationTests {
   @Test func onlyAGitProjectCanUseAWorktree() throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"))
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), customModels: modelServers)
     try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
     #expect(!makeConversation(workspace).canUseWorktree)
 

@@ -9,14 +9,14 @@ import TheseusStorage
 final class Search {
   let progress = SearchProgress()
   private let indexer: SearchIndexer
-  private unowned let app: AppDelegate
+  private unowned let services: AppServices
   private var scheduled: Task<Void, Never>?
   private var artifacts: [SearchNamed]?
   private var triggers: [SearchNamed]?
 
-  init(app: AppDelegate) {
-    self.app = app
-    indexer = SearchIndexer(directory: AppPaths.support, transcriptsDirectory: app.workspace.projectsDirectory, progress: progress)
+  init(services: AppServices) {
+    self.services = services
+    indexer = SearchIndexer(directory: AppPaths.support, transcriptsDirectory: services.workspace.projectsDirectory, progress: progress)
   }
 
   /// Indexes now, and a few seconds after the sessions or trigger files change. Changes while a pass waits join it, so a busy session elsewhere
@@ -28,7 +28,7 @@ final class Search {
     // left out, since a subagent's reads its root's whole transcript.
     keepCurrent(self) { search in
       // A session started here gets its `transcriptFile` after its first turn may already have ended.
-      for session in search.app.workspace.listedProjects.flatMap(\.sessions) {
+      for session in search.services.workspace.listedProjects.flatMap(\.sessions) {
         _ = (session.updatedAt, session.rowTitle, session.transcriptFile, session.children)
 
         if session.agent == nil { _ = session.live?.state }
@@ -41,7 +41,7 @@ final class Search {
   }
 
   private func updateProjectFiles() {
-    let projects = app.workspace.listedProjects.map { app.files(in: $0.path) }.sorted {
+    let projects = services.workspace.listedProjects.map { services.files(in: $0.path) }.sorted {
       ($0.project.path.count, $0.project.path) > ($1.project.path.count, $1.project.path)
     }
     let artifacts = projects.compactMap { project in project.artifacts.map { (project.project, $0) } }
@@ -84,7 +84,7 @@ final class Search {
 
       scheduled = nil
 
-      for project in app.workspace.listedProjects { app.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
+      for project in services.workspace.listedProjects { services.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
 
       await indexer.update(sources(), artifacts: artifacts, triggers: triggers)
     }
@@ -98,7 +98,7 @@ final class Search {
       }
     }
 
-    return app.workspace.listedProjects.flatMap { project in
+    return services.workspace.listedProjects.flatMap { project in
       project.sessions.compactMap { session in
         guard session.agent == nil, let file = session.transcriptFile, session.activityState == .idle else { return nil }
 
@@ -114,24 +114,24 @@ final class Search {
   func open(_ target: SearchTarget, query: String?, from window: ProjectWindowController?) {
     switch target {
     case .turn(let id, let turn, _):
-      guard let session = app.workspace.session(id) else { return NSSound.beep() }
+      guard let session = services.workspace.session(id) else { return NSSound.beep() }
 
-      app.showConversation(session, in: window)
-      app.conversation(for: session)?.showFound(turn: turn, query: query)
+      services.windows.showConversation(session, in: window)
+      services.windows.conversation(for: session)?.showFound(turn: turn, query: query)
     case .conversation(let id):
-      guard let session = app.workspace.session(id) else { return NSSound.beep() }
+      guard let session = services.workspace.session(id) else { return NSSound.beep() }
 
-      app.showConversation(session, in: window)
+      services.windows.showConversation(session, in: window)
     case .artifact(let folder):
       let folder = URL(filePath: folder)
-      let project = app.workspace.projects.map(\.path.standardizedFileURL).filter { folder.path == $0.path || folder.path.hasPrefix($0.path == "/" ? "/" : $0.path + "/") }.max { $0.path.count < $1.path.count }
+      let project = services.workspace.projects.map(\.path.standardizedFileURL).filter { folder.path == $0.path || folder.path.hasPrefix($0.path == "/" ? "/" : $0.path + "/") }.max { $0.path.count < $1.path.count }
 
       guard let project else { return NSSound.beep() }
 
-      app.showProject(at: project, preferring: window).revealArtifact(folder)
+      services.windows.showProject(at: project, preferring: window).revealArtifact(folder)
     case .trigger(let file):
       let project = URL(filePath: file).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      app.showProject(at: project, preferring: window).revealTrigger(file)
+      services.windows.showProject(at: project, preferring: window).revealTrigger(file)
     }
   }
 

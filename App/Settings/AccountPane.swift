@@ -6,13 +6,13 @@ import TheseusUI
 /// The plan limits as the usage gauge's popover lists them, then the gauge's colors and a link to the account on claude.ai.
 /// Showing the pane reads the limits again through the first running conversation.
 struct AccountPane: View {
-  let app: AppDelegate
+  let services: AppServices
   @Bindable var settings: GeneralSettings
   /// `creditsBurn` reads the usage history file, so it runs once per usage update, not on every body pass.
   @State private var burn: CreditsBurn?
 
   var body: some View {
-    let meter = PlanMeter(app.workspace.planUsage, balance: app.workspace.creditBalance)
+    let meter = PlanMeter(services.accountUsage.planUsage, balance: services.accountUsage.creditBalance)
 
     Form {
       if !meter.limits.isEmpty {
@@ -33,7 +33,7 @@ struct AccountPane: View {
     .frame(width: 460)
     .fixedSize(horizontal: false, vertical: true)
     .onChange(of: meter.isOnCredits ? meter.summary : nil, initial: true) { burn = meter.creditsBurn() }
-    .task { await app.conversations.lazy.compactMap(\.session?.live).first?.readPlanUsage() }
+    .task { await services.windows.conversations.lazy.compactMap(\.session?.live).first?.readPlanUsage() }
   }
 }
 

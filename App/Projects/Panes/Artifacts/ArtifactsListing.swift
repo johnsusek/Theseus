@@ -6,20 +6,20 @@ import TheseusUI
 /// row's badge and the window's subtitle follow it.
 @MainActor @Observable
 final class ArtifactsListing {
-  @ObservationIgnored private unowned let app: AppDelegate
+  @ObservationIgnored private let services: AppServices
   @ObservationIgnored private var dating: Task<Void, Never>?
   private(set) var all: [ListedArtifact] = []
   /// When each artifact's folder last changed, by its key.
   private(set) var updated: [String: Date] = [:]
 
-  init(app: AppDelegate) {
-    self.app = app
+  init(services: AppServices) {
+    self.services = services
     keepCurrent(self) { listing in listing.collect() }
   }
 
   private func collect() {
-    let projects = app.workspace.projects.map { ProjectArtifacts(path: $0.path, name: $0.name, artifacts: app.files(in: $0.path).artifacts ?? []) }
-    let found = listedArtifacts(projects, library: app.extensionLoader.libraryArtifacts)
+    let projects = services.workspace.projects.map { ProjectArtifacts(path: $0.path, name: $0.name, artifacts: services.files(in: $0.path).artifacts ?? []) }
+    let found = listedArtifacts(projects, library: services.extensionLoader.libraryArtifacts)
     guard found != all else { return }
 
     all = found

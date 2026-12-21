@@ -39,16 +39,17 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   let sessionCrumb = TitleBreadcrumb(project: false)
   var crumbs: [TitleBreadcrumb] { [breadcrumb, projectCrumb, sessionCrumb] }
   let title = WindowTitle()
-  private unowned let servers: WindowServers
+  private let context: WindowContext
+  private var servers: WindowServers { context.servers }
   private unowned let split: ProjectSplitController
   private unowned let host: ProjectWindowController
   private let backMenu = NSMenu()
   private let forwardMenu = NSMenu()
   private lazy var search = SearchField(identifier: .search, host: host)
-  private lazy var statusSessions = StatusSessionsItem(identifier: .statusSessions, host: host)
+  private lazy var statusSessions = StatusSessionsItem(identifier: .statusSessions, context: context)
 
-  init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController) {
-    self.servers = servers
+  init(window: NSWindow, split: ProjectSplitController, context: WindowContext, host: ProjectWindowController) {
+    self.context = context
     self.split = split
     self.host = host
     self.window = window
@@ -72,7 +73,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   }
 
   /// A long press on Back or Forward lists the conversations in that direction.
-  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = host.navigator.historyItems(forward: menu === forwardMenu) }
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = context.navigator.historyItems(forward: menu === forwardMenu) }
 
   // MARK: Toolbar
 
@@ -123,7 +124,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
       item.showsIndicator = false
       item.menu = isBack ? backMenu : forwardMenu
-      item.target = host.navigator
+      item.target = context.navigator
       item.action = isBack ? #selector(ConversationNavigator.goBack(_:)) : #selector(ConversationNavigator.goForward(_:))
       return item
     }
@@ -160,7 +161,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .nextNeedingAttention { return nextNeedingAttentionItem() }
 
-    if itemIdentifier == .statusSessions { return flag ? statusSessions.item : StatusSessionsItem(identifier: itemIdentifier, host: host).item }
+    if itemIdentifier == .statusSessions { return flag ? statusSessions.item : StatusSessionsItem(identifier: itemIdentifier, context: context).item }
 
     if itemIdentifier == .sidebarOrder {
       let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
@@ -247,7 +248,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.toolTip = withShortcut(title, #selector(SessionCommands.showNextNeedingAttention(_:)))
     item.target = host.sessionCommands
     item.action = #selector(SessionCommands.showNextNeedingAttention(_:))
-    let attention = host.app.attention
+    let attention = context.services.attention
     keepCurrent(item) { item in
       let counts = attention.counts
 

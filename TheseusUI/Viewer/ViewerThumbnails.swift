@@ -5,19 +5,21 @@ import TheseusCore
 /// The pictures of a Viewer's items: a page's latest snapshot, or the picture its `preview_start` call returned until the page has
 /// loaded here; a file's or an image's Quick Look icon.
 @MainActor
-final class ViewerThumbnails {
+package final class ViewerThumbnails {
   /// Runs when a picture arrives.
-  var onChange: () -> Void = {}
+  package var onChange: () -> Void = {}
   /// Grows with every picture that arrives, so a view can tell whether to draw again.
-  private(set) var version = 0
+  package private(set) var version = 0
   private var snapshots: [String: NSImage] = [:]
   private var pictures: [String: (source: String, image: NSImage)] = [:]
   private var files: [String: NSImage] = [:]
   private var requested: Set<String> = []
 
+  package init() {}
+
   /// The picture as an icon `width` wide for the start page: a file's thumbnail as Quick Look made it, or a card with the
   /// top of a page, or with a symbol while there is no picture, `placeholder` when given, which also stands in for the picture.
-  func icon(for item: ViewerItem, width: Double, placeholder: String? = nil) -> NSImage {
+  package func icon(for item: ViewerItem, width: Double, placeholder: String? = nil) -> NSImage {
     let image = placeholder == nil ? image(for: item) : nil
 
     if item.kind == .file, let image { return image }
@@ -62,13 +64,13 @@ final class ViewerThumbnails {
     return image
   }
 
-  func setSnapshot(_ image: NSImage, for id: String) {
+  package func setSnapshot(_ image: NSImage, for id: String) {
     snapshots[id] = image
     changed()
   }
 
   /// A file changed on disk, so its thumbnail is made again.
-  func forget(_ path: String) {
+  package func forget(_ path: String) {
     guard requested.remove(path) != nil else { return }
 
     changed()

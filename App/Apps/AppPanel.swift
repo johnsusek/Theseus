@@ -36,14 +36,14 @@ final class AppPanel: NSPanel {
 /// close button, and while another app is in front, which the app's shell reports, since Theseus reads as active the whole time.
 @MainActor
 final class AppPanels {
-  private unowned let app: AppDelegate
+  private unowned let services: AppServices
   private var panels: [String: ProjectWindowController] = [:]
   /// The panels the person has not hidden, which come back when their app is active again.
   private var wanted: Set<String> = []
   /// Each app's last reported key window frame and whether it is active, by library id.
   private var apps: [String: (active: Bool, frame: NSRect)] = [:]
 
-  init(app: AppDelegate) { self.app = app }
+  init(services: AppServices) { self.services = services }
 
   var controllers: [ProjectWindowController] { Array(panels.values) }
 
@@ -54,12 +54,12 @@ final class AppPanels {
 
     if let panel = panels[id] { return panel }
 
-    let host = ProjectWindowController(app: app, project: folder, style: .appPanel(id))
+    let host = ProjectWindowController(services: services, project: folder, style: .appPanel(id))
     let newest = host.workspaceProject?.rootSessions.filter { $0.agent == nil && !$0.isArchived }.max { $0.updatedAt < $1.updatedAt }
 
     (host.window as? AppPanel)?.onHide = { [weak self] in self?.hide(id) }
     panels[id] = host
-    host.navigator.show(ConversationController(app: app, host: host, session: newest))
+    host.navigator.show(ConversationController(services: services, host: host, session: newest))
     return host
   }
 
@@ -70,7 +70,7 @@ final class AppPanels {
 
     wanted.insert(id)
     panel.openPanel(beside: frame ?? apps[id]?.frame ?? .zero)
-    app.appSessions.refreshCard(for: folder)
+    services.appSessions.refreshCard(for: folder)
   }
 
   /// Esc or the close button: the panel stays hidden until it is asked for again.

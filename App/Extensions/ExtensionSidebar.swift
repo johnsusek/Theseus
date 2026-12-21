@@ -8,6 +8,7 @@ import TheseusCore
 @MainActor
 final class ExtensionSidebar: NSViewController {
   weak var window: ProjectWindowController?
+  private let loader: ArtifactRuntime
   private var pages: [MountAddress: ExtensionPage] = [:]
   private(set) var shown: ExtensionPage?
   /// The list's build no longer declares it.
@@ -15,6 +16,14 @@ final class ExtensionSidebar: NSViewController {
   private static var made = 0
 
   var loaded: [ExtensionPage] { pages.values.sorted { $0.id < $1.id } }
+
+  init(loader: ArtifactRuntime) {
+    self.loader = loader
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("ExtensionSidebar is built in code") }
 
   override func loadView() { view = NSView() }
 
@@ -62,8 +71,6 @@ final class ExtensionSidebar: NSViewController {
 
   private func make(_ address: MountAddress) -> ExtensionPage? {
     guard let window else { return nil }
-
-    let loader = window.app.extensionLoader
     guard let folder = loader.folder(for: address) else { return nil }
 
     let loaded = loader.load(folder)

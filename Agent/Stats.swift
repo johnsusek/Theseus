@@ -2,6 +2,7 @@ import ClaudeWorkspace
 import Foundation
 import StatsSnapshot
 import TheseusStorage
+import Usage
 
 /// Keeps the desktop widgets' snapshot current from the usage history and the transcripts' large contexts. A change to `usage.jsonl`
 /// rebuilds it right away, and a rebuild every 5 minutes moves the curves' "now" and the forecast while nothing is spent and picks up
@@ -9,7 +10,7 @@ import TheseusStorage
 /// app that contains them.
 actor Stats {
   private var watch: FolderWatch?
-  private var largeContexts = LargeContextScanner()
+  private var largeContexts = LargeContextScanner(projectsDirectory: ClaudePaths.configDirectory.appending(path: "projects"), label: Workspace.label(ofTranscript:))
 
   func start() async {
     let folder = UsageHistory.file.deletingLastPathComponent()

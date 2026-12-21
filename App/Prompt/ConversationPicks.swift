@@ -257,7 +257,7 @@ extension ConversationController {
   func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
     guard let session else { return }
 
-    conversation.pickState.change(in: session, workspace: app.workspace, remembers: remembers, edit, apply: apply, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
+    conversation.pickState.change(in: session, workspace: services.workspace, remembers: remembers, edit, apply: apply, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
       self.report(error, as: failure)
     }
   }

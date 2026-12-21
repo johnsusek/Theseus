@@ -144,8 +144,7 @@ struct BranchWorkspaceTests {
 
   func makeWorkspace() throws -> Workspace {
     let script = try #require(Bundle.module.url(forResource: "fake_claude", withExtension: "py", subdirectory: "Fixtures"))
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"))
-    workspace.modelServers = ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists"))
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), customModels: ModelServers())
     return workspace
   }
 

@@ -8,7 +8,7 @@ import TheseusCore
 /// and tools come from a conversation running in its project.
 @Observable
 final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
-  @ObservationIgnored unowned let app: AppDelegate
+  @ObservationIgnored private let services: AppServices
   let section: ProjectsSection
   /// Every item, before the search field narrows them.
   private var rows: [ConfigRow] = []
@@ -18,8 +18,8 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   /// The read in progress, cancelled by a newer one so an older read never lands last.
   @ObservationIgnored private var reading: Task<Void, Never>?
 
-  init(app: AppDelegate, section: ProjectsSection) {
-    self.app = app
+  init(services: AppServices, section: ProjectsSection) {
+    self.services = services
     self.section = section
     table = PaneTable.config(section)
     super.init(nibName: nil, bundle: nil)
@@ -60,8 +60,8 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
 
   private func reload() {
     reading?.cancel()
-    let projects = app.workspace.projects.map(\.path)
-    let transcripts = app.workspace.projectsDirectory
+    let projects = services.workspace.projects.map(\.path)
+    let transcripts = services.workspace.projectsDirectory
 
     reading = Task { [weak self, section] in
       let reports = section == .mcpServers ? await self?.serverReports() ?? [:] : [:]
@@ -77,7 +77,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   private func serverReports() async -> [String: [McpServerStatus]] {
     var reports: [String: [McpServerStatus]] = [:]
 
-    for project in app.workspace.projects {
+    for project in services.workspace.projects {
       guard let live = project.sessions.lazy.compactMap(\.live).first(where: { $0.isRunning && $0.initializeInfo != nil }) else { continue }
 
       do {
@@ -124,7 +124,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     guard let file = row.file else { return }
     guard let project = row.project else { return reveal(row) }
 
-    app.showProject(at: project).current?.showInViewer(.file(file))
+    services.windows.showProject(at: project).current?.showInViewer(.file(file))
   }
 
   private func reveal(_ row: ConfigRow) {

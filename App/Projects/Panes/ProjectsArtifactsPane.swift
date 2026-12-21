@@ -5,7 +5,7 @@ import TheseusUI
 
 /// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page.
 final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
-  unowned let app: AppDelegate
+  private let services: AppServices
   private let listing: ArtifactsListing
   private let table: PaneTable<ListedArtifact>
   private let page: ArtifactPage
@@ -14,14 +14,14 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
   private var query = ""
   private var clock: Timer?
 
-  init(app: AppDelegate) {
-    let listing = ArtifactsListing(app: app)
+  init(services: AppServices) {
+    let listing = ArtifactsListing(services: services)
     let order: ArtifactOrder = AppSettings.shared.read(.projectsArtifactsOrder) ?? ArtifactOrder()
-    self.app = app
+    self.services = services
     self.listing = listing
     self.order = order
     table = PaneTable.artifacts(order: order) { listing.updated[$0.key] }
-    page = ArtifactPage(app: app)
+    page = ArtifactPage(services: services)
     super.init(nibName: nil, bundle: nil)
     stack(table, over: page, autosaveName: "ProjectsArtifacts")
     table.onSelect = { [unowned self] in page.show(table.selected) }
@@ -103,9 +103,9 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
   /// Opens the artifact as a project window's Artifacts list does: its project's window lists it and shows it in the Viewer. One in the
   /// library opens in the front project window, else in the latest project's.
   private func open(_ listed: ListedArtifact) {
-    let front = NSApp.orderedWindows.lazy.compactMap { window in self.app.windows.first { $0.window === window } }.first?.project
-    guard let project = listed.projectPath ?? front ?? app.recentProjects.first?.path else { return NSSound.beep() }
+    let front = NSApp.orderedWindows.lazy.compactMap { window in self.services.windows.all.first { $0.window === window } }.first?.project
+    guard let project = listed.projectPath ?? front ?? services.windows.recentProjects.first?.path else { return NSSound.beep() }
 
-    app.showProject(at: project).revealArtifact(listed.folder)
+    services.windows.showProject(at: project).revealArtifact(listed.folder)
   }
 }

@@ -1,3 +1,4 @@
+import ClaudeWorkspace
 import Foundation
 import Security
 import TheseusStorage

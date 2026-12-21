@@ -1,5 +1,6 @@
 import ClaudeEngine
 import Foundation
+import TheseusStorage
 
 /// What the session list needs from one `<session id>.jsonl`, or a subagent's `agent-<id>.jsonl`, read from its first message line and its tail.
 struct TranscriptSummary: Codable, Equatable, Sendable {

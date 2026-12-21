@@ -2,6 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import Testing
+import TheseusCore
 
 struct CustomModelLaunchTests {
   let modelId = "qwen/qwen3.8-27b"

@@ -1,6 +1,7 @@
 import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
+import Usage
 
 /// Reads the plan limits with Theseus quit, so work in the official app or a terminal still lands in the usage history. A transcript
 /// change starts a reading at most once per 10 minutes: a promptless `claude` answers `get_usage` in about 0.3 s, writes no transcript

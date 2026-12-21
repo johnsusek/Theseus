@@ -6,13 +6,13 @@ import TheseusCore
 /// turn. Git runs one command at a time for each app.
 @MainActor
 final class AppHistory {
-  private unowned let app: AppDelegate
+  private unowned let services: AppServices
   /// The last piece of work queued for each app, by folder path, which the next waits for.
   private var queues: [String: Task<Void, Never>] = [:]
   /// The version ids each app's File > Revert To lists now, by folder path. A choice from the menu has to be one of them.
   private var listed: [String: Set<String>] = [:]
 
-  init(app: AppDelegate) { self.app = app }
+  init(services: AppServices) { self.services = services }
 
   /// Saves the app's folder as a version when it changed, then lists the versions in the app's menu again.
   func commit(_ folder: URL, _ message: String, prompt: String? = nil) {
@@ -46,8 +46,8 @@ final class AppHistory {
       do {
         try await restore(folder, to: id)
       } catch {
-        app.appPanels.show(folder)
-        app.appPanels.panel(for: folder).presentError(error)
+        services.appPanels.show(folder)
+        services.appPanels.panel(for: folder).presentError(error)
       }
     }
   }
@@ -62,7 +62,7 @@ final class AppHistory {
   }
 
   private func restore(_ folder: URL, to id: String) async throws {
-    let loader = app.extensionLoader
+    let loader = services.extensionLoader
     let wasVouched = loader.trust.isVouched(folder)
 
     try await queued(folder) { try await AppVersions(folder: folder).restore(id) }
@@ -92,7 +92,7 @@ final class AppHistory {
       let entries = AppVersions.menuEntries(versions)
 
       listed[path] = Set(entries.map(\.id))
-      app.extensionLoader.appProcess(of: folder)?.runner.setVersions(entries.map { ShellMenuItem(id: $0.id, title: $0.title, subtitle: $0.subtitle) })
+      services.extensionLoader.appProcess(of: folder)?.runner.setVersions(entries.map { ShellMenuItem(id: $0.id, title: $0.title, subtitle: $0.subtitle) })
     } catch {
       log.error("Versions of \(path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
     }

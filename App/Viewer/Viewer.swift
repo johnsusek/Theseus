@@ -17,20 +17,21 @@ final class Viewer: NSObject {
   /// The saved tabs, what the conversation showed and opened, and the project's pins.
   let session: ViewerSession
   private(set) lazy var pages = ViewerPageCache(viewer: self)
-  private(set) lazy var livePages = ViewerLivePages(viewer: self)
-  private(set) lazy var extensionPages = ViewerExtensionPages(viewer: self)
+  private(set) lazy var livePages = ViewerLivePages(viewer: self, services: services)
+  private(set) lazy var extensionPages = ViewerExtensionPages(viewer: self, loader: services.extensionLoader)
   private(set) lazy var modPages = ViewerModPages(viewer: self)
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
   let fileActions = FileActions()
-  let viewController = ViewerViewController()
+  let viewController: ViewerViewController
   /// The unsaved edits of the files in the tabs, and the alerts that ask about them.
   private(set) lazy var drafts = ViewerDrafts(files: viewController.fileView, viewer: self)
   /// The commands for the native artifact a tab or the sidebar shows.
-  private(set) lazy var artifactCommands = ArtifactCommands(viewer: self)
+  private(set) lazy var artifactCommands = ArtifactCommands(viewer: self, services: services)
   /// The off-screen window that holds the view while the conversation's window does not.
   var shelf: NSWindow?
   unowned let conversation: ConversationController
+  private let services: AppServices
   /// Claude showed something while the conversation was off screen, so the window's Viewer opens when it comes on screen.
   var opensWhenShown = false
   /// Takes in the conversation's session as it changes.
@@ -59,9 +60,11 @@ final class Viewer: NSObject {
   var modTabs: [(id: String, address: ModAddress)] { tabs.group.items.compactMap { tab in item(tab.id).flatMap { ModAddress($0.address) }.map { (tab.id, $0) } } }
   var folder: URL { conversation.folder }
 
-  init(conversation: ConversationController, store: ViewerStore) {
+  init(conversation: ConversationController, services: AppServices) {
     self.conversation = conversation
-    session = ViewerSession(store: store, project: conversation.project)
+    self.services = services
+    viewController = ViewerViewController(services: services)
+    session = ViewerSession(store: services.viewerStore, project: conversation.project)
     super.init()
     viewController.viewer = self
     thumbnails.onChange = { [unowned self] in viewController.refreshHomeThumbnails() }
@@ -88,7 +91,7 @@ final class Viewer: NSObject {
   var home: ViewerHomeContent {
     let servers = servers
     let tasks = Set(conversation.host.servers.entries.filter(\.id.isTask).map(\.name))
-    let pinned = conversation.app.linkStore.pins(in: conversation.project).compactMap { link -> ViewerPin? in
+    let pinned = services.linkStore.pins(in: conversation.project).compactMap { link -> ViewerPin? in
       switch link.kind {
       case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
       case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil
@@ -457,12 +460,12 @@ final class Viewer: NSObject {
   }
 
   /// The folder of the native artifact a tab shows.
-  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(conversation.host.app.extensionLoader.folder(for:)) }
+  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(services.extensionLoader.folder(for:)) }
 
   func supportsReload(_ item: ViewerItem) -> Bool {
     guard item.kind == .native else { return true }
 
-    let loader = conversation.app.extensionLoader
+    let loader = services.extensionLoader
     return appFolder(item).map { loader.trust.approval(of: $0) == .on } ?? false
   }
 
@@ -555,7 +558,7 @@ final class Viewer: NSObject {
     case .native:
       guard let address = MountAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
 
-      let loader = conversation.app.extensionLoader
+      let loader = services.extensionLoader
       let title = item(id)?.title ?? (address.mount.isEmpty ? loader.folder(for: address).map(loader.name(of:)) : nil) ?? address.mount
 
       session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)

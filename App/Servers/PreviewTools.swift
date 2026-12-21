@@ -14,8 +14,8 @@ enum PreviewTools {
     case logs = "preview_logs"
   }
 
-  static func tools(for session: Session, app: AppDelegate, toolbox: BrowserToolbox) -> [HostTool] {
-    Tool.allCases.map { BrowserTools.tool($0.rawValue, definition(for: $0), for: session, app: app, toolbox: toolbox) }
+  static func tools(for session: Session, services: AppServices, toolbox: BrowserToolbox) -> [HostTool] {
+    Tool.allCases.map { BrowserTools.tool($0.rawValue, definition(for: $0), for: session, services: services, toolbox: toolbox) }
   }
 
   private static func definition(for tool: Tool) -> BrowserTools.Definition {
@@ -39,9 +39,7 @@ enum PreviewTools {
     }
   }
 
-  static func run(_ tool: Tool, _ input: JSONValue, in conversation: ConversationController) async throws -> HostToolResult {
-    let servers = conversation.app.previewServers
-
+  static func run(_ tool: Tool, _ input: JSONValue, in conversation: ConversationController, servers: PreviewServers) async throws -> HostToolResult {
     switch tool {
     case .start:
       return try await start(input, in: conversation, servers: servers)

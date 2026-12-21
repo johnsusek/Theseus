@@ -9,11 +9,11 @@ struct RowAnswer {
   let choice: String
 }
 
-extension AppDelegate {
+extension AppServices {
   /// A row's, tile's or history row's answer, sent up the responder chain by a pull-down whose picked item holds the `RowAnswer`, or a
   /// button whose cell does. It picks the request's option, or sends the choice as the reply to the `wrap_up` question, opening the
   /// session's process first, as the transcript card's buttons do.
-  @objc func answerRow(_ sender: NSControl) {
+  func answer(_ sender: NSControl) {
     let held = (sender as? NSPopUpButton)?.selectedItem?.representedObject ?? sender.cell?.representedObject
     guard let picked = held as? RowAnswer else { return }
 

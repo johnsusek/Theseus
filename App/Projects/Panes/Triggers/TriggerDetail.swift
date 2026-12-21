@@ -7,8 +7,8 @@ final class TriggerDetail: NSViewController {
   private let preview: ConversationPreview
   private let note = NSTextField(labelWithString: "")
 
-  init(app: AppDelegate) {
-    preview = ConversationPreview(app: app)
+  init(services: AppServices) {
+    preview = ConversationPreview(services: services)
     super.init(nibName: nil, bundle: nil)
   }
 

@@ -5,16 +5,16 @@ import TheseusCore
 /// launch.json live; FSEvents can't watch them all, so every other one is read again when the pane comes on screen and when the
 /// window becomes key.
 final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
-  unowned let app: AppDelegate
+  private let services: AppServices
   private let table = PaneTable.servers()
   private let output = ServerOutput()
   /// The launch.json of each project no window watches, by path, as last read.
   private var scanned: [String: PreviewServers.Offer] = [:]
   private var query = ""
-  private var runner: PreviewServers { app.previewServers }
+  private var runner: PreviewServers { services.previewServers }
 
-  init(app: AppDelegate) {
-    self.app = app
+  init(services: AppServices) {
+    self.services = services
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -53,7 +53,7 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
 
   /// The servers whose name or project matches the toolbar field.
   private var rows: [ProjectsServer] {
-    let servers = projectsServers(app.workspace.projects, runner: runner, scanned: scanned)
+    let servers = projectsServers(services.workspace.projects, runner: runner, scanned: scanned)
     guard !query.isEmpty else { return servers }
 
     return servers.filter { $0.name.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
@@ -76,7 +76,7 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
     let watched = Set(runner.offers.keys.map(\.path))
     var found: [String: PreviewServers.Offer] = [:]
 
-    for project in app.workspace.projects where !watched.contains(project.path.path) {
+    for project in services.workspace.projects where !watched.contains(project.path.path) {
       guard FileManager.default.fileExists(atPath: LaunchFiles(project.path).launchFile.path) else { continue }
 
       do {
@@ -154,7 +154,7 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
   private func openPage(_ server: ProjectsServer) {
     guard let url = latestRun(server)?.url else { return }
 
-    app.showProject(at: server.project).current?.showInViewer(.page(url.absoluteString))
+    services.windows.showProject(at: server.project).current?.showInViewer(.page(url.absoluteString))
   }
 
   private func server(_ sender: NSMenuItem) -> ProjectsServer? { sender.representedObject as? ProjectsServer }

@@ -6,8 +6,12 @@ import TheseusCore
 final class ViewerExtensionPages: ViewerPageFactory {
   let kinds: [ViewerItem.Kind] = [.native]
   private unowned let viewer: Viewer
+  private let loader: ArtifactRuntime
 
-  init(viewer: Viewer) { self.viewer = viewer }
+  init(viewer: Viewer, loader: ArtifactRuntime) {
+    self.viewer = viewer
+    self.loader = loader
+  }
 
   var loaded: [ExtensionPage] { viewer.pages.loaded.compactMap { $0 as? ExtensionPage } }
 
@@ -18,7 +22,6 @@ final class ViewerExtensionPages: ViewerPageFactory {
   func open(_ item: ViewerItem) {
     guard let address = MountAddress(item.address) else { return }
 
-    let loader = viewer.conversation.app.extensionLoader
     guard let folder = loader.folder(for: address) else { return log.error("No artifact has the id in \(address.url.absoluteString, privacy: .public)") }
 
     let conversation = viewer.conversation

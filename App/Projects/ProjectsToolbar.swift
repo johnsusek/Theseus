@@ -198,9 +198,8 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   }
 
   private func chooseFolderItem() -> NSMenuItem {
-    let item = NSMenuItem(title: String(localized: .projectsToolbarChooseFolder), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "")
-    item.target = host.app
-    return item
+    // The app delegate takes it through the responder chain.
+    NSMenuItem(title: String(localized: .projectsToolbarChooseFolder), action: #selector(AppActions.openProject(_:)), keyEquivalent: "")
   }
 
   /// New Conversation's menu: the listed projects, then Choose Folder…. A pull-down takes the first item of a menu rebuilt as it opens

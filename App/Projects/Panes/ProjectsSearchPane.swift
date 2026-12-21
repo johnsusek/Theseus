@@ -4,21 +4,21 @@ import TheseusCore
 /// The Search row's pane: every project's turns whose prompt or replies hold the toolbar field's words, over the selected turn's
 /// conversation scrolled to it. Return or a double-click opens the turn in its conversation's window, with the words in its Find bar.
 final class ProjectsSearchPane: NSSplitViewController, ProjectsPane {
-  unowned let app: AppDelegate
+  private let services: AppServices
   private let matches: SearchMatches
   private let list: SearchMatchList
   private let preview: ConversationPreview
 
-  init(app: AppDelegate) {
+  init(services: AppServices) {
     let matches = SearchMatches()
-    self.app = app
+    self.services = services
     self.matches = matches
-    list = SearchMatchList(matches: matches, progress: app.search.progress)
-    preview = ConversationPreview(app: app, placeholder: String(localized: .projectsSearchNone))
+    list = SearchMatchList(matches: matches, progress: services.search.progress)
+    preview = ConversationPreview(services: services, placeholder: String(localized: .projectsSearchNone))
     super.init(nibName: nil, bundle: nil)
     stack(list.table, over: preview, autosaveName: "ProjectsSearchPreview")
     list.table.onSelect = { [unowned self] in show(list.table.selected) }
-    list.onOpen = { [unowned app] hit, query in app.search.open(hit.target, query: query, from: nil) }
+    list.onOpen = { [services] hit, query in services.search.open(hit.target, query: query, from: nil) }
   }
 
   @available(*, unavailable)
@@ -47,6 +47,6 @@ final class ProjectsSearchPane: NSSplitViewController, ProjectsPane {
   private func show(_ hit: SearchHit?) {
     guard let hit, case .turn(let id, let turn, _) = hit.target else { return preview.show([], rows: 0) }
 
-    preview.show(app.workspace.session(id).map { [$0] } ?? [], rows: 1, turn: turn)
+    preview.show(services.workspace.session(id).map { [$0] } ?? [], rows: 1, turn: turn)
   }
 }

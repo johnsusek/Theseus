@@ -2,9 +2,9 @@ import AppKit
 import TheseusCore
 
 /// File > New Theseus App… and File > Open App.
-extension AppDelegate {
+extension AppServices {
   /// Asks for a name, makes the app and opens it.
-  @objc func newTheseusApp(_ sender: Any?) {
+  func newTheseusApp() {
     let alert = NSAlert()
     let field = NSTextField(string: "")
 
@@ -34,7 +34,8 @@ extension AppDelegate {
     alert.beginSheetModal(for: window, completionHandler: create)
   }
 
-  @objc func openApp(_ sender: NSMenuItem) {
+  /// Opens the app an Open App item holds.
+  func openApp(_ sender: NSMenuItem) {
     guard let folder = sender.representedObject as? URL else { return }
 
     Task {
@@ -45,29 +46,32 @@ extension AppDelegate {
       }
     }
   }
+}
 
-  /// A sheet on the key window, or an alert of its own when Theseus shows none, as when an app started it hidden.
-  func presentAppError(_ error: any Error, as title: String) {
-    if let window = NSApp.keyWindow { return showError(error, as: title, on: window) }
+/// A sheet on the key window, or an alert of its own when Theseus shows none, as when an app started it hidden.
+@MainActor
+func presentAppError(_ error: any Error, as title: String) {
+  if let window = NSApp.keyWindow { return showError(error, as: title, on: window) }
 
-    let alert = NSAlert()
+  let alert = NSAlert()
 
-    alert.alertStyle = .warning
-    alert.messageText = title
-    alert.informativeText = error.localizedDescription
-    NSApp.activate()
-    alert.runModal()
-  }
+  alert.alertStyle = .warning
+  alert.messageText = title
+  alert.informativeText = error.localizedDescription
+  NSApp.activate()
+  alert.runModal()
 }
 
 /// Fills File > Open App with the library's apps by name as it opens.
 @MainActor
 final class OpenAppMenuDelegate: NSObject, NSMenuDelegate {
-  weak var app: AppDelegate?
+  private let services: AppServices
+
+  init(services: AppServices) { self.services = services }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     let items = AppHost.apps.map { folder in
-      let item = NSMenuItem(title: app?.extensionLoader.name(of: folder) ?? folder.lastPathComponent, action: #selector(AppDelegate.openApp(_:)), keyEquivalent: "")
+      let item = NSMenuItem(title: services.extensionLoader.name(of: folder), action: #selector(AppActions.openApp(_:)), keyEquivalent: "")
       item.representedObject = folder
       return item
     }
