@@ -68,9 +68,13 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     reload()
   }
 
+  /// The listed projects whose folders exist, which both the read and a switch's write go over, so a user server's checkbox shows the
+  /// projects it changes.
+  private var projectFolders: [URL] { app.workspace.projects.map(\.path).filter { FileManager.default.fileExists(atPath: $0.path) } }
+
   private func reload() {
     reading?.cancel()
-    let projects = app.workspace.projects.map(\.path)
+    let projects = projectFolders
     let transcripts = app.workspace.projectsDirectory
 
     reading = Task { [weak self, section] in
@@ -139,7 +143,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     var items = [show, reveal]
 
     if let state = row.switchState {
-      let toggle = NSMenuItem(title: String(localized: state == .on ? .projectsConfigDisable : .projectsConfigEnable), action: row.scope == .managed ? nil : #selector(toggleClicked(_:)), keyEquivalent: "")
+      let toggle = NSMenuItem(title: String(localized: state.value == .on ? .projectsConfigDisable : .projectsConfigEnable), action: state.isLocked ? nil : #selector(toggleClicked(_:)), keyEquivalent: "")
       items = [toggle, .separator()] + items
     }
 
@@ -155,20 +159,20 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     if let row = sender.representedObject as? ConfigRow { toggle(row) }
   }
 
-  /// Turns the plugin or server on, or off when it is on everywhere, in the file its switch lives in, then reads the rows again. A failed
-  /// write leaves the checkbox as it was and says why.
+  /// Turns the plugin or server on, or off when it is on everywhere, then reads the rows again. Writes to one file run one at a time,
+  /// each reading the file as it starts. A failed write leaves the checkbox as it was and says why.
   private func toggle(_ row: ConfigRow) {
-    guard let state = row.switchState, row.scope != .managed else { return }
+    guard let state = row.switchState, !state.isLocked else { return }
 
-    let on = state != .on
-    let projects = app.workspace.projects.map(\.path).filter { FileManager.default.fileExists(atPath: $0.path) }
+    let on = state.value != .on
+    let projects = projectFolders
     let plugin = row.plugin
     let server = row.server
 
     Task { [weak self] in
       do {
         try await Task.detached {
-          if let plugin { try await ClaudeConfig.setPlugin(plugin, on: on, config: ClaudePaths.configDirectory, managed: ClaudePaths.managedDirectory) }
+          if let plugin { try await ClaudeConfig.setPlugin(plugin, on: on, config: ClaudePaths.configDirectory) }
 
           if let server { try await ClaudeConfig.setServer(server, on: on, state: ClaudePaths.globalConfig, projects: projects) }
         }.value

@@ -26,7 +26,7 @@ struct ConfigRow: Equatable, Sendable {
   /// A permission rule, which several settings files can set.
   var permission: ClaudeConfig.Permission?
   /// A plugin's or MCP server's switch, which the On column shows; nil for an item without one.
-  var switchState: ClaudeConfig.Switch?
+  var switchState: ClaudeConfig.SwitchState?
   /// The plugin or server the switch turns on and off.
   var plugin: ClaudeConfig.Plugin?
   var server: ClaudeConfig.Server?
@@ -40,12 +40,11 @@ struct ConfigRow: Equatable, Sendable {
 
   var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
 
-  /// Every item of `section` at user scope and in those of `projects` whose folder exists, read from disk. `transcripts` is the CLI's
-  /// folder of per-project folders, which hold the memories; `reports` is what running conversations report about their MCP servers,
-  /// by project path.
+  /// Every item of `section` at user scope and in `projects`, read from disk. `transcripts` is the CLI's folder of per-project
+  /// folders, which hold the memories; `reports` is what running conversations report about their MCP servers, by project path.
   static func read(_ section: ProjectsSection, projects: [URL], transcripts: URL, reports: [String: [McpServerStatus]]) -> [ConfigRow] {
     let config = ClaudePaths.configDirectory
-    let projects = projects.filter { FileManager.default.fileExists(atPath: $0.path) }
+    let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
 
     switch section {
     case .skills:
@@ -62,14 +61,14 @@ struct ConfigRow: Equatable, Sendable {
       return ClaudeConfig.instructions(config: config, managed: ClaudePaths.managedDirectory, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url, scope: $0.scope) }
     case .plugins:
       let plugins = ClaudeConfig.plugins(config: config, projects: projects)
-      let states = ClaudeConfig.pluginStates(plugins, config: config, managed: ClaudePaths.managedDirectory)
+      let states = ClaudeConfig.pluginStates(plugins, files: files)
       let rows = plugins.map { plugin in
-        ConfigRow(id: plugin.id, name: plugin.name, kind: plugin.scope.title, project: plugin.project, detail: plugin.summary, note: plugin.version, file: plugin.file, scope: plugin.scope, switchState: states[plugin.id] == true ? .on : .off, plugin: plugin)
+        ConfigRow(id: plugin.id, name: plugin.name, kind: plugin.scope.title, project: plugin.project, detail: plugin.summary, note: plugin.version, file: plugin.file, scope: plugin.scope, switchState: states[plugin.id], plugin: plugin)
       }
       return marked(rows, ClaudeConfig.overrides(ClaudeConfig.contenders(plugins: plugins)))
     case .mcpServers:
       let servers = ClaudeConfig.servers(state: ClaudePaths.globalConfig, projects: projects)
-      let states = ClaudeConfig.serverStates(servers, state: ClaudePaths.globalConfig, projects: projects)
+      let states = ClaudeConfig.serverStates(servers, state: ClaudePaths.globalConfig, files: files, projects: projects)
       let rows = servers.map { server in
         let status = server.status(in: reports)
         var text = server.definition
@@ -82,10 +81,8 @@ struct ConfigRow: Equatable, Sendable {
       }
       return marked(rows, ClaudeConfig.overrides(ClaudeConfig.contenders(servers: servers)))
     case .hooks:
-      let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
       return ClaudeConfig.hooks(in: files).map { ConfigRow(id: $0.id, name: $0.event, kind: section.scopeTitle($0.scope), project: $0.project, detail: $0.command, note: $0.matcher, file: $0.file, text: $0.definition, scope: $0.scope) }
     case .permissions:
-      let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
       return ClaudeConfig.permissions(in: files).map { rule in
         // Where each entry lives, from the file that ranks highest.
         let entries = [ClaudeConfig.Scope.managed, .local, .project, .user].compactMap { scope -> String? in

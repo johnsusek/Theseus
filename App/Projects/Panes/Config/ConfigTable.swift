@@ -26,10 +26,10 @@ extension PaneTable where Row == ConfigRow {
 
     if section == .permissions { columns = permissionColumns(section, project: project, behavior: kind) }
 
-    // The Mac's administrator holds a managed item's switch.
+    // A file the app does not write, such as the Mac's managed settings, holds a locked switch.
     if section == .plugins || section == .mcpServers {
       let on = PaneColumn<ConfigRow>.check("on", String(localized: .projectsConfigColumnOn), label: String(localized: .projectsConfigColumnOn)) { row in
-        row.switchState.map { ($0.controlState, row.scope != .managed) }
+        row.switchState.map { ($0.value.controlState, !$0.isLocked) }
       }
       columns.insert(on, at: 0)
     }
