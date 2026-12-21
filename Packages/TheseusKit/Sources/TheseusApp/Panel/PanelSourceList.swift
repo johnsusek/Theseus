@@ -128,11 +128,8 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     menuRow = row?.id
     menu.removeAllItems()
 
-    if let row, row.isJob {
-      let run = menu.addItem(withTitle: String(localized: row.isRunning ? .serverStop : .serverStart), action: #selector(toggleServer(_:)), keyEquivalent: "")
-
-      run.target = self
-      run.tag = row.isRunning ? 1 : 0
+    if case .job(let job) = row?.id {
+      menu.items = panel.servers.items(for: job)
       menu.addItem(withTitle: String(localized: .serverLogOpenFile), action: #selector(openLogFile), keyEquivalent: "").target = self
 
       let errors = menu.addItem(withTitle: String(localized: .serverLogErrors), action: #selector(toggleErrors), keyEquivalent: "")
@@ -146,13 +143,6 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     if row != nil { menu.addItem(.separator()) }
 
     menu.addItem(withTitle: String(localized: .menuProjectNewTerminal), action: #selector(ProjectWindowController.newTerminal(_:)), keyEquivalent: "")
-  }
-
-  /// A menu left open can be stale, so a server that stopped or started by now stays as it is.
-  @objc private func toggleServer(_ sender: NSMenuItem) {
-    guard let menuRow, panel.server(menuRow)?.isRunning == (sender.tag == 1) else { return }
-
-    panel.toggleServer(menuRow)
   }
 
   @objc private func openLogFile() {

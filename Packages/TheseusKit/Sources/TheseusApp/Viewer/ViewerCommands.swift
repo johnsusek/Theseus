@@ -213,49 +213,16 @@ extension Viewer: NSMenuItemValidation {
     if let turn = target(sender)?.turn { conversation.showTurn(turn) }
   }
 
-  // MARK: Servers
-
-  /// Opens a running server's page, or starts the server, which opens its page once it answers.
-  func openServer(_ name: String) {
-    let servers = conversation.host.servers
-
-    if let server = servers.run(.server(name)), server.isRunning { return servers.openPage(server) }
-
-    Task { await servers.start(.server(name)) }
-  }
-
   /// A pin's menu on the start page: a file's or server's own menu, then Unpin and Add Bookmark.
   func pinMenuItems(_ link: ItemLink) -> [NSMenuItem] {
     switch link.kind {
     case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
-    case .server: return serverMenuItems(link.key) + [.separator()] + linkMenuItems([link], target: conversation.host.sessionCommands)
+    case .server:
+      let items = conversation.host.servers.items(for: .server(link.key))
+      let links = linkMenuItems([link], target: conversation.host.sessionCommands)
+      return items.isEmpty ? links : items + [.separator()] + links
     default: return linkMenuItems([link], target: conversation.host.sessionCommands)
     }
-  }
-
-  /// A server's menu on the start page: Open Page, Stop and Restart while it runs, Start while it does not, and Show Log once it has run.
-  func serverMenuItems(_ name: String) -> [NSMenuItem] {
-    let servers = conversation.host.servers
-    let server = servers.run(.server(name))
-    var entries: [(LocalizedStringResource, Selector, AnyObject)] = [(.serverStart, #selector(WindowServers.startServer(_:)), servers)]
-
-    if server?.isRunning == true {
-      entries = [(.serverOpenPageCommand, #selector(WindowServers.openServerPage(_:)), servers), (.serverStop, #selector(WindowServers.stopServer(_:)), servers), (.serverRestart, #selector(WindowServers.restartServer(_:)), servers)]
-    }
-
-    if server != nil { entries.append((.serverShowLog, #selector(showLogOfServer(_:)), self)) }
-
-    return entries.map { title, action, target in
-      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
-
-      entry.target = target
-      entry.representedObject = PreviewServers.JobID.server(name)
-      return entry
-    }
-  }
-
-  @objc func showLogOfServer(_ sender: NSMenuItem) {
-    if let job = sender.representedObject as? PreviewServers.JobID { conversation.host.servers.panel?.showLog(job) }
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

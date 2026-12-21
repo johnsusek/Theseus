@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// The Servers row's pane: every project's launch.json servers over the selected one's output. A project a window shows follows its
 /// launch.json live; FSEvents can't watch them all, so every other one is read again when the pane comes on screen and when the
@@ -107,14 +108,14 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
   private func menuItems(_ server: ProjectsServer) -> [NSMenuItem] {
     guard server.problem == nil else { return [] }
 
-    let isRunning = server.state.isRunning
+    let isRunning = server.entry.isRunning
     var items = [item(isRunning ? .serverStop : .serverStart, isRunning ? #selector(stopServer(_:)) : #selector(startServer(_:)), server)]
 
     if isRunning { items.append(item(.serverRestart, #selector(restartServer(_:)), server)) }
 
     items.append(.separator())
 
-    if server.state.state == .running { items.append(item(.serverOpenPageCommand, #selector(openServerPage(_:)), server)) }
+    if server.entry.state == .running { items.append(item(.serverOpenPageCommand, #selector(openServerPage(_:)), server)) }
 
     return items + [item(.serverCopyAddress, #selector(copyServerAddress(_:)), server)]
   }
@@ -130,9 +131,9 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
   private func activate(_ server: ProjectsServer) {
     guard server.problem == nil else { return }
 
-    if server.state.state == .running { return openPage(server) }
+    if server.entry.state == .running { return openPage(server) }
 
-    if !server.state.isRunning { start(server) }
+    if !server.entry.isRunning { start(server) }
   }
 
   /// A start that fails once it has a run says why in that run's output; one that fails before gets a sheet.
@@ -193,9 +194,6 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
   }
 
   @objc private func copyServerAddress(_ sender: NSMenuItem) {
-    guard let address = server(sender).flatMap({ latestRun($0)?.url?.absoluteString ?? $0.address }) else { return }
-
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(address, forType: .string)
+    if let address = server(sender).flatMap({ latestRun($0)?.url?.absoluteString ?? $0.entry.address }) { copyToPasteboard(address) }
   }
 }

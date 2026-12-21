@@ -55,7 +55,7 @@ final class ServerOutput: NSViewController, PanelOutputSource {
   /// Shows the server's latest run, or why there is nothing to show.
   func show(_ server: ProjectsServer?) {
     loadViewIfNeeded()
-    selectedServer = server?.run
+    selectedServer = server?.entry.run
     note.stringValue = server.map { $0.problem ?? String(localized: .projectsServersNoOutput) } ?? String(localized: .projectsServersNoSelection)
     note.isSelectable = server?.problem != nil
     note.isHidden = selectedServer != nil
