@@ -286,6 +286,12 @@ package final class ViewerFileView: NSView {
       let markdown = ViewerMarkdownEditor(text: draft.text, documentId: url.path)
       markdown.menuItems = { [weak self] in self?.menuItems() ?? [] }
       markdown.onLink = { [weak self] target, external in self?.onOpenLink(target, url, external) }
+      // The jump bar lists the headings of the text view, which the engine makes only on its first layout.
+      markdown.onTextView = { [weak self, weak markdown] in
+        guard let self, let markdown, shown === markdown else { return }
+
+        onDisplay()
+      }
       return markdown
     }
 

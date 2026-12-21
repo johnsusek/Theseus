@@ -88,6 +88,9 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   var onEdit: (String) -> Void = { _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
   var onLink: (String, Bool) -> Void = { _, _ in }
+  /// Called once, when the engine has made its text view.
+  var onTextView: () -> Void = {}
+  private var hasTextView = false
   private var focusWatch: NSKeyValueObservation?
   var topInset: CGFloat = 0 {
     didSet { needsLayout = true }
@@ -137,7 +140,12 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       view.layoutSubtreeIfNeeded()
     }
 
-    editingText?.enclosingScrollView?.setTopInset(topInset)
+    let textView = editingText
+    textView?.enclosingScrollView?.setTopInset(topInset)
+    guard textView != nil, !hasTextView else { return }
+
+    hasTextView = true
+    onTextView()
   }
 
   /// The engine's text view has no find bar and disables Find, so it gets AppKit's bar when it takes the keyboard. The engine builds
