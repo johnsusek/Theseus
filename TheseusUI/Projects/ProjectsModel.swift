@@ -39,6 +39,8 @@ package struct ProjectsStyle: Codable, Equatable {
   package var showsPreview = true
   /// Conversations show as cards rather than rows.
   package var showsTiles = false
+  /// Each section's filter bar picks, by section and then by control.
+  package var filters: [String: [String: String]] = [:]
 
   package init() {}
 }

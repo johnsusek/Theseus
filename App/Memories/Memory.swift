@@ -25,7 +25,9 @@ struct Memory: Equatable {
     }
   }
 
-  var typeTitle: String {
+  var typeTitle: String { Self.title(ofType: type) }
+
+  static func title(ofType type: String) -> String {
     switch type {
     case "user": String(localized: .memoriesTypeUser)
     case "feedback": String(localized: .memoriesTypeFeedback)

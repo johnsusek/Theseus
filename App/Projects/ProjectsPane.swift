@@ -51,10 +51,14 @@ protocol ProjectsPane: NSViewController {
   func find(_ text: String)
   /// The sidebar picked the pane's row, which shows it in place of the conversations or another pane.
   func didShow()
+  /// The filters over the pane's table, nil for a section without any.
+  var filterBar: PaneFilterBar? { get }
 }
 
 extension ProjectsPane {
   func didShow() {}
+
+  var filterBar: PaneFilterBar? { nil }
 
   /// What sits under the list, which Show Preview collapses as it does the conversations' preview.
   var detailItem: NSSplitViewItem? { (self as? NSSplitViewController)?.splitViewItems.last }

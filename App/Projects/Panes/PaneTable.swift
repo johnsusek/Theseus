@@ -57,6 +57,8 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
   var menuItems: (Row) -> [NSMenuItem] = { _ in [] }
   /// A header click picked another order.
   var onSort: () -> Void = {}
+  /// The section's filters over the table, set before the view loads; nil for a section without filters.
+  var bar: PaneFilterBar?
 
   var selected: Row? { rows.indices.contains(table.selectedRow) ? rows[table.selectedRow] : nil }
 
@@ -123,8 +125,23 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
       container.addSubview(shown)
     }
 
+    var top = scroll.topAnchor.constraint(equalTo: container.topAnchor)
+
+    // The bar sits under the toolbar, and the table under the bar.
+    if let bar {
+      addChild(bar)
+      bar.view.translatesAutoresizingMaskIntoConstraints = false
+      container.addSubview(bar.view)
+      top = scroll.topAnchor.constraint(equalTo: bar.view.bottomAnchor)
+      NSLayoutConstraint.activate([
+        bar.view.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+        bar.view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        bar.view.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+      ])
+    }
+
     NSLayoutConstraint.activate([
-      scroll.topAnchor.constraint(equalTo: container.topAnchor),
+      top,
       scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
       scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),

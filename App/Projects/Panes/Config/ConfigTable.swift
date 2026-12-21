@@ -7,7 +7,7 @@ extension PaneTable where Row == ConfigRow {
   static func config(_ section: ProjectsSection) -> PaneTable {
     // A connected MCP server shows a checkmark in place of its status.
     let kind: PaneColumn<ConfigRow> = section == .mcpServers
-      ? .name("kind", section.kindTitle, width: 84, minimum: 70, fills: false, sortsAscending: true) { $0.isConnected ? ("", Mark(symbol: "checkmark", tint: .systemGreen, label: $0.kind)) : ($0.kind, nil) }
+      ? .name("kind", section.kindTitle, width: 84, minimum: 70, fills: false, sortsAscending: true) { $0.category == "connected" ? ("", Mark(symbol: "checkmark", tint: .systemGreen, label: $0.kind)) : ($0.kind, nil) }
       : .text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
     let columns: [PaneColumn<ConfigRow>] = [
       .name("name", String(localized: .projectsConfigColumnName), width: 200, minimum: 140, sortsAscending: true) { ($0.name, Mark(symbol: section.symbol)) },

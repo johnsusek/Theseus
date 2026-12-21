@@ -26,6 +26,8 @@ final class ProjectsSearchPane: NSSplitViewController, ProjectsPane {
 
   var badge: Int? { nil }
 
+  var filterBar: PaneFilterBar? { list.bar }
+
   var subtitle: String {
     let found = matches.found
     return found.words.isEmpty ? "" : String(localized: .projectsSearchResults(count: found.turns.count))

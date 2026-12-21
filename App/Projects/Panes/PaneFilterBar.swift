@@ -1,0 +1,145 @@
+import AppKit
+
+/// One control of a section's filter bar: segments, or a pop-up for a longer list or a trailing one. The first option is the default.
+struct PaneFilter {
+  struct Option {
+    let value: String
+    let title: String
+  }
+
+  let id: String
+  /// What the control picks, for VoiceOver.
+  let label: String
+  var options: [Option]
+  var isPopUp = false
+  /// Sits at the bar's trailing end.
+  var isTrailing = false
+}
+
+/// The strip above a section's table: small stock controls that narrow only that section's rows. Text filtering stays in the window's
+/// search field. The window keeps the picks with its other view state.
+final class PaneFilterBar: NSViewController {
+  private var filters: [String: PaneFilter] = [:]
+  private let order: [PaneFilter]
+  private var controls: [String: NSControl] = [:]
+  private var picks: [String: String] = [:]
+  /// A pick changed; the pane lists its rows again.
+  var onChange: () -> Void = {}
+  /// A pick changed; the window keeps the picks.
+  var onStore: ([String: String]) -> Void = { _ in }
+
+  init(_ filters: [PaneFilter]) {
+    order = filters
+    self.filters = Dictionary(filters.map { ($0.id, $0) }) { first, _ in first }
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("PaneFilterBar is built in code") }
+
+  override func loadView() {
+    let stack = NSStackView()
+    let separator = NSBox()
+    let container = NSView()
+    stack.orientation = .horizontal
+    stack.spacing = 8
+    stack.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    separator.boxType = .separator
+    separator.translatesAutoresizingMaskIntoConstraints = false
+
+    for filter in order {
+      let control = makeControl(filter)
+      controls[filter.id] = control
+      stack.addView(control, in: filter.isTrailing ? .trailing : .leading)
+      show(filter.id)
+    }
+
+    container.addSubview(stack)
+    container.addSubview(separator)
+    NSLayoutConstraint.activate([
+      stack.topAnchor.constraint(equalTo: container.topAnchor),
+      stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      separator.topAnchor.constraint(equalTo: stack.bottomAnchor),
+      separator.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      separator.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      separator.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+    ])
+    view = container
+  }
+
+  /// The option picked for `id`: the stored pick while the control still offers it, else the first option.
+  func value(_ id: String) -> String {
+    guard let filter = filters[id] else { return "" }
+
+    let picked = picks[id]
+    return filter.options.first { $0.value == picked }?.value ?? filter.options.first?.value ?? ""
+  }
+
+  /// The picks the window kept, shown without storing them again.
+  func restore(_ picks: [String: String]) {
+    self.picks = picks
+
+    for id in filters.keys { show(id) }
+
+    onChange()
+  }
+
+  /// Offers other options in `id`'s pop-up, keeping the pick while it is still offered.
+  func setOptions(_ id: String, _ options: [PaneFilter.Option]) {
+    guard filters[id]?.options.map(\.value) != options.map(\.value) else { return }
+
+    filters[id]?.options = options
+
+    if let popUp = controls[id] as? NSPopUpButton {
+      popUp.removeAllItems()
+      popUp.addItems(withTitles: options.map(\.title))
+    }
+
+    show(id)
+  }
+
+  func setEnabled(_ id: String, _ isEnabled: Bool) { controls[id]?.isEnabled = isEnabled }
+
+  func setTip(_ id: String, _ tip: String?) { controls[id]?.toolTip = tip }
+
+  private func makeControl(_ filter: PaneFilter) -> NSControl {
+    let control: NSControl
+
+    if filter.isPopUp {
+      let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+      popUp.addItems(withTitles: filter.options.map(\.title))
+      control = popUp
+    } else {
+      control = NSSegmentedControl(labels: filter.options.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
+    }
+
+    control.controlSize = .small
+    control.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    control.target = self
+    control.action = #selector(picked(_:))
+    control.identifier = NSUserInterfaceItemIdentifier(filter.id)
+    control.setAccessibilityLabel(filter.label)
+    return control
+  }
+
+  /// Selects the control's option for the current pick.
+  private func show(_ id: String) {
+    guard let filter = filters[id], let index = filter.options.firstIndex(where: { $0.value == value(id) }) else { return }
+
+    (controls[id] as? NSPopUpButton)?.selectItem(at: index)
+    (controls[id] as? NSSegmentedControl)?.selectedSegment = index
+  }
+
+  @objc private func picked(_ sender: NSControl) {
+    guard let id = sender.identifier?.rawValue, let filter = filters[id] else { return }
+
+    let index = (sender as? NSPopUpButton)?.indexOfSelectedItem ?? (sender as? NSSegmentedControl)?.selectedSegment ?? 0
+    guard filter.options.indices.contains(index) else { return }
+
+    picks[id] = filter.options[index].value
+    onStore(picks)
+    onChange()
+  }
+}

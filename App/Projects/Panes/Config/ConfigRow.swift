@@ -19,8 +19,8 @@ struct ConfigRow: Equatable, Sendable {
   let file: URL?
   /// Shown under the table in place of the file, for an MCP server, whose file holds much else.
   var text: String?
-  /// An MCP server a running conversation reports as connected.
-  var isConnected = false
+  /// What the filter bar picks the row by: a memory's type or an MCP server's status as the CLI writes it.
+  var category = ""
 
   var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
 
@@ -38,11 +38,10 @@ struct ConfigRow: Equatable, Sendable {
       return ClaudeConfig.agents(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url) }
     case .memories:
       return projects.flatMap { project in
-        Memory.all(in: ClaudeConfig.memoryFolder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url) }
+        Memory.all(in: ClaudeConfig.memoryFolder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url, category: $0.type) }
       }
     case .instructions:
-      let managed = URL(filePath: "/Library/Application Support/ClaudeCode", directoryHint: .isDirectory)
-      return ClaudeConfig.instructions(config: config, managed: managed, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url) }
+      return ClaudeConfig.instructions(config: config, managed: ClaudePaths.managedDirectory, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url) }
     case .plugins:
       return ClaudeConfig.plugins(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, note: $0.version, file: $0.file) }
     case .mcpServers:
@@ -54,15 +53,18 @@ struct ConfigRow: Equatable, Sendable {
 
         if let error = status?.error { text += "\n\n" + error }
 
-        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, isConnected: status?.status == "connected")
+        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, category: status?.status ?? "")
       }
     case .bookmarks, .search, .artifacts, .servers, .triggers, .doctor:
       return []
     }
   }
 
+  /// The MCP server statuses the CLI reports, in the order the filter offers them.
+  static let statuses = ["connected", "failed", "needs-auth", "pending", "disabled"]
+
   /// connected, failed, needs-auth, pending or disabled; any other status shows as the CLI wrote it.
-  private static func statusTitle(_ status: String) -> String {
+  static func statusTitle(_ status: String) -> String {
     switch status {
     case "connected": String(localized: .projectsConfigStatusConnected)
     case "failed": String(localized: .projectsConfigStatusFailed)

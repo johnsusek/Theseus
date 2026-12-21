@@ -33,6 +33,10 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       guard style != oldValue else { return }
 
       AppSettings.shared.write(style, .projectsStyle)
+
+      // A section's filters change only its own pane, which lists its rows again itself.
+      guard style.filters == oldValue.filters else { return }
+
       previewItem.isCollapsed = !style.showsPreview
       pane?.detailItem?.isCollapsed = !style.showsPreview
 
@@ -108,6 +112,8 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       guard let pane = makePane(section) else { continue }
 
       panes[section] = pane
+      pane.filterBar?.restore(style.filters[section.rawValue] ?? [:])
+      pane.filterBar?.onStore = { [unowned self] in style.filters[section.rawValue] = $0 }
     }
 
     sidebar.badge = { [unowned self] section in

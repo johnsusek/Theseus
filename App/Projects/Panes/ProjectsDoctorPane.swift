@@ -11,10 +11,20 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
   private let table = PaneTable.problems()
   private let detail = DoctorDetail()
   private var term = ""
+  /// All, Errors or Warnings.
+  let filterBar: PaneFilterBar? = PaneFilterBar([
+    PaneFilter(id: "severity", label: String(localized: .projectsDoctorProblems), options: [
+      PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll)),
+      PaneFilter.Option(value: "errors", title: String(localized: .projectsFilterErrors)),
+      PaneFilter.Option(value: "warnings", title: String(localized: .projectsFilterWarnings))
+    ])
+  ])
 
   init(app: AppDelegate) {
     self.app = app
     super.init(nibName: nil, bundle: nil)
+    table.bar = filterBar
+    filterBar?.onChange = { [unowned self] in showRows() }
     stack(table, over: detail, autosaveName: "ProjectsDoctor")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.menuItems = { [unowned self] in menuItems($0) }
@@ -38,9 +48,10 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
     showRows()
   }
 
-  /// The problems the search field leaves, matched on what each column shows.
+  /// The problems the filter bar and the search field leave, the field matching what each column shows.
   private func showRows() {
-    let problems = findings.problems
+    let severity = filterBar?.value("severity") ?? ""
+    let problems = severity.isEmpty ? findings.problems : findings.problems.filter { $0.kind.isError == (severity == "errors") }
     guard !term.isEmpty else { return table.show(problems) }
 
     table.show(problems.filter { problem in [problem.title, problem.item, problem.areaTitle, problem.projectTitle].contains { $0.localizedCaseInsensitiveContains(term) } })

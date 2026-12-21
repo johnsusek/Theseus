@@ -15,6 +15,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   @ObservationIgnored private var query = ""
   @ObservationIgnored private let table: PaneTable<ConfigRow>
   @ObservationIgnored private let detail = ConfigDetail()
+  @ObservationIgnored let filterBar: PaneFilterBar?
   /// The read in progress, cancelled by a newer one so an older read never lands last.
   @ObservationIgnored private var reading: Task<Void, Never>?
 
@@ -22,7 +23,11 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     self.app = app
     self.section = section
     table = PaneTable.config(section)
+    let filters = section.filters
+    filterBar = filters.isEmpty ? nil : PaneFilterBar(filters)
     super.init(nibName: nil, bundle: nil)
+    table.bar = filterBar
+    filterBar?.onChange = { [unowned self] in relist() }
     stack(table, over: detail, autosaveName: "ProjectsConfigSplit.\(section.rawValue)")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.onOpen = { [unowned self] in open($0) }
@@ -90,9 +95,11 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     return reports
   }
 
-  /// Lists the items the search field leaves, matching name, detail or project, in the header's order.
+  /// Lists the items the filter bar and the search field leave, the field matching name, detail or project, in the header's order.
   private func relist() {
-    let found = query.isEmpty ? rows : rows.filter { $0.name.localizedStandardContains(query) || $0.detail.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
+    let category = filterBar?.value("category") ?? ""
+    let picked = category.isEmpty ? rows : rows.filter { $0.category == category }
+    let found = query.isEmpty ? picked : picked.filter { $0.name.localizedStandardContains(query) || $0.detail.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
     table.show(ConfigRow.sorted(found, by: table.order))
 
     if isViewLoaded { detail.show(table.selected) }
