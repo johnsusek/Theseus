@@ -64,7 +64,7 @@ final class Viewer: NSObject {
     self.conversation = conversation
     self.services = services
     viewController = ViewerViewController(services: services)
-    session = ViewerSession(store: services.sessionStores.viewer, project: conversation.project)
+    session = ViewerSession(store: services.sessionStores.viewer, project: services.projectStates.state(of: conversation.project))
     super.init()
     viewController.viewer = self
     thumbnails.onChange = { [unowned self] in viewController.refreshHomeThumbnails() }
@@ -91,7 +91,7 @@ final class Viewer: NSObject {
   var home: ViewerHomeContent {
     let servers = servers
     let tasks = Set(conversation.host.servers.entries.filter(\.id.isTask).map(\.name))
-    let pinned = services.linkStore.pins(in: conversation.project).compactMap { link -> ViewerPin? in
+    let pinned = services.projectStates.state(of: conversation.project).pins.compactMap { link -> ViewerPin? in
       switch link.kind {
       case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
       case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil

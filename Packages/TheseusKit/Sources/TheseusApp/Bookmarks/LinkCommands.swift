@@ -57,7 +57,7 @@ extension AppServices {
     guard alert.runModal() == .alertFirstButtonReturn else { return }
 
     do {
-      try linkStore.removeBookmark(link)
+      try bookmarkStore.removeBookmark(link)
     } catch {
       showError(error, as: String(localized: .bookmarkFailed), on: nil)
     }

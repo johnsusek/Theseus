@@ -15,7 +15,7 @@ final class SidebarFolderItem {
 /// the folders to take them out of folders and parents.
 final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private static let sessionType = NSPasteboard.PasteboardType("net.johnsolo.theseus.session")
-  private let links: LinkStore
+  private let bookmarks: BookmarkStore
   /// The sort, grouping and filter text the window's conversations list with.
   let commands: SessionListCommands
   var onOpen: (Session) -> Void = { _ in }
@@ -84,8 +84,8 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     return (outline.item(atRow: outline.selectedRow) as? SidebarFolderItem)?.folder
   }
 
-  init(links: LinkStore, commands: SessionListCommands) {
-    self.links = links
+  init(bookmarks: BookmarkStore, commands: SessionListCommands) {
+    self.bookmarks = bookmarks
     self.commands = commands
     super.init(nibName: nil, bundle: nil)
   }
@@ -140,7 +140,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     // Cells read their bookmark as the outline makes them, so a bookmark change refreshes the cells made already. Refreshing reads
     // the sessions too; comparing the bookmarks keeps a session's change from refreshing the cells again here.
     keepCurrent(self) { sidebar in
-      let bookmarks = sidebar.links.bookmarks
+      let bookmarks = sidebar.bookmarks.bookmarks
       guard bookmarks != sidebar.shownBookmarks else { return }
 
       sidebar.shownBookmarks = bookmarks
@@ -255,7 +255,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 
       guard let session = outline.item(atRow: row) as? Session else { continue }
 
-      (cell as? SidebarCell)?.show(session, style: style, size: size, isBookmarked: links.isBookmarked(.conversation(session)))
+      (cell as? SidebarCell)?.show(session, style: style, size: size, isBookmarked: bookmarks.isBookmarked(.conversation(session)))
     }
   }
 
@@ -504,7 +504,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     guard let session = item as? Session else { return nil }
 
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
-    cell.show(session, style: style, size: rowSize, isBookmarked: links.isBookmarked(.conversation(session)))
+    cell.show(session, style: style, size: rowSize, isBookmarked: bookmarks.isBookmarked(.conversation(session)))
     cell.isRenaming = renaming === session
     return cell
   }

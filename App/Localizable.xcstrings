@@ -111,18 +111,18 @@
         }
       }
     },
-    "viewerState.unreadable": {
+    "savedState.unreadable": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Viewer State Is Unreadable"
+            "value": "Saved State Is Unreadable"
           }
         }
       }
     },
-    "viewerState.unreadable.reopen": {
+    "savedState.unreadable.reopen": {
       "extractionState": "manual",
       "localizations": {
         "en": {

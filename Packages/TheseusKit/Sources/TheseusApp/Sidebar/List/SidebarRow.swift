@@ -24,7 +24,7 @@ extension ItemLink {
   static func pinKey(_ kind: Kind, _ key: String) -> String { "\(kind.rawValue)|\(key)" }
 }
 
-extension LinkStore {
+extension BookmarkStore {
   /// Whether `row`'s thing is bookmarked, without making its link, which reads a file's bookmark data.
   func isBookmarked(_ row: some SidebarRow, in project: URL) -> Bool {
     guard let kind = row.linkKind else { return false }

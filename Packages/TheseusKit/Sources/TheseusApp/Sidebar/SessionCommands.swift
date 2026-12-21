@@ -101,7 +101,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
   /// Bookmarks > Pin and the lists' context menus: pins conversations, or the files, artifacts, triggers, servers and tasks selected.
   @objc func togglePinned(_ sender: Any?) {
-    if let links = commandLinks(sender) { return perform(String(localized: .sidebarPinFailed)) { try services.linkStore.togglePin(links) } }
+    if let links = commandLinks(sender) { return perform(String(localized: .sidebarPinFailed)) { try services.projectStates.togglePin(links) } }
 
     toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: services.workspace.setPinned)
   }
@@ -112,7 +112,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   /// Bookmarks > Add Bookmark and the lists' context menus.
   @objc func toggleBookmark(_ sender: Any?) {
     let links = bookmarkLinks(sender)
-    perform(String(localized: .bookmarkFailed)) { try services.linkStore.toggleBookmark(links) }
+    perform(String(localized: .bookmarkFailed)) { try services.bookmarkStore.toggleBookmark(links) }
   }
 
   /// Conversation > Archive and the sidebar's context menu.
@@ -397,7 +397,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
       if let links = commandLinks(menuItem) {
-        menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.linkStore.isPinned) ? .menuConversationUnpin : .menuConversationPin)
+        menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.projectStates.isPinned) ? .menuConversationUnpin : .menuConversationPin)
         return !links.isEmpty && !links.contains { $0.kind == .page }
       }
 
@@ -406,7 +406,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
       return !sessions.isEmpty
     case #selector(toggleBookmark(_:)):
       let links = bookmarkLinks(menuItem)
-      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
+      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.bookmarkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
       return !links.isEmpty
     case #selector(toggleArchived(_:)):
       let sessions = commandSessions(menuItem)

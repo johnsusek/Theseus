@@ -28,9 +28,9 @@ final class ProjectWindowState {
   @ObservationIgnored var recent: [Session] = []
 
   /// `notes` is the project's notes folder, which the Files sidebar lists above the project.
-  init(project: URL, projectState: ProjectState, sidebar: SidebarChoices, notes: URL?, servers: WindowServers, discovery: ProjectFiles?, triggers: Triggers, pins: LinkStore, runtime: ArtifactRuntime) {
+  init(project: URL, projectStates: ProjectStates, sidebar: SidebarChoices, notes: URL?, servers: WindowServers, discovery: ProjectFiles?, triggers: Triggers, bookmarks: BookmarkStore, runtime: ArtifactRuntime) {
     self.project = project
-    self.projectState = projectState
+    projectState = projectStates.state(of: project)
     sidebarList = sidebar.list
     sessionStyle = sidebar.sessions
     showsFilterBar = sidebar.showsFilterBar
@@ -40,7 +40,8 @@ final class ProjectWindowState {
     guard let discovery else { return }
 
     let git = UncommittedFiles(root: project)
-    let files = FileSidebar(root: project, notes: notes, projectState: projectState, git: git, pins: pins)
-    container = SidebarContainer(window: self, sessions: SessionSidebar(links: pins, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, pins: pins), memories: MemorySidebar(project: project, projects: ClaudePaths.configDirectory.appending(path: "projects"), window: self), skills: SkillsSidebar(project: project, window: self), artifacts: ArtifactsSidebar(discovery: discovery, pins: pins), servers: ServerSidebar(servers: servers, pins: pins), nativeLists: NativeSidebar(runtime: runtime))
+    let files = FileSidebar(root: project, notes: notes, projectState: projectState, git: git, bookmarks: bookmarks)
+    let links = (projects: projectStates, bookmarks: bookmarks)
+    container = SidebarContainer(window: self, sessions: SessionSidebar(bookmarks: bookmarks, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, links: links), memories: MemorySidebar(project: project, projects: ClaudePaths.configDirectory.appending(path: "projects"), window: self), skills: SkillsSidebar(project: project, window: self), artifacts: ArtifactsSidebar(discovery: discovery, links: links), servers: ServerSidebar(servers: servers, links: links), nativeLists: NativeSidebar(runtime: runtime))
   }
 }

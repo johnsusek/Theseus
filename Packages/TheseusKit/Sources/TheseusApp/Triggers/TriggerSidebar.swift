@@ -18,10 +18,10 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
   private var all: [TriggerItem] = []
   private var agentOn = true
 
-  init(files: ProjectFiles, triggers: Triggers, pins: LinkStore) {
+  init(files: ProjectFiles, triggers: Triggers, links: SidebarLinks) {
     self.files = files
     self.triggers = triggers
-    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .click, links: pins, id: \.id)
+    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .click, links: links, id: \.id)
   }
 
   @available(*, unavailable)

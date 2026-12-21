@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     }
 
     _ = firstScan
-    services.sessionStores.viewer.reloadUnreadableFiles()
+    services.sessionStores.viewer.reloadIfUnreadable()
     services.windows.restoreWindows(after: firstScan)
     quit.resumeQuitTurns(after: firstScan)
     Task { await reportUnreadableWorkspaceFiles() }
@@ -206,10 +206,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
       if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
-    for (file, error) in services.sessionStores.viewer.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
+    let drafts = services.sessionStores.drafts.files.map { ($0.url, $0.readError) }
+
+    for (file, error) in [(services.sessionStores.viewer.url, services.sessionStores.viewer.readError), (services.projectStates.url, services.projectStates.readError)] + drafts {
+      guard let error else { continue }
+
       let alert = NSAlert()
-      alert.messageText = String(localized: .viewerStateUnreadable)
-      alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: .viewerStateUnreadableReopen)
+      alert.messageText = String(localized: .savedStateUnreadable)
+      alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: .savedStateUnreadableReopen)
       alert.addButton(withTitle: String(localized: .commonOk))
       alert.addButton(withTitle: String(localized: .recordsShowInFinder))
 

@@ -1,7 +1,8 @@
 import Foundation
 
 /// What a conversation's Viewer keeps across launches: its session's tabs and what it opened, saved under the session's id, and the
-/// project's pinned tabs it shares with every Viewer of the project. It reads and writes them in the app's `ViewerStore`.
+/// project's pinned tabs it shares with every Viewer of the project. It reads and writes the tabs in the app's `ViewerStore` and the
+/// pinned tabs in the project's `ProjectState`.
 @MainActor
 public final class ViewerSession {
   /// The start page's tab, saved by its id alone.
@@ -12,9 +13,9 @@ public final class ViewerSession {
   /// The session whose tabs it saves, nil until the conversation has one.
   public private(set) var id: String?
   private let store: ViewerStore
-  private let project: URL
+  private let project: ProjectState
 
-  public init(store: ViewerStore, project: URL) {
+  public init(store: ViewerStore, project: ProjectState) {
     self.store = store
     self.project = project
   }
@@ -73,7 +74,7 @@ public final class ViewerSession {
   // MARK: Pins
 
   /// The project's pinned tabs in order, each where it was when pinned. Reading them inside `keepCurrent` follows their changes.
-  public var pins: [ViewerEntry] { store.pinned(in: project) }
+  public var pins: [ViewerEntry] { project.pinnedTabs }
 
   public func isPinned(_ id: String) -> Bool { pins.contains { $0.id == id } }
 
@@ -86,22 +87,35 @@ public final class ViewerSession {
     }
   }
 
-  public func pin(_ entry: ViewerEntry) { store.pin(entry, in: project) }
+  public func pin(_ entry: ViewerEntry) {
+    guard !entry.address.isEmpty, !isPinned(entry.id) else { return }
 
-  public func unpin(_ id: String) { store.unpin(id, in: project) }
+    project.setPinnedTabs(pins + [entry])
+  }
+
+  public func unpin(_ id: String) { project.setPinnedTabs(pins.filter { $0.id != id }) }
 
   /// Puts `entry` in the pin `id`'s place, as a renamed file's pin follows it.
-  public func replacePin(_ id: String, with entry: ViewerEntry) { store.replacePin(id, with: entry, in: project) }
+  public func replacePin(_ id: String, with entry: ViewerEntry) {
+    var entries = pins
+    guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+
+    entries[index] = entry
+    project.setPinnedTabs(entries)
+  }
 
   /// Moves the pin `id` to `destination` among `shown`, the pins the conversation shows, keeping the order of the pins it does not.
   public func movePin(_ id: String, to destination: Int, among shown: [ViewerEntry]) {
-    let all = pins.filter { $0.id != id }
+    var entries = pins
+    guard let from = entries.firstIndex(where: { $0.id == id }) else { return }
+
+    let entry = entries.remove(at: from)
     let visible = shown.filter { $0.id != id }
     let index = min(max(0, destination), visible.count)
     let anchor = index < visible.count ? visible[index].id : visible.last?.id
-    let storedIndex = anchor.flatMap { anchor in all.firstIndex { $0.id == anchor } } ?? 0
-
-    store.movePin(id, to: storedIndex + (index == visible.count && anchor != nil ? 1 : 0), in: project)
+    let storedIndex = anchor.flatMap { anchor in entries.firstIndex { $0.id == anchor } } ?? 0
+    entries.insert(entry, at: min(storedIndex + (index == visible.count && anchor != nil ? 1 : 0), entries.count))
+    project.setPinnedTabs(entries)
   }
 
   /// Lines a Viewer's pinned tabs up with `shown`, the project's pins it shows. It returns the pinned tabs that are no longer pins,

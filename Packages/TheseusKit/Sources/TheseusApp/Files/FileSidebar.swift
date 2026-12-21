@@ -53,7 +53,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   private let notesGap = NSObject()
   let projectState: ProjectState
   let git: UncommittedFiles
-  private let pins: LinkStore
+  private let bookmarks: BookmarkStore
   private var pinnedRows: [PinnedFileRow] = []
   private let pinnedHeader = SidebarHeader(String(localized: SidebarSection.pinnedTitle))
   private let filesHeader = SidebarHeader(String(localized: .sidebarFiles))
@@ -91,10 +91,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// The item whose name is being edited in place.
   var renaming: FileNode?
   lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.actions.showError(error, action, names: name.map { [$0] } ?? []) }
-  init(root: URL, notes: URL?, projectState: ProjectState, git: UncommittedFiles, pins: LinkStore) {
+  init(root: URL, notes: URL?, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore) {
     self.projectState = projectState
     self.git = git
-    self.pins = pins
+    self.bookmarks = bookmarks
     self.root = root.standardizedFileURL
     rootPath = self.root.path
     notesNode = notes.flatMap { DirectoryEntry.make(from: $0) }.map { FileNode($0, label: String(localized: .filesNotes)) }
@@ -182,7 +182,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     expandNotes()
     // Cells read their bookmark as the outline makes them, so reading the bookmarks here follows them for the cells made already.
     keepCurrent(self) { sidebar in
-      _ = sidebar.pins.bookmarks
+      _ = sidebar.bookmarks.bookmarks
       sidebar.refreshCells()
     }
   }
@@ -203,7 +203,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   private func refreshPins() {
     guard isActive else { return }
 
-    let urls = pins.pins(in: root).filter { $0.kind == .file }.map { URL(filePath: $0.key) }
+    let urls = projectState.pins.filter { $0.kind == .file }.map { URL(filePath: $0.key) }
     guard urls.map(\.path) != pinnedRows.map(\.path) else { return }
 
     let old = Dictionary(pinnedRows.map { ($0.path, $0) }) { first, _ in first }
@@ -593,7 +593,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     let ignoredHere = node.path.hasPrefix(rootPath + "/") && isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
     let dimmed = node !== notesNode && (node.entry.isHidden || node.name.hasPrefix(".") || ignoredHere)
     cell.show(name: node.label ?? node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path))
-    cell.bookmark.isBookmarked = pins.isBookmarked(node, in: root)
+    cell.bookmark.isBookmarked = bookmarks.isBookmarked(node, in: root)
   }
 
   /// A pinned row: its name, then its folder in the secondary color, relative to the project or under Notes.
@@ -610,7 +610,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     }
 
     cell.show(name: pinned.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: pinned.path), dimmed: false, change: changed[pinned.path], unwatched: false, detail: place)
-    cell.bookmark.isBookmarked = pins.isBookmarked(pinned, in: root)
+    cell.bookmark.isBookmarked = bookmarks.isBookmarked(pinned, in: root)
     cell.toolTip = pinned.path
   }
 

@@ -160,7 +160,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
   @objc func toggleBookmark(_ sender: Any?) {
     let links = commandSessions(sender).map(ItemLink.conversation)
 
-    perform(String(localized: .bookmarkFailed)) { try services.linkStore.toggleBookmark(links) }
+    perform(String(localized: .bookmarkFailed)) { try services.bookmarkStore.toggleBookmark(links) }
   }
 
   /// Archives every conversation, or unarchives them when all are archived already.
@@ -286,7 +286,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
       return !sessions.isEmpty
     case #selector(toggleBookmark(_:)):
       let links = sessions.map(ItemLink.conversation)
-      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
+      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.bookmarkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
       return !links.isEmpty
     case #selector(toggleArchived(_:)):
       menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)

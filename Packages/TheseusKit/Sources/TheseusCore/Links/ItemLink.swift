@@ -85,6 +85,22 @@ public struct ItemLink: Codable, Equatable, Sendable {
 
     return (key, nil)
   }
+
+  /// Moves each file-backed link to where its thing is now and returns those paths, nil for a missing thing. A move onto a path that
+  /// another link in the list has already keeps the two apart.
+  static func locate(_ links: inout [ItemLink]) -> [String?] {
+    var paths: [String?] = []
+
+    for index in links.indices {
+      let (path, updated) = links[index].locate()
+
+      if let updated, !links.indices.contains(where: { $0 != index && links[$0].id == updated.id }) { links[index] = updated }
+
+      paths.append(path)
+    }
+
+    return paths
+  }
 }
 
 /// Splits `items` into the pinned ones, in the order `pinned` lists their keys, and the rest in their own order.
