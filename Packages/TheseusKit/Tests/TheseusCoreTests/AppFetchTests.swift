@@ -112,23 +112,6 @@ import Testing
     #expect(request.headers["authorization"] == "test")
   }
 
-  @Test func askAllowsFiftyCallsAnAppADay() {
-    var budget = AskBudget()
-    let morning = Date(timeIntervalSince1970: 1_800_000_000)
-    let tomorrow = morning.addingTimeInterval(86_400)
-
-    let spent = (0..<AskBudget.daily).map { _ in budget.spend("/apps/pantry", on: morning) }
-    let fiftyFirst = budget.spend("/apps/pantry", on: morning)
-    let otherApp = budget.spend("/apps/timers", on: morning)
-    let nextDay = budget.spend("/apps/pantry", on: tomorrow)
-
-    #expect(!spent.contains(false))
-    #expect(!fiftyFirst)
-    #expect(otherApp)
-    #expect(nextDay)
-    #expect(budget.counts == ["/apps/pantry": 1])
-  }
-
   @Test func theFetcherRefusesBeforeConnecting() async {
     let fetcher = AppFetcher(hosts: ["localhost", "api.example.com"])
 

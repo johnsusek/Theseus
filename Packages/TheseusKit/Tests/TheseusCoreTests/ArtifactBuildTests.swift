@@ -76,24 +76,25 @@ import Testing
     let folder = try folder(["registry.json": "{ broken"])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let store = ArtifactRegistryStore(folder: folder)
-    let decisions = ArtifactDecisions(store: store)
+    let file = ArtifactRegistry.file(in: folder)
+    let decisions = ArtifactDecisions(library: folder)
     let existing = folder.appending(path: "first")
     let added = folder.appending(path: "added")
-    let before = try Data(contentsOf: store.registryFile)
+    let before = try Data(contentsOf: file.url)
 
     #expect(decisions.approval(of: added) == .off)
+    #expect(decisions.readable == nil)
     #expect(!decisions.edit { $0.artifacts[added.path] = .init() })
     #expect(decisions.notice != nil)
-    #expect(try Data(contentsOf: store.registryFile) == before)
+    #expect(try Data(contentsOf: file.url) == before)
 
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
 
-    try store.writeRegistry(ArtifactRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(manifest))]))
+    try file.write(ArtifactRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(manifest))]))
     #expect(decisions.edit { $0.artifacts[added.path] = .init(manifestHash: LocalArtifact.hash(manifest)) })
     #expect(decisions.notice == nil)
-    #expect(try store.readRegistry().approval(of: existing, manifest: manifest) == .crashed)
-    #expect(try store.readRegistry().approval(of: added, manifest: manifest) == .on)
+    #expect(try #require(try file.read()).approval(of: existing, manifest: manifest) == .crashed)
+    #expect(try #require(try file.read()).approval(of: added, manifest: manifest) == .on)
   }
 
   @Test func aFailedStopIsEffectiveAndRetriedWithTheNextRegistrySave() throws {
@@ -103,21 +104,22 @@ import Testing
       #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) }
     }
 
-    let store = ArtifactRegistryStore(folder: folder)
+    let file = ArtifactRegistry.file(in: folder)
     let artifactFolder = folder.appending(path: "first")
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
-    try store.writeRegistry(.init(artifacts: [artifactFolder.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
-    let decisions = ArtifactDecisions(store: store)
+    try file.write(.init(artifacts: [artifactFolder.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
+    let decisions = ArtifactDecisions(library: folder)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
     #expect(!decisions.edit(stopping: (artifactFolder.path, true)) { _ in })
     #expect(decisions.approval(of: artifactFolder) == .crashed)
+    #expect(!decisions.mayServe(artifactFolder))
     #expect(decisions.notice?.contains("has not been saved") == true)
-    #expect(try store.readRegistry().approval(of: artifactFolder, manifest: manifest) == .on)
+    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .on)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
     #expect(decisions.edit { _ in })
-    #expect(try store.readRegistry().approval(of: artifactFolder, manifest: manifest) == .crashed)
+    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .crashed)
     #expect(decisions.notice == nil)
   }
 

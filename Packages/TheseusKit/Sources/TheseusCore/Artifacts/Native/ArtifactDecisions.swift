@@ -1,62 +1,68 @@
 import Foundation
+import TheseusStorage
 
-/// Publishes only saved approvals. A failed stop remains in force for this launch and is included in the next save.
+/// Holds the registry and publishes only saved decisions. A registry file that does not read denies every query until it reads
+/// again. A failed stop remains in force for this launch and is included in the next save.
 @MainActor
 public final class ArtifactDecisions {
-  private let store: ArtifactRegistryStore
+  private let library: URL
+  private var stored: StoredValue<ArtifactRegistry>
   private var pendingStops: [String: Bool] = [:]
-  private var readFailed = false
-  public private(set) var registry = ArtifactRegistry()
   public private(set) var failure: String?
 
-  public init(store: ArtifactRegistryStore) {
-    self.store = store
-    _ = refresh()
+  public init(library: URL) {
+    self.library = library
+    stored = StoredValue(ArtifactRegistry.file(in: library), default: ArtifactRegistry())
+    noteRead(wasUnreadable: false)
   }
+
+  /// The registry as last read, nil while its file does not read, so nothing is granted from a registry that may be out of date.
+  public var readable: ArtifactRegistry? { stored.readError == nil ? stored.value : nil }
+
+  /// The registry to judge `folder` by: nil while the artifact is stopped in this launch or the registry does not read.
+  private func registry(for folder: URL) -> ArtifactRegistry? { pendingStops[ArtifactRegistry.key(for: folder)] == nil ? readable : nil }
 
   /// Reads the manifest on every call, so one changed outside Theseus takes effect at once.
   public func approval(of folder: URL) -> ArtifactApproval {
     if let crashed = pendingStops[ArtifactRegistry.key(for: folder)] { return crashed ? .crashed : .off }
 
-    if readFailed { return .off }
-
-    do {
-      return approval(of: folder, manifest: try LocalArtifact.manifestData(in: folder))
-    } catch {
-      log.error("Artifact manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return registry.approval(of: folder, check: nil)
-    }
+    return readable?.approval(of: folder, library: library) ?? .off
   }
 
-  public func approval(of folder: URL, manifest: Data) -> ArtifactApproval {
-    do {
-      return approval(of: folder, check: try ManifestCheck(data: manifest, folder: folder, library: store.folder))
-    } catch {
-      return approval(of: folder, check: nil)
-    }
-  }
+  /// Whether a native artifact may run now: not stopped in this launch, a registry that reads, and `ArtifactRegistry.mayServe`.
+  public func mayServe(_ folder: URL) -> Bool { registry(for: folder)?.mayServe(folder, as: .native, library: library) != nil }
 
-  /// Nil for a manifest that does not decode.
-  public func approval(of folder: URL, check: ManifestCheck?) -> ArtifactApproval {
-    if let crashed = pendingStops[ArtifactRegistry.key(for: folder)] { return crashed ? .crashed : .off }
-    if readFailed { return .off }
+  /// The same, judged on a manifest the caller read and goes on to use, so the decision and the use see the same bytes.
+  public func mayServe(_ folder: URL, check: ManifestCheck) -> Bool { registry(for: folder)?.approval(of: folder, check: check) == .on }
 
-    return registry.approval(of: folder, check: check)
+  /// What an `ask` from `folder` on `date` would come to, judged on the registry as last read without saving anything, so only a call
+  /// that will count goes on to an edit. Throws the registry's notice while it does not read.
+  public func askOutcome(by folder: URL, on date: Date) throws -> ArtifactRegistry.AskOutcome {
+    if let error = stored.readError { throw ToolFailure(notice ?? error.localizedDescription) }
+
+    var registry = stored.value
+    return registry.spendAsk(by: folder, on: date)
   }
 
   @discardableResult
   public func refresh() -> Bool {
-    do {
-      registry = try store.readRegistry()
-      if readFailed && pendingStops.isEmpty { failure = nil }
+    let wasUnreadable = stored.readError != nil
 
-      readFailed = false
+    stored.reload()
+    return noteRead(wasUnreadable: wasUnreadable)
+  }
+
+  /// A read failure's notice stays until the file reads; a save failure's stays until the next save.
+  @discardableResult
+  private func noteRead(wasUnreadable: Bool) -> Bool {
+    guard let error = stored.readError else {
+      if wasUnreadable && pendingStops.isEmpty { failure = nil }
+
       return true
-    } catch {
-      readFailed = true
-      failure = String(localized: .extensionRegistryRead(path: store.registryFile.path, reason: error.localizedDescription))
-      return false
     }
+
+    failure = String(localized: .extensionRegistryRead(path: stored.file.url.path, reason: error.localizedDescription))
+    return false
   }
 
   @discardableResult
@@ -65,7 +71,7 @@ public final class ArtifactDecisions {
 
     guard refresh() else { return false }
 
-    var next = registry
+    var next = stored.value
 
     for (path, crashed) in pendingStops {
       next.artifacts[path, default: .init()].enabled = false
@@ -75,14 +81,13 @@ public final class ArtifactDecisions {
     change(&next)
 
     do {
-      if next != registry { try store.writeRegistry(next) }
+      if next != stored.value { try stored.save(next) }
 
-      registry = next
       pendingStops = [:]
       failure = nil
       return true
     } catch {
-      failure = String(localized: .extensionRegistrySave(path: store.registryFile.path, reason: error.localizedDescription))
+      failure = String(localized: .extensionRegistrySave(path: stored.file.url.path, reason: error.localizedDescription))
       return false
     }
   }

@@ -1,9 +1,29 @@
 import Foundation
 import TheseusStorage
 
-/// What Theseus knows of each native artifact folder that has loaded, by its real path: whether it is on, what it last declared, and
-/// whether the user lets Claude read and drive it. It lives outside projects, so a cloned repo cannot edit it.
+/// What the user decided about each artifact folder, by its real path: whether it may run and with what grants, whether it is on,
+/// what it last declared, whether the user lets Claude read and drive it, and how many questions it asked today. It lives in one
+/// file outside projects, so a cloned repo cannot edit it. Where an app came from is not kept here: its source.json beside the app
+/// folder in the library says so, and an entry that is forgotten or never written cannot make a linked app look made here.
 public struct ArtifactRegistry: Codable, Equatable, Sendable {
+  /// What Theseus serves from an artifact folder: a web page through `artifact://`, or a native artifact's builds, data and answers.
+  public enum Kind: Sendable {
+    case page, native
+  }
+
+  /// What became of one `ask` call: counted against the day's allowance, refused because the day's allowance is spent, or refused
+  /// because the artifact has no entry.
+  public enum AskOutcome: Equatable, Sendable {
+    case counted, spent, unrecorded
+  }
+
+  /// The questions an app asked on one day.
+  public struct Asked: Codable, Equatable, Sendable {
+    /// The day as `yyyy-MM-dd`.
+    public var day: String
+    public var count: Int
+  }
+
   public struct Entry: Codable, Equatable, Sendable {
     public var enabled = true
     /// Set when the artifact crashed the runner, which also turns it off.
@@ -20,8 +40,10 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     /// What the person granted an app that runs in its own process. Such an app runs whatever its manifest says, with the part of
     /// these grants the manifest still declares; nil for every other artifact.
     public var granted: [String: LocalArtifact.Manifest.Options]?
+    /// The app's `ask` calls on the last day it made one.
+    public var asked: Asked?
 
-    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil) {
+    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil, asked: Asked? = nil) {
       self.enabled = enabled
       self.crashed = crashed
       self.lists = lists
@@ -29,6 +51,7 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
       self.approved = approved
       self.vouch = vouch
       self.granted = granted
+      self.asked = asked
     }
   }
 
@@ -54,12 +77,87 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     }
   }
 
+  /// How many `ask` calls an app may make a day. A day starts at local midnight.
+  public static let dailyAsks = 50
+
   public var artifacts: [String: Entry] = [:]
 
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
+  /// The registry's file in `library`. A missing file is an empty registry, which approves nothing.
+  public static func file(in library: URL) -> StoreFile<ArtifactRegistry> { StoreFile(library.appending(path: "registry.json")) }
+
   /// The key of a folder's entry: its real path, so another spelling of the same folder finds the same entry.
   public static func key(for folder: URL) -> String { LocalArtifact.canonicalFolder(folder).path }
+
+  /// The folder Theseus may serve the artifact from, nil when it may not. Every check reads the folder as it is now.
+  ///
+  /// A page is served from the folder's real path when its index.html is a file inside it, its manifest declares no capabilities and
+  /// it did not come from a link. A folder recorded here as a native artifact is the user's: its page is served only while the user
+  /// vouches for it and its approval is on.
+  ///
+  /// A native artifact is served while its manifest reads and its approval is on: the approved manifest for an artifact, or any
+  /// manifest for an app in its own process.
+  public func mayServe(_ folder: URL, as kind: Kind, library: URL = LocalArtifacts.library) -> URL? {
+    switch kind {
+    case .page:
+      let resolved = folder.resolvingSymlinksInPath().standardizedFileURL
+      let index = resolved.appending(path: "index.html")
+      let indexPath = index.resolvingSymlinksInPath().path
+
+      do {
+        let recorded = artifacts[Self.key(for: resolved)] != nil
+        // A folder recorded as a native artifact the user did not vouch for stays the user's, so it is not served to Claude's browser.
+        guard !recorded || isVouched(resolved, library: library),
+              indexPath.hasPrefix(resolved.path + "/"),
+              try index.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
+
+        // AppSource resolves symlinks first, so the check's source covers every spelling of the folder.
+        let check = try ManifestCheck(folder: resolved, library: library)
+        guard check.grants.capabilities.isEmpty, check.grants.unknown.isEmpty, try check.source() == nil else { return nil }
+        guard !recorded || approval(of: resolved, check: check) == .on else { return nil }
+
+        return resolved
+      } catch {
+        return nil
+      }
+    case .native:
+      return approval(of: folder, library: library) == .on ? LocalArtifact.canonicalFolder(folder) : nil
+    }
+  }
+
+  /// Whether the artifact in `folder` may run, reading its manifest now, so one changed outside Theseus takes effect at once.
+  public func approval(of folder: URL, library: URL = LocalArtifacts.library) -> ArtifactApproval {
+    let manifest: Data
+
+    do {
+      manifest = try LocalArtifact.manifestData(in: folder)
+    } catch {
+      log.error("Artifact manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return approval(of: folder, check: nil)
+    }
+
+    do {
+      return approval(of: folder, check: try ManifestCheck(data: manifest, folder: folder, library: library))
+    } catch {
+      return approval(of: folder, check: nil)
+    }
+  }
+
+  /// Counts one `ask` call from the artifact in `folder` on `date` as `.counted`. Refuses it as `.spent` once the artifact made
+  /// `dailyAsks` calls that day, and as `.unrecorded` for an artifact with no entry, which has no approval.
+  public mutating func spendAsk(by folder: URL, on date: Date) -> AskOutcome {
+    let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+    let today = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    let key = Self.key(for: folder)
+    guard let entry = artifacts[key] else { return .unrecorded }
+
+    let count = entry.asked?.day == today ? entry.asked?.count ?? 0 : 0
+    guard count < Self.dailyAsks else { return .spent }
+
+    artifacts[key]?.asked = Asked(day: today, count: count + 1)
+    return .counted
+  }
 
   /// Records the user's approval of a manifest. `vouch` holds the sources the user vouched for, nil when the user did not.
   public mutating func recordApproval(of folder: URL, manifestHash: String, grants: AppGrants, vouch: [String: String]?) {
@@ -174,17 +272,4 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
 /// Whether a native artifact may build and load. An unapproved one shows the approval page and builds nothing.
 public enum ArtifactApproval: Equatable, Sendable {
   case unapproved, off, crashed, on
-}
-
-/// The registry's file in the library folder.
-public struct ArtifactRegistryStore: Sendable {
-  public let folder: URL
-
-  public init(folder: URL) { self.folder = folder }
-
-  public var registryFile: URL { folder.appending(path: "registry.json") }
-
-  public func readRegistry() throws -> ArtifactRegistry { try StoreFile(registryFile).read() ?? ArtifactRegistry() }
-
-  public func writeRegistry(_ registry: ArtifactRegistry) throws { try StoreFile(registryFile).write(registry) }
 }

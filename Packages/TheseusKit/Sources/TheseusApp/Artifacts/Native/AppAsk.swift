@@ -1,24 +1,30 @@
 import ClaudeEngine
 import Foundation
 import TheseusCore
-import TheseusStorage
 
-/// Answers an app's `theseus.ask` with one confined turn. Each app gets `AskBudget.daily` calls a day.
+/// Answers an app's `theseus.ask` with one confined turn. Each app gets `ArtifactRegistry.dailyAsks` calls a day, counted in the
+/// registry.
 @MainActor
 final class AppAsk {
+  private let trust: ArtifactTrust
   private var inFlight: Set<String> = []
-  private let file = StoreFile<AskBudget>(LocalArtifacts.library.appending(path: "asks.json"))
   private static let systemPrompt = "You answer questions from a small app. Reply with the answer only, in plain text, as briefly as the question allows."
 
-  func ask(_ prompt: String, for folder: URL) async throws -> String {
+  init(trust: ArtifactTrust) { self.trust = trust }
+
+  func ask(_ prompt: String, for loaded: NativeArtifact) async throws -> String {
     guard prompt.utf8.count <= 64 << 10 else { throw ToolFailure("ask(_:) takes at most 64 KB of text.") }
-    let path = folder.standardizedFileURL.path
+    let path = loaded.folder.standardizedFileURL.path
     guard inFlight.insert(path).inserted else { throw ToolFailure("This app already has a question in progress.") }
     defer { inFlight.remove(path) }
 
-    guard try spend(folder) else { throw ToolFailure("This app has asked \(AskBudget.daily) questions today, its daily limit.") }
+    switch try trust.spendAsk(by: loaded) {
+    case .counted: break
+    case .spent: throw ToolFailure("This app has asked \(ArtifactRegistry.dailyAsks) questions today, its daily limit.")
+    case .unrecorded: throw ToolFailure("The artifact is not running.")
+    }
 
-    return try await Self.confined(prompt, systemPrompt: Self.systemPrompt, for: folder.lastPathComponent)
+    return try await Self.confined(prompt, systemPrompt: Self.systemPrompt, for: loaded.folder.lastPathComponent)
   }
 
   /// One turn of a Haiku session with no tools, in an empty folder made for the call. Its result text, which never reaches a session
@@ -98,15 +104,6 @@ final class AppAsk {
     }
 
     throw ToolFailure("Claude stopped before answering.")
-  }
-
-  /// Counts the call against the app's budget for today, saved so a relaunch does not reset it.
-  private func spend(_ folder: URL) throws -> Bool {
-    var budget = try file.read() ?? AskBudget()
-    guard budget.spend(folder.standardizedFileURL.path, on: .now) else { return false }
-
-    try file.write(budget)
-    return true
   }
 
   private static func discard(_ scratch: URL) {

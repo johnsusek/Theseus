@@ -216,7 +216,7 @@ public final class AppInstaller {
   private func show(_ folder: URL, in conversation: ConversationController) async throws {
     conversation.window?.makeKeyAndOrderFront(nil)
 
-    if runtime.trust.approval(of: folder) == .on {
+    if runtime.trust.mayServe(folder) {
       try await conversation.showNative(folder)
       return
     }

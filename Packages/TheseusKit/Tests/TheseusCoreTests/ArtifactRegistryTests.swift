@@ -163,11 +163,12 @@ extension ArtifactRegistry {
     #expect(registry.artifacts[folder.path]?.approved?.capabilities == [.fetch, .open])
     #expect(registry.artifacts[folder.path]?.approved?.hosts == ["api.example.com"])
 
-    let store = ArtifactRegistryStore(folder: temporaryFolder())
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: store.folder) } }
+    let library = temporaryFolder()
+    let file = ArtifactRegistry.file(in: library)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
-    try store.writeRegistry(registry)
-    #expect(try store.readRegistry() == registry)
+    try file.write(registry)
+    #expect(try file.read() == registry)
   }
 
   @Test func whatAChangedManifestAdds() {
@@ -204,17 +205,18 @@ extension ArtifactRegistry {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
-    let store = ArtifactRegistryStore(folder: library)
     let manifest = Data(#"{"name":"Pantry","capabilities":{"conversations":{}}}"#.utf8)
     try manifest.write(to: LocalArtifact.manifestFile(in: folder))
-    try store.writeRegistry(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
-    let decisions = ArtifactDecisions(store: store)
+    try ArtifactRegistry.file(in: library).write(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
+    let decisions = ArtifactDecisions(library: library)
     #expect(decisions.approval(of: folder) == .on)
+    #expect(decisions.mayServe(folder))
 
     try AppSource(address: "theseus://github.com/someone/apps/pantry", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
 
     #expect(decisions.approval(of: folder) == .unapproved)
-    #expect(decisions.approval(of: folder, manifest: manifest) == .unapproved)
+    #expect(!decisions.mayServe(folder, check: try ManifestCheck(data: manifest, folder: folder, library: library)))
+    #expect(!decisions.mayServe(folder))
   }
 
   @Test func fetchGrantsItsHosts() throws {
@@ -249,29 +251,182 @@ extension ArtifactRegistry {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
-    let store = ArtifactRegistryStore(folder: library)
 
     try manifest.write(to: LocalArtifact.manifestFile(in: folder))
-    try store.writeRegistry(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
+    try ArtifactRegistry.file(in: library).write(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
 
-    let decisions = ArtifactDecisions(store: store)
+    let decisions = ArtifactDecisions(library: library)
 
     #expect(decisions.approval(of: folder) == .on)
+    #expect(decisions.mayServe(folder))
 
     try Data(#"{"name": "Probe", "capabilities": {"conversations": {}}}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
     #expect(decisions.approval(of: folder) == .unapproved)
+    #expect(!decisions.mayServe(folder))
   }
 
-  @Test func theStoreKeepsTheRegistry() throws {
-    let store = ArtifactRegistryStore(folder: temporaryFolder())
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: store.folder) } }
+  @Test func theFileKeepsTheRegistry() throws {
+    let library = temporaryFolder()
+    let file = ArtifactRegistry.file(in: library)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
-    #expect(try store.readRegistry() == ArtifactRegistry())
+    #expect(try file.read() == nil)
 
-    let registry = ArtifactRegistry(artifacts: ["/a/b": ArtifactRegistry.Entry(lists: [.init(id: "Bills", title: "Bills", systemImage: "list.bullet")])])
+    let registry = ArtifactRegistry(artifacts: ["/a/b": ArtifactRegistry.Entry(lists: [.init(id: "Bills", title: "Bills", systemImage: "list.bullet")], asked: .init(day: "2026-12-21", count: 3))])
 
-    try store.writeRegistry(registry)
-    #expect(try store.readRegistry() == registry)
+    try file.write(registry)
+    #expect(try file.read() == registry)
+  }
+
+  /// A missing file holds no decision, so it approves nothing; a file that does not read denies every query until it reads again.
+  @Test @MainActor func aMissingRegistryApprovesNothingAndABrokenOneDeniesEverything() throws {
+    let library = temporaryFolder()
+    let folder = library.appending(path: "artifact", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(#"{"name": "Probe"}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
+    try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
+
+    let missing = ArtifactDecisions(library: library)
+    #expect(missing.readable == ArtifactRegistry())
+    #expect(missing.approval(of: folder) == .unapproved)
+    #expect(!missing.mayServe(folder))
+    #expect(missing.notice == nil)
+
+    let file = ArtifactRegistry.file(in: library)
+    var registry = ArtifactRegistry()
+    registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(try LocalArtifact.manifestData(in: folder)), grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
+    try file.write(registry)
+
+    let decisions = ArtifactDecisions(library: library)
+    #expect(decisions.mayServe(folder))
+    #expect(decisions.readable?.isVouched(folder, library: library) == true)
+
+    try Data("{ broken".utf8).write(to: file.url)
+    #expect(!decisions.refresh())
+    #expect(decisions.readable == nil)
+    #expect(decisions.approval(of: folder) == .off)
+    #expect(!decisions.mayServe(folder))
+    #expect(decisions.notice != nil)
+
+    try file.write(registry)
+    #expect(decisions.refresh())
+    #expect(decisions.mayServe(folder))
+    #expect(decisions.notice == nil)
+  }
+
+  /// A web artifact folder: a manifest, an index.html and, when asked, a Swift file, under a new temporary parent.
+  private func pageFolder(manifest: String = #"{"name": "Board"}"#) throws -> (parent: URL, folder: URL) {
+    let parent = temporaryFolder()
+    let folder = parent.appending(path: "Board", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(manifest.utf8).write(to: LocalArtifact.manifestFile(in: folder))
+    try Data("<p>Board</p>".utf8).write(to: folder.appending(path: "index.html"))
+    return (parent, folder)
+  }
+
+  @Test func aPageIsServedOnlyFromAPlainFolderOfItsOwn() throws {
+    let (parent, folder) = try pageFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
+
+    let link = parent.appending(path: "link", directoryHint: .isDirectory)
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+
+    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: parent) == folder.resolvingSymlinksInPath().standardizedFileURL)
+    #expect(ArtifactRegistry().mayServe(link, as: .page, library: parent) == folder.resolvingSymlinksInPath().standardizedFileURL)
+
+    let (asking, askingFolder) = try pageFolder(manifest: #"{"name": "Board", "capabilities": {"open": {}}}"#)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: asking) } }
+    #expect(ArtifactRegistry().mayServe(askingFolder, as: .page, library: asking) == nil)
+
+    // An index.html that points outside the folder is not the folder's page.
+    let outside = parent.appending(path: "outside.html")
+    try Data("<p>Outside</p>".utf8).write(to: outside)
+    try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
+    try FileManager.default.createSymbolicLink(at: folder.appending(path: "index.html"), withDestinationURL: outside)
+    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: parent) == nil)
+  }
+
+  @Test func aLinkedAppsPageIsNeverServed() throws {
+    let library = temporaryFolder()
+    let entry = library.appending(path: "board", directoryHint: .isDirectory)
+    let folder = entry.appending(path: "app", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    try Data(#"{"name": "Board"}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
+    try Data("<p>Board</p>".utf8).write(to: folder.appending(path: "index.html"))
+    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: library) != nil)
+
+    try AppSource(address: "theseus://github.com/someone/apps/board", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
+    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: library) == nil)
+  }
+
+  /// A folder recorded as a native artifact is the user's, so its page needs the user's vouch and an approval that is on.
+  @Test func aRecordedFoldersPageNeedsTheVouchAndAnApprovalThatIsOn() throws {
+    let (parent, folder) = try pageFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
+
+    let hash = LocalArtifact.hash(try LocalArtifact.manifestData(in: folder))
+    var registry = ArtifactRegistry()
+    registry.recordApproval(of: folder, manifestHash: hash, grants: AppGrants(declared: [:]), vouch: nil)
+    #expect(registry.mayServe(folder, as: .page, library: parent) == nil)
+
+    registry.recordApproval(of: folder, manifestHash: hash, grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
+    #expect(registry.mayServe(folder, as: .page, library: parent) != nil)
+
+    registry.artifacts[ArtifactRegistry.key(for: folder)]?.enabled = false
+    #expect(registry.mayServe(folder, as: .page, library: parent) == nil)
+  }
+
+  @Test func askAllowsFiftyCallsAnArtifactADay() {
+    let pantry = URL(filePath: "/tmp/apps/pantry", directoryHint: .isDirectory)
+    let timers = URL(filePath: "/tmp/apps/timers", directoryHint: .isDirectory)
+    let morning = Date(timeIntervalSince1970: 1_800_000_000)
+    let tomorrow = morning.addingTimeInterval(86_400)
+    var registry = ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: pantry): .init(), ArtifactRegistry.key(for: timers): .init()])
+
+    let spent = (0..<ArtifactRegistry.dailyAsks).map { _ in registry.spendAsk(by: pantry, on: morning) }
+    let fiftyFirst = registry.spendAsk(by: pantry, on: morning)
+    let otherApp = registry.spendAsk(by: timers, on: morning)
+    let nextDay = registry.spendAsk(by: pantry, on: tomorrow)
+    let unknown = registry.spendAsk(by: URL(filePath: "/tmp/apps/unknown", directoryHint: .isDirectory), on: morning)
+
+    #expect(spent.allSatisfy { $0 == .counted })
+    #expect(fiftyFirst == .spent)
+    #expect(otherApp == .counted)
+    #expect(nextDay == .counted)
+    #expect(unknown == .unrecorded)
+    #expect(registry.artifacts[ArtifactRegistry.key(for: pantry)]?.asked?.count == 1)
+  }
+
+  /// A refused ask is decided on the registry as last read and writes nothing; an unreadable registry throws.
+  @Test @MainActor func aRefusedAskLeavesTheRegistryFileAlone() throws {
+    let library = temporaryFolder()
+    let pantry = library.appending(path: "pantry", directoryHint: .isDirectory)
+    let timers = library.appending(path: "timers", directoryHint: .isDirectory)
+    let morning = Date(timeIntervalSince1970: 1_800_000_000)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    var registry = ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: pantry): .init(), ArtifactRegistry.key(for: timers): .init()])
+
+    for _ in 0..<ArtifactRegistry.dailyAsks { _ = registry.spendAsk(by: pantry, on: morning) }
+
+    let file = ArtifactRegistry.file(in: library)
+    try file.write(registry)
+    let before = try Data(contentsOf: file.url)
+    let decisions = ArtifactDecisions(library: library)
+
+    #expect(try decisions.askOutcome(by: pantry, on: morning) == .spent)
+    #expect(try decisions.askOutcome(by: library.appending(path: "unknown", directoryHint: .isDirectory), on: morning) == .unrecorded)
+    #expect(try decisions.askOutcome(by: timers, on: morning) == .counted)
+    #expect(try decisions.askOutcome(by: timers, on: morning) == .counted)
+    #expect(try Data(contentsOf: file.url) == before)
+
+    try Data("{ broken".utf8).write(to: file.url)
+    decisions.refresh()
+    #expect(throws: ToolFailure.self) { try decisions.askOutcome(by: timers, on: morning) }
   }
 
   @Test func aRegistryWrittenWithItsOwnMountTypeStillReads() throws {

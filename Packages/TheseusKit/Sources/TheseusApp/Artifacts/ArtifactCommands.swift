@@ -147,7 +147,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     case #selector(undoSend(_:)):
       return folder(menuItem).map(runtime.changes.canUndoSend) == true
     case #selector(vouchForApp(_:)):
-      return folder(menuItem).map { runtime.trust.approval(of: $0) == .on && runtime.trust.vouchIsStale($0) } == true
+      return folder(menuItem).map { runtime.trust.mayServe($0) && runtime.trust.vouchIsStale($0) } == true
     case #selector(showAppSource(_:)), #selector(removeApp(_:)):
       return folder(menuItem).flatMap(linkedApp) != nil
     default:
