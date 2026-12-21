@@ -5,9 +5,9 @@ Usage: scripts/official-scan REPORT_FOLDER
 
 Runs the scanner of Claude Code Tracker, checked out beside this repository, over its registry plus every name the
 classification knows, then adds local transcripts and the wording EnglishMarkers matches. Writes
-Tests/Fixtures/official-snapshot.json, saves each Desktop/CLI version pair's first snapshot and diff in
+Packages/TheseusKit/Tests/TheseusAppTests/Fixtures/official-snapshot.json, saves each Desktop/CLI version pair's first snapshot and diff in
 official-scan-history in the project's notes folder, and writes official-app-report.md and .html into REPORT_FOLDER. Classify new items in
-Tests/Fixtures/official-classification.json, then run TheseusTests.
+Packages/TheseusKit/Tests/TheseusAppTests/Fixtures/official-classification.json, then run TheseusAppTests.
 """
 
 import argparse
@@ -19,8 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACKER = ROOT.parent / "claude-code-tracker"
-SNAPSHOT = ROOT / "Tests/Fixtures/official-snapshot.json"
-CLASSIFICATION = ROOT / "Tests/Fixtures/official-classification.json"
+FIXTURES = ROOT / "Packages/TheseusKit/Tests/TheseusAppTests/Fixtures"
+SNAPSHOT = FIXTURES / "official-snapshot.json"
+CLASSIFICATION = FIXTURES / "official-classification.json"
 # Theseus keeps each project's notes outside its repository and names the folder here by project path.
 NOTES_INDEX = Path.home() / ".theseus/notes/index.json"
 

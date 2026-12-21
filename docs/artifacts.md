@@ -273,10 +273,10 @@ The source for each layer:
 - Compile profile: `compileProfile` in [ExtensionSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Extensions/ExtensionSources.swift)
 - Link download and import: [AppDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppDownload.swift) and [AppImport.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppImport.swift)
 - Approval: [ExtensionRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Extensions/ExtensionRegistry.swift)
-- Process pool and message caps: [RunnerPool.swift](../App/Extensions/RunnerPool.swift) and [ExtensionRunner.swift](../App/Extensions/ExtensionRunner.swift)
-- Capability checks: [ExtensionContext.swift](../App/Extensions/ExtensionContext.swift)
+- Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/RunnerPool.swift) and [ExtensionRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/ExtensionRunner.swift)
+- Capability checks: [ExtensionContext.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/ExtensionContext.swift)
 - Network rules: [AppFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
-- Confined Claude sessions: [AppAsk.swift](../App/Extensions/AppAsk.swift)
+- Confined Claude sessions: [AppAsk.swift](../Packages/TheseusKit/Sources/TheseusApp/Extensions/AppAsk.swift)
 
 ### Other ways of running unread code
 

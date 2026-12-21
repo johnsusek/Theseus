@@ -31,7 +31,7 @@ struct OfficialSnapshotTests {
 
   @Test func everyItemIsClassified() {
     for (item, sources) in snapshot.items.sorted(by: { $0.key < $1.key }) where classification[item] == nil {
-      Issue.record("\(item) (found in \(sources.joined(separator: ", "))) is new in desktop app \(snapshot.desktop) or Claude Code \(snapshot.cli). Classify it in Tests/Fixtures/official-classification.json as handled, ignored or pinned.")
+      Issue.record("\(item) (found in \(sources.joined(separator: ", "))) is new in desktop app \(snapshot.desktop) or Claude Code \(snapshot.cli). Classify it in Packages/TheseusKit/Tests/TheseusAppTests/Fixtures/official-classification.json as handled, ignored or pinned.")
     }
   }
 
