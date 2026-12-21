@@ -104,7 +104,7 @@ final class AppChanges {
   }
 
   /// Whether the last send into the app can still be undone.
-  func canUndoSend(_ folder: URL) -> Bool { sends[ExtensionRegistry.key(for: folder)] != nil }
+  func canUndoSend(_ folder: URL) -> Bool { sends[ArtifactRegistry.key(for: folder)] != nil }
 
   /// Puts back the data files the last send replaced, unless one changed since. A file already put back counts as unchanged, so an
   /// undo that failed partway can run again.

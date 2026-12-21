@@ -128,7 +128,7 @@ public final class AppInstaller {
   /// Stops a linked app, removes the old approval when the new version needs the user's, and starts it again.
   private func installLinkedApp(_ candidate: URL, link: AppLink, source: AppSource, updating: Bool, requiresApproval: Bool) throws {
     let folder = link.folder
-    let path = ExtensionRegistry.key(for: folder)
+    let path = ArtifactRegistry.key(for: folder)
 
     // Stopped first, so no save lands in the old folder between copying its data files and swapping the entry.
     runtime.stop(path)

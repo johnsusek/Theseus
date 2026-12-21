@@ -3,7 +3,7 @@ import TheseusCore
 
 struct WebArtifactAccess: Sendable {
   let folder: URL
-  let registry: ExtensionRegistry
+  let registry: ArtifactRegistry
 
   func validatedFolder() -> URL? {
     let resolved = folder.resolvingSymlinksInPath().standardizedFileURL
@@ -11,7 +11,7 @@ struct WebArtifactAccess: Sendable {
     let indexPath = index.resolvingSymlinksInPath().path
 
     do {
-      let recorded = registry.artifacts[ExtensionRegistry.key(for: resolved)] != nil
+      let recorded = registry.artifacts[ArtifactRegistry.key(for: resolved)] != nil
       // A folder recorded as a native artifact the user did not vouch for stays the user's, so it is not served to Claude's browser.
       guard !recorded || registry.isVouched(resolved),
             indexPath.hasPrefix(resolved.path + "/"),
@@ -29,7 +29,7 @@ struct WebArtifactAccess: Sendable {
   }
 
   func hasSameApproval(as prior: WebArtifactAccess, for resolved: URL) -> Bool {
-    let key = ExtensionRegistry.key(for: resolved)
+    let key = ArtifactRegistry.key(for: resolved)
     return folder == prior.folder && registry.artifacts[key] == prior.registry.artifacts[key]
   }
 }

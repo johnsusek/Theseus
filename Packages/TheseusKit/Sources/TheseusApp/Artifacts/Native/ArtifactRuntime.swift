@@ -68,7 +68,7 @@ public final class ArtifactRuntime {
   }
 
   /// An app's own process, or the pool's runner that holds the artifact.
-  func runner(of folder: URL) -> (any ArtifactRunner)? { apps[ExtensionRegistry.key(for: folder)] ?? pool.runner(of: folder) }
+  func runner(of folder: URL) -> (any ArtifactRunner)? { apps[ArtifactRegistry.key(for: folder)] ?? pool.runner(of: folder) }
 
   /// The folder of the runner or app process that files its messages under `slot`.
   private func folder(in slot: Int) -> URL? { pool.folder(in: slot) ?? apps.values.first { $0.slot == slot }?.folder }
@@ -76,7 +76,7 @@ public final class ArtifactRuntime {
   /// The address of an artifact's Viewer tab. The first tab is named by an empty mount, which is how the Artifacts list opens it, so
   /// the artifact opening it by id lands in the same tab.
   func address(of folder: URL, mount: String) -> MountAddress {
-    let first = extensions[ExtensionRegistry.key(for: folder)]?.contents?.tabs.first?.id
+    let first = extensions[ArtifactRegistry.key(for: folder)]?.contents?.tabs.first?.id
     return MountAddress(artifact: LocalArtifact.id(for: folder), mount: mount == first ? "" : mount)
   }
 
@@ -390,11 +390,11 @@ public final class ArtifactRuntime {
     parkWhenIdle(loaded)
   }
 
-  func isAppConnected(_ folder: URL) -> Bool { apps[ExtensionRegistry.key(for: folder)] != nil }
+  func isAppConnected(_ folder: URL) -> Bool { apps[ArtifactRegistry.key(for: folder)] != nil }
 
   /// The app's own process and its data store, while both exist.
   func appProcess(of folder: URL) -> (runner: ProcessRunner, store: ArtifactDataStore)? {
-    let path = ExtensionRegistry.key(for: folder)
+    let path = ArtifactRegistry.key(for: folder)
     guard let runner = apps[path], let store = stores[path] else { return nil }
 
     return (runner, store)
@@ -707,7 +707,7 @@ public final class ArtifactRuntime {
 
   /// Stops a library entry that was moved to the Trash and forgets its approval, data and drafts.
   func forgetApp(_ folder: URL) {
-    let path = ExtensionRegistry.key(for: folder)
+    let path = ArtifactRegistry.key(for: folder)
 
     stop(path)
     extensions[path] = nil

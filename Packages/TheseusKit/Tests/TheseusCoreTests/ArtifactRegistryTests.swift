@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import TheseusCore
 
-extension ExtensionRegistry {
-  /// The approval of manifest bytes, which pass as no check when they do not decode, as `ExtensionDecisions` asks for it.
-  func approval(of folder: URL, manifest: Data?) -> ExtensionApproval {
+extension ArtifactRegistry {
+  /// The approval of manifest bytes, which pass as no check when they do not decode, as `ArtifactDecisions` asks for it.
+  func approval(of folder: URL, manifest: Data?) -> ArtifactApproval {
     guard let manifest else { return approval(of: folder, check: nil) }
 
     do {
@@ -15,17 +15,17 @@ extension ExtensionRegistry {
   }
 }
 
-@Suite struct ExtensionRegistryTests {
-  private func temporaryFolder() -> URL { FileManager.default.temporaryDirectory.appending(path: "ExtensionRegistryTests-\(UUID().uuidString)", directoryHint: .isDirectory) }
+@Suite struct ArtifactRegistryTests {
+  private func temporaryFolder() -> URL { FileManager.default.temporaryDirectory.appending(path: "ArtifactRegistryTests-\(UUID().uuidString)", directoryHint: .isDirectory) }
 
   @Test func approvalFollowsTheEntry() {
     let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
     let manifest = Data(#"{"name": "Tip Calc"}"#.utf8)
-    var registry = ExtensionRegistry()
+    var registry = ArtifactRegistry()
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
 
-    registry.artifacts[folder.path] = ExtensionRegistry.Entry(manifestHash: LocalArtifact.hash(manifest))
+    registry.artifacts[folder.path] = ArtifactRegistry.Entry(manifestHash: LocalArtifact.hash(manifest))
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
 
     registry.artifacts[folder.path]?.enabled = false
@@ -39,17 +39,17 @@ extension ExtensionRegistry {
     let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
     let approved = Data(#"{"name": "Tip Calc"}"#.utf8)
     let changed = Data(#"{"name": "Tip Calc", "capabilities": {"conversations": {}}}"#.utf8)
-    let registry = ExtensionRegistry(artifacts: [folder.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(approved))])
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(approved))])
 
     #expect(registry.approval(of: folder, manifest: changed) == .unapproved)
     #expect(registry.approval(of: folder, manifest: nil) == .unapproved)
-    #expect(ExtensionRegistry(artifacts: [folder.path: .init()]).approval(of: folder, manifest: approved) == .unapproved)
+    #expect(ArtifactRegistry(artifacts: [folder.path: .init()]).approval(of: folder, manifest: approved) == .unapproved)
   }
 
   @Test func anUnknownCapabilityIsNeverApproved() {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
     let manifest = Data(#"{"name": "Pantry", "capabilities": {"teleport": {}}}"#.utf8)
-    let registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
   }
@@ -70,7 +70,7 @@ extension ExtensionRegistry {
 
     let manifest = try LocalArtifact.manifestData(in: folder)
     let grants = AppGrants(declared: [:])
-    var registry = ExtensionRegistry()
+    var registry = ArtifactRegistry()
 
     #expect(!registry.isVouched(folder, library: parent))
 
@@ -81,21 +81,21 @@ extension ExtensionRegistry {
 
     registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), grants: grants, vouch: try LocalArtifact.sourceHashes(in: folder))
     #expect(registry.isVouched(folder, library: parent))
-    #expect(registry.artifacts[ExtensionRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "artifact.json"])
+    #expect(registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "artifact.json"])
   }
 
   @Test func anOutsideEditEndsTheVouchUntilTheUserGivesItAgain() throws {
     let (parent, folder) = try artifactFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    var registry = ExtensionRegistry()
+    var registry = ArtifactRegistry()
     registry.recordApproval(of: folder, manifestHash: "hash", grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
 
     try Data("struct Main { var changed = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
     #expect(!registry.isVouched(folder, library: parent))
     #expect(registry.vouchIsStale(folder, library: parent))
 
-    registry.artifacts[ExtensionRegistry.key(for: folder)]?.vouch = try LocalArtifact.sourceHashes(in: folder)
+    registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch = try LocalArtifact.sourceHashes(in: folder)
     #expect(registry.isVouched(folder, library: parent))
 
     try Data("struct Added {}".utf8).write(to: folder.appending(path: "Views/Added.swift"))
@@ -106,12 +106,12 @@ extension ExtensionRegistry {
     let (parent, folder) = try artifactFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    var registry = ExtensionRegistry()
+    var registry = ArtifactRegistry()
     registry.recordApproval(of: folder, manifestHash: "hash", grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
 
     let added = folder.appending(path: "Views/Added.swift")
     try Data("struct Added {}".utf8).write(to: added)
-    #expect(registry.vouchForWrite(of: added) == [ExtensionRegistry.key(for: folder)])
+    #expect(registry.vouchForWrite(of: added) == [ArtifactRegistry.key(for: folder)])
     #expect(registry.isVouched(folder, library: parent))
 
     // A data file and an outside edit to another source are not Claude's write of a source.
@@ -122,10 +122,10 @@ extension ExtensionRegistry {
     registry.vouchForWrite(of: added)
     #expect(!registry.isVouched(folder, library: parent))
 
-    var unvouched = ExtensionRegistry()
+    var unvouched = ArtifactRegistry()
     unvouched.recordApproval(of: folder, manifestHash: "hash", grants: AppGrants(declared: [:]), vouch: nil)
     #expect(unvouched.vouchForWrite(of: added).isEmpty)
-    #expect(unvouched.artifacts[ExtensionRegistry.key(for: folder)]?.vouch == nil)
+    #expect(unvouched.artifacts[ArtifactRegistry.key(for: folder)]?.vouch == nil)
   }
 
   @Test func everySpellingOfAFolderIsOneEntry() throws {
@@ -135,7 +135,7 @@ extension ExtensionRegistry {
     let link = parent.appending(path: "link", directoryHint: .isDirectory)
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
     let manifest = try LocalArtifact.manifestData(in: folder)
-    var registry = ExtensionRegistry()
+    var registry = ArtifactRegistry()
     registry.recordApproval(of: link, manifestHash: LocalArtifact.hash(manifest), grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: link))
 
     let caseSensitive = try folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true
@@ -145,7 +145,7 @@ extension ExtensionRegistry {
     #expect(registry.artifacts.values.first?.vouch?.keys.sorted() == ["Main.swift", "artifact.json"])
 
     for spelling in spellings {
-      #expect(ExtensionRegistry.key(for: spelling) == LocalArtifact.canonicalFolder(folder).path)
+      #expect(ArtifactRegistry.key(for: spelling) == LocalArtifact.canonicalFolder(folder).path)
       #expect(registry.approval(of: spelling, manifest: manifest) == .on)
       #expect(registry.isVouched(spelling, library: parent))
       #expect(LocalArtifact.id(for: spelling) == LocalArtifact.id(for: folder))
@@ -154,16 +154,16 @@ extension ExtensionRegistry {
 
   @Test func anApprovalRecordsWhatItCovered() throws {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
-    var registry = ExtensionRegistry(artifacts: [folder.path: .init()])
+    var registry = ArtifactRegistry(artifacts: [folder.path: .init()])
     #expect(registry.artifacts[folder.path]?.approved == nil)
 
     let grants = AppGrants(declared: ["fetch": .init(hosts: ["api.example.com"]), "open": .init()])
     registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: nil)
-    #expect(registry.artifacts[folder.path]?.approved == ExtensionRegistry.Approved(grants))
+    #expect(registry.artifacts[folder.path]?.approved == ArtifactRegistry.Approved(grants))
     #expect(registry.artifacts[folder.path]?.approved?.capabilities == [.fetch, .open])
     #expect(registry.artifacts[folder.path]?.approved?.hosts == ["api.example.com"])
 
-    let store = ExtensionStore(folder: temporaryFolder())
+    let store = ArtifactRegistryStore(folder: temporaryFolder())
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: store.folder) } }
 
     try store.writeRegistry(registry)
@@ -171,14 +171,14 @@ extension ExtensionRegistry {
   }
 
   @Test func whatAChangedManifestAdds() {
-    let approved = ExtensionRegistry.Approved(AppGrants(declared: ["fetch": .init(hosts: ["api.example.com", "cdn.example.com"]), "open": .init()]))
+    let approved = ArtifactRegistry.Approved(AppGrants(declared: ["fetch": .init(hosts: ["api.example.com", "cdn.example.com"]), "open": .init()]))
 
     #expect(approved.added(in: AppGrants(declared: [:])).isEmpty)
     #expect(approved.added(in: AppGrants(declared: ["open": .init()])).isEmpty)
     #expect(approved.added(in: AppGrants(declared: ["fetch": .init(hosts: ["cdn.example.com"])])).isEmpty)
     #expect(approved.added(in: AppGrants(declared: ["fetch": .init(hosts: ["api.example.com", "evil.example"])])) == [.fetch])
     #expect(approved.added(in: AppGrants(declared: ["open": .init(), "ask": .init(), "conversations": .init()])) == [.ask, .conversations])
-    #expect(ExtensionRegistry.Approved(AppGrants(declared: [:])).added(in: AppGrants(declared: ["fetch": .init(hosts: ["api.example.com"])])) == [.fetch])
+    #expect(ArtifactRegistry.Approved(AppGrants(declared: [:])).added(in: AppGrants(declared: ["fetch": .init(hosts: ["api.example.com"])])) == [.fetch])
   }
 
   @Test func aLinkedAppIsNeverVouchedFor() throws {
@@ -189,7 +189,7 @@ extension ExtensionRegistry {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
     try Data(#"{"name": "Pantry"}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
-    var registry = ExtensionRegistry()
+    var registry = ArtifactRegistry()
     registry.recordApproval(of: folder, manifestHash: "hash", grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
     #expect(registry.isVouched(folder, library: library))
 
@@ -204,11 +204,11 @@ extension ExtensionRegistry {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
-    let store = ExtensionStore(folder: library)
+    let store = ArtifactRegistryStore(folder: library)
     let manifest = Data(#"{"name":"Pantry","capabilities":{"conversations":{}}}"#.utf8)
     try manifest.write(to: LocalArtifact.manifestFile(in: folder))
-    try store.writeRegistry(ExtensionRegistry(artifacts: [ExtensionRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
-    let decisions = ExtensionDecisions(store: store)
+    try store.writeRegistry(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
+    let decisions = ArtifactDecisions(store: store)
     #expect(decisions.approval(of: folder) == .on)
 
     try AppSource(address: "theseus://github.com/someone/apps/pantry", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
@@ -249,12 +249,12 @@ extension ExtensionRegistry {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
-    let store = ExtensionStore(folder: library)
+    let store = ArtifactRegistryStore(folder: library)
 
     try manifest.write(to: LocalArtifact.manifestFile(in: folder))
-    try store.writeRegistry(ExtensionRegistry(artifacts: [ExtensionRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
+    try store.writeRegistry(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
 
-    let decisions = ExtensionDecisions(store: store)
+    let decisions = ArtifactDecisions(store: store)
 
     #expect(decisions.approval(of: folder) == .on)
 
@@ -263,12 +263,12 @@ extension ExtensionRegistry {
   }
 
   @Test func theStoreKeepsTheRegistry() throws {
-    let store = ExtensionStore(folder: temporaryFolder())
+    let store = ArtifactRegistryStore(folder: temporaryFolder())
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: store.folder) } }
 
-    #expect(try store.readRegistry() == ExtensionRegistry())
+    #expect(try store.readRegistry() == ArtifactRegistry())
 
-    let registry = ExtensionRegistry(artifacts: ["/a/b": ExtensionRegistry.Entry(lists: [.init(id: "Bills", title: "Bills", systemImage: "list.bullet")])])
+    let registry = ArtifactRegistry(artifacts: ["/a/b": ArtifactRegistry.Entry(lists: [.init(id: "Bills", title: "Bills", systemImage: "list.bullet")])])
 
     try store.writeRegistry(registry)
     #expect(try store.readRegistry() == registry)
@@ -276,7 +276,7 @@ extension ExtensionRegistry {
 
   @Test func aRegistryWrittenWithItsOwnMountTypeStillReads() throws {
     let written = Data(#"{"artifacts":{"/a/b":{"enabled":true,"crashed":false,"lists":[{"id":"Bills","title":"Bills","systemImage":"list.bullet"}],"manifestHash":"abc"}}}"#.utf8)
-    let registry = try JSONDecoder().decode(ExtensionRegistry.self, from: written)
+    let registry = try JSONDecoder().decode(ArtifactRegistry.self, from: written)
 
     #expect(registry.artifacts["/a/b"]?.lists == [Mount(id: "Bills", title: "Bills", systemImage: "list.bullet")])
     #expect(registry.artifacts["/a/b"]?.manifestHash == "abc")
@@ -299,7 +299,7 @@ extension ExtensionRegistry {
     let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
     let before = Data(#"{"name": "Inventory", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)
     let after = Data(#"{"name": "Stuff", "capabilities": {"fetch": {"hosts": ["api.example.com", "images.example.com"]}, "ask": {}}}"#.utf8)
-    let registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(before), granted: ["fetch": .init(hosts: ["api.example.com"])])])
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(before), granted: ["fetch": .init(hosts: ["api.example.com"])])])
     let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: after)
 
     #expect(registry.approval(of: folder, manifest: after) == .on)
@@ -316,7 +316,7 @@ extension ExtensionRegistry {
 
   @Test func aCapabilityAnAppDropsIsNoLongerGranted() throws {
     let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
-    let registry = ExtensionRegistry(artifacts: [folder.path: .init(granted: ["ask": .init(), "fetch": .init(hosts: ["api.example.com"])])])
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init(granted: ["ask": .init(), "fetch": .init(hosts: ["api.example.com"])])])
     let manifest = LocalArtifact.Manifest(name: "Inventory", capabilities: ["fetch": .init(hosts: [])])
 
     #expect(registry.appGrants(of: folder, manifest: manifest)?.capabilities == [.fetch])
@@ -326,7 +326,7 @@ extension ExtensionRegistry {
 
   @Test func anArtifactThatIsNoAppHasNoAppGrants() {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
-    let registry = ExtensionRegistry(artifacts: [folder.path: .init()])
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init()])
     let manifest = LocalArtifact.Manifest(name: "Pantry", capabilities: ["ask": .init()])
 
     #expect(registry.appGrants(of: folder, manifest: manifest) == nil)

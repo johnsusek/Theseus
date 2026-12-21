@@ -3,7 +3,7 @@ import TheseusStorage
 
 /// What Theseus knows of each native artifact folder that has loaded, by its real path: whether it is on, what it last declared, and
 /// whether the user lets Claude read and drive it. It lives outside projects, so a cloned repo cannot edit it.
-public struct ExtensionRegistry: Codable, Equatable, Sendable {
+public struct ArtifactRegistry: Codable, Equatable, Sendable {
   public struct Entry: Codable, Equatable, Sendable {
     public var enabled = true
     /// Set when the artifact crashed the runner, which also turns it off.
@@ -114,7 +114,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
   }
 
   /// Whether the artifact in `folder` may run, given its manifest now, nil when that does not read or decode.
-  public func approval(of folder: URL, check: ManifestCheck?) -> ExtensionApproval {
+  public func approval(of folder: URL, check: ManifestCheck?) -> ArtifactApproval {
     guard let check, let entry = artifacts[Self.key(for: folder)] else { return .unapproved }
 
     // An app keeps running through any change to its manifest; what the change asks for waits in `pendingGrants`.
@@ -172,19 +172,19 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 }
 
 /// Whether a native artifact may build and load. An unapproved one shows the approval page and builds nothing.
-public enum ExtensionApproval: Equatable, Sendable {
+public enum ArtifactApproval: Equatable, Sendable {
   case unapproved, off, crashed, on
 }
 
 /// The registry's file in the library folder.
-public struct ExtensionStore: Sendable {
+public struct ArtifactRegistryStore: Sendable {
   public let folder: URL
 
   public init(folder: URL) { self.folder = folder }
 
   public var registryFile: URL { folder.appending(path: "registry.json") }
 
-  public func readRegistry() throws -> ExtensionRegistry { try StoreFile(registryFile).read() ?? ExtensionRegistry() }
+  public func readRegistry() throws -> ArtifactRegistry { try StoreFile(registryFile).read() ?? ArtifactRegistry() }
 
-  public func writeRegistry(_ registry: ExtensionRegistry) throws { try StoreFile(registryFile).write(registry) }
+  public func writeRegistry(_ registry: ArtifactRegistry) throws { try StoreFile(registryFile).write(registry) }
 }

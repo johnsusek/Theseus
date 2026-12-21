@@ -63,7 +63,7 @@ public enum AppTools {
 
   /// The windows the running build declares, or one window for its first tab when it declares none, as the app's shell shows them.
   private static func windows(of folder: URL, services: AppServices) throws -> [Window] {
-    guard let loaded = services.extensionLoader.loadedExtension(at: ExtensionRegistry.key(for: folder)), let contents = loaded.contents else { return [] }
+    guard let loaded = services.extensionLoader.loadedExtension(at: ArtifactRegistry.key(for: folder)), let contents = loaded.contents else { return [] }
 
     let surface: RunnerScene.Surface = contents.windows.isEmpty ? .tab : .window
     let items = contents.windows.isEmpty ? Array(contents.tabs.prefix(1)) : contents.windows
@@ -77,7 +77,7 @@ public enum AppTools {
     let loader = services.extensionLoader
     // Only an app the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
     guard loader.trust.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
-    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) else { throw ToolFailure("The app is not running; call build to open it.") }
+    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The app is not running; call build to open it.") }
 
     let id = input["tabId"]?.string ?? "window-1"
     guard let window = try windows(of: folder, services: services).first(where: { $0.id == id }) else { throw ToolFailure("The app has no window \(id); tabs_context lists them.") }
@@ -115,7 +115,7 @@ public enum AppTools {
       }
     }
 
-    guard let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)), loader.isAppConnected(folder) else { throw ToolFailure("The app did not connect to Theseus.") }
+    guard let loaded = loader.loadedExtension(at: ArtifactRegistry.key(for: folder)), loader.isAppConnected(folder) else { throw ToolFailure("The app did not connect to Theseus.") }
 
     return try await loader.withSettled(loaded, evenIfHeld: true) { errors in
       guard errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the app's windows:\n\(NativeArtifact.text(errors))"]).joined(separator: "\n\n") }

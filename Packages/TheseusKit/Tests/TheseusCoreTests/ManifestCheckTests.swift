@@ -74,10 +74,10 @@ import Testing
     try Data("{".utf8).write(to: AppSource.file(in: entry))
     let asking = try ManifestCheck(folder: app, library: library)
     let plain = try ManifestCheck(data: Data(#"{"name": "Pantry"}"#.utf8), folder: app, library: library)
-    let key = ExtensionRegistry.key(for: app)
-    let granted = ExtensionRegistry(artifacts: [key: .init(granted: ["conversations": .init()])])
-    let approvedAsking = ExtensionRegistry(artifacts: [key: .init(manifestHash: asking.hash)])
-    let approvedPlain = ExtensionRegistry(artifacts: [key: .init(manifestHash: plain.hash)])
+    let key = ArtifactRegistry.key(for: app)
+    let granted = ArtifactRegistry(artifacts: [key: .init(granted: ["conversations": .init()])])
+    let approvedAsking = ArtifactRegistry(artifacts: [key: .init(manifestHash: asking.hash)])
+    let approvedPlain = ArtifactRegistry(artifacts: [key: .init(manifestHash: plain.hash)])
 
     #expect(throws: (any Error).self) { try asking.refusal() }
     #expect(try plain.refusal() == nil)

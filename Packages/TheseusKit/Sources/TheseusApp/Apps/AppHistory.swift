@@ -71,7 +71,7 @@ final class AppHistory {
     if wasVouched { try loader.trust.vouchForApp(folder) }
 
     // A restore during a turn rebuilds too, since the person asked for it.
-    if loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) {
+    if loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ArtifactRegistry.key(for: folder)) {
       do {
         try await loader.withSettled(loaded, evenIfHeld: true) { _ in }
       } catch {

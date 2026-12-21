@@ -11,7 +11,7 @@ public final class ArtifactTrust {
 
   private unowned let runtime: ArtifactRuntime
   private let localArtifacts: LocalArtifacts
-  private let decisions = ExtensionDecisions(store: ExtensionStore(folder: LocalArtifacts.library))
+  private let decisions = ArtifactDecisions(store: ArtifactRegistryStore(folder: LocalArtifacts.library))
 
   init(runtime: ArtifactRuntime, localArtifacts: LocalArtifacts) {
     self.runtime = runtime
@@ -22,7 +22,7 @@ public final class ArtifactTrust {
 
   // MARK: Queries
 
-  func approval(of folder: URL) -> ExtensionApproval { decisions.approval(of: folder) }
+  func approval(of folder: URL) -> ArtifactApproval { decisions.approval(of: folder) }
 
   /// Whether the user lets Claude read and drive the artifact, with its sources as they were when the user vouched for them.
   func isVouched(_ folder: URL) -> Bool { decisions.registry.isVouched(folder) }
@@ -72,7 +72,7 @@ public final class ArtifactTrust {
 
   /// The sources the user vouched for, while they still match the folder; nil otherwise.
   func vouchedSources(of folder: URL) -> [String: String]? {
-    isVouched(folder) ? decisions.registry.artifacts[ExtensionRegistry.key(for: folder)]?.vouch : nil
+    isVouched(folder) ? decisions.registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch : nil
   }
 
   /// The sidebar lists the last loaded build of the artifact at `path` declared, nil while it has no record.
@@ -86,14 +86,14 @@ public final class ArtifactTrust {
   }
 
   /// What the folder's last approved manifest declared, nil before any approval.
-  func approved(_ folder: URL) -> ExtensionRegistry.Approved? { decisions.registry.artifacts[ExtensionRegistry.key(for: folder)]?.approved }
+  func approved(_ folder: URL) -> ArtifactRegistry.Approved? { decisions.registry.artifacts[ArtifactRegistry.key(for: folder)]?.approved }
 
   /// A line per capability of `grants` for the approval page, each one the folder's last approval did not cover marked as new.
   func approvalLines(for folder: URL, grants: AppGrants) -> [String] { grants.approvalLines(marking: approved(folder)?.added(in: grants) ?? []) }
 
   /// Each recorded list title is quoted and cut to 40 characters, so none reads as a sentence of the page.
   func sidebarApprovalLine(for folder: URL) -> String {
-    let known = lists(at: ExtensionRegistry.key(for: folder))?.map(\.title) ?? []
+    let known = lists(at: ArtifactRegistry.key(for: folder))?.map(\.title) ?? []
     let titles = known.map { String(localized: .artifactApprovalSidebarTitle(title: String($0.prefix(40)))) }
     guard !titles.isEmpty else { return String(localized: .artifactApprovalSidebarMayAdd) }
 
@@ -121,7 +121,7 @@ public final class ArtifactTrust {
   /// say it is off. A registry that can't be saved puts up an error on `window`; nil only logs it, for a caller that shows the
   /// registry's notice itself.
   func setEnabled(_ enabled: Bool, _ folder: URL, window: NSWindow?) {
-    let path = ExtensionRegistry.key(for: folder)
+    let path = ArtifactRegistry.key(for: folder)
     let saved = editRegistry(stopping: enabled ? nil : (path, false)) { registry in
       if enabled {
         registry.artifacts[path]?.enabled = true
@@ -176,7 +176,7 @@ public final class ArtifactTrust {
   func vouch(for folder: URL, window: NSWindow?) {
     guard approval(of: folder) == .on, vouchIsStale(folder) else { return }
 
-    let key = ExtensionRegistry.key(for: folder)
+    let key = ArtifactRegistry.key(for: folder)
 
     do {
       let sources = try LocalArtifact.sourceHashes(in: folder)
@@ -191,7 +191,7 @@ public final class ArtifactTrust {
   /// Records the user's vouch for an app: `sources` carried from the artifact Keep as App moved, or for an app the user just made with
   /// New Theseus App, its sources as they are now.
   func vouchForApp(_ folder: URL, sources: [String: String]? = nil) throws {
-    let key = ExtensionRegistry.key(for: folder)
+    let key = ArtifactRegistry.key(for: folder)
     let vouch = try sources ?? LocalArtifact.sourceHashes(in: folder)
     guard editRegistry({ $0.artifacts[key, default: .init()].vouch = vouch }) else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
   }
@@ -201,7 +201,7 @@ public final class ArtifactTrust {
   /// and drives only an app the user made in Theseus or kept from an artifact they vouched for (`vouchForApp`). It takes the app's
   /// connected process, which only the process's hello produces, so no caller can name a folder to run without approval.
   func trustApp(_ runner: ProcessRunner) throws {
-    let path = ExtensionRegistry.key(for: runner.folder)
+    let path = ArtifactRegistry.key(for: runner.folder)
     guard decisions.registry.artifacts[path]?.granted == nil else { return }
 
     let saved = editRegistry { registry in
@@ -212,7 +212,7 @@ public final class ArtifactTrust {
 
   /// The person's click on the panel's card: the app is granted every capability its manifest declares now that this Theseus knows.
   func grantApp(_ folder: URL) throws {
-    let path = ExtensionRegistry.key(for: folder)
+    let path = ArtifactRegistry.key(for: folder)
     let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { TheseusCore.ArtifactCapability(rawValue: $0.key) != nil }
     let saved = editRegistry { $0.artifacts[path, default: .init()].granted = known }
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
@@ -255,7 +255,7 @@ public final class ArtifactTrust {
 
   /// Saves an edit of the registry, with `stop` turning one artifact off even when the save fails.
   @discardableResult
-  private func editRegistry(stopping stop: (path: String, crashed: Bool)? = nil, _ edit: (inout ExtensionRegistry) -> Void) -> Bool {
+  private func editRegistry(stopping stop: (path: String, crashed: Bool)? = nil, _ edit: (inout ArtifactRegistry) -> Void) -> Bool {
     runtime.followApprovals {
       let saved = decisions.edit(stopping: stop, edit)
 

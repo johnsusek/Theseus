@@ -2,21 +2,21 @@ import Foundation
 
 /// Publishes only saved approvals. A failed stop remains in force for this launch and is included in the next save.
 @MainActor
-public final class ExtensionDecisions {
-  private let store: ExtensionStore
+public final class ArtifactDecisions {
+  private let store: ArtifactRegistryStore
   private var pendingStops: [String: Bool] = [:]
   private var readFailed = false
-  public private(set) var registry = ExtensionRegistry()
+  public private(set) var registry = ArtifactRegistry()
   public private(set) var failure: String?
 
-  public init(store: ExtensionStore) {
+  public init(store: ArtifactRegistryStore) {
     self.store = store
     _ = refresh()
   }
 
   /// Reads the manifest on every call, so one changed outside Theseus takes effect at once.
-  public func approval(of folder: URL) -> ExtensionApproval {
-    if let crashed = pendingStops[ExtensionRegistry.key(for: folder)] { return crashed ? .crashed : .off }
+  public func approval(of folder: URL) -> ArtifactApproval {
+    if let crashed = pendingStops[ArtifactRegistry.key(for: folder)] { return crashed ? .crashed : .off }
 
     if readFailed { return .off }
 
@@ -28,7 +28,7 @@ public final class ExtensionDecisions {
     }
   }
 
-  public func approval(of folder: URL, manifest: Data) -> ExtensionApproval {
+  public func approval(of folder: URL, manifest: Data) -> ArtifactApproval {
     do {
       return approval(of: folder, check: try ManifestCheck(data: manifest, folder: folder, library: store.folder))
     } catch {
@@ -37,8 +37,8 @@ public final class ExtensionDecisions {
   }
 
   /// Nil for a manifest that does not decode.
-  public func approval(of folder: URL, check: ManifestCheck?) -> ExtensionApproval {
-    if let crashed = pendingStops[ExtensionRegistry.key(for: folder)] { return crashed ? .crashed : .off }
+  public func approval(of folder: URL, check: ManifestCheck?) -> ArtifactApproval {
+    if let crashed = pendingStops[ArtifactRegistry.key(for: folder)] { return crashed ? .crashed : .off }
     if readFailed { return .off }
 
     return registry.approval(of: folder, check: check)
@@ -60,7 +60,7 @@ public final class ExtensionDecisions {
   }
 
   @discardableResult
-  public func edit(stopping stop: (path: String, crashed: Bool)? = nil, _ change: (inout ExtensionRegistry) -> Void) -> Bool {
+  public func edit(stopping stop: (path: String, crashed: Bool)? = nil, _ change: (inout ArtifactRegistry) -> Void) -> Bool {
     if let stop { pendingStops[stop.path] = stop.crashed }
 
     guard refresh() else { return false }

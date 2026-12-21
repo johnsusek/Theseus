@@ -272,7 +272,7 @@ The source for each layer:
 - Runner entitlements: the `Runner` template in [project.yml](../project.yml)
 - Compile profile: `compileProfile` in [ExtensionSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ExtensionSources.swift)
 - Link download and import: [AppDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppDownload.swift) and [AppImport.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppImport.swift)
-- Approval: [ExtensionRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ExtensionRegistry.swift)
+- Approval: [ArtifactRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ArtifactRegistry.swift)
 - Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerPool.swift) and [ExtensionRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ExtensionRunner.swift)
 - Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ContextService.swift)
 - Network rules: [AppFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)

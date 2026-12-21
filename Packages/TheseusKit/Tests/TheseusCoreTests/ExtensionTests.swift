@@ -76,8 +76,8 @@ import Testing
     let folder = try folder(["registry.json": "{ broken"])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let store = ExtensionStore(folder: folder)
-    let decisions = ExtensionDecisions(store: store)
+    let store = ArtifactRegistryStore(folder: folder)
+    let decisions = ArtifactDecisions(store: store)
     let existing = folder.appending(path: "first")
     let added = folder.appending(path: "added")
     let before = try Data(contentsOf: store.registryFile)
@@ -89,7 +89,7 @@ import Testing
 
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
 
-    try store.writeRegistry(ExtensionRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(manifest))]))
+    try store.writeRegistry(ArtifactRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(manifest))]))
     #expect(decisions.edit { $0.artifacts[added.path] = .init(manifestHash: LocalArtifact.hash(manifest)) })
     #expect(decisions.notice == nil)
     #expect(try store.readRegistry().approval(of: existing, manifest: manifest) == .crashed)
@@ -103,11 +103,11 @@ import Testing
       #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) }
     }
 
-    let store = ExtensionStore(folder: folder)
+    let store = ArtifactRegistryStore(folder: folder)
     let extensionFolder = folder.appending(path: "first")
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
     try store.writeRegistry(.init(artifacts: [extensionFolder.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
-    let decisions = ExtensionDecisions(store: store)
+    let decisions = ArtifactDecisions(store: store)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
     #expect(!decisions.edit(stopping: (extensionFolder.path, true)) { _ in })

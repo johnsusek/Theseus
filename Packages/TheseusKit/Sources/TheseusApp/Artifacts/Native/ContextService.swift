@@ -319,7 +319,7 @@ final class ContextService {
 
   /// The app's fetcher, with the hosts its approved manifest lists.
   private func fetcher(for folder: URL) -> AppFetcher {
-    let path = ExtensionRegistry.key(for: folder)
+    let path = ArtifactRegistry.key(for: folder)
     let hosts = runtime.trust.grants(of: folder).hosts
 
     if let held = fetchers[path], held.hosts == hosts { return held.fetcher }

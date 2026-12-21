@@ -198,7 +198,7 @@ public final class AppHost {
       try await Task.sleep(for: .milliseconds(100))
     }
 
-    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) else { throw ToolFailure("The app did not connect to Theseus.") }
+    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The app did not connect to Theseus.") }
 
     let errors = try await loaded.settle {}
     return (loaded, errors)
