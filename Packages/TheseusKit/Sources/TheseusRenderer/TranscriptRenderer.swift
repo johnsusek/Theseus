@@ -13,8 +13,7 @@ public enum RunningMark {
 public struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
   public var columnWidth: CGFloat
-  /// Where the transcript shows. The Activity panel ends long diff lines at the column's edge with an ellipsis instead of wrapping them.
-  public var scope = TranscriptScope.conversation
+  public var style = RenderStyle.conversation
   /// Makes the view attachment for a task list or a permission request.
   public var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// The moving mark of something running.
@@ -527,8 +526,7 @@ public struct TranscriptRenderer {
   private func delta(added: Int, removed: Int) -> NSAttributedString {
     guard added > 0 || removed > 0 else { return NSAttributedString() }
 
-    // The Activity panel's counts sit 2 pt under the file name.
-    let font = scope == .activity ? NSFont.monospacedDigitSystemFont(ofSize: TranscriptStyle.digits.pointSize - 2, weight: .regular) : TranscriptStyle.digits
+    let font = style.deltaFont
     let result = NSMutableAttributedString(string: "  ", attributes: [.font: font])
     result.append(lineDeltaText(added: added, removed: removed, font: font))
     return result
@@ -596,7 +594,7 @@ public struct TranscriptRenderer {
   /// Patch lines without their `+`, `-` or space. Added and removed lines get a tinted row with a bar at its leading edge.
   /// After a hunk header, or in a new file, each line follows its number in the file: the new number, or the old one for a removed line.
   private func diffLines(_ lines: [String], language: String?, inset: CGFloat) -> [Paragraph] {
-    let font = scope == .activity ? TranscriptStyle.activityDiff : TranscriptStyle.code
+    let font = style.diffFont
     let fills: [Character: Decoration.Fill] = ["+": .added, "-": .removed]
     var rows: [(number: Int?, text: String, fill: Decoration.Fill?, isGap: Bool)] = []
     var next: (old: Int, new: Int)? = lines.allSatisfy { $0.hasPrefix("+") } ? (1, 1) : nil
@@ -646,7 +644,7 @@ public struct TranscriptRenderer {
       let color = row.isGap ? NSColor.tertiaryLabelColor : .labelColor
       style.firstLineHeadIndent = start
 
-      if scope == .activity { style.lineBreakMode = .byTruncatingTail }
+      if self.style.truncatesDiffLines { style.lineBreakMode = .byTruncatingTail }
 
       if gutter > 0 {
         style.tabStops = [NSTextTab(textAlignment: .right, location: start + gutter - 12), NSTextTab(textAlignment: .left, location: start + gutter)]

@@ -375,8 +375,3 @@ public struct Activity: Equatable {
 public enum TranscriptLevel: Int {
   case normal, verbose, everything
 }
-
-/// What a builder lists: the whole conversation, or only what it did (edits, commands, images, files shown and linked) for the Activity panel.
-public enum TranscriptScope {
-  case conversation, activity
-}

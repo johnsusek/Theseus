@@ -2,10 +2,10 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-extension TranscriptBuilder {
-  private static let cappedLines = 16
-  private static let mostLines = 2000
+private let cappedLines = 16
+private let mostLines = 2000
 
+extension TurnBuilding {
   /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
   func toolDetail(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?) -> [DetailBlock] {
     // A streaming call's input still grows, so only a call with its frame is kept.
@@ -49,12 +49,11 @@ extension TranscriptBuilder {
 
     var patch = call.isError ? [] : patchLines(call.output) ?? []
 
-    // The Activity panel shows each change with one unchanged line around it.
-    if scope == .activity { patch = trimmed(patch, context: 1) }
+    if let diffContext { patch = trimmed(patch, context: diffContext) }
 
     if !patch.isEmpty {
       let shown = capped(patch, id: id)
-      blocks.append(.diff(shown.lines, file: toolPath(name, input: input).map { URL(filePath: $0).lastPathComponent }))
+      blocks.append(.diff(shown.lines, file: toolPath(kind, input: input).map { URL(filePath: $0).lastPathComponent }))
       blocks += shown.trailer
     } else if !result.isEmpty {
       let shown = capped(result.components(separatedBy: "\n"), id: id)
@@ -115,15 +114,15 @@ extension TranscriptBuilder {
   /// A tool's input in full, up to the most lines and line length an unfolded output shows, so a huge heredoc or argument cannot stall the render.
   private func bounded(_ text: String) -> (text: String, trailer: [DetailBlock]) {
     let lines = text.components(separatedBy: "\n")
-    let shown = lines.prefix(Self.mostLines).map { $0.count > 2000 ? String($0.prefix(2000)) + "\u{2026}" : $0 }
-    let trailer: [DetailBlock] = lines.count > Self.mostLines ? [.note(String(localized: .transcriptMoreLinesNotShown(count: (lines.count - Self.mostLines).formatted(.number.locale(locale)))))] : []
+    let shown = lines.prefix(mostLines).map { $0.count > 2000 ? String($0.prefix(2000)) + "\u{2026}" : $0 }
+    let trailer: [DetailBlock] = lines.count > mostLines ? [.note(String(localized: .transcriptMoreLinesNotShown(count: (lines.count - mostLines).formatted(.number.locale(locale)))))] : []
     return (shown.joined(separator: "\n"), trailer)
   }
 
   /// The lines to show of a long output, and the lines under them that say what was left out.
   private func capped(_ lines: [String], id: String) -> (lines: [String], trailer: [DetailBlock]) {
     let isUnfolded = unfolded.contains(id)
-    let limit = isUnfolded ? Self.mostLines : Self.cappedLines
+    let limit = isUnfolded ? mostLines : cappedLines
     let shown = lines.prefix(limit).map { $0.count > 2000 ? String($0.prefix(2000)) + "\u{2026}" : $0 }
     var trailer: [DetailBlock] = []
 
@@ -131,7 +130,7 @@ extension TranscriptBuilder {
 
     if lines.count > limit, isUnfolded { trailer.append(.note(String(localized: .transcriptMoreLinesNotShown(count: (lines.count - limit).formatted(.number.locale(locale)))))) }
 
-    if lines.count > Self.cappedLines, isUnfolded { trailer.append(.less(id: "\(id)/more")) }
+    if lines.count > cappedLines, isUnfolded { trailer.append(.less(id: "\(id)/more")) }
 
     return (shown, trailer)
   }

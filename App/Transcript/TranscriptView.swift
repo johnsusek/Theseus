@@ -88,15 +88,6 @@ final class TranscriptView: NSView {
     }
   }
 
-  /// Set once, before anything is shown: the whole conversation, or only what it did.
-  var scope: TranscriptScope {
-    get { builder.scope }
-    set {
-      builder.scope = newValue
-      renderer.scope = newValue
-    }
-  }
-
   var isEmpty: Bool { text.isEmpty }
 
   /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
@@ -104,7 +95,9 @@ final class TranscriptView: NSView {
 
   private lazy var scrollView = TranscriptScrollView(textView: textView)
   private let layoutDelegate = TranscriptLayoutDelegate()
-  private var builder = TranscriptBuilder()
+  /// Makes the builder for a conversation shown for the first time: one for the whole conversation, or one for only what it did.
+  private let makeBuilder: () -> TranscriptBuilder
+  private var builder: TranscriptBuilder
   private var renderer = TranscriptRenderer()
   private var input = TranscriptInput()
   private var projectName = ""
@@ -180,8 +173,11 @@ final class TranscriptView: NSView {
     }
   }
 
-  init() {
+  init(builder makeBuilder: @escaping () -> TranscriptBuilder = { TranscriptBuilder() }, style: RenderStyle = .conversation) {
+    self.makeBuilder = makeBuilder
+    builder = makeBuilder()
     super.init(frame: .zero)
+    renderer.style = style
     textView.needsMoreHistory = { [weak self] in
       guard let self else { return false }
 
@@ -342,7 +338,7 @@ final class TranscriptView: NSView {
     case .line?: startsAtEnd = false
     }
 
-    if scope == .conversation, startsAtEnd { firstTurn = setRenderWindow(around: nil) }
+    if builder.startsAtLatestTurns, startsAtEnd { firstTurn = setRenderWindow(around: nil) }
 
     let modeChanged = builder.level != level
 
@@ -405,9 +401,7 @@ final class TranscriptView: NSView {
   /// Turns to another conversation after `takePlace`. One listed before comes back with its open rows where the reader left it;
   /// a new one starts with its rows as they open by default, at its end.
   func resume(_ place: Place?) {
-    var fresh = TranscriptBuilder()
-    fresh.scope = builder.scope
-    builder = place?.builder ?? fresh
+    builder = place?.builder ?? makeBuilder()
     suspendedScroll = place?.scroll ?? SavedScroll(position: .end, selection: [], firstTurn: 0)
   }
 
@@ -610,7 +604,7 @@ final class TranscriptView: NSView {
 
   /// Renders every element again at the sizes View > Font Size and, in the Activity panel, View > Image Size set.
   private func restyle(_ fontSize: Double, imageSize: Int) {
-    guard fontSize != self.fontSize || (scope == .activity && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
+    guard fontSize != self.fontSize || (renderer.style.followsImageSize && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
     self.fontSize = fontSize
     self.imageSize = imageSize
@@ -714,7 +708,7 @@ final class TranscriptView: NSView {
     case .nextStep(let step):
       return ViewAttachment { [unowned self] in
         NextStepCardView(step: step, canReply: canReply, reply: { [unowned self] in onReply($0) }, close: { [unowned self] in
-          builder.dismissed.insert(element.id)
+          builder.toggle(element.id)
           update(keepsPosition: true)
           onCloseNextStep()
         })

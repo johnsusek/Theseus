@@ -9,7 +9,7 @@ private let agentEndings = [
   "killed": (verb: "Background subagent stopped", name: "SubagentStopped")
 ]
 
-extension TranscriptBuilder {
+extension TurnBuilding {
   /// The rows a prompt the app or a subagent sent reads as, each folding with the calls around it. An empty `name` leaves a row out of a group's summary.
   /// A note that a session this one started finished a turn reads "Message from nested session" and its title, and opens to its report;
   /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
@@ -60,7 +60,9 @@ extension TranscriptBuilder {
 
     return rows
   }
+}
 
+extension ConversationBuilder {
   /// A run of calls as one summary sentence, "Ran 4 commands, edited a file, 1 failed", or as the `live` activity while the turn runs.
   func group(_ run: ArraySlice<Entry>, live: Activity?, into elements: inout [TranscriptElement], context: Context) {
     var rows: [(row: ToolRow, detail: [DetailBlock])] = []
@@ -80,7 +82,7 @@ extension TranscriptBuilder {
       let row = row(id: id, name: name, input: input, kind: kind, call: call, context: context)
       rows.append((row, row.isExpanded ? toolDetail(id: id, name: name, input: input, kind: kind, call: call) : []))
       // A Write that replaced a file counts as an edit. A call that did not do its work counts apart, at the summary's end.
-      if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(kind, call: call) ? [ToolName.edit] : phraseNames(name, input: input)).map { ($0, toolPath(name, input: input) ?? row.target) } }
+      if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(kind, call: call) ? [ToolName.edit] : phraseNames(name, input: input)).map { ($0, toolPath(kind, input: input) ?? row.target) } }
     }
 
     let id = "group/\(rows[0].row.id)"
@@ -175,12 +177,14 @@ extension TranscriptBuilder {
       built.elements.append(open)
     }
   }
+}
 
+extension TurnBuilding {
   func row(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?, context: Context) -> ToolRow {
     guard let call else { return buildRow(id: id, name: name, input: input, kind: kind, call: nil, context: context) }
 
     let isPending = context.pending.contains { $0.toolUseId == id }
-    let key = CallCache.RowKey(call: CallCache.CallState(call), level: level, isOpen: isOpen(id), isPending: isPending, isRunning: context.layout.isRunning, agent: agentState(context.agents[id], isLive: context.isLive))
+    let key = CallCache.RowKey(call: CallCache.CallState(call), level: level, isOpen: isOpen(id), isPending: isPending, isRunning: context.layout.isRunning, agent: AgentState(context.agents[id], isLive: context.isLive))
 
     if let kept = calls.rows[id], kept.key == key { return kept.row }
 
@@ -269,7 +273,7 @@ extension TranscriptBuilder {
     if let command = input["command"]?.string, [.shell, .terminal].contains(kind) {
       row.copy = CopySource(title: String(localized: .transcriptCopyCommand), text: command)
       tips.append(command)
-    } else if let path = toolPath(name, input: input) {
+    } else if let path = toolPath(kind, input: input) {
       row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
       tips.append(path)
     } else if kind == .shownFile, let path = input["path"]?.string {
@@ -318,7 +322,7 @@ extension TranscriptBuilder {
   }
 
   /// A Write whose file already existed, which the CLI reports as an update.
-  private func isUpdate(_ kind: ToolKind, call: ToolCall?) -> Bool {
+  fileprivate func isUpdate(_ kind: ToolKind, call: ToolCall?) -> Bool {
     kind == .file(.write) && call?.output?["type"]?.string == "update"
   }
 }

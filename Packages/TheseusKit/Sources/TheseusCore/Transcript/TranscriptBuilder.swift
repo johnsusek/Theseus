@@ -2,59 +2,44 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-/// Turns a transcript into elements. Finished turns are kept between calls, so a streaming reply rebuilds only the last turn.
+/// Turns a transcript into elements a range of turns at a time: the whole conversation, or with an `ActivityBuilder` only what it did.
+/// Finished turns are kept between calls, so a streaming reply rebuilds only the last turn.
 public struct TranscriptBuilder {
   /// Changing it forgets the rows the user opened or closed.
-  public var level = TranscriptLevel.normal {
-    didSet {
-      toggled = []
-      cache = [:]
-    }
-  }
-  /// Changing it forgets the rows the user opened or closed.
-  public var scope = TranscriptScope.conversation {
-    didSet {
-      toggled = []
-      cache = [:]
-      calls.details = [:]
-      activityFiles = ActivityFileCache()
-    }
-  }
-  /// Whether a file an Activity entry names still exists, read when its turn is built.
-  public var fileExists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
-  /// Rows and groups the user opened or closed against what the level shows, and the prompts' `<details>` blocks and recaps they opened.
-  public var toggled: Set<String> = [] {
-    didSet {
+  public var level: TranscriptLevel {
+    get { turnBuilder.level }
+    set {
+      turnBuilder.level = newValue
+      turnBuilder.toggled = []
       cache = [:]
       tail?.groups = nil
     }
   }
-  /// Tool calls whose capped output is shown in full, and long prompts shown in full.
-  public var unfolded: Set<String> = [] {
-    didSet {
-      cache = [:]
-      tail?.groups = nil
-    }
-  }
-  /// Next-step cards the user closed, which show as an earlier turn's question row.
-  public var dismissed: Set<String> = [] { didSet { cache = [:] } }
-  public let calendar: Calendar
-  public let locale: Locale
 
+  /// Whether a view first shows only the latest turns. The Activity list starts with every turn, since most turns add nothing to it.
+  public var startsAtLatestTurns: Bool { turnBuilder.startsAtLatestTurns }
+
+  private var turnBuilder: any TurnBuilding
+  private let calendar: Calendar
   private var cache: [Int: CachedTurn] = [:]
   private var tail: Tail?
-  private var activityFiles = ActivityFileCache()
-  /// Built rows and details by call, so the running turn, rebuilt every frame, redoes only calls whose state moved.
-  let calls = CallCache()
-  let runningProse = RunningProseCache()
+
+  /// Builds the whole conversation.
+  public init(calendar: Calendar = .current, locale: Locale = .current) {
+    turnBuilder = ConversationBuilder(calendar: calendar, locale: locale)
+    self.calendar = calendar
+  }
+
+  /// Builds only what the conversation did, for the Activity panel.
+  public init(activity: ActivityBuilder, calendar: Calendar = .current) {
+    turnBuilder = activity
+    self.calendar = calendar
+  }
 
   public mutating func discardCache() {
     cache = [:]
     tail = nil
-    activityFiles = ActivityFileCache()
-    calls.rows = [:]
-    calls.details = [:]
-    runningProse.prepare(nil)
+    turnBuilder.discardCache()
   }
 
   struct AgentState: Equatable {
@@ -63,6 +48,15 @@ public struct TranscriptBuilder {
     var isLive: Bool
     var usage: ClaudeTask.Usage?
     var summary: String?
+
+    init?(_ task: ClaudeTask?, isLive: Bool) {
+      guard let task else { return nil }
+
+      status = task.status
+      self.isLive = isLive
+      usage = task.usage
+      summary = task.summary
+    }
   }
 
   private struct TurnKey: Equatable {
@@ -106,7 +100,14 @@ public struct TranscriptBuilder {
     var entries: [Range<Int>: (activity: Activity?, elements: [TranscriptElement])] = [:]
   }
 
-  private struct Tail {
+  /// What a turn shows ahead of its items: an element of its own, or an entry that folds with the turn's first calls.
+  enum Opening {
+    case element(TranscriptElement)
+    case entry(ConversationBuilder.Entry)
+  }
+
+  /// The turns after the history already built: the running turn, with what was worked out for it, and what follows it.
+  struct Tail {
     var firstTurn: Int
     var lastTurn: Int
     var reachesEnd: Bool
@@ -115,7 +116,6 @@ public struct TranscriptBuilder {
     var running: Turn?
     var opening: Opening?
     var groups: RunningGroups?
-    var scope: TranscriptScope
     var promptExpanded: Bool
     var context: Context
     var placed: Set<String>
@@ -123,13 +123,11 @@ public struct TranscriptBuilder {
     var working: Int
   }
 
-  /// Opens or closes a row or group, or shows or hides the rest of a capped output or a long prompt.
+  /// Opens or closes a row or group, shows or hides the rest of a capped output or a long prompt, or closes a next-step card.
   public mutating func toggle(_ id: String) {
-    if id.hasSuffix("/more") {
-      unfolded.formSymmetricDifference([String(id.dropLast(5))])
-    } else {
-      toggled.formSymmetricDifference([id])
-    }
+    turnBuilder.toggle(id)
+    cache = [:]
+    tail?.groups = nil
   }
 
   public var unloadedTurnCount: Int { tail?.firstTurn ?? 0 }
@@ -138,8 +136,7 @@ public struct TranscriptBuilder {
     let turns = input.transcript.turns
     let firstTurn = min(max(0, firstTurn), max(0, turns.count - 1))
     let lastTurn = min(max(firstTurn, lastTurn ?? turns.count), turns.count)
-    let files = scope == .activity ? activityFiles.index(input.transcript, folder: input.folder) : ActivityFileCache.Index()
-    let analysis = Analysis(input, files: files)
+    let analysis = Analysis(input, files: turnBuilder.fileIndex(of: input.transcript, folder: input.folder))
     return extendHistory(firstTurn..<lastTurn, for: input, analysis: analysis, previous: nil)
   }
 
@@ -167,16 +164,14 @@ public struct TranscriptBuilder {
     var (elements, placed) = history(in: range.lowerBound..<end, input: input, analysis: analysis)
     if let previous { placed.formUnion(previous.placed) }
 
-    let opening = running.flatMap { self.opening(of: $0, context: context) }
-    let promptExpanded = running.map { unfolded.contains("\($0.id)/prompt") } ?? false
-    let groups = scope == .conversation && running != nil ? RunningGroups() : nil
+    let opening = running.flatMap { turnBuilder.opening(of: $0, context: context) }
+    let promptExpanded = running.map { turnBuilder.unfolded.contains("\($0.id)/prompt") } ?? false
+    let groups = running != nil && turnBuilder.groupsCalls ? RunningGroups() : nil
     let previousCount = previous?.prefixCount ?? 0
-    let tail = Tail(firstTurn: firstTurn, lastTurn: range.upperBound, reachesEnd: reachesEnd, historyAnalysis: firstTurn > 0 || !reachesEnd ? analysis : nil, prefixCount: previousCount + elements.count, running: running, opening: opening, groups: groups, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
+    let tail = Tail(firstTurn: firstTurn, lastTurn: range.upperBound, reachesEnd: reachesEnd, historyAnalysis: firstTurn > 0 || !reachesEnd ? analysis : nil, prefixCount: previousCount + elements.count, running: running, opening: opening, groups: groups, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
     self.tail = tail
 
     if firstTurn == 0, previousCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
-
-    if running == nil && input.streaming.isEmpty { runningProse.prepare(nil) }
 
     return elements + tailElements(for: input, tail: tail)
   }
@@ -225,8 +220,8 @@ public struct TranscriptBuilder {
       if let cached = cache[turn.id], cached.key == key, isCurrent(cached, context: context) {
         built = cached.built
       } else {
-        built = buildTurn(turn, opening: opening(of: turn, context: context), streaming: [], context: context)
-        cache[turn.id] = CachedTurn(key: key, agents: built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) }, built: built)
+        built = turnBuilder.buildTurn(turn, opening: turnBuilder.opening(of: turn, context: context), streaming: [], context: context, groups: nil)
+        cache[turn.id] = CachedTurn(key: key, agents: built.agentIds.map { AgentState(context.agents[$0], isLive: context.isLive) }, built: built)
       }
 
       elements += built.elements
@@ -241,86 +236,84 @@ public struct TranscriptBuilder {
     tail.map { ($0.prefixCount, tailElements(for: input, tail: $0)) }
   }
 
+  /// The running turn and what follows it, flush with the top when nothing comes before them.
   private func tailElements(for input: TranscriptInput, tail: Tail) -> [TranscriptElement] {
-    guard tail.reachesEnd else { return [] }
-
-    var context = tail.context
-    var elements: [TranscriptElement] = []
-    var placed = tail.placed
-    var showsActivity = false
-
-    if let turn = tail.running {
-      let promptExpanded = unfolded.contains("\(turn.id)/prompt")
-      let opening = tail.scope == scope && tail.promptExpanded == promptExpanded ? tail.opening : self.opening(of: turn, context: context)
-      let built = buildTurn(turn, opening: opening, streaming: input.streaming, context: context, groups: tail.groups)
-      elements += built.elements
-      placed.formUnion(built.placed)
-      showsActivity = built.showsActivity
-    }
-
-    // Activity lists only what turns did, never the prompts, lines and cards under them.
-    if scope == .activity {
-      if tail.firstTurn == 0, tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
-
-      return elements
-    }
-
-    // Stream events can outrun the frame that opens their turn.
-    if tail.running == nil, input.isLive, !input.streaming.isEmpty {
-      context.layout = TurnLayout(isRunning: true)
-      elements += buildStream(input.streaming, context: context)
-    }
-
-    let activity = showsActivity ? nil : input.activity.map { TranscriptElement(id: "activity", kind: .activity(text: $0.text, since: $0.since)) }
-
-    if let activity, tail.isQueuedBehind { elements.append(activity) }
-
-    for prompt in input.sent {
-      if let run = ShellRun(prompt: prompt.text) {
-        elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .shell(command: run.command, output: run.output), spacing: 22))
-        continue
-      }
-
-      let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
-      let files = prompt.attachments.compactMap { $0.content == .path ? $0.url : nil }
-      // Pasted text shows before the typed text, as the CLI's echo joins the blocks.
-      let pasted = prompt.attachments.compactMap(\.pastedText)
-      let text = (pasted + [prompt.text]).filter { !$0.isEmpty }.joined(separator: "\n")
-      let source = (pasted + [PromptAttachment.text(prompt.text, paths: PromptAttachment.paths(of: prompt.attachments, base: input.folder))]).filter { !$0.isEmpty }.joined(separator: "\n")
-      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(text, images: images, files: files, source: source, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
-    }
-
-    if tail.isQueuedBehind, !input.sent.isEmpty { elements.append(TranscriptElement(id: "sendNow", kind: .sendNow, spacing: 6)) }
-
-    if let activity, !tail.isQueuedBehind { elements.append(activity) }
-
-    if tail.working > 0 { elements.append(TranscriptElement(id: "working", kind: .status(subagentsWorking(tail.working)), spacing: 30)) }
-
-    // A subagent's request has no row on the main thread, so its card goes last.
-    for request in input.pending where !placed.contains(request.requestId) {
-      elements.append(TranscriptElement(id: "permission/\(request.requestId)", kind: .permission(requestId: request.requestId)))
-    }
+    var elements = turnBuilder.tailElements(for: input, tail: tail)
 
     if tail.firstTurn == 0, tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
 
     return elements
   }
 
-  func agentState(_ task: ClaudeTask?, isLive: Bool) -> AgentState? {
-    task.map { AgentState(status: $0.status, isLive: isLive, usage: $0.usage, summary: $0.summary) }
-  }
-
   /// Agents, late tool results and review outcomes can change without changing a kept turn's frames.
   private func isCurrent(_ cached: CachedTurn, context: Context) -> Bool {
-    cached.built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) } == cached.agents
+    cached.built.agentIds.map { AgentState(context.agents[$0], isLive: context.isLive) } == cached.agents
       && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
       && cached.built.findingOutcomes.allSatisfy { context.outcomes[$0.key] == $0.value }
       && cached.built.noticeHandbacks.allSatisfy { context.handedBack.contains($0.key) == $0.value }
       && cached.built.linked.allSatisfy { !context.files.touched.contains($0) }
   }
+}
 
-  public init(calendar: Calendar = .current, locale: Locale = .current) {
-    self.calendar = calendar
-    self.locale = locale
+/// What builds a turn's elements for a `TranscriptBuilder`: the conversation's builder or the Activity panel's. Both share the row and
+/// detail functions in the extensions on this protocol, which read the level, the rows toggled and the outputs unfolded.
+protocol TurnBuilding {
+  var level: TranscriptLevel { get set }
+  /// Rows and groups the user opened or closed against what the level shows, and the prompts' `<details>` blocks and recaps they opened.
+  var toggled: Set<String> { get set }
+  /// Tool calls whose capped output is shown in full, and long prompts shown in full.
+  var unfolded: Set<String> { get set }
+  var locale: Locale { get }
+  /// Built rows and details by call, so the running turn, rebuilt every frame, redoes only calls whose state moved.
+  var calls: CallCache { get }
+  var startsAtLatestTurns: Bool { get }
+  /// Whether runs of calls fold into groups, which the running turn keeps between frames.
+  var groupsCalls: Bool { get }
+  /// The unchanged lines a diff keeps around each change, or nil for all of them.
+  var diffContext: Int? { get }
+
+  mutating func toggle(_ id: String)
+  /// The files the turns name, which only the Activity list reads.
+  mutating func fileIndex(of transcript: Transcript, folder: URL?) -> ActivityFileCache.Index
+  mutating func discardCache()
+  func opening(of turn: Turn, context: TranscriptBuilder.Context) -> TranscriptBuilder.Opening?
+  func buildTurn(_ turn: Turn, opening: TranscriptBuilder.Opening?, streaming: [StreamingMessage.Block], context: TranscriptBuilder.Context, groups: TranscriptBuilder.RunningGroups?) -> TranscriptBuilder.BuiltTurn
+  /// The running turn and what follows it.
+  func tailElements(for input: TranscriptInput, tail: TranscriptBuilder.Tail) -> [TranscriptElement]
+}
+
+extension TurnBuilding {
+  typealias Context = TranscriptBuilder.Context
+  typealias BuiltTurn = TranscriptBuilder.BuiltTurn
+  typealias AgentState = TranscriptBuilder.AgentState
+  typealias Opening = TranscriptBuilder.Opening
+  typealias RunningGroups = TranscriptBuilder.RunningGroups
+  typealias TurnLayout = TranscriptBuilder.TurnLayout
+
+  /// Opens or closes a row or group, or shows or hides the rest of a capped output or a long prompt.
+  mutating func toggleRow(_ id: String) {
+    if id.hasSuffix("/more") {
+      unfolded.formSymmetricDifference([String(id.dropLast(5))])
+    } else {
+      toggled.formSymmetricDifference([id])
+    }
+  }
+
+  /// A row with rows of its own opens from Verbose up, any other row only at Everything, and a click flips either.
+  func isOpen(_ id: String, hasRows: Bool = false) -> Bool {
+    let opensAtLevel = level == .everything || (hasRows && level == .verbose)
+    return opensAtLevel != toggled.contains(id)
+  }
+
+  /// The turn's prompt is its first echoed message, and its attached files' paths are kept under that message's uuid.
+  func attachedPaths(of turn: Turn, context: Context) -> [String] {
+    context.transcript.messages[turn.messageRange].first { $0.raw["isReplay"]?.bool == true }?.uuid.flatMap { context.attachedPaths[$0] } ?? []
+  }
+
+  /// "0.4s" under ten seconds, "1m 52s" above.
+  func durationText(_ duration: Duration) -> String {
+    if duration < .seconds(10) { return duration.formatted(.units(allowed: [.seconds], width: .narrow, fractionalPart: .show(length: 1)).locale(locale)) }
+
+    return duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow).locale(locale))
   }
 }
