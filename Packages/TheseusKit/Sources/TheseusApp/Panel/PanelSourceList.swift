@@ -13,8 +13,6 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
   private let panel: BottomPanel
   private var shown: [PanelRows.Row] = []
   private var isRefreshing = false
-  /// The row the open context menu is for, nil for a click below the last row. Rows can change under an open menu.
-  private var menuRow: PanelRows.Source?
 
   init(panel: BottomPanel) {
     self.panel = panel
@@ -122,22 +120,24 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
 
   // MARK: Context menu
 
+  /// Each row item carries its row, since rows can change under an open menu; a click below the last row offers New Terminal alone.
   func menuNeedsUpdate(_ menu: NSMenu) {
     let row = shown.indices.contains(table.clickedRow) ? shown[table.clickedRow] : nil
+    let item = { (title: LocalizedStringResource, action: Selector) in
+      let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+      item.target = self
+      item.representedObject = row?.id
+      return item
+    }
 
-    menuRow = row?.id
     menu.removeAllItems()
 
     if case .job(let job) = row?.id {
-      menu.items = panel.servers.items(for: job)
-      menu.addItem(withTitle: String(localized: .serverLogOpenFile), action: #selector(openLogFile), keyEquivalent: "").target = self
-
-      let errors = menu.addItem(withTitle: String(localized: .serverLogErrors), action: #selector(toggleErrors), keyEquivalent: "")
-
-      errors.target = self
+      let errors = item(.serverLogErrors, #selector(toggleRowErrors(_:)))
       errors.state = panel.onlyErrors ? .on : .off
+      menu.items = panel.servers.items(for: job) + [item(.serverLogOpenFile, #selector(openRowLogFile(_:))), errors]
     } else if row != nil {
-      menu.addItem(withTitle: String(localized: .terminalClose), action: #selector(closeTerminal), keyEquivalent: "").target = self
+      menu.addItem(item(.terminalClose, #selector(closeTerminalRow(_:))))
     }
 
     if row != nil { menu.addItem(.separator()) }
@@ -145,13 +145,14 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     menu.addItem(withTitle: String(localized: .menuProjectNewTerminal), action: #selector(ProjectWindowController.newTerminal(_:)), keyEquivalent: "")
   }
 
-  @objc private func openLogFile() {
-    if let menuRow { panel.openLogFile(menuRow) }
+  // These selectors differ from the menu bar's, because this view sits in the responder chain ahead of the window controller.
+  @objc private func openRowLogFile(_ sender: NSMenuItem) {
+    if let row = sender.representedObject as? PanelRows.Source { panel.openLogFile(row) }
   }
 
-  @objc private func toggleErrors() { panel.onlyErrors.toggle() }
+  @objc private func toggleRowErrors(_ sender: NSMenuItem) { panel.onlyErrors.toggle() }
 
-  @objc private func closeTerminal() {
-    if let menuRow { panel.closeTerminal(menuRow) }
+  @objc private func closeTerminalRow(_ sender: NSMenuItem) {
+    if let row = sender.representedObject as? PanelRows.Source { panel.closeTerminal(row) }
   }
 }
