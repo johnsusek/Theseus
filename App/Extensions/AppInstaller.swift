@@ -1,14 +1,20 @@
 import AppKit
 import TheseusCore
 
-/// Opens linked apps after the user reviews their source and grants in the originating project window.
+/// Installs and updates apps from links after the user reviews their source and grants in the originating project window, and
+/// removes them again.
 @MainActor
-final class AppLinks {
-  private unowned let app: AppDelegate
+final class AppInstaller {
+  private unowned let runtime: ExtensionLoader
+  /// The open project windows.
+  private let windows: () -> [ProjectWindowController]
   private let download = AppDownload()
   private var opening: [String: String] = [:]
 
-  init(app: AppDelegate) { self.app = app }
+  init(runtime: ExtensionLoader, windows: @escaping () -> [ProjectWindowController]) {
+    self.runtime = runtime
+    self.windows = windows
+  }
 
   func open(_ url: URL) async {
     weak var origin = frontWindow
@@ -35,7 +41,6 @@ final class AppLinks {
       try validateInstalledSource(existing, for: link)
 
       let sameRef = existing?.matchesRef(of: source) == true
-      let loader = app.extensionLoader
       if sameRef, existing?.commit == source.commit { return try await show(link.folder, in: try currentConversation(in: origin)) }
 
       let staged = try await download.stage(link, commit: source.commit)
@@ -50,7 +55,7 @@ final class AppLinks {
 
       try validateInstalledSource(existing, for: link)
       let currentManifest = existing == nil ? nil : try LocalArtifact.manifestData(in: link.folder)
-      let requiresApproval = !sameRef || currentManifest != check.data || loader.trust.approval(of: link.folder) == .unapproved
+      let requiresApproval = !sameRef || currentManifest != check.data || runtime.trust.approval(of: link.folder) == .unapproved
 
       guard await confirm(source, manifest: check.manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: try currentConversation(in: origin)) else { return }
 
@@ -61,12 +66,10 @@ final class AppLinks {
         throw ToolFailure(String(localized: .appLinkInstalledChanged))
       }
 
-      try loader.installLinkedApp(link.folder, requiresApproval: requiresApproval) {
-        try install(candidate, link: link, source: source, updating: existing != nil)
-      }
+      try installLinkedApp(candidate, link: link, source: source, updating: existing != nil, requiresApproval: requiresApproval)
 
       if requiresApproval {
-        try loader.trust.approve(link.folder, expectedHash: check.hash, vouch: false)
+        try runtime.trust.approve(link.folder, expectedHash: check.hash, vouch: false)
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {
@@ -77,7 +80,7 @@ final class AppLinks {
       alert.messageText = String(localized: .appLinkFailed)
       alert.informativeText = error.localizedDescription
 
-      if let origin, app.windows.contains(where: { $0 === origin }), let window = origin.window {
+      if let origin, windows().contains(where: { $0 === origin }), let window = origin.window {
         _ = await alert.beginSheetModal(for: window)
       } else if !hadOrigin {
         alert.runModal()
@@ -110,15 +113,43 @@ final class AppLinks {
   }
 
   private var frontWindow: ProjectWindowController? {
-    app.windows.first { $0.window?.isKeyWindow == true } ?? app.windows.first
+    windows().first { $0.window?.isKeyWindow == true } ?? windows().first
   }
 
   private func currentConversation(in origin: ProjectWindowController?) throws -> ConversationController {
-    guard let origin, app.windows.contains(where: { $0 === origin }), origin.window != nil, let conversation = origin.current else {
+    guard let origin, windows().contains(where: { $0 === origin }), origin.window != nil, let conversation = origin.current else {
       throw ToolFailure(String(localized: .appLinkNoWindow))
     }
 
     return conversation
+  }
+
+  /// Stops a linked app, removes the old approval when the new version needs the user's, and starts it again.
+  private func installLinkedApp(_ candidate: URL, link: AppLink, source: AppSource, updating: Bool, requiresApproval: Bool) throws {
+    let folder = link.folder
+    let path = ExtensionRegistry.key(for: folder)
+
+    // Stopped first, so no save lands in the old folder between copying its data files and swapping the entry.
+    runtime.stop(path)
+    defer { if runtime.loadedExtension(at: path) != nil { runtime.start(folder) } }
+    try install(candidate, link: link, source: source, updating: updating)
+
+    if requiresApproval {
+      let saved = runtime.trust.removeEntryForReinstall(at: path)
+      guard saved else {
+        throw ToolFailure(runtime.trust.registryNotice ?? String(localized: .appLinkOldApprovalNotRemoved))
+      }
+    }
+  }
+
+  /// Stops an app that came from a link, forgets its approval and moves its library entry, source record included, to the Trash.
+  func removeLinkedApp(_ folder: URL) throws {
+    let folder = LocalArtifact.canonicalFolder(folder)
+
+    guard try AppSource.read(appFolder: folder) != nil else { throw ToolFailure("This artifact has no linked app to remove.") }
+
+    try FileManager.default.trashItem(at: folder.deletingLastPathComponent(), resultingItemURL: nil)
+    runtime.forgetApp(folder)
   }
 
   /// Copies the app's files into the library. An update replaces every file but the data files and records the app already had in
@@ -175,23 +206,22 @@ final class AppLinks {
 
     var lines = [source.approvalDescription]
     if updating { lines.append(String(localized: .appLinkUpdateDetail)) }
-    if requiresApproval { lines += app.extensionLoader.trust.approvalLines(for: folder, grants: manifest.grants) + [app.extensionLoader.trust.sidebarApprovalLine(for: folder)] }
+    if requiresApproval { lines += runtime.trust.approvalLines(for: folder, grants: manifest.grants) + [runtime.trust.sidebarApprovalLine(for: folder)] }
 
     let title = String(localized: updating ? .appLinkUpdateTitle(name: manifest.name) : .artifactApprovalTitle(name: manifest.name))
     return await ConsentSheet.ask(title, detail: lines.joined(separator: "\n\n"), confirm: String(localized: updating ? .appLinkUpdate : .artifactApprovalOpen), in: window)
   }
 
   private func show(_ folder: URL, in conversation: ConversationController) async throws {
-    let loader = app.extensionLoader
     conversation.window?.makeKeyAndOrderFront(nil)
 
-    if loader.trust.approval(of: folder) == .on {
+    if runtime.trust.approval(of: folder) == .on {
       try await conversation.showNative(folder)
       return
     }
 
-    let loaded = loader.load(folder)
-    conversation.viewer.show(loader.address(of: loaded.folder, mount: ""), title: loaded.name)
+    let loaded = runtime.load(folder)
+    conversation.viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name)
   }
 
   private func discard(_ staging: URL) {

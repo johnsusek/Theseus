@@ -650,32 +650,6 @@ final class ExtensionLoader {
     revision += 1
   }
 
-  func installLinkedApp(_ folder: URL, requiresApproval: Bool, install: () throws -> Void) throws {
-    let path = ExtensionRegistry.key(for: folder)
-
-    // Stopped first, so no save lands in the old folder between copying its data files and swapping the entry.
-    stop(path)
-    defer { if extensions[path] != nil { start(folder) } }
-    try install()
-
-    if requiresApproval {
-      let saved = trust.removeEntryForReinstall(at: path)
-      guard saved else {
-        throw ToolFailure(trust.registryNotice ?? String(localized: .appLinkOldApprovalNotRemoved))
-      }
-    }
-  }
-
-  /// Stops an app that came from a link, forgets its approval and moves its library entry, source record included, to the Trash.
-  func removeLinkedApp(_ folder: URL) throws {
-    let folder = LocalArtifact.canonicalFolder(folder)
-
-    guard try AppSource.read(appFolder: folder) != nil else { throw ToolFailure("This artifact has no linked app to remove.") }
-
-    try FileManager.default.trashItem(at: folder.deletingLastPathComponent(), resultingItemURL: nil)
-    forgetApp(folder)
-  }
-
   /// Stops a library entry that was moved to the Trash and forgets its approval, data and drafts.
   func forgetApp(_ folder: URL) {
     let path = ExtensionRegistry.key(for: folder)

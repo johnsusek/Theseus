@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var extensionLoader = ExtensionLoader(localArtifacts: localArtifacts)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: extensionLoader)
   private(set) lazy var appHost = AppHost(loader: extensionLoader)
-  private lazy var appLinks = AppLinks(app: self)
+  private(set) lazy var appInstaller = AppInstaller(runtime: extensionLoader) { [unowned self] in windows }
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
   #if DEBUG
@@ -230,7 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       Task {
         await firstScan.value
 
-        for link in links { await appLinks.open(link) }
+        for link in links { await appInstaller.open(link) }
       }
     }
 

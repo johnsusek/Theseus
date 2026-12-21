@@ -286,7 +286,7 @@ extension Viewer: NSMenuItemValidation {
 
     do {
       let app = conversation.host.app
-      try app.extensionLoader.removeLinkedApp(folder)
+      try app.appInstaller.removeLinkedApp(folder)
 
       let artifact = LocalArtifact.id(for: folder)
       let conversations = app.conversations
