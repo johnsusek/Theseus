@@ -449,18 +449,6 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Disable %(name)@" } } }
     },
-    "claudeFile.locked": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Another process is holding %(file)@. Try again in a moment." } } }
-    },
-    "claudeFile.notObject": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(file)@ does not hold a JSON object." } } }
-    },
-    "claudeFile.mismatch": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "“%(key)@” in %(file)@ holds a value of another type." } } }
-    },
     "projects.section.permissions": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Permissions" } } }
@@ -2009,39 +1997,6 @@
         }
       }
     },
-    "intent.runTrigger.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run Trigger"
-          }
-        }
-      }
-    },
-    "intent.runTrigger.trigger": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trigger"
-          }
-        }
-      }
-    },
-    "intent.trigger.type": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trigger"
-          }
-        }
-      }
-    },
     "menu.app": {
       "extractionState": "manual",
       "localizations": {
@@ -2060,17 +2015,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "About Theseus"
-          }
-        }
-      }
-    },
-    "menu.app.checkForUpdates": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check for Updates…"
           }
         }
       }
@@ -4194,83 +4138,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Conversation"
-          }
-        }
-      }
-    },
-    "records.showInFinder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show in Finder"
-          }
-        }
-      }
-    },
-    "folders.unreadable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can’t Read Conversation Folders"
-          }
-        }
-      }
-    },
-    "folders.unreadable.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folder changes are paused until folders.json can be read. %(error)@"
-          }
-        }
-      }
-    },
-    "records.unreadable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversation Records Could Not Be Read"
-          }
-        }
-      }
-    },
-    "records.unreadable.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Titles, pins and archive marks won’t be saved until records.json is fixed or removed. %(error)@"
-          }
-        }
-      }
-    },
-    "viewerState.unreadable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viewer State Is Unreadable"
-          }
-        }
-      }
-    },
-    "viewerState.unreadable.reopen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reopen Theseus after repairing the file."
           }
         }
       }
@@ -6487,28 +6354,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No Recent Conversations"
-          }
-        }
-      }
-    },
-    "mark.tasksDone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(done)@ of %(total)@ steps done"
-          }
-        }
-      }
-    },
-    "mark.agentsFinished": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(done)@ of %(total)@ agents finished"
           }
         }
       }

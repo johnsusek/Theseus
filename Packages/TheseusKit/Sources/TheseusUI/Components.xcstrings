@@ -1,6 +1,51 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "claudeFile.locked": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Another process is holding %(file)@. Try again in a moment." } } }
+    },
+    "claudeFile.notObject": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(file)@ does not hold a JSON object." } } }
+    },
+    "claudeFile.mismatch": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "“%(key)@” in %(file)@ holds a value of another type." } } }
+    },
+    "common.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "mark.tasksDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(done)@ of %(total)@ steps done"
+          }
+        }
+      }
+    },
+    "mark.agentsFinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(done)@ of %(total)@ agents finished"
+          }
+        }
+      }
+    },
     "context.title": {
       "extractionState": "manual",
       "localizations": {
