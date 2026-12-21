@@ -292,7 +292,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
       item(.menuProjectNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       .separator(),
-      item(.triggerNew, #selector(ProjectWindowController.newTrigger(_:))),
+      item(.triggerNew, #selector(TriggerApproval.newTrigger(_:))),
       item(.menuProjectPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
     ]),
     submenu(session),

@@ -65,6 +65,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   private var chrome: WindowChrome?
   private(set) lazy var searchRun = SearchRun(host: self)
   private(set) lazy var sessionCommands = SessionCommands(app: app, project: project, split: split, navigator: navigator, listed: listed, workspaceProject: { [unowned self] in workspaceProject }, refreshSidebar: { [unowned self] in refreshSidebar() })
+  private(set) lazy var triggerApproval = TriggerApproval(project: project, triggers: app.triggers, split: split, navigator: navigator)
   private let planPopover = ControlPopover()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
@@ -195,7 +196,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
 
       app.showConversation(session, in: self)
     }
-    container.triggers.commandTarget = self
+    container.triggers.commandTarget = triggerApproval
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.files.actions.pinProject = project
@@ -639,7 +640,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
   }
 
-  /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus.
+  /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus, then the sidebar's list
+  /// commands, Back and Forward, the session commands and the trigger commands.
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
     if let current, let target = current.target(forAction: action) { return target }
 
@@ -648,6 +650,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     if navigator.responds(to: action) { return navigator }
 
     if sessionCommands.responds(to: action) { return sessionCommands }
+
+    if triggerApproval.responds(to: action) { return triggerApproval }
 
     return super.supplementalTarget(forAction: action, sender: sender)
   }

@@ -717,7 +717,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     await MainActor.run {
       if let trigger, let project {
         NSApp.activate()
-        return showProject(at: URL(filePath: project, directoryHint: .isDirectory)).approveTrigger(at: trigger)
+        return showProject(at: URL(filePath: project, directoryHint: .isDirectory)).triggerApproval.approveTrigger(at: trigger)
       }
 
       // A server's window may have closed since, so the project opens again on the run that failed.

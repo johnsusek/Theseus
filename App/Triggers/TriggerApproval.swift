@@ -2,8 +2,23 @@ import AppKit
 import FolderKit
 import Triggers
 
-/// The trigger row's menu commands. Each menu item carries the trigger file's path.
-extension ProjectWindowController {
+/// A project window's trigger commands: New Trigger, and the trigger row's Approve, Revoke, Pause, Run Now and Show File, each of
+/// whose items carries the trigger file's path. Approving shows what the file may do and its whole prompt in a sheet first.
+@MainActor
+final class TriggerApproval: NSObject {
+  private let project: URL
+  private unowned let triggers: Triggers
+  private unowned let split: ProjectSplitController
+  private unowned let navigator: ConversationNavigator
+  private var window: NSWindow? { split.view.window }
+
+  init(project: URL, triggers: Triggers, split: ProjectSplitController, navigator: ConversationNavigator) {
+    self.project = project
+    self.triggers = triggers
+    self.split = split
+    self.navigator = navigator
+  }
+
   /// Writes a new trigger file into the project's trigger folder and opens it in the Viewer.
   @objc func newTrigger(_ sender: Any?) {
     let folder = TriggerFile.folder(in: project)
@@ -18,8 +33,8 @@ extension ProjectWindowController {
       return NSAlert(error: error).beginSheetModal(for: window)
     }
 
-    app.triggers.markNoticed(url.path)
-    current?.showInViewer(.file(url))
+    triggers.markNoticed(url.path)
+    navigator.current?.showInViewer(.file(url))
   }
 
   @objc func approveTrigger(_ sender: NSMenuItem) {
@@ -51,32 +66,32 @@ extension ProjectWindowController {
     alert.beginSheetModal(for: window) { [weak self] response in
       guard response == .alertFirstButtonReturn else { return }
 
-      self?.app.triggers.approve(path, hash: read.hash)
+      self?.triggers.approve(path, hash: read.hash)
     }
   }
 
   @objc func revokeTrigger(_ sender: NSMenuItem) {
     guard let path = sender.representedObject as? String else { return }
 
-    app.triggers.revoke(path)
+    triggers.revoke(path)
   }
 
   @objc func toggleTriggerPaused(_ sender: NSMenuItem) {
     guard let path = sender.representedObject as? String else { return }
 
-    app.triggers.togglePaused(path)
+    triggers.togglePaused(path)
   }
 
   @objc func runTriggerNow(_ sender: NSMenuItem) {
     guard let path = sender.representedObject as? String else { return }
 
-    app.triggers.runNow(path)
+    triggers.runNow(path)
   }
 
   @objc func showTriggerFile(_ sender: NSMenuItem) {
     guard let path = sender.representedObject as? String else { return }
 
-    current?.showInViewer(.file(URL(filePath: path)))
+    navigator.current?.showInViewer(.file(URL(filePath: path)))
   }
 
   /// What approving lets the file do, one line each: when it runs, the model, the permission mode, the tools allowed and the gate.

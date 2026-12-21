@@ -29,7 +29,7 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
 
   override var linkProject: URL? { files.project }
 
-  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .triggerNew), #selector(ProjectWindowController.newTrigger(_:)), nil)) }
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .triggerNew), #selector(TriggerApproval.newTrigger(_:)), nil)) }
 
   /// Yellow while the project has triggers.
   var tint: NSColor? { triggers.items(in: files).isEmpty ? nil : .systemYellow }
@@ -124,14 +124,14 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
     guard case .trigger(let item) = row else { return [] }
 
     let isApproved = item.state.canRun
-    var entries: [(LocalizedStringResource, Selector)] = [(isApproved ? .triggerMenuRevoke : .triggerMenuApprove, isApproved ? #selector(ProjectWindowController.revokeTrigger(_:)) : #selector(ProjectWindowController.approveTrigger(_:)))]
+    var entries: [(LocalizedStringResource, Selector)] = [(isApproved ? .triggerMenuRevoke : .triggerMenuApprove, isApproved ? #selector(TriggerApproval.revokeTrigger(_:)) : #selector(TriggerApproval.approveTrigger(_:)))]
 
     if item.state.canRun {
-      entries.append((item.state == .paused ? .triggerMenuResume : .triggerMenuPause, #selector(ProjectWindowController.toggleTriggerPaused(_:))))
-      entries.append((.triggerMenuRunNow, #selector(ProjectWindowController.runTriggerNow(_:))))
+      entries.append((item.state == .paused ? .triggerMenuResume : .triggerMenuPause, #selector(TriggerApproval.toggleTriggerPaused(_:))))
+      entries.append((.triggerMenuRunNow, #selector(TriggerApproval.runTriggerNow(_:))))
     }
 
-    entries.append((.triggerMenuShowFile, #selector(ProjectWindowController.showTriggerFile(_:))))
+    entries.append((.triggerMenuShowFile, #selector(TriggerApproval.showTriggerFile(_:))))
 
     let items = entries.map { title, action in
       let menuItem = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")

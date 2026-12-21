@@ -115,7 +115,7 @@ final class AppTriggers {
 
   private func approve(_ path: String, in folder: URL) {
     app.appPanels.show(folder)
-    app.appPanels.panel(for: folder).approveTrigger(at: path)
+    app.appPanels.panel(for: folder).triggerApproval.approveTrigger(at: path)
   }
 
   /// The panel's card for the first trigger that waits for approval, or none.

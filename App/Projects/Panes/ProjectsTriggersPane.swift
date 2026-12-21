@@ -135,7 +135,7 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
   @objc private func approve(_ sender: NSMenuItem) {
     guard let trigger = trigger(sender) else { return }
 
-    app.showProject(at: trigger.project).approveTrigger(at: trigger.item.path)
+    app.showProject(at: trigger.project).triggerApproval.approveTrigger(at: trigger.item.path)
   }
 
   @objc private func revoke(_ sender: NSMenuItem) {
