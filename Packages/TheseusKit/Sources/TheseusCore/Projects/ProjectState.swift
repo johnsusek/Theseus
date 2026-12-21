@@ -7,7 +7,7 @@ extension TranscriptLevel: Codable {}
 /// What a project keeps across launches, shared by its windows: its sidebar filter and transcript level, the folders open in its
 /// Files list, when a window last opened it, its pinned files, artifacts, triggers, servers and tasks, and its Viewer's pinned tabs.
 /// `ProjectStates` makes one per project and saves each change as it is made. Reading the pins or pinned tabs inside `keepCurrent`
-/// follows their changes.
+/// follows their changes, each apart from the other. Both are links in one saved list, the tabs after the other pins.
 @MainActor @Observable
 public final class ProjectState {
   /// The Files list shows only the files with uncommitted changes.
@@ -18,10 +18,10 @@ public final class ProjectState {
   @ObservationIgnored public var expandedFolders: Set<String> { didSet { save() } }
   /// When a window last opened the project, for Open Recent.
   @ObservationIgnored public var openedAt: Date? { didSet { save() } }
-  /// In the order pinned. Conversation pins stay on the session records.
+  /// In the order pinned, every kind but tabs. Conversation pins stay on the session records.
   @ObservationIgnored private var storedPins: [ItemLink]
-  /// In order, each where it was when pinned.
-  @ObservationIgnored private var storedTabs: [ViewerEntry]
+  /// The `.tab` links in order, each where its tab was when pinned.
+  @ObservationIgnored private var storedTabs: [ItemLink]
 
   /// A project's state as saved, leaving out what is at its default.
   struct Saved: Codable, Equatable {
@@ -30,10 +30,10 @@ public final class ProjectState {
     var expandedFolders: [String]?
     var openedAt: Date?
     var pins: [ItemLink]?
-    var pinnedTabs: [ViewerEntry]?
   }
 
-  @ObservationIgnored private let path: String
+  /// The project folder's standardized path.
+  @ObservationIgnored public let path: String
   @ObservationIgnored private weak var states: ProjectStates?
   /// The save of the plain properties' changes, at the end of the main actor's turn.
   @ObservationIgnored private var pendingSave: Task<Void, Never>?
@@ -45,8 +45,8 @@ public final class ProjectState {
     transcriptLevel = saved.transcriptLevel ?? .normal
     expandedFolders = Set(saved.expandedFolders ?? [])
     openedAt = saved.openedAt
-    storedPins = saved.pins ?? []
-    storedTabs = saved.pinnedTabs ?? []
+    storedPins = (saved.pins ?? []).filter { $0.kind != .tab }
+    storedTabs = (saved.pins ?? []).filter { $0.kind == .tab }
   }
 
   // MARK: Pins
@@ -96,13 +96,14 @@ public final class ProjectState {
 
   // MARK: Pinned tabs
 
-  public var pinnedTabs: [ViewerEntry] {
+  /// The `.tab` links in order. They never move or go missing as file-backed pins do.
+  public var pinnedTabs: [ItemLink] {
     access(keyPath: \.pinnedTabs)
     return storedTabs
   }
 
-  /// Keeps the new pinned tabs only once they are saved, and logs a failed save.
-  public func setPinnedTabs(_ tabs: [ViewerEntry]) {
+  /// Keeps the new pinned tabs, `.tab` links, only once they are saved, and logs a failed save.
+  public func setPinnedTabs(_ tabs: [ItemLink]) {
     guard tabs != storedTabs else { return }
 
     let current = storedTabs
@@ -121,7 +122,7 @@ public final class ProjectState {
   // MARK: Storage
 
   private var saved: Saved {
-    Saved(changedFilesOnly: changedFilesOnly ? true : nil, transcriptLevel: transcriptLevel == .normal ? nil : transcriptLevel, expandedFolders: expandedFolders.isEmpty ? nil : expandedFolders.sorted(), openedAt: openedAt, pins: storedPins.isEmpty ? nil : storedPins, pinnedTabs: storedTabs.isEmpty ? nil : storedTabs)
+    Saved(changedFilesOnly: changedFilesOnly ? true : nil, transcriptLevel: transcriptLevel == .normal ? nil : transcriptLevel, expandedFolders: expandedFolders.isEmpty ? nil : expandedFolders.sorted(), openedAt: openedAt, pins: storedPins.isEmpty && storedTabs.isEmpty ? nil : storedPins + storedTabs)
   }
 
   /// Saves a change already made at the end of the main actor's turn, so a run of changes, such as a tree opening folder by folder,

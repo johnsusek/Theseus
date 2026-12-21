@@ -14,6 +14,32 @@ public struct ViewerEntry: Codable, Equatable, Sendable {
     self.address = address
     self.title = title
   }
+
+  /// A pinned tab's entry, its id told by its address.
+  public init?(tab link: ItemLink) {
+    guard link.kind == .tab, let id = ViewerItems.id(ofAddress: link.key) else { return nil }
+
+    self.init(id: id, address: link.key, title: link.title)
+  }
+}
+
+extension ItemLink {
+  /// The link that pins a tab in `project`, nil when the tab's id does not follow from its address, as for a page with no site. A
+  /// file's key is the path its id was made from, and a file page's address takes that path, so the key gives back the id as written.
+  public static func tab(_ entry: ViewerEntry, project: URL) -> ItemLink? {
+    var key = entry.address
+
+    if entry.id.hasPrefix("file:") { key = String(entry.id.dropFirst("file:".count)) }
+
+    if entry.id.hasPrefix("page:/"), var parts = URLComponents(string: entry.address), parts.scheme == "file" {
+      parts.path = String(entry.id.dropFirst("page:".count))
+      key = parts.string ?? key
+    }
+
+    guard ViewerItems.id(ofAddress: key) == entry.id else { return nil }
+
+    return ItemLink(.tab, project: project, key: key, title: entry.title)
+  }
 }
 
 /// Something a conversation's Viewer shows: a page, one per site, or a file, one per path.
@@ -179,6 +205,16 @@ public enum ViewerItems {
   }
 
   public static func fileId(_ url: URL) -> String { "file:" + url.standardizedFileURL.path }
+
+  /// The id of the item at `address`: a file's for a path, a page's for anything else, nil for a page with no site. Paths are taken as
+  /// written, without asking the file system, so a pinned tab's id stays the same when its file goes.
+  public static func id(ofAddress address: String) -> String? {
+    if address.hasPrefix("/") { return "file:" + address }
+
+    guard let url = URL(string: address) else { return nil }
+
+    return url.isFileURL ? "page:" + url.path : pageId(url)
+  }
 
   /// The items a conversation keeps: the pages and files the user opened, then the pages its `preview_start` calls loaded and the
   /// files `show_file` and SendUserFile showed, in the order they first appeared, then the files and folders its replies link to that

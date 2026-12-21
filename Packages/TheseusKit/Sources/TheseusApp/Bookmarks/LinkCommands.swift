@@ -41,7 +41,7 @@ extension AppServices {
       case .file, .artifact, .trigger: return path == nil
       case .server: return try !LaunchFiles(project).configurations().contains { $0.name == link.key }
       case .task: return try !LaunchFiles(project).tasks().contains { $0.name == link.key }
-      case .page: return false
+      case .page, .tab: return false
       }
     } catch {
       log.debug("Bookmark \(link.id, privacy: .public) is missing: \(error.localizedDescription, privacy: .public)")
@@ -66,7 +66,8 @@ extension AppServices {
 
 extension ProjectWindowController {
   /// Opens a pin or bookmark in this window: a conversation, a file in the Viewer, a folder in the Files list, an artifact's page, a
-  /// server or task as its Run row's double click does, a trigger in the Triggers list, and a page in the Viewer.
+  /// server or task as its Run row's double click does, a trigger in the Triggers list, and a page in the Viewer. A pinned tab's link
+  /// lives only in the Viewer's strip.
   func open(_ link: ItemLink) {
     let url = URL(filePath: link.key)
 
@@ -84,6 +85,7 @@ extension ProjectWindowController {
     case .task: servers.activate(.task(link.key))
     case .trigger: revealTrigger(link.key)
     case .page: current?.showInViewer(.page(link.key))
+    case .tab: break
     }
   }
 }

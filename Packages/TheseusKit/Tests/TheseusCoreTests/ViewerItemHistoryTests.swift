@@ -33,6 +33,17 @@ import TheseusCore
     #expect(history.kept(in: nil, folder: folder).isEmpty)
   }
 
+  @Test func aPinnedTabWithNoPlaceIsWhereItWasPinned() {
+    var history = ViewerItemHistory()
+    history.keep(next, in: nil, folder: folder)
+
+    #expect(history.item(first.id, pin: first, in: nil, folder: folder)?.entry == first)
+    #expect(history.item("page:example.org", pin: ViewerEntry(id: "page:example.org", address: "https://example.org/"), in: nil, folder: folder)?.origin == .browser)
+
+    history.setPlace(next)
+    #expect(history.item(first.id, pin: first, in: nil, folder: folder)?.entry == next)
+  }
+
   @Test func rememberReportsAddressAndTitleChangesOnlyOnce() {
     var history = ViewerItemHistory()
     let titled = ViewerEntry(id: first.id, address: first.address, title: next.title)

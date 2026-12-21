@@ -96,7 +96,7 @@ final class Viewer: NSObject {
       case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
       case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil
       case .file, .artifact, .trigger: ViewerPin(link: link)
-      case .conversation, .page: nil
+      case .conversation, .page, .tab: nil
       }
     }
     let pinnedServers = Set(pinned.compactMap(\.server?.name))
@@ -164,8 +164,7 @@ final class Viewer: NSObject {
   /// Opens the project's available pins at the front in their order. Pins already open keep their local addresses.
   private func syncPins() {
     let pinned = availablePins
-    let ids = tabs.group.items.map(\.id)
-    let leaving = session.syncPins(pinnedTabs: tabs.group.items.filter(\.isPinned).map(\.id), open: ids, shown: pinned)
+    let leaving = tabs.group.items.filter { $0.isPinned && !pinned.map(\.id).contains($0.id) }.map(\.id)
 
     for id in leaving {
       if drafts.unsaved(at: item(id)?.fileURL) != nil {
@@ -238,7 +237,7 @@ final class Viewer: NSObject {
 
   /// A tab's or the start page's item: one the conversation keeps, where its tab last was, or that place alone.
   func item(_ id: String) -> ViewerItem? {
-    session.history.item(id, in: currentTranscript, folder: folder) ?? elsewhere.first { $0.id == id }
+    session.history.item(id, pin: session.pin(for: id), in: currentTranscript, folder: folder) ?? elsewhere.first { $0.id == id }
   }
 
   private func title(of item: ViewerItem) -> String { item.label.isEmpty ? String(localized: .viewerUntitled) : item.label }

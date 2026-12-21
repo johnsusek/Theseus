@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import TheseusCore
 
@@ -25,7 +26,7 @@ struct ProjectStateTests {
     defer { cleanUp() }
 
     let opened = Date(timeIntervalSince1970: 1_800_000_000)
-    let tab = ViewerEntry(id: "page:example.com", address: "https://example.com/", title: "Docs")
+    let tab = ItemLink(.tab, project: project, key: "https://example.com/", title: "Docs")
     let states = ProjectStates(directory: folder)
     let state = states.state(of: project)
     #expect(states.state(of: URL(filePath: "/tmp/./Pantry/")) === state)
@@ -86,7 +87,7 @@ struct ProjectStateTests {
     let link = ItemLink(.server, project: project, key: "dev", title: "dev")
     #expect(states.readError != nil)
     state.transcriptLevel = .everything
-    state.setPinnedTabs([ViewerEntry(id: "docs", address: "https://example.com")])
+    state.setPinnedTabs([ItemLink(.tab, project: project, key: "https://example.com", title: "")])
     #expect(throws: (any Error).self) { try states.togglePin([link]) }
     #expect(state.transcriptLevel == .everything)
     #expect(state.pinnedTabs.isEmpty)
@@ -118,6 +119,51 @@ struct ProjectStateTests {
     #expect(states.state(of: project).pins.isEmpty)
     #expect(states.isPinned(elsewhere))
     #expect(ProjectStates(directory: folder).isPinned(elsewhere))
+  }
+
+  @Test func pinnedTabsSaveAfterTheOtherPinsAndKeepTheirOrder() async throws {
+    defer { cleanUp() }
+
+    let note = try makeFile("note.md")
+    let page = ItemLink(.tab, project: files, key: "http://localhost:5173/", title: "App")
+    // A pinned tab's file is never located, so its link stays as made even when nothing is at its path.
+    let gone = ItemLink(.tab, project: files, key: files.appending(path: "gone.md").path, title: "")
+    let states = ProjectStates(directory: folder)
+    let state = states.state(of: files)
+
+    state.setPinnedTabs([page, gone])
+    try states.togglePin([.file(note, project: files)])
+    #expect(state.pins.map(\.key) == [note.path])
+    #expect(state.pinnedTabs == [page, gone])
+
+    try states.togglePin([.file(note, project: files)])
+    #expect(state.pins.isEmpty)
+    #expect(state.pinnedTabs == [page, gone])
+
+    try states.togglePin([ItemLink(.task, project: files, key: "build", title: "build")])
+    state.setPinnedTabs([gone, page])
+    await states.flush()
+
+    let saved = try JSONDecoder().decode([String: ProjectState.Saved].self, from: Data(contentsOf: file))
+    #expect(saved[files.path]?.pins?.map(\.kind) == [.task, .tab, .tab])
+    #expect(saved[files.path]?.pins?.dropFirst().map(\.key) == [gone.key, page.key])
+
+    let restored = ProjectStates(directory: folder).state(of: files)
+    #expect(restored.pins.map(\.key) == ["build"])
+    #expect(restored.pinnedTabs == [gone, page])
+  }
+
+  @Test func aPinnedTabsChangeDoesNotTouchThePins() throws {
+    defer { cleanUp() }
+
+    let states = ProjectStates(directory: folder)
+    let state = states.state(of: project)
+    let pinsChanged = Mutex(false)
+
+    withObservationTracking { _ = state.pins } onChange: { pinsChanged.withLock { $0 = true } }
+    state.setPinnedTabs([ItemLink(.tab, project: project, key: "https://example.com/", title: "")])
+    #expect(!pinsChanged.withLock { $0 })
+    #expect(state.pinnedTabs.count == 1)
   }
 
   @Test func pinsFollowARenamedFile() async throws {

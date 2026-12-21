@@ -60,6 +60,44 @@ import TheseusCore
     #expect(items[0].picture?.data == Data("later".utf8))
   }
 
+  @Test func anAddressGivesBackItsItemsId() {
+    #expect(ViewerItems.id(ofAddress: "/work/app/notes.md") == "file:/work/app/notes.md")
+    #expect(ViewerItems.id(ofAddress: "http://LocalHost:5173/docs") == "page:localhost:5173")
+    #expect(ViewerItems.id(ofAddress: "file:///work/app/index.html") == "page:/work/app/index.html")
+    #expect(ViewerItems.id(ofAddress: "mod://plugin/pane") == "page:mod://plugin/pane")
+    #expect(ViewerItems.id(ofAddress: "about:blank") == nil)
+    #expect(ViewerItems.id(ofAddress: "") == nil)
+  }
+
+  @Test func aTabLinkKeepsItsAddressAndTitle() {
+    let entry = ViewerEntry(id: "page:localhost:5173", address: "http://localhost:5173/docs", title: "Docs")
+    let link = ItemLink.tab(entry, project: folder)
+
+    #expect(link?.kind == .tab)
+    #expect(link.flatMap(ViewerEntry.init(tab:)) == entry)
+    #expect(ItemLink.tab(ViewerEntry(id: "page:other", address: entry.address), project: folder) == nil)
+    #expect(ViewerEntry(tab: ItemLink(.page, project: folder, key: entry.address, title: "")) == nil)
+  }
+
+  @Test func aPinnedFileKeepsItsIdOnceTheFileGoes() throws {
+    // Under /private, which the file system drops from a path only while the file is there.
+    let file = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
+    try Data("notes".utf8).write(to: file)
+    let entry = ViewerEntry(id: ViewerItems.fileId(file), address: file.path)
+    let link = try #require(ItemLink.tab(entry, project: folder))
+    let before = ViewerItems.id(ofAddress: file.path)
+
+    try FileManager.default.removeItem(at: file)
+    #expect(ViewerEntry(tab: link)?.id == entry.id)
+    #expect(ViewerItems.id(ofAddress: file.path) == before)
+  }
+
+  @Test func aPinnedFilePageKeepsItsAnchorUnderThePathOfItsId() {
+    let entry = ViewerEntry(id: "page:/work/app/index.html", address: "file:///work/app/docs/../index.html#top")
+
+    #expect(ItemLink.tab(entry, project: folder)?.key == "file:///work/app/index.html#top")
+  }
+
   @Test func pagesMatchByHostAndPort() throws {
     let items = try kept([
       prompt("go"), call("p1", preview, [:]), loaded("p1", "http://localhost:5173/"), call("p2", preview, [:]), loaded("p2", "http://localhost:3000/"),

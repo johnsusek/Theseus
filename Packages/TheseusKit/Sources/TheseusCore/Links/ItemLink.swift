@@ -1,15 +1,16 @@
 import Foundation
 
 /// A thing in a project that can be pinned or bookmarked: a conversation, a file or folder, an artifact, a trigger, a launch.json server,
-/// a tasks.json task or a web page. Conversations and pages are bookmarked only.
+/// a tasks.json task, a web page or a Viewer tab. Conversations and pages are bookmarked only, and a tab is only pinned in the Viewer's
+/// strip.
 public struct ItemLink: Codable, Equatable, Sendable {
-  public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page }
+  public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page, tab }
 
   public var kind: Kind
   /// The project folder's path.
   public var project: String
   /// A conversation's session id; the absolute path of a file, an artifact's folder or a trigger file; the name of a server or task;
-  /// a page's address.
+  /// a page's address; a tab's address or file path.
   public var key: String
   /// The thing's name when the link was made, shown where the thing itself can't be read.
   public var title: String
