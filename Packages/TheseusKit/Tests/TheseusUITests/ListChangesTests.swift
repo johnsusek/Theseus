@@ -27,24 +27,6 @@ private final class Tree: NSObject, NSOutlineViewDataSource, NSOutlineViewDelega
 
 @MainActor
 struct ListChangesTests {
-  /// A table that has never counted its rows counts the old ones before the model changes, so the insertions are not added twice.
-  @Test func uncountedTableTakesChangesOnce() {
-    final class Rows: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-      var names = ["a", "b"]
-      func numberOfRows(in tableView: NSTableView) -> Int { names.count }
-      func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? { NSTextField(labelWithString: names[row]) }
-    }
-
-    let rows = Rows()
-    let table = NSTableView(frame: NSRect(x: 0, y: 0, width: 200, height: 400))
-    table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name")))
-    table.dataSource = rows
-    table.delegate = rows
-    table.animateRows(from: rows.names, to: ["a", "b", "c"], by: ==) { rows.names = ["a", "b", "c"] }
-
-    #expect(table.numberOfRows == 3)
-  }
-
   /// Removing the old positions, then inserting the new items at theirs, rebuilds the new list.
   @Test func positionsRebuildTheNewList() {
     let old = ["a", "b", "c", "e"]

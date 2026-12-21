@@ -2,7 +2,6 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
-import TheseusUI
 import UniformTypeIdentifiers
 
 /// Runs the browser tools for one session, against the Viewer of the conversation that session is open in.

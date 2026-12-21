@@ -6,20 +6,6 @@ import TheseusCore
 /// changes at once: on a session switched out by fast user switching the animations never finished and left rows overlapping.
 extension NSTableView {
   fileprivate var rowAnimation: AnimationOptions { window?.occlusionState.contains(.visible) == true ? .effectFade : [] }
-
-  /// Turns rows `old` into `new`, matched by `same`. `update` switches the data source to `new`, once the table has counted `old`;
-  /// a table that had not counted its rows yet would count `new` and then add the insertions to it.
-  package func animateRows<Item>(from old: [Item], to new: [Item], by same: (Item, Item) -> Bool, update: () -> Void) {
-    _ = numberOfRows
-    update()
-    let (removed, inserted) = rowChanges(from: old, to: new, by: same)
-    guard !removed.isEmpty || !inserted.isEmpty else { return }
-
-    beginUpdates()
-    removeRows(at: removed, withAnimation: rowAnimation)
-    insertRows(at: inserted, withAnimation: rowAnimation)
-    endUpdates()
-  }
 }
 
 extension NSOutlineView {

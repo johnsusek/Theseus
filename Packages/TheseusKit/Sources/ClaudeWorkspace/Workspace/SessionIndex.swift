@@ -1,4 +1,3 @@
-import ClaudeEngine
 import Foundation
 
 /// Every session found on disk, by id: the transcripts in the CLI's projects folder, their subagents and the desktop app's marks on

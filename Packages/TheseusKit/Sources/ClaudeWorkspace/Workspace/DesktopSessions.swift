@@ -1,4 +1,3 @@
-import ClaudeEngine
 import Foundation
 
 /// What the Claude desktop app knows about whether a session was read: when its last turn ended there, and until when it was on screen.

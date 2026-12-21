@@ -2,7 +2,6 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 import TheseusStorage
-import TheseusUI
 import Usage
 
 /// The app's shared stores and runtimes, made once by the app delegate and handed at init to the windows, panes and commands that use

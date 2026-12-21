@@ -1,7 +1,6 @@
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
-import TheseusUI
 
 /// The tools that drive the Viewer's pages, served under the names the Claude desktop app gives its own browser's, which the model
 /// has used before and `ToolPhrases` already words. A tab is a page that is loaded now.

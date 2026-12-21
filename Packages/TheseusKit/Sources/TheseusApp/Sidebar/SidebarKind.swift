@@ -1,6 +1,5 @@
 import Foundation
 import TheseusCore
-import TheseusUI
 
 /// Which list a project window's sidebar shows: a built-in one, or a native artifact's by its address.
 enum SidebarKind: Hashable {

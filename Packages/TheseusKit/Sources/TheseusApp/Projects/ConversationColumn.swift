@@ -101,17 +101,6 @@ extension SidebarStyle.Order {
   var isAscending: Bool { self == .title || self == .attention }
 }
 
-extension ProjectsGrouping {
-  var title: String {
-    switch self {
-    case .project: String(localized: .projectsGroupingProject)
-    case .none: SidebarStyle.Grouping.none.title
-    case .date: SidebarStyle.Grouping.date.title
-    case .status: SidebarStyle.Grouping.status.title
-    }
-  }
-}
-
 extension ProjectsGroup {
   /// A project's folder, a status's symbol, or a calendar.
   @MainActor var mark: Mark {

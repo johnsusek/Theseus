@@ -1,4 +1,3 @@
-import ClaudeEngine
 import Foundation
 
 /// A working directory with Claude sessions. Sessions run in its `.claude/worktrees/` belong to it too.

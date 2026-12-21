@@ -1,4 +1,3 @@
-import ClaudeEngine
 import Foundation
 
 /// Which sessions hold their decoded history: read from disk on first use, kept while on screen or running, and dropped once hidden,

@@ -1,6 +1,5 @@
 import AppKit
 import TheseusCore
-import TheseusUI
 
 /// Installs and updates apps from links after the user reviews their source and grants in the originating project window, and
 /// removes them again.

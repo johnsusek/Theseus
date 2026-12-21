@@ -19,7 +19,7 @@ final class QuestionForm: NSStackView {
   private var wrapping: [(label: NSTextField, indent: CGFloat)] = []
 
   /// The width the form's text wraps to.
-  var width = RequestDetailController.width {
+  var width = 480.0 {
     didSet { for item in wrapping { item.label.preferredMaxLayoutWidth = width - 32 - item.indent } }
   }
 

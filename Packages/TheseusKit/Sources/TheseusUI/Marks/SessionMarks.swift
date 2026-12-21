@@ -11,16 +11,6 @@ extension StatusMark {
     case .unread: .systemBlue
     }
   }
-
-  /// A project's mark for the status, drawn as a session in it would be.
-  package var mark: Mark {
-    switch self {
-    case .waiting: SessionMark.waiting.mark
-    case .failed: SessionMark.failed.mark
-    case .running: SessionMark.streaming.mark
-    case .unread: SessionMark.unread.mark
-    }
-  }
 }
 
 /// How a session's mark looks in the sidebar, History and menus. A working session counts what it waits on in the ring.

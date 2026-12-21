@@ -633,15 +633,6 @@ final class Viewer: NSObject {
     reveal()
   }
 
-  /// Opens an artifact's page, or a native artifact's first tab, titled with its manifest's name, and brings the Viewer on screen.
-  func show(_ artifact: LocalArtifact) {
-    guard let id = ViewerItems.pageId(artifact.url) else { return }
-
-    session.history.keep(ViewerEntry(id: id, address: artifact.url.absoluteString, title: artifact.manifest.name), in: currentTranscript, folder: folder)
-    present(id)
-    show()
-  }
-
   /// A page needs a window to have a size, also while nobody looks.
   func prepareToShowPage() {
     guard !isPlaced else { return }
