@@ -1581,7 +1581,7 @@ struct WorkspaceTests {
 
     try await live.send("permission")
     try await until { !live.pendingPermissions.isEmpty }
-    #expect(live.state == .requiresAction)
+    try await until { live.state == .requiresAction }
     #expect(live.pendingPermissions.first?.toolName == "Bash")
 
     live.respond(to: try #require(live.pendingPermissions.first), with: .allow())

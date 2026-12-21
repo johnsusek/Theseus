@@ -1,0 +1,298 @@
+import Foundation
+import Subprocess
+import System
+
+/// How the last compile of a native artifact ended.
+public enum ArtifactBuildResult: Equatable, Sendable {
+  case built(dylib: URL, generation: Int)
+  /// The compiler refused the sources. `output` is everything it printed.
+  case failed(diagnostics: [CompilerDiagnostic], output: String)
+  /// Nothing can be compiled, as when the developer tools are missing.
+  case unavailable(String)
+}
+
+/// Compiles one native artifact's folder whenever its Swift files change. A change during a build queues one more build, however many
+/// changes there were.
+@MainActor
+public final class ArtifactBuild {
+  public let folder: URL
+  /// The artifact's id, a hash of its folder's path, so folders of one name never share builds.
+  public let id: String
+  private let directory: URL
+  private unowned let builds: ArtifactBuilds
+  public private(set) var result: ArtifactBuildResult?
+  public private(set) var isBuilding = false
+  /// `result` was built from the folder's current sources. False after a cold start until `current()` checks, and during a build.
+  public var isCurrent: Bool { verified && !isBuilding }
+  private var latestBuild: URL?
+  private var retained: [URL: Int] = [:]
+  private var builtStamp: String?
+  private var needsBuild = false
+  /// The sources were compared with `builtStamp` since observing began, so `result` matches the folder as of that check.
+  private var verified = false
+  private var observers: [ObjectIdentifier: () -> Void] = [:]
+  private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+  /// While held, changed sources wait: `current()` and `rebuild()` start nothing, and only `current(evenIfHeld: true)` builds. A build
+  /// already running finishes.
+  public var isHeld = false
+
+  init(folder: URL, id: String, directory: URL, builds: ArtifactBuilds) {
+    self.folder = folder
+    self.id = id
+    self.directory = directory
+    self.builds = builds
+  }
+
+  /// Calls `changed` whenever a build starts or ends.
+  public func observe(_ observer: AnyObject, changed: @escaping () -> Void) {
+    observers[ObjectIdentifier(observer)] = changed
+  }
+
+  public func stopObserving(_ observer: AnyObject) {
+    observers[ObjectIdentifier(observer)] = nil
+    guard observers.isEmpty else { return }
+
+    needsBuild = false
+    verified = false
+  }
+
+  /// Returns once the newest files are built. A tool that reads a tab right after an edit calls this before the folder watcher sees the write.
+  public func current(evenIfHeld: Bool = false) async {
+    guard !observers.isEmpty, evenIfHeld || !isHeld else { return }
+
+    if isBuilding {
+      needsBuild = true
+    } else if ArtifactSources.stamp(of: ArtifactSources.files(in: folder)) != builtStamp {
+      folderChanged()
+    } else if !verified {
+      verified = true
+      announce()
+    }
+
+    guard isBuilding else { return }
+
+    await withCheckedContinuation { idleWaiters.append($0) }
+  }
+
+  public func rebuild() {
+    builtStamp = nil
+    guard !isHeld else { return }
+
+    folderChanged()
+  }
+
+  private func folderChanged() {
+    guard !observers.isEmpty else { return }
+
+    needsBuild = true
+    guard !isBuilding else { return }
+
+    isBuilding = true
+    Task { await run() }
+  }
+
+  private func run() async {
+    announce()
+
+    while needsBuild {
+      needsBuild = false
+
+      let files = ArtifactSources.files(in: folder)
+      let stamp = ArtifactSources.stamp(of: files)
+      guard stamp != builtStamp else { continue }
+
+      builtStamp = stamp
+      let next = await compile(files, generation: builds.nextGeneration())
+
+      if case .built(let dylib, _) = next {
+        let previous = latestBuild
+        latestBuild = dylib
+        if let previous { prune(previous) }
+      }
+
+      if case .unavailable = next { builtStamp = nil }
+
+      result = next
+      announce()
+    }
+
+    isBuilding = false
+    // A build that ends after the last observer left is not verified: the sources can change unwatched until the next observer.
+    verified = !observers.isEmpty
+    announce()
+    idleWaiters.forEach { $0.resume() }
+    idleWaiters = []
+  }
+
+  /// Keeps a scheduled load's source file until the load finishes.
+  public func retain(_ dylib: URL) -> (@MainActor () -> Void)? {
+    guard latestBuild == dylib else { return nil }
+
+    retained[dylib, default: 0] += 1
+
+    return {
+      if self.retained[dylib] == 1 { self.retained[dylib] = nil } else { self.retained[dylib]? -= 1 }
+      self.prune(dylib)
+    }
+  }
+
+  public func reject(_ dylib: URL) {
+    guard latestBuild == dylib else { return }
+
+    latestBuild = nil
+    if !isBuilding { builtStamp = nil }
+    prune(dylib)
+  }
+
+  private func prune(_ dylib: URL) {
+    guard latestBuild != dylib, retained[dylib] == nil else { return }
+
+    do {
+      try FileManager.default.removeItem(at: dylib)
+    } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Could not remove a compiler output: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  private func announce() {
+    for changed in observers.values { changed() }
+  }
+
+  private func compile(_ files: [URL], generation: Int) async -> ArtifactBuildResult {
+    let entry = directory.appending(path: ArtifactSources.entryFilename)
+    let output = directory.appending(path: "\(generation).dylib")
+
+    var compiledSuccessfully = false
+    defer { if !compiledSuccessfully { prune(output) } }
+
+    // swiftc drops the "./" before a file's path when it starts the frontend, which then reads a leading - or @ as an option.
+    let optionLike = files.filter { file in file.path.dropFirst(folder.path.count + 1).first.map { "-@".contains($0) } == true }
+
+    if !optionLike.isEmpty {
+      return .failed(diagnostics: optionLike.map { CompilerDiagnostic(file: $0, severity: .error, message: "A file or folder name that starts with - or @ cannot be compiled.") }, output: "")
+    }
+
+    do {
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      try Data(ArtifactSources.entrySource.utf8).write(to: entry, options: .atomic)
+
+      let toolchain: ArtifactSources.Toolchain
+
+      do {
+        toolchain = try await builds.toolchain()
+      } catch {
+        return .unavailable(error.localizedDescription)
+      }
+
+      let profile = try builds.profile()
+      let module = ArtifactSources.moduleName(id: id, generation: generation)
+      let arguments = ArtifactSources.compilerArguments(files: files, entry: entry, output: output, module: module, sdk: builds.sdk, toolchain: toolchain, profile: profile, sources: folder, cache: builds.moduleCache)
+      let environment = Environment.inherit.updating(["TMPDIR": directory.path + "/"])
+      let sources = FilePath(folder.path)
+
+      let compiled = try await withThrowingTaskGroup { group in
+        group.addTask { try await Subprocess.run(.path("/usr/bin/sandbox-exec"), arguments: Arguments(arguments), environment: environment, workingDirectory: sources, output: .string(limit: 1 << 20), error: .string(limit: 1 << 20)) }
+        group.addTask {
+          try await Task.sleep(for: ArtifactBuilds.timeLimit)
+          throw ToolFailure("The compile ran past \(ArtifactBuilds.timeLimit) and was stopped.")
+        }
+
+        // The first to finish wins; cancelling the other stops the compiler or the timer.
+        defer { group.cancelAll() }
+
+        return try await group.next()!
+      }
+      let printed = [compiled.standardError, compiled.standardOutput].compactMap(\.self).joined().trimmingCharacters(in: .whitespacesAndNewlines)
+
+      if !compiled.terminationStatus.isSuccess {
+        let sourceErrors = ArtifactSources.diagnostics(in: printed, folder: folder, files: files + [entry]).contains { $0.severity == .error && $0.file != nil }
+        guard sourceErrors else { return .unavailable(printed.isEmpty ? "The Swift compiler stopped without reporting an error." : printed) }
+
+        return .failed(diagnostics: ArtifactSources.diagnostics(in: printed, folder: folder, files: files, entry: entry), output: printed)
+      }
+
+      compiledSuccessfully = true
+      return .built(dylib: output, generation: generation)
+    } catch {
+      log.error("Could not compile the artifact in \(self.folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return .unavailable(error.localizedDescription)
+    }
+  }
+}
+
+/// The app's native artifact builds, one per folder. Build numbers count up across every artifact for the whole launch, so no two
+/// builds loaded into the runner share a module name or a file.
+@MainActor
+public final class ArtifactBuilds {
+  let sdk: ArtifactSDK
+  private let directory: URL
+  /// Clang modules the compiler builds from the SDK, shared by every artifact's compile.
+  let moduleCache: URL
+  private var builds: [String: ArtifactBuild] = [:]
+  private var generation = 0
+
+  /// `directory` holds a folder of builds per artifact. What an earlier launch left there is removed, since only builds made in this
+  /// launch are ever loaded. `moduleCache` sits outside it and is kept, since building it takes the first compile several seconds.
+  public init(sdk: ArtifactSDK, directory: URL, moduleCache: URL) {
+    self.sdk = sdk
+    self.directory = directory
+    self.moduleCache = moduleCache
+
+    do {
+      if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+    } catch {
+      log.error("Could not clear \(directory.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  func nextGeneration() -> Int {
+    generation += 1
+    return generation
+  }
+
+  nonisolated static let timeLimit = Duration.seconds(60)
+
+  private var found: ArtifactSources.Toolchain?
+
+  /// The compiler and SDK, looked up once a launch.
+  func toolchain() async throws -> ArtifactSources.Toolchain {
+    if let found { return found }
+
+    async let swiftc = xcrun(["--sdk", "macosx", "--find", "swiftc"])
+    async let sdk = xcrun(["--sdk", "macosx", "--show-sdk-path"])
+    let toolchain = ArtifactSources.Toolchain(swiftc: URL(filePath: try await swiftc), sdk: URL(filePath: try await sdk, directoryHint: .isDirectory))
+
+    found = toolchain
+    return toolchain
+  }
+
+  private func xcrun(_ arguments: [String]) async throws -> String {
+    let result = try await Subprocess.run(.path("/usr/bin/xcrun"), arguments: Arguments(arguments), output: .string(limit: 1 << 16), error: .string(limit: 1 << 16))
+    let printed = result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+
+    guard result.terminationStatus.isSuccess, !printed.isEmpty else { throw ToolFailure(result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)) }
+
+    return printed
+  }
+
+  /// The sandbox profile, written beside the builds.
+  func profile() throws -> URL {
+    let file = directory.appending(path: "compile.sb")
+
+    try FileManager.default.createDirectory(at: moduleCache, withIntermediateDirectories: true)
+    try Data(ArtifactSources.compileProfile.utf8).write(to: file, options: .atomic)
+    return file
+  }
+
+  public func build(for folder: URL) -> ArtifactBuild {
+    let folder = folder.standardizedFileURL
+
+    if let build = builds[folder.path] { return build }
+
+    let id = LocalArtifact.id(for: folder)
+    let build = ArtifactBuild(folder: folder, id: id, directory: directory.appending(path: id, directoryHint: .isDirectory), builds: self)
+    builds[folder.path] = build
+    return build
+  }
+}

@@ -91,7 +91,7 @@ def sections(snapshot, classification, archived, seen):
     ),
     (
       "Unclassified",
-      ["Every item is classified."] if not unclassified else ["Add each to Tests/Fixtures/official-classification.json as handled, ignored or pinned."],
+      ["Every item is classified."] if not unclassified else ["Add each to Packages/TheseusKit/Tests/TheseusAppTests/Fixtures/official-classification.json as handled, ignored or pinned."],
       ("Item", "Source", "Local"),
       [(f"`{item}`", sources(item, snapshot), str(seen.get(item, ""))) for item in unclassified],
     ),

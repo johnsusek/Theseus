@@ -59,7 +59,7 @@ import Triggers
 
   /// The trigger AppGuide.md shows Claude is one Theseus runs.
   @Test func theGuidesExampleIsAnAttachmentsTrigger() throws {
-    let guide = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../App/Apps/AppGuide.md").standardizedFileURL
+    let guide = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/TheseusApp/Apps/AppGuide.md").standardizedFileURL
     let text = try String(contentsOf: guide, encoding: .utf8)
     let start = try #require(text.range(of: "```markdown\n"))
     let end = try #require(text.range(of: "\n```", range: start.upperBound..<text.endIndex))

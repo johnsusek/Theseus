@@ -16,23 +16,8 @@ settings:
     MARKETING_VERSION: "0.9.0"
     CURRENT_PROJECT_VERSION: "1306"
 packages:
-  ClaudeEngine:
-    url: https://github.com/johnsusek/ClaudeEngine
-    exactVersion: 0.15.0
   TheseusKit:
     path: Packages/TheseusKit
-  SwiftTerm:
-    url: https://github.com/migueldeicaza/SwiftTerm.git
-    exactVersion: 1.99.4
-  FolderKit:
-    url: https://github.com/johnsusek/FolderKit
-    exactVersion: 0.5.0
-  TabKit:
-    url: https://github.com/johnsusek/TabKit
-    exactVersion: 0.3.4
-  MarkdownEngine:
-    url: https://github.com/johnsusek/swift-markdown-engine
-    exactVersion: 0.16.0-theseus.5
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.1
@@ -43,53 +28,9 @@ schemes:
         Theseus: [run, profile, analyze, archive]
     run:
       config: Debug
-    test:
-      config: Debug
-      targets:
-        - TheseusTests
     archive:
       config: Release
-  TheseusTests:
-    build:
-      targets:
-        TheseusTests: [test]
-    test:
-      config: Debug
-      targets:
-        - TheseusTests
 targets:
-  # Shared by the app and hostless tests. Link its Swift packages here so their objects enter the app only once.
-  TheseusUI:
-    type: library.static
-    platform: macOS
-    sources: [TheseusUI]
-    settings:
-      base:
-        DEFINES_MODULE: YES
-        SKIP_INSTALL: YES
-    dependencies:
-      - package: ClaudeEngine
-        link: true
-        product: ClaudeEngine
-      - package: TheseusKit
-        product: ClaudeWorkspace
-      - package: TheseusKit
-        product: TheseusCore
-      - package: TheseusKit
-        product: TheseusRenderer
-      - package: TheseusKit
-        product: StatsSnapshot
-      - package: TheseusKit
-        product: TheseusStorage
-      - package: TheseusKit
-        product: Triggers
-      - package: TheseusKit
-        product: Usage
-      - package: TabKit
-      - package: MarkdownEngine
-        product: MarkdownEngine
-      - package: MarkdownEngine
-        product: MarkdownEngineCodeBlocks
   Theseus:
     type: application
     platform: macOS
@@ -103,24 +44,13 @@ targets:
           copyFiles:
             destination: wrapper
             subpath: Contents/Library/LaunchAgents
-      - path: Runner/Shared
       # The point the extension runner plugs into, declared beside it so ExtensionKit finds the runner in the app.
       - path: Runner/net.johnsolo.Theseus.extension.appextensionpoint
         buildPhase:
           copyFiles:
             destination: wrapper
             subpath: Contents/Extensions
-    # The generated symbols resolve the table in the bundle that links TheseusUI.
     postCompileScripts:
-      - &componentResources
-        name: Copy Components localization
-        inputFiles:
-          - $(CONFIGURATION_TEMP_DIR)/TheseusUI.build/en.lproj/Components.strings
-        outputFiles:
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Components.strings
-        script: |
-          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
-          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
       # The agent runs inside the app bundle and resolves its table there.
       - name: Copy Agent localization
         inputFiles:
@@ -130,7 +60,7 @@ targets:
         script: |
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
-    # Embedding strips the kit's Modules folder, so the extension compiler finds the module here instead.
+    # Embedding strips the kit's Modules folder, so the artifact compiler finds the module here instead.
     postBuildScripts:
       - name: Copy extension SDK
         basedOnDependencyAnalysis: false
@@ -141,7 +71,6 @@ targets:
           mkdir -p "$sdk"
           cp -R "$BUILT_PRODUCTS_DIR/TheseusExtensionKit.framework/Versions/A/Modules/TheseusExtensionKit.swiftmodule" "$sdk/"
     dependencies:
-      - target: TheseusUI
       - target: TheseusAgent
         embed: true
         copy:
@@ -164,9 +93,18 @@ targets:
       - target: TheseusRunner6
       - target: TheseusRunner7
       - target: TheseusRunner8
-      - package: SwiftTerm
-        product: SwiftTerm
-      - package: FolderKit
+      - package: TheseusKit
+        product: TheseusApp
+      - package: TheseusKit
+        product: ClaudeWorkspace
+      - package: TheseusKit
+        product: TheseusCore
+      - package: TheseusKit
+        product: TheseusRenderer
+      - package: TheseusKit
+        product: TheseusStorage
+      - package: TheseusKit
+        product: Triggers
       - package: Sparkle
         product: Sparkle
     info:
@@ -210,7 +148,7 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-      - path: Runner/Shared/AppRendezvousProtocol.swift
+      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared/AppRendezvousProtocol.swift
     dependencies:
       - package: TheseusKit
         product: ClaudeWorkspace
@@ -222,8 +160,6 @@ targets:
         product: TheseusStorage
       - package: TheseusKit
         product: Usage
-      - package: ClaudeEngine
-        product: ClaudeEngine
     # It writes the widgets' snapshot into the group container the widget extension reads.
     entitlements:
       path: Agent/TheseusAgent.entitlements
@@ -236,15 +172,16 @@ targets:
         PRODUCT_NAME: TheseusAgent
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.agent
         SKIP_INSTALL: YES
-  # What extensions compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
+  # What artifacts compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
   # it depends on no app package, so no module is linked into the app twice.
   TheseusExtensionKit:
     type: framework
     platform: macOS
     sources:
-      - path: TheseusExtensionKit
+      # The package builds the same folder as a module of its own, only for its tests.
+      - path: Packages/TheseusKit/Sources/TheseusExtensionKit
       # The types TheseusCore shares with the kit, compiled here too; under SPI here, as TheseusCore cannot import the kit.
-      - path: Packages/TheseusKit/Sources/TheseusCore/Extensions/KitShared
+      - path: Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/KitShared
     settings:
       base:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
@@ -272,7 +209,7 @@ targets:
       - path: Runner/Sources/Container.swift
       - path: Runner/Sources/ArtifactSaveStatus.swift
       - path: Runner/Sources/Tools
-      - path: Runner/Shared
+      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:
@@ -293,20 +230,6 @@ targets:
   TheseusRunner6: { templates: [Runner], templateAttributes: { slot: "6" } }
   TheseusRunner7: { templates: [Runner], templateAttributes: { slot: "7" } }
   TheseusRunner8: { templates: [Runner], templateAttributes: { slot: "8" } }
-  WidgetViews:
-    type: library.static
-    platform: macOS
-    sources:
-      - path: DesktopWidgets/Views
-      - path: DesktopWidgets/Widgets.xcstrings
-    settings:
-      base:
-        APPLICATION_EXTENSION_API_ONLY: YES
-        DEFINES_MODULE: YES
-        SKIP_INSTALL: YES
-    dependencies:
-      - package: TheseusKit
-        product: StatsSnapshot
   # The desktop widgets. They read only the snapshot the agent writes, and a widget extension that is not sandboxed never shows in the gallery.
   TheseusWidgets:
     type: app-extension
@@ -316,20 +239,9 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-          - Views
-          - Widgets.xcstrings
-    postCompileScripts:
-      - &widgetResources
-        name: Copy Widgets localization
-        inputFiles:
-          - $(CONFIGURATION_TEMP_DIR)/WidgetViews.build/en.lproj/Widgets.strings
-        outputFiles:
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Widgets.strings
-        script: |
-          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
-          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
     dependencies:
-      - target: WidgetViews
+      - package: TheseusKit
+        product: WidgetViews
       - package: TheseusKit
         product: StatsSnapshot
       - sdk: WidgetKit.framework
@@ -352,31 +264,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.widgets
         SKIP_INSTALL: YES
-  # A hostless test bundle so the tests run without launching the app.
-  TheseusTests:
-    type: bundle.unit-test
-    platform: macOS
-    sources:
-      - path: Tests
-      # The transcript helpers the package tests use too.
-      - path: Packages/TheseusKit/Tests/TheseusCoreTests/Support.swift
-      # What runners and app shells report, checked without either process.
-      - path: Runner/Shared/RunnerProtocol.swift
-      # What Theseus takes from a runner, checked without one.
-      - path: App/Extensions/RunnerConnection.swift
-      - path: App/Apps/AppIcon.swift
-    postCompileScripts:
-      - *componentResources
-      - *widgetResources
-    dependencies:
-      - target: TheseusUI
-      - target: WidgetViews
-      - target: TheseusExtensionKit
-      - sdk: WidgetKit.framework
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.TheseusTests
 targetTemplates:
   # The sandboxed process an artifact runs in. It loads builds Theseus compiled on this Mac, which the linker signs ad hoc and
   # library validation refuses. Each runner reads only the builds staged for its slot.
@@ -385,7 +272,7 @@ targetTemplates:
     platform: macOS
     sources:
       - path: Runner/Sources
-      - path: Runner/Shared
+      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:

@@ -24,7 +24,7 @@ final class ShellWindows: NSObject, NSWindowDelegate {
   private var hasOpened = false
 
   var declared: [Entry] {
-    guard let artifact, let running = Runner.shared.extensions[artifact] else { return [] }
+    guard let artifact, let running = Runner.shared.artifacts[artifact] else { return [] }
 
     if !running.windows.isEmpty {
       return running.windows.map { Entry(id: $0.mount.id, title: $0.mount.title, scene: RunnerScene(artifact: artifact, surface: .window, item: $0.mount.id, window: Self.context, page: "")) }
@@ -132,7 +132,7 @@ struct ShellRoot: View {
   }
 
   @ViewBuilder private var view: some View {
-    if let running = Runner.shared.extensions[scene.artifact], let content = running.content(for: scene) {
+    if let running = Runner.shared.artifacts[scene.artifact], let content = running.content(for: scene) {
       let context = Runner.shared.context(for: scene.artifact, window: scene.window)
 
       // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.

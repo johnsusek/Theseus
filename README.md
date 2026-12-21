@@ -67,13 +67,12 @@ These additional packages were written to support Theseus.
 
 | Target | Folder | Role |
 | --- | --- | --- |
-| Theseus.app | `App/` | Windows, transcript, Viewer, sidebar, prompt, search, mods |
+| Theseus.app | `App/` | App delegate and app-wide strings over the TheseusApp library |
 | TheseusAgent | `Agent/` | Launch agent that runs triggers, collects stats and probes usage |
 | TheseusWidgets | `DesktopWidgets/` | Desktop widgets drawn from `StatsSnapshot` |
 | TheseusRunner1 to 8 | `Runner/` | Sandboxed processes for native artifacts, one artifact each |
-| TheseusUI | `TheseusUI/` | Static library of views the app and hostless tests share |
-| TheseusExtensionKit | `TheseusExtensionKit/` | Framework that native artifacts import |
-| TheseusKit | `Packages/TheseusKit/` | AppKit-free libraries, tested with `swift test` |
+| TheseusExtensionKit | `Packages/TheseusKit/Sources/TheseusExtensionKit/` | Framework that native artifacts import |
+| TheseusKit | `Packages/TheseusKit/` | Libraries tested with `swift test`: TheseusApp (windows, transcript, Viewer, sidebar, prompt, search, mods), TheseusUI (shared views), WidgetViews and the AppKit-free core |
 ## License
 
 MIT. See [LICENSE](LICENSE).

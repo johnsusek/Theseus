@@ -8,9 +8,9 @@ import SwiftUI
 struct RunnerExtension: AppExtension {
   var configuration: AppExtensionSceneConfiguration {
     AppExtensionSceneConfiguration(TabScenes(), configuration: ConnectionHandler(onConnection: { connection in
-      connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
+      connection.exportedInterface = NSXPCInterface(with: ArtifactRunnerProtocol.self)
       connection.exportedObject = RunnerService()
-      connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
+      connection.remoteObjectInterface = NSXPCInterface(with: ArtifactRunnerHostProtocol.self)
       connection.resume()
       // NSXPCConnection is thread safe but not marked Sendable.
       nonisolated(unsafe) let host = connection
@@ -32,7 +32,7 @@ struct TabScenes: AppExtensionScene {
   }
 }
 
-/// The newest build's view for one tab or list, with the extension's context in its window, which an extension that has not loaded yet
+/// The newest build's view for one tab or list, with the artifact's context in its window, which an artifact that has not loaded yet
 /// leaves empty.
 struct TabRoot: View {
   let scene: RunnerScene
@@ -43,7 +43,7 @@ struct TabRoot: View {
   }
 
   @ViewBuilder private var view: some View {
-    if let running = Runner.shared.extensions[scene.artifact], let content = running.content(for: scene) {
+    if let running = Runner.shared.artifacts[scene.artifact], let content = running.content(for: scene) {
       let context = Runner.shared.context(for: scene.artifact, window: scene.window)
 
       // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.

@@ -20,7 +20,7 @@ Edit `dashboard/data/features.json` to update a feature or its evidence. Keep ID
 
 ## Scan the official apps
 
-With [claude-code-tracker](https://github.com/johnsusek/claude-code-tracker) cloned beside this repository, `scripts/official-scan REPORT_FOLDER` scans the latest desktop app, CLI and Agent SDK, adds local transcripts and the wording EnglishMarkers matches, and writes `Tests/Fixtures/official-snapshot.json`. Classify new items in `Tests/Fixtures/official-classification.json`, then run the tests. Local scan history is saved in `notes/`.
+With [claude-code-tracker](https://github.com/johnsusek/claude-code-tracker) cloned beside this repository, `scripts/official-scan REPORT_FOLDER` scans the latest desktop app, CLI and Agent SDK, adds local transcripts and the wording EnglishMarkers matches, and writes `Packages/TheseusKit/Tests/TheseusAppTests/Fixtures/official-snapshot.json`. Classify new items in `official-classification.json` beside it, then run the tests. Local scan history is saved in `notes/`.
 
 ## Publish
 

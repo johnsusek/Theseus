@@ -2,6 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import Testing
+import TestSupport
 @testable import TheseusCore
 
 struct SearchFileMetadataTests {

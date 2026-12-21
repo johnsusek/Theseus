@@ -10,16 +10,16 @@ import SwiftUI
 final class Runner {
   static let shared = Runner()
 
-  private(set) var extensions: [String: RunningExtension] = [:]
-  /// Each extension's context in each window, by artifact id then window id. Contexts last across builds.
+  private(set) var artifacts: [String: RunningArtifact] = [:]
+  /// Each artifact's context in each window, by artifact id then window id. Contexts last across builds.
   @ObservationIgnored private var contexts: [String: [String: TheseusContext]] = [:]
-  /// Each extension's data files, by artifact id, which arrive before its first build loads.
-  @ObservationIgnored private var files: [String: ExtensionData] = [:]
+  /// Each artifact's data files, by artifact id, which arrive before its first build loads.
+  @ObservationIgnored private var files: [String: ArtifactData] = [:]
   /// The windows Theseus has sent, by id.
-  @ObservationIgnored private var windows: [String: ExtensionWindow] = [:]
+  @ObservationIgnored private var windows: [String: ArtifactWindow] = [:]
   /// The capabilities Theseus granted each artifact with its newest build, by artifact id.
   @ObservationIgnored private var grants: [String: Set<ArtifactCapability>] = [:]
-  /// The connection from Theseus, which takes what extensions log and ask for.
+  /// The connection from Theseus, which takes what artifacts log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
   /// An app's shell opens its own windows. A runner has none, so it leaves this nil and Theseus refuses the request.
   @ObservationIgnored var openWindow: ((String) throws -> Void)?
@@ -28,7 +28,7 @@ final class Runner {
   func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: Set<ArtifactCapability>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
     guard containerArtifact == nil || containerArtifact == artifact else { throw RunnerFailure(description: "The runner already runs another artifact.") }
     // Two loads waiting on one runner start can arrive in either order.
-    guard generation >= extensions[artifact]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
+    guard generation >= artifacts[artifact]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
 
     let fresh = containerArtifact == nil
 
@@ -64,13 +64,13 @@ final class Runner {
     stopTasks(artifact)
     data(for: artifact).resetDecoders()
     setCapabilities(capabilities, for: artifact)
-    extensions[artifact] = RunningExtension(tabs: tabs, lists: lists, windows: windows, generation: generation)
+    artifacts[artifact] = RunningArtifact(tabs: tabs, lists: lists, windows: windows, generation: generation)
     return contents
   }
 
   /// An app's shell that reconnects takes the next Theseus's builds, whose generations count from 1 again.
   func resetGenerations() {
-    extensions = extensions.mapValues { RunningExtension(tabs: $0.tabs, lists: $0.lists, windows: $0.windows, generation: 0) }
+    artifacts = artifacts.mapValues { RunningArtifact(tabs: $0.tabs, lists: $0.lists, windows: $0.windows, generation: 0) }
   }
 
   /// The artifact's context in a window, made on first use.
@@ -85,19 +85,19 @@ final class Runner {
     return context
   }
 
-  func data(for artifact: String) -> ExtensionData {
+  func data(for artifact: String) -> ArtifactData {
     if let data = files[artifact] { return data }
 
-    let data = ExtensionData(host: ContextHost(artifact: artifact, window: nil))
+    let data = ArtifactData(host: ContextHost(artifact: artifact, window: nil))
 
     files[artifact] = data
     return data
   }
 
-  private func window(_ id: String) -> ExtensionWindow {
+  private func window(_ id: String) -> ArtifactWindow {
     if let window = windows[id] { return window }
 
-    let window = ExtensionWindow()
+    let window = ArtifactWindow()
 
     windows[id] = window
     return window
@@ -161,8 +161,8 @@ final class Runner {
   }
 }
 
-/// One extension's newest build as its tabs, lists and windows show it.
-struct RunningExtension {
+/// One artifact's newest build as its tabs, lists and windows show it.
+struct RunningArtifact {
   let tabs: [ViewerTab]
   let lists: [SidebarList]
   let windows: [AppWindow]
@@ -184,9 +184,9 @@ struct RunnerFailure: LocalizedError, CustomStringConvertible {
   var errorDescription: String? { description }
 }
 
-/// Sends what an extension logs, writes and asks for to Theseus. Data files have no window, so their host has none.
+/// Sends what an artifact logs, writes and asks for to Theseus. Data files have no window, so their host has none.
 @MainActor
-final class ContextHost: ExtensionHost {
+final class ContextHost: ArtifactHost {
   private let artifact: String
   private let window: String?
 
@@ -232,7 +232,7 @@ final class ContextHost: ExtensionHost {
   private func post(_ call: HostPost) {
     do {
       let message = try call.message()
-      (Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol)?.post(message)
+      (Runner.shared.host?.remoteObjectProxy as? ArtifactRunnerHostProtocol)?.post(message)
     } catch {
       NSLog("A message to Theseus was not encoded: %@", String(describing: error))
     }
@@ -243,7 +243,7 @@ final class ContextHost: ExtensionHost {
     let message = try call.message()
 
     return try await withCheckedThrowingContinuation { continuation in
-      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerHostProtocol
+      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ArtifactRunnerHostProtocol
       guard let proxy else { return continuation.resume(throwing: RunnerFailure(description: "Theseus is disconnected.")) }
 
       proxy.send(message) { data, failure in continuation.resume(returning: (data, failure)) }
@@ -253,7 +253,7 @@ final class ContextHost: ExtensionHost {
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it. An app's shell answers some of them its own way and adds calls of
 /// its own. It holds no state, so it is sendable.
-class RunnerService: NSObject, ExtensionRunnerProtocol, @unchecked Sendable {
+class RunnerService: NSObject, ArtifactRunnerProtocol, @unchecked Sendable {
   func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
     let decoded: RunnerCall
 

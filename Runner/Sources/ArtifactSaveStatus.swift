@@ -2,9 +2,9 @@ import SwiftUI
 @_spi(Host) import TheseusExtensionKit
 
 struct ArtifactSaveStatus: View {
-  let data: ExtensionData
+  let data: ArtifactData
   @State private var showsDetails = false
-  @State private var discard: ExtensionData.DecodeFailure?
+  @State private var discard: ArtifactData.DecodeFailure?
 
   var body: some View {
     let readFailures = data.readFailures

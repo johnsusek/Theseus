@@ -1,0 +1,61 @@
+import Foundation
+import TheseusCore
+import TheseusUI
+
+/// Which list a project window's sidebar shows: a built-in one, or a native artifact's by its address.
+enum SidebarKind: Hashable {
+  case sessions, files, run, triggers, artifacts, search, memories, skills
+  case nativeList(MountAddress)
+
+  /// The built-in lists in picker order. View menu items tag each by its index here.
+  static let builtIns: [SidebarKind] = [.sessions, .files, .run, .triggers, .artifacts, .search, .memories, .skills]
+
+  /// What saves the kind: a built-in's case name, or a native artifact list's address.
+  var key: String {
+    guard case .nativeList(let address) = self else { return "\(self)" }
+
+    return address.url.absoluteString
+  }
+
+  init?(key: String) {
+    if let builtIn = Self.builtIns.first(where: { $0.key == key }) {
+      self = builtIn
+      return
+    }
+
+    guard let address = MountAddress(key) else { return nil }
+
+    self = .nativeList(address)
+  }
+
+  /// A built-in's View menu tag, -1 for a native artifact list, which has no menu item.
+  var tag: Int { Self.builtIns.firstIndex(of: self) ?? -1 }
+
+  var symbol: String {
+    switch self {
+    case .sessions: "bubble.left.and.bubble.right"
+    case .files: "folder"
+    case .run: "play"
+    case .triggers: "bolt"
+    case .artifacts: "fossil.shell"
+    case .search: "magnifyingglass"
+    case .memories: "brain"
+    case .skills: "graduationcap"
+    case .nativeList: "puzzlepiece.extension"
+    }
+  }
+
+  var title: String {
+    switch self {
+    case .sessions: String(localized: SidebarSection.sessionsTitle)
+    case .files: String(localized: .sidebarFiles)
+    case .triggers: String(localized: .sidebarTriggers)
+    case .memories: String(localized: .sidebarMemories)
+    case .artifacts: String(localized: .sidebarArtifacts)
+    case .run: String(localized: .sidebarRun)
+    case .search: String(localized: .sidebarSearch)
+    case .skills: String(localized: .sidebarSkills)
+    case .nativeList(let address): address.mount
+    }
+  }
+}

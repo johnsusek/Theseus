@@ -1,0 +1,348 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "claudeFile.locked": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Another process is holding %(file)@. Try again in a moment." } } }
+    },
+    "claudeFile.notObject": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(file)@ does not hold a JSON object." } } }
+    },
+    "claudeFile.mismatch": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "“%(key)@” in %(file)@ holds a value of another type." } } }
+    },
+    "common.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "mark.tasksDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(done)@ of %(total)@ steps done"
+          }
+        }
+      }
+    },
+    "mark.agentsFinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(done)@ of %(total)@ agents finished"
+          }
+        }
+      }
+    },
+    "context.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context"
+          }
+        }
+      }
+    },
+    "context.value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(used)@ of %(max)@ (%(percent)lld%%)"
+          }
+        }
+      }
+    },
+    "planUsage.balanceUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance unknown"
+          }
+        }
+      }
+    },
+    "planUsage.credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credits"
+          }
+        }
+      }
+    },
+    "planUsage.creditsLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(credits)lld left"
+          }
+        }
+      }
+    },
+    "planUsage.creditsPaceUnder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On pace for %(credits)lld left at reset"
+          }
+        }
+      }
+    },
+    "planUsage.creditsSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(credits)lld credits left"
+          }
+        }
+      }
+    },
+    "planUsage.creditsUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(spent)@ of %(cap)@ used"
+          }
+        }
+      }
+    },
+    "planUsage.fiveHour": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5-hour limit"
+          }
+        }
+      }
+    },
+    "planUsage.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan usage limits"
+          }
+        }
+      }
+    },
+    "planUsage.headerPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan usage limits · %(plan)@"
+          }
+        }
+      }
+    },
+    "planUsage.paceOver": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On pace to run out %(time)@"
+          }
+        }
+      }
+    },
+    "planUsage.paceUnder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On pace for %(percent)lld%% at reset"
+          }
+        }
+      }
+    },
+    "planUsage.percent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(percent)lld%%"
+          }
+        }
+      }
+    },
+    "planUsage.resets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets %(time)@"
+          }
+        }
+      }
+    },
+    "planUsage.resetsAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets at %(time)@"
+          }
+        }
+      }
+    },
+    "planUsage.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(limit)@ %(percent)lld%%"
+          }
+        }
+      }
+    },
+    "planUsage.weeklyAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly · all models"
+          }
+        }
+      }
+    },
+    "planUsage.weeklyScoped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly · %(model)@"
+          }
+        }
+      }
+    },
+    "status.context": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context: %(used)@ of %(max)@ tokens (%(percent)lld%%)"
+          }
+        }
+      }
+    },
+    "viewer.file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File"
+          }
+        }
+      }
+    },
+    "viewer.file.draftKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File changed on disk. Your edits are still here."
+          }
+        }
+      }
+    },
+    "viewer.file.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File Not Found"
+          }
+        }
+      }
+    },
+    "viewer.file.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read %(path)@"
+          }
+        }
+      }
+    },
+    "viewer.home": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Page"
+          }
+        }
+      }
+    },
+    "viewer.editor.diskChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change on Disk"
+          }
+        }
+      }
+    },
+    "viewer.editor.loadRemoteImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load Remote Images"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

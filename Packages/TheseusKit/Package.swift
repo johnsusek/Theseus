@@ -12,11 +12,17 @@ let package = Package(
     .library(name: "TheseusRenderer", targets: ["TheseusRenderer"]),
     .library(name: "Triggers", targets: ["Triggers"]),
     .library(name: "StatsSnapshot", targets: ["StatsSnapshot"]),
-    .library(name: "Usage", targets: ["Usage"])
+    .library(name: "Usage", targets: ["Usage"]),
+    .library(name: "TheseusApp", targets: ["TheseusApp"]),
+    .library(name: "WidgetViews", targets: ["WidgetViews"])
   ],
   dependencies: [
     .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.15.0"),
-    .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2")
+    .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
+    .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.4"),
+    .package(url: "https://github.com/johnsusek/FolderKit", exact: "0.5.0"),
+    .package(url: "https://github.com/johnsusek/TabKit", exact: "0.3.4"),
+    .package(url: "https://github.com/johnsusek/swift-markdown-engine", exact: "0.16.0-theseus.5")
   ],
   targets: [
     // Where Theseus keeps its files and how it reads and writes them; Foundation only, so every process and extension can link it.
@@ -32,12 +38,43 @@ let package = Package(
     .target(name: "Triggers", dependencies: ["TheseusStorage"], resources: [.process("Localizable.xcstrings")]),
     // What the desktop widgets draw; Foundation and TheseusStorage only, so the widget extension links nothing else.
     .target(name: "StatsSnapshot", dependencies: ["TheseusStorage"]),
+    // AppKit components that know no feature of the app.
+    .target(
+      name: "TheseusUI",
+      dependencies: [
+        "ClaudeWorkspace", "StatsSnapshot", "TheseusCore", "TheseusRenderer", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "TabKit", package: "TabKit"),
+        .product(name: "MarkdownEngine", package: "swift-markdown-engine"), .product(name: "MarkdownEngineCodeBlocks", package: "swift-markdown-engine")
+      ],
+      resources: [.process("Components.xcstrings"), .process("Markdown/GitHubEmoji.json"), .process("Markdown/Gemoji-LICENSE.txt")]
+    ),
+    // The app's windows and features; the app target adds only its delegate, the App Intent and Sparkle.
+    .target(
+      name: "TheseusApp",
+      dependencies: [
+        "ClaudeWorkspace", "StatsSnapshot", "TheseusCore", "TheseusRenderer", "TheseusStorage", "TheseusUI", "Triggers", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine"),
+        .product(name: "FolderKit", package: "FolderKit"), .product(name: "SwiftTerm", package: "SwiftTerm"), .product(name: "TabKit", package: "TabKit")
+      ],
+      resources: [
+        .process("Localizable.xcstrings"), .process("Browser/page-main.js"), .process("Browser/page-content.js"), .process("Apps/AppGuide.md"), .process("Apps/AppTemplate.icns"),
+        .process("Widget/widget-guide.md"), .process("Widget/widget-host.css")
+      ]
+    ),
+    // The views of the desktop widgets, which the widget extension links.
+    .target(name: "WidgetViews", dependencies: ["StatsSnapshot"], resources: [.process("Widgets.xcstrings")]),
+    // The extension kit's sources, built here only for its tests; Theseus.app embeds the framework project.yml builds from the same folder.
+    .target(name: "TheseusExtensionKit", dependencies: ["TheseusCore"], resources: [.process("Resources/Kit.xcstrings")]),
+    // Transcript frames and builders the test targets share.
+    .target(name: "TestSupport", dependencies: ["ClaudeWorkspace", "TheseusCore", .product(name: "ClaudeEngine", package: "ClaudeEngine")], path: "Tests/TestSupport"),
     .testTarget(name: "TheseusStorageTests", dependencies: ["TheseusStorage"]),
     .testTarget(name: "ClaudeWorkspaceTests", dependencies: ["ClaudeWorkspace"], resources: [.copy("Fixtures")]),
-    .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "TheseusCoreTests", dependencies: ["TestSupport", "TheseusCore"], resources: [.copy("Fixtures")]),
     .testTarget(name: "TheseusRendererTests", dependencies: ["TheseusRenderer"]),
     .testTarget(name: "TriggersTests", dependencies: ["Triggers"]),
-    .testTarget(name: "UsageTests", dependencies: ["ClaudeWorkspace", "Usage"])
+    .testTarget(name: "UsageTests", dependencies: ["ClaudeWorkspace", "Usage"]),
+    .testTarget(name: "TheseusUITests", dependencies: ["TestSupport", "TheseusUI"]),
+    .testTarget(name: "TheseusAppTests", dependencies: ["TheseusApp"], exclude: ["Fixtures"]),
+    .testTarget(name: "TheseusExtensionKitTests", dependencies: ["TheseusApp", "TheseusExtensionKit"]),
+    .testTarget(name: "WidgetViewsTests", dependencies: ["WidgetViews"])
   ],
   swiftLanguageModes: [.v6]
 )

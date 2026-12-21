@@ -166,7 +166,7 @@ public enum ViewerTarget: Equatable {
 
 /// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
 public enum ViewerItems {
-  /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of an extension's
+  /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of a native artifact's
   /// tab or a mod's pane. A blank page has none.
   public static func pageId(_ url: URL) -> String? {
     if url.isFileURL { return "page:" + url.standardizedFileURL.path }

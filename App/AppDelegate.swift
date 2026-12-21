@@ -2,10 +2,10 @@ import AppKit
 import ClaudeWorkspace
 import CoreSpotlight
 import Sparkle
+import TheseusApp
 import TheseusCore
 import TheseusRenderer
 import TheseusStorage
-import TheseusUI
 import UserNotifications
 
 @MainActor
@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned quit] session in quit.resumeCutOffTurn(session) }
     // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
-    workspace.onFileWritten = { [unowned services] file in services.extensionLoader.trust.sessionWrote(file) }
+    workspace.onFileWritten = { [unowned services] file in services.artifacts.trust.sessionWrote(file) }
     services.triggers.start()
     services.appSessions.start()
     services.appHost.start()

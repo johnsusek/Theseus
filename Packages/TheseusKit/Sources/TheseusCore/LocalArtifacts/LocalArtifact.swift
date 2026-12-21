@@ -73,7 +73,7 @@ public struct LocalArtifact: Equatable, Sendable {
   }
 
   public static func isNative(_ folder: URL) -> Bool {
-    !FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) && !ExtensionSources.files(in: folder).isEmpty
+    !FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) && !ArtifactSources.files(in: folder).isEmpty
   }
 
   /// A hash of the folder's path, so each artifact is its own origin and keeps its address across launches.
@@ -107,7 +107,7 @@ public struct LocalArtifact: Equatable, Sendable {
     let root = folder.path + "/"
     var hashes = [manifestFilename: hash(try manifestData(in: folder))]
 
-    for file in ExtensionSources.files(in: folder) where file.path.hasPrefix(root) {
+    for file in ArtifactSources.files(in: folder) where file.path.hasPrefix(root) {
       hashes[String(file.path.dropFirst(root.count))] = hash(try Data(contentsOf: file))
     }
 
