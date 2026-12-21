@@ -25,6 +25,11 @@ struct ConfigRow: Equatable, Sendable {
   var scope: ClaudeConfig.Scope?
   /// A permission rule, which several settings files can set.
   var permission: ClaudeConfig.Permission?
+  /// A plugin's or MCP server's switch, which the On column shows; nil for an item without one.
+  var switchState: ClaudeConfig.Switch?
+  /// The plugin or server the switch turns on and off.
+  var plugin: ClaudeConfig.Plugin?
+  var server: ClaudeConfig.Server?
 
   /// Whether the item comes from `scope`'s file, or a permission rule is set there.
   func comes(from scope: ClaudeConfig.Scope) -> Bool { permission.map { $0.levels[scope] != nil } ?? (self.scope == scope) }
@@ -50,9 +55,15 @@ struct ConfigRow: Equatable, Sendable {
     case .instructions:
       return ClaudeConfig.instructions(config: config, managed: ClaudePaths.managedDirectory, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url, scope: $0.scope) }
     case .plugins:
-      return ClaudeConfig.plugins(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, note: $0.version, file: $0.file, scope: $0.scope) }
+      let plugins = ClaudeConfig.plugins(config: config, projects: projects)
+      let states = ClaudeConfig.pluginStates(plugins, config: config, managed: ClaudePaths.managedDirectory)
+      return plugins.map { plugin in
+        ConfigRow(id: plugin.id, name: plugin.name, kind: plugin.scope.title, project: plugin.project, detail: plugin.summary, note: plugin.version, file: plugin.file, scope: plugin.scope, switchState: states[plugin.id] == true ? .on : .off, plugin: plugin)
+      }
     case .mcpServers:
-      return ClaudeConfig.servers(state: ClaudePaths.globalConfig, projects: projects).map { server in
+      let servers = ClaudeConfig.servers(state: ClaudePaths.globalConfig, projects: projects)
+      let states = ClaudeConfig.serverStates(servers, state: ClaudePaths.globalConfig, projects: projects)
+      return servers.map { server in
         let status = server.status(in: reports)
         var text = server.definition
 
@@ -60,7 +71,7 @@ struct ConfigRow: Equatable, Sendable {
 
         if let error = status?.error { text += "\n\n" + error }
 
-        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, category: status?.status ?? "", scope: server.scope)
+        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, category: status?.status ?? "", scope: server.scope, switchState: states[server.id], server: server)
       }
     case .hooks:
       let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)

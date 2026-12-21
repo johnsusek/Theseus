@@ -26,6 +26,14 @@ extension PaneTable where Row == ConfigRow {
 
     if section == .permissions { columns = permissionColumns(section, project: project, behavior: kind) }
 
+    // The Mac's administrator holds a managed item's switch.
+    if section == .plugins || section == .mcpServers {
+      let on = PaneColumn<ConfigRow>.check("on", String(localized: .projectsConfigColumnOn), label: String(localized: .projectsConfigColumnOn)) { row in
+        row.switchState.map { ($0.controlState, row.scope != .managed) }
+      }
+      columns.insert(on, at: 0)
+    }
+
     return PaneTable(columns, autosaveName: "ProjectsConfig.\(section.rawValue)", label: section.title, empty: section.emptyTitle, order: NSSortDescriptor(key: "name", ascending: true), id: { $0.id }, typeSelect: \.name)
   }
 
@@ -54,6 +62,16 @@ extension PaneTable where Row == ConfigRow {
     let source = PaneColumn<ConfigRow>.text("detail", section.detailTitle, width: 140, minimum: 80, sortsAscending: true) { $0.detail }
 
     return [rule, project] + levels + [resolved, behavior, source]
+  }
+}
+
+extension ClaudeConfig.Switch {
+  var controlState: NSControl.StateValue {
+    switch self {
+    case .on: .on
+    case .off: .off
+    case .mixed: .mixed
+    }
   }
 }
 

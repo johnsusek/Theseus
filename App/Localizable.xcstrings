@@ -421,6 +421,26 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hooks" } } }
     },
+    "projects.config.column.on": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "On" } } }
+    },
+    "projects.config.enable": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enable" } } }
+    },
+    "projects.config.disable": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Disable" } } }
+    },
+    "projects.config.enableFailed": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Enable %(name)@" } } }
+    },
+    "projects.config.disableFailed": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Disable %(name)@" } } }
+    },
     "projects.section.permissions": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Permissions" } } }

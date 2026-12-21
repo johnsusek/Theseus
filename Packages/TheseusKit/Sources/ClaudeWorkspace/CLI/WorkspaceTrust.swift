@@ -4,14 +4,9 @@ import Foundation
 /// that runs the CLI that way asks itself. Like the CLI, a folder counts as trusted when it or a folder above it, up to its git root,
 /// is, and trusting a folder inside a repository trusts the repository's root. A linked worktree shares its main repository's trust.
 public enum WorkspaceTrust {
-  struct LockTimeout: LocalizedError {
-    let lock: URL
-    var errorDescription: String? { "\(lock.path) is held by another process." }
-  }
-
   /// A config that is missing trusts nothing; one that exists and cannot be read throws.
   public static func isTrusted(_ folder: URL, config: URL = ClaudePaths.globalConfig) throws -> Bool {
-    let projects = try read(config)["projects"] as? [String: Any] ?? [:]
+    let projects = try ClaudeJSONFile.read(config)["projects"] as? [String: Any] ?? [:]
     let isAccepted = { (path: String) in (projects[path] as? [String: Any])?["hasTrustDialogAccepted"] as? Bool == true }
     let root = gitRoot(of: folder)
     var path = canonical(folder).path
@@ -30,35 +25,17 @@ public enum WorkspaceTrust {
     return isAccepted(main.path)
   }
 
-  /// Marks the folder's trust root (see `trustRoot`) as trusted, keeping everything else in the config. Holds the CLI's own config
-  /// lock while it reads and writes, so a running CLI's change is not lost, and writes through a symlinked config to its target.
+  /// Marks the folder's trust root (see `trustRoot`) as trusted, keeping everything else in the config, under the CLI's own lock.
   public static func trust(_ folder: URL, config: URL = ClaudePaths.globalConfig) async throws {
     let key = trustRoot(of: folder).path
-    let lock = URL(filePath: config.path + ".lock")
-    try await acquire(lock)
-    defer { release(lock) }
 
-    var contents = try read(config)
-    var projects = contents["projects"] as? [String: Any] ?? [:]
-    var entry = projects[key] as? [String: Any] ?? [:]
-    entry["hasTrustDialogAccepted"] = true
-    projects[key] = entry
-    contents["projects"] = projects
-
-    let data = try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .withoutEscapingSlashes])
-    let target = config.resolvingSymlinksInPath()
-    var permissions: Any?
-
-    do {
-      permissions = try FileManager.default.attributesOfItem(atPath: target.path)[.posixPermissions]
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Config \(target.path, privacy: .public) permissions not read: \(error.localizedDescription, privacy: .public)")
+    try await ClaudeJSONFile.update(config, locked: true) { contents in
+      var projects = contents["projects"] as? [String: Any] ?? [:]
+      var entry = projects[key] as? [String: Any] ?? [:]
+      entry["hasTrustDialogAccepted"] = true
+      projects[key] = entry
+      contents["projects"] = projects
     }
-
-    try data.write(to: target, options: .atomic)
-
-    if let permissions { try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: target.path) }
   }
 
   /// The folder whose entry `trust` sets: the main repository of a linked worktree, else the git root, else the folder itself.
@@ -66,42 +43,6 @@ public enum WorkspaceTrust {
     guard let root = gitRoot(of: folder) else { return canonical(folder) }
 
     return mainRepository(of: root) ?? root
-  }
-
-  /// The CLI locks its config the way the `proper-lockfile` package does: `mkdir` of `<config>.lock`, stale after ten seconds.
-  private static func acquire(_ lock: URL) async throws {
-    for _ in 0..<50 {
-      do {
-        try FileManager.default.createDirectory(at: lock, withIntermediateDirectories: false)
-        return
-      } catch CocoaError.fileWriteFileExists {
-      }
-
-      let modified = try FileManager.default.attributesOfItem(atPath: lock.path)[.modificationDate] as? Date
-
-      if let modified, Date.now.timeIntervalSince(modified) > 10 {
-        try FileManager.default.removeItem(at: lock)
-        continue
-      }
-
-      try await Task.sleep(for: .milliseconds(100))
-    }
-
-    throw LockTimeout(lock: lock)
-  }
-
-  private static func release(_ lock: URL) {
-    do {
-      try FileManager.default.removeItem(at: lock)
-    } catch {
-      log.error("Config lock \(lock.path, privacy: .public) not removed: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  private static func read(_ config: URL) throws -> [String: Any] {
-    guard FileManager.default.fileExists(atPath: config.path) else { return [:] }
-
-    return try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: Any] ?? [:]
   }
 
   private static func canonical(_ folder: URL) -> URL { folder.resolvingSymlinksInPath().standardizedFileURL }

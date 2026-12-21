@@ -33,7 +33,7 @@ public enum ClaudeConfig {
   }
 
   public struct Plugin: Sendable, Equatable, Identifiable {
-    public var id: String { "\(name)@\(marketplace)#\(project?.path ?? "")" }
+    public var id: String { "\(name)@\(marketplace)#\(scope.rawValue)#\(project?.path ?? "")" }
     public let name: String
     /// Empty for a claude.ai plugin.
     public let marketplace: String

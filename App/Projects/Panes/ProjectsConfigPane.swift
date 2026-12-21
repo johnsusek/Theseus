@@ -4,7 +4,7 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// The pane of Skills, Agents, Memories, Instructions, Plugins, MCP Servers, Hooks or Permissions: a table of the section's items at user scope and in every project,
-/// over the selected item's file, read-only. It reads them again when it shows and when the window comes forward. An MCP server's status
+/// over the selected item's file, read-only but for the switches of plugins and MCP servers. It reads them again when it shows and when the window comes forward. An MCP server's status
 /// and tools come from a conversation running in its project.
 @Observable
 final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
@@ -33,6 +33,9 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     table.onOpen = { [unowned self] in open($0) }
     table.onSort = { [unowned self] in relist() }
     table.menuItems = { [unowned self] in menuItems($0) }
+
+    if section == .plugins || section == .mcpServers { table.onToggle = { [unowned self] in toggle($0) } }
+
     NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
     reload()
   }
@@ -126,17 +129,54 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     filterBar.setTip("scope", section.scopeFile(ClaudeConfig.Scope(rawValue: filterBar.value("scope"))))
   }
 
-  /// Show in Viewer, for an item of one project, and Reveal in Finder, acting on the row clicked.
+  /// Enable or Disable for an item with a switch, then Show in Viewer, for an item of one project, and Reveal in Finder, acting on the
+  /// row clicked.
   private func menuItems(_ row: ConfigRow) -> [NSMenuItem] {
     let show = NSMenuItem(title: String(localized: .transcriptShowInViewer), action: row.project == nil || row.file == nil ? nil : #selector(showInViewer(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: row.file == nil ? nil : #selector(revealInFinder(_:)), keyEquivalent: "")
+    var items = [show, reveal]
 
-    for item in [show, reveal] {
+    if let state = row.switchState {
+      let toggle = NSMenuItem(title: String(localized: state == .on ? .projectsConfigDisable : .projectsConfigEnable), action: row.scope == .managed ? nil : #selector(toggleClicked(_:)), keyEquivalent: "")
+      items = [toggle, .separator()] + items
+    }
+
+    for item in items {
       item.target = self
       item.representedObject = row
     }
 
-    return [show, reveal]
+    return items
+  }
+
+  @objc private func toggleClicked(_ sender: NSMenuItem) {
+    if let row = sender.representedObject as? ConfigRow { toggle(row) }
+  }
+
+  /// Turns the plugin or server on, or off when it is on everywhere, in the file its switch lives in, then reads the rows again. A failed
+  /// write leaves the checkbox as it was and says why.
+  private func toggle(_ row: ConfigRow) {
+    guard let state = row.switchState, row.scope != .managed else { return }
+
+    let on = state != .on
+    let projects = app.workspace.projects.map(\.path).filter { FileManager.default.fileExists(atPath: $0.path) }
+    let plugin = row.plugin
+    let server = row.server
+
+    Task { [weak self] in
+      do {
+        try await Task.detached {
+          if let plugin { try await ClaudeConfig.setPlugin(plugin, on: on, config: ClaudePaths.configDirectory, managed: ClaudePaths.managedDirectory) }
+
+          if let server { try await ClaudeConfig.setServer(server, on: on, state: ClaudePaths.globalConfig, projects: projects) }
+        }.value
+      } catch {
+        showError(error, as: String(localized: on ? .projectsConfigEnableFailed(name: row.name) : .projectsConfigDisableFailed(name: row.name)), on: self?.view.window)
+      }
+
+      self?.table.refreshCells()
+      self?.reload()
+    }
   }
 
   @objc private func showInViewer(_ sender: NSMenuItem) {

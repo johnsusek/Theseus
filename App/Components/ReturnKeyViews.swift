@@ -5,13 +5,16 @@ extension NSEvent {
   var isReturn: Bool { keyCode == 36 || keyCode == 76 }
 }
 
-/// A table that hands Return, and Delete or Forward Delete, to its owner when the owner takes them.
+/// A table that hands Return, Space, and Delete or Forward Delete, to its owner when the owner takes them.
 final class ListTableView: NSTableView {
   var onReturn: (() -> Void)?
+  var onSpace: (() -> Void)?
   var onDelete: (() -> Void)?
 
   override func keyDown(with event: NSEvent) {
     if event.isReturn, let onReturn { return onReturn() }
+
+    if event.charactersIgnoringModifiers == " ", event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty, let onSpace { return onSpace() }
 
     let deletes = [Character(UnicodeScalar(NSDeleteCharacter)!), Character(UnicodeScalar(NSDeleteFunctionKey)!)]
 

@@ -30,12 +30,44 @@ extension PaneColumn {
     }, show: { cell, row in (cell as? TextCellView)?.show(text(row), tip: tip(row)) })
   }
 
+  /// A column of checkboxes, which `PaneTable.onToggle` answers; `check` gives a row's state, nil for a row without a switch, and
+  /// whether it can change.
+  static func check(_ id: String, _ title: String, label: String, _ check: @escaping @MainActor (Row) -> (state: NSControl.StateValue, isEnabled: Bool)?) -> PaneColumn {
+    PaneColumn(id: id, title: title, width: 34, makeCell: { CheckCellView(label: label) }, show: { cell, row in (cell as? CheckCellView)?.show(check(row)) })
+  }
+
   /// A column of names, each after its mark.
   static func name(_ id: String, _ title: String, width: Double, minimum: Double? = nil, fills: Bool = true, sortsAscending: Bool? = nil, _ name: @escaping @MainActor (Row) -> (title: String, mark: Mark?)) -> PaneColumn {
     PaneColumn(id: id, title: title, width: width, minimum: minimum, fills: fills, sortsAscending: sortsAscending, makeCell: { NameCellView() }, show: { cell, row in
       let shown = name(row)
       (cell as? NameCellView)?.show(title: shown.title, mark: shown.mark)
     })
+  }
+}
+
+/// A checkbox centered in its cell.
+final class CheckCellView: NSTableCellView {
+  let box = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+
+  init(label: String) {
+    super.init(frame: .zero)
+    box.allowsMixedState = true
+    box.setAccessibilityLabel(label)
+    box.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(box)
+    NSLayoutConstraint.activate([
+      box.centerXAnchor.constraint(equalTo: centerXAnchor),
+      box.centerYAnchor.constraint(equalTo: centerYAnchor)
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("CheckCellView is built in code") }
+
+  func show(_ check: (state: NSControl.StateValue, isEnabled: Bool)?) {
+    box.isHidden = check == nil
+    box.state = check?.state ?? .off
+    box.isEnabled = check?.isEnabled ?? false
   }
 }
 
@@ -57,6 +89,10 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
   var menuItems: (Row) -> [NSMenuItem] = { _ in [] }
   /// A header click picked another order.
   var onSort: () -> Void = {}
+  /// A click on a row's checkbox, or Space on the selected row; nil for a table without checkboxes.
+  var onToggle: ((Row) -> Void)? {
+    didSet { table.onSpace = onToggle.map { toggle in { [unowned self] in selected.map(toggle) } } }
+  }
   /// The section's filters over the table, set before the view loads; nil for a section without filters.
   var bar: PaneFilterBar?
 
@@ -195,6 +231,12 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     table.reloadData(forRowIndexes: indexes, columnIndexes: IndexSet(columnIds.map { table.column(withIdentifier: NSUserInterfaceItemIdentifier($0)) }.filter { $0 >= 0 }))
   }
 
+  @objc private func toggleClicked(_ sender: NSButton) {
+    let row = table.row(for: sender)
+
+    if rows.indices.contains(row) { onToggle?(rows[row]) }
+  }
+
   @objc private func openClicked(_ sender: Any?) {
     if rows.indices.contains(table.clickedRow) { onOpen(rows[table.clickedRow]) }
   }
@@ -213,6 +255,8 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView ?? {
       let made = column.makeCell()
       made.identifier = identifier
+      (made as? CheckCellView)?.box.target = self
+      (made as? CheckCellView)?.box.action = #selector(toggleClicked(_:))
       return made
     }()
     column.show(cell, rows[row])
