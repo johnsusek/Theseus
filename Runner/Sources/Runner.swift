@@ -10,7 +10,7 @@ import SwiftUI
 final class Runner {
   static let shared = Runner()
 
-  private(set) var extensions: [String: RunningExtension] = [:]
+  private(set) var artifacts: [String: RunningArtifact] = [:]
   /// Each extension's context in each window, by artifact id then window id. Contexts last across builds.
   @ObservationIgnored private var contexts: [String: [String: TheseusContext]] = [:]
   /// Each extension's data files, by artifact id, which arrive before its first build loads.
@@ -28,7 +28,7 @@ final class Runner {
   func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: Set<ArtifactCapability>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
     guard containerArtifact == nil || containerArtifact == artifact else { throw RunnerFailure(description: "The runner already runs another artifact.") }
     // Two loads waiting on one runner start can arrive in either order.
-    guard generation >= extensions[artifact]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
+    guard generation >= artifacts[artifact]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
 
     let fresh = containerArtifact == nil
 
@@ -64,13 +64,13 @@ final class Runner {
     stopTasks(artifact)
     data(for: artifact).resetDecoders()
     setCapabilities(capabilities, for: artifact)
-    extensions[artifact] = RunningExtension(tabs: tabs, lists: lists, windows: windows, generation: generation)
+    artifacts[artifact] = RunningArtifact(tabs: tabs, lists: lists, windows: windows, generation: generation)
     return contents
   }
 
   /// An app's shell that reconnects takes the next Theseus's builds, whose generations count from 1 again.
   func resetGenerations() {
-    extensions = extensions.mapValues { RunningExtension(tabs: $0.tabs, lists: $0.lists, windows: $0.windows, generation: 0) }
+    artifacts = artifacts.mapValues { RunningArtifact(tabs: $0.tabs, lists: $0.lists, windows: $0.windows, generation: 0) }
   }
 
   /// The artifact's context in a window, made on first use.
@@ -162,7 +162,7 @@ final class Runner {
 }
 
 /// One extension's newest build as its tabs, lists and windows show it.
-struct RunningExtension {
+struct RunningArtifact {
   let tabs: [ViewerTab]
   let lists: [SidebarList]
   let windows: [AppWindow]

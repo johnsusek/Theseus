@@ -43,7 +43,7 @@ struct TabRoot: View {
   }
 
   @ViewBuilder private var view: some View {
-    if let running = Runner.shared.extensions[scene.artifact], let content = running.content(for: scene) {
+    if let running = Runner.shared.artifacts[scene.artifact], let content = running.content(for: scene) {
       let context = Runner.shared.context(for: scene.artifact, window: scene.window)
 
       // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.
