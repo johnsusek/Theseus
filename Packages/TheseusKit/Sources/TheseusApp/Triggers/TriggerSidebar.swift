@@ -31,8 +31,6 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
 
   var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .triggerNew), #selector(TriggerApproval.newTrigger(_:)), nil)) }
 
-  /// Yellow while the project has triggers.
-  var tint: NSColor? { triggers.items(in: files).isEmpty ? nil : .systemYellow }
 
   func activate(_ activation: SidebarActivation) {
     keepCurrent(activation) { [weak self] _ in self?.refresh() }

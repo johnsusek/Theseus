@@ -29,8 +29,6 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   /// The kinds the picker has a segment for, in its order.
   private var segments: [SidebarKind] = []
   private var entries: [MountAddress: NativeListEntry] = [:]
-  /// Each segment's tint, which outlasts the picker being rebuilt.
-  private var tints: [SidebarKind: NSColor] = [:]
   var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
   private var isShown = false
   private var activation: SidebarActivation?
@@ -102,14 +100,6 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     ])
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
-
-    for kind in SidebarKind.builtIns {
-      keepCurrent(self) { container in
-        container.tints[kind] = container.list(kind).tint
-        container.drawSegment(kind)
-      }
-    }
-
     keepCurrent(self) { $0.followLists() }
   }
 
@@ -119,25 +109,15 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     return entry.mount.title
   }
 
-  private func drawSegment(_ kind: SidebarKind) {
-    guard let index = segments.firstIndex(of: kind) else { return }
-
-    var symbol = kind.symbol
-
-    if case .nativeList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.mount.systemImage, accessibilityDescription: nil) != nil { symbol = entry.mount.systemImage }
-
-    var image = NSImage(systemSymbolName: symbol, accessibilityDescription: title(of: kind))
-
-    if let color = tints[kind] { image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color])) }
-
-    picker.setImage(image, forSegment: index)
-  }
-
   private func rebuildPicker() {
     picker.segmentCount = segments.count
 
     for (index, kind) in segments.enumerated() {
-      drawSegment(kind)
+      var symbol = kind.symbol
+
+      if case .nativeList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.mount.systemImage, accessibilityDescription: nil) != nil { symbol = entry.mount.systemImage }
+
+      picker.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: title(of: kind)), forSegment: index)
       picker.setToolTip(kind.tag < 0 ? title(of: kind) : withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.tag), forSegment: index)
     }
 

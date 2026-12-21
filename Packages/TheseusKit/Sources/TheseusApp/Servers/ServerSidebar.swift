@@ -35,8 +35,6 @@ final class ServerSidebar: SidebarListController<ServerListRow>, SidebarList, Li
     ])
   }
 
-  /// Green while the project has servers or tasks.
-  var tint: NSColor? { servers.entries.isEmpty ? nil : .systemGreen }
 
   func activate(_ activation: SidebarActivation) {
     keepCurrent(activation) { [weak self] _ in self?.refresh() }

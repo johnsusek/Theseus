@@ -49,8 +49,6 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
   var barContent: FilterBarContent? { FilterBarContent() }
 
-  /// Brown while the project has artifacts.
-  var tint: NSColor? { (discovery.artifacts ?? []).isEmpty ? nil : .systemBrown }
 
   func activate(_ activation: SidebarActivation) {
     keepCurrent(activation) { [weak self] _ in

@@ -175,8 +175,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     }
   }
 
-  /// Teal while git has any change in the project.
-  var tint: NSColor? { git.paths.isEmpty ? nil : .systemTeal }
 
   func focus() { view.window?.makeFirstResponder(outline) }
 

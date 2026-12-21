@@ -32,8 +32,6 @@ protocol SidebarList: NSViewController {
   var query: String { get set }
   /// What the filter bar shows for the list; nil for a list without the bar.
   var barContent: FilterBarContent? { get }
-  /// The picker segment's tint, nil for the plain look. It is read inside `keepCurrent`, so the segment follows what it reads.
-  var tint: NSColor? { get }
   /// Moves the keyboard into the list.
   func focus()
   /// Starts what the list does while it shows; observations it ties to `activation` end when the list hides.
@@ -42,5 +40,4 @@ protocol SidebarList: NSViewController {
 
 extension SidebarList {
   var barContent: FilterBarContent? { nil }
-  var tint: NSColor? { nil }
 }
