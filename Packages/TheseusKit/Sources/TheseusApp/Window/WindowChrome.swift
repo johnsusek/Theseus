@@ -186,8 +186,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// How many of the project's servers and tasks run, badged on the Run symbol, pulling down the Servers menu's items. A failure
-  /// nobody has seen badges an indicator in place of the count until this or the Servers menu opens. Hidden while the project has no launch.json or tasks.json.
+  /// The Run symbol, green while any of the project's servers and tasks run, pulling down the Servers menu's items. A failure
+  /// nobody has seen badges an indicator until this or the Servers menu opens. Hidden while the project has no launch.json or tasks.json.
   private func serversItem() -> NSToolbarItem {
     let item = NSMenuToolbarItem(itemIdentifier: .servers)
     let title = String(localized: .sidebarRun)
@@ -198,14 +198,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       guard let servers else { return }
 
       let activity = servers.activity
-      item.image = NSImage(systemSymbolName: "play", accessibilityDescription: String(localized: .serverRunningCount(count: activity.runningCount)))
-
-      if activity.needsAttention {
-        item.badge = .indicator
-      } else {
-        item.badge = activity.runningCount > 0 ? .count(activity.runningCount) : nil
-      }
-
+      let image = NSImage(systemSymbolName: "play", accessibilityDescription: String(localized: .serverRunningCount(count: activity.runningCount)))
+      item.image = activity.runningCount > 0 ? image?.withSymbolConfiguration(.init(paletteColors: [.systemGreen])) : image
+      item.badge = activity.needsAttention ? .indicator : nil
       item.toolTip = activity.status ?? title
       item.isHidden = servers.offer == PreviewServers.Offer()
     }
