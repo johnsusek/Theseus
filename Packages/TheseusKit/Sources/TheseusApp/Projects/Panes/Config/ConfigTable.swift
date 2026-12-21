@@ -6,10 +6,7 @@ extension PaneTable where Row == ConfigRow {
   /// A config pane's table: a row per item under the column titles its section gives. Updated sorts newest first; a version or a tool
   /// count sorts up.
   static func config(_ section: ProjectsSection) -> PaneTable {
-    // A connected MCP server shows a checkmark in place of its status.
-    let kind: PaneColumn<ConfigRow> = section == .mcpServers
-      ? .name("kind", section.kindTitle, width: 84, minimum: 70, fills: false, sortsAscending: true) { $0.category == "connected" ? ("", Mark(symbol: "checkmark", tint: .systemGreen, label: $0.kind)) : ($0.kind, nil) }
-      : .text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
+    let kind = PaneColumn<ConfigRow>.text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
     let name = PaneColumn<ConfigRow>.name("name", String(localized: section == .hooks ? .projectsConfigColumnEvent : .projectsConfigColumnName), width: 200, minimum: 140, fills: false, sortsAscending: true, isDimmed: \.isOverridden, tip: \.overrideTip) { ($0.name, nil) }
     let project = PaneColumn<ConfigRow>.text("project", String(localized: .projectsColumnProject), width: 160, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName }
     let detail = PaneColumn<ConfigRow>.text("detail", section.detailTitle, width: 340, minimum: 160, fills: true, sortsAscending: true, style: { label in
@@ -18,14 +15,30 @@ extension PaneTable where Row == ConfigRow {
 
       if section == .hooks { label.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }
     }, tip: { $0.detail.isEmpty ? nil : $0.detail }) { $0.detail }
-    var columns = [name, kind, project, detail, .text("note", section.noteTitle, width: 100, sortsAscending: section == .plugins || section == .mcpServers, style: { $0.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }) { row in
+    let note = PaneColumn<ConfigRow>.text("note", section.noteTitle, width: 100, sortsAscending: section == .plugins || section == .mcpServers, style: { $0.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }) { row in
       row.date.map { updatedText($0, now: .now) } ?? row.note
-    }]
+    }
+    var columns = [name, kind, project, detail, note]
 
     // A hook reads as its event, matcher and command, then where it is set.
     if section == .hooks { columns = [name, .text("note", section.noteTitle, width: 110, minimum: 60, sortsAscending: true) { $0.note }, detail, kind, project] }
 
     if section == .permissions { columns = permissionColumns(section, project: project, behavior: kind) }
+
+    // An MCP server's status reads as a symbol in a narrow column after the switches, with the status as its tip.
+    if section == .mcpServers {
+      let status = PaneColumn<ConfigRow>.mark("status", section.kindTitle) { row in
+        switch row.category {
+        case "connected": Mark(symbol: "checkmark", tint: .systemGreen, label: row.kind)
+        case "failed": Mark(symbol: "xmark", tint: .systemRed, label: row.kind)
+        case "needs-auth": Mark(symbol: "key", tint: .systemOrange, label: row.kind)
+        case "pending": Mark(symbol: "clock", label: row.kind)
+        case "disabled": Mark(symbol: "minus", tint: .tertiaryLabelColor, label: row.kind)
+        default: nil
+        }
+      }
+      columns = [status, name, project, detail, note]
+    }
 
     // A file the app does not write, such as the Mac's managed settings, holds a locked switch.
     if section == .plugins || section == .mcpServers {
@@ -99,7 +112,7 @@ extension ConfigRow {
     }
 
     switch column {
-    case "kind", "resolved": return first.kind.localizedStandardCompare(second.kind)
+    case "kind", "resolved", "status": return first.kind.localizedStandardCompare(second.kind)
     case "project": return first.projectName.localizedStandardCompare(second.projectName)
     case "detail": return first.detail.localizedStandardCompare(second.detail)
     case "note":

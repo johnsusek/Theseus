@@ -36,8 +36,20 @@ extension PaneColumn {
   /// A column of checkboxes, which `PaneTable.onToggle` answers; `check` gives a row's state, nil for a row without a switch, and
   /// whether it can change.
   static func check(_ id: String, _ title: String, label: String, _ check: @escaping @MainActor (Row) -> (state: NSControl.StateValue, isEnabled: Bool)?) -> PaneColumn {
-    PaneColumn(id: id, title: title, width: 34, makeCell: { CheckCellView(label: label) }, show: { cell, row in (cell as? CheckCellView)?.show(check(row)) })
+    PaneColumn(id: id, title: title, width: headerWidth(title), makeCell: { CheckCellView(label: label) }, show: { cell, row in (cell as? CheckCellView)?.show(check(row)) })
   }
+
+  /// A column of symbols only, each centered with its label as the tip, as narrow as its header allows. It sorts up on a first click.
+  static func mark(_ id: String, _ title: String, _ mark: @escaping @MainActor (Row) -> Mark?) -> PaneColumn {
+    PaneColumn(id: id, title: title, width: headerWidth(title), sortsAscending: true, makeCell: { MarkCellView() }, show: { cell, row in
+      let shown = mark(row)
+      (cell as? MarkCellView)?.mark.show(shown)
+      cell.toolTip = shown?.label
+    })
+  }
+
+  /// The narrowest width that shows `title` in the header in full, and no narrower than a checkbox or a symbol.
+  private static func headerWidth(_ title: String) -> Double { max(NSTableHeaderCell(textCell: title).cellSize.width + 10, 26) }
 
   /// A column of names, each after its mark, in secondary text where `isDimmed` says, with `tip` in place of the name as the tip
   /// where it gives one.
@@ -49,6 +61,24 @@ extension PaneColumn {
       if let tip = tip(row) { cell.toolTip = tip }
     })
   }
+}
+
+/// A symbol centered in its cell.
+final class MarkCellView: NSTableCellView {
+  let mark = MarkView()
+
+  init() {
+    super.init(frame: .zero)
+    mark.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(mark)
+    NSLayoutConstraint.activate([
+      mark.centerXAnchor.constraint(equalTo: centerXAnchor),
+      mark.centerYAnchor.constraint(equalTo: centerYAnchor)
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("MarkCellView is built in code") }
 }
 
 /// A checkbox centered in its cell.
