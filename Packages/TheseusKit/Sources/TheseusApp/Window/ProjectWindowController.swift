@@ -593,6 +593,14 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     split.container?.search.focusField()
   }
 
+  /// View > a native artifact's sidebar list, which the View menu lists after Skills.
+  @objc func showNativeList(_ sender: NSMenuItem) {
+    guard let address = sender.representedObject as? MountAddress,
+          split.container?.visibleNativeLists.contains(where: { $0.address == address }) == true else { return }
+
+    split.showSidebar(.nativeList(address))
+  }
+
   var showsSearchList: Bool { split.shows(.search) }
 
   /// Command-Return in the search field: the Search list with the typed text.
@@ -678,6 +686,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case #selector(toggleHistoryBar(_:)):
       menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
       return isProject
+    case #selector(showNativeList(_:)): menuItem.state = (menuItem.representedObject as? MountAddress).map { split.shows(.nativeList($0)) } == true ? .on : .off
     default: break
     }
 

@@ -63,18 +63,8 @@ public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
       let item = NSMenuItem(title: list.mount.title, action: #selector(ProjectWindowController.showNativeList(_:)), keyEquivalent: "")
       item.target = host
       item.representedObject = list.address
-      item.state = host.split.shows(.nativeList(list.address)) ? .on : .off
       menu.insertItem(item, at: anchor + index + 1)
     }
-  }
-}
-
-extension ProjectWindowController {
-  @objc func showNativeList(_ sender: NSMenuItem) {
-    guard let address = sender.representedObject as? MountAddress,
-          split.container?.visibleNativeLists.contains(where: { $0.address == address }) == true else { return }
-
-    split.showSidebar(.nativeList(address))
   }
 }
 
