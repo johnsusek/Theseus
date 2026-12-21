@@ -48,7 +48,7 @@ final class ConversationPreview: NSViewController {
 
       conversation.showInViewer(.file(FilePaths.resolve(path, in: conversation.folder)))
     }
-    transcript.fileOfLink = { [unowned self] link in session.flatMap { ConversationController.file(ofLink: link, in: $0.workingDirectory) } }
+    transcript.fileOfLink = { [unowned self] link in session.flatMap { ConversationLinks.file(ofLink: link, in: $0.workingDirectory) } }
     transcript.fileActions.window = { [unowned self] in view.window }
     note.font = .preferredFont(forTextStyle: .title3)
     note.textColor = .secondaryLabelColor

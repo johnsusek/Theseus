@@ -57,6 +57,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
   private let display = Display()
   private let history: HistoryPageController
+  private lazy var links = ConversationLinks(conversation: conversation, workspace: app.workspace, window: { [unowned self] in window }, show: { [unowned self] in showInViewer($0) }, showTurn: { [unowned self] in showTurn($0) }, switchBack: { [unowned self] in switchBackModel(nil) }, showConversation: { [unowned app] in app.showConversation($0) })
   /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String? {
     didSet { if restorableSessionId != oldValue { app.saveWindows() } }
@@ -161,18 +162,9 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     transcript.onLink = { [unowned self] link in openLink(link) }
     transcript.cards.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
-    transcript.fileOfLink = { [unowned self] link in Self.file(ofLink: link, in: folder) }
+    transcript.fileOfLink = { [unowned self] link in ConversationLinks.file(ofLink: link, in: folder) }
     transcript.fileActions.window = { [unowned self] in window }
     connectSidebar(to: transcript.fileActions)
-  }
-
-  /// The file a transcript link names, in `folder` or a subfolder of it; nil for a link that is no file.
-  static func file(ofLink link: Any, in folder: URL) -> URL? {
-    if let url = link as? URL, [sessionLinkScheme, toggleScheme, turnLinkScheme].contains(url.scheme) { return nil }
-
-    guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }
-
-    return FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
   }
 
   func connectSidebar(to actions: FileActions) {
@@ -612,17 +604,6 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   // MARK: Agents
 
   /// An Agent call's row opens the subagent it started, which lists under this session.
-  /// The session a prompt @-mentions, matched by title, in this project first.
-  private func openMentioned(_ title: String) {
-    let projects = app.workspace.projects.filter { $0.path == project } + app.workspace.projects.filter { $0.path != project }
-    guard let mentioned = projects.lazy.flatMap(\.sessions).first(where: { $0.title == title || $0.rowTitle == title }) else {
-      log.error("No session titled \(title)")
-      return NSSound.beep()
-    }
-
-    app.showConversation(mentioned)
-  }
-
   private func openAgent(_ toolUseId: String) {
     guard let agent = session?.children.first(where: { $0.agent?.toolUseId == toolUseId }) else {
       log.error("No subagent session for the Agent call \(toolUseId)")
@@ -671,53 +652,8 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     }
   }
 
-  /// A web link shows its page in the Viewer and a path link its file; a folder opens in Finder. Command-click opens the link in its
-  /// default app instead.
-  func openLink(_ link: Any) -> Bool {
-    let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
-
-    if let url = link as? URL, url.scheme == sessionLinkScheme {
-      openMentioned(url.absoluteString.dropFirst(sessionLinkScheme.count + 1).removingPercentEncoding ?? "")
-      return true
-    }
-
-    if let url = link as? URL, url.scheme == turnLinkScheme {
-      if let turn = Int(url.absoluteString.dropFirst(turnLinkScheme.count + 1)) { showTurn(turn) }
-
-      return true
-    }
-
-    if let url = link as? URL, url.absoluteString == switchBackLink {
-      switchBackModel(nil)
-      return true
-    }
-
-    if let url = link as? URL, url.absoluteString == localNetworkSettingsLink {
-      NSWorkspace.shared.open(url)
-      return true
-    }
-
-    guard let target = FilePaths.target(ofLink: link, in: folder) else {
-      guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
-
-      ViewerLink.address(web).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
-      return true
-    }
-
-    let url = Self.file(ofLink: link, in: folder) ?? target
-    ViewerLink.file(url, place: FilePaths.place(ofLink: link)).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
-
-    return true
-  }
-
-  private func showMissingLink(_ url: URL) {
-    guard let window else { return }
-
-    let alert = NSAlert()
-    alert.messageText = String(localized: .conversationMissingLink(name: url.lastPathComponent))
-    alert.informativeText = url.path
-    alert.beginSheetModal(for: window)
-  }
+  /// Opens a link from this conversation's transcript, or from a preview of it.
+  func openLink(_ link: Any) -> Bool { links.open(link) }
 
   // MARK: Viewer
 
