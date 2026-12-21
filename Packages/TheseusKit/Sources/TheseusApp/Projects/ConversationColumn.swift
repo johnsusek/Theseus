@@ -30,7 +30,8 @@ enum ConversationColumn: String, CaseIterable {
     case .title: (160, true)
     case .activity: (160, true)
     case .status, .tasks, .context: (56, false)
-    case .project, .branch, .worktree, .updated: (80, false)
+    case .project, .branch, .worktree: (80, false)
+    case .updated: (100, false)
     }
   }
 

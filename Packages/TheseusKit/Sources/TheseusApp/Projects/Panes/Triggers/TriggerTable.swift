@@ -22,7 +22,7 @@ extension PaneTable where Row == ProjectsTrigger {
       .name("name", String(localized: .projectsColumnName), width: 200) { ($0.item.name, $0.item.mark(agentOn: $0.agentOn)) },
       .text("project", String(localized: .projectsColumnProject), width: 100, tip: { ($0.project.path as NSString).abbreviatingWithTildeInPath }) { $0.projectName },
       .text("status", String(localized: .projectsColumnStatus), width: 120, fills: true, tip: { triggerStateText($0.item, agentOn: $0.agentOn) }) { triggerStateText($0.item, agentOn: $0.agentOn) },
-      .text("lastRun", String(localized: .projectsColumnLastRun), width: 80, tip: { trigger in
+      .text("lastRun", String(localized: .projectsColumnLastRun), width: 100, tip: { trigger in
         trigger.item.runs.first.map { String(localized: .triggerRunRow(outcome: $0.outcome.title, time: $0.started.formatted(date: .abbreviated, time: .shortened))) }
       }) { trigger in trigger.item.runs.first.map { updatedText($0.started, now: .now) } ?? String(localized: .projectsTriggersNever) }
     ]
