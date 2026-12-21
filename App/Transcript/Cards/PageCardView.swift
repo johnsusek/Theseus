@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusRenderer
 
 /// A page `preview_start` opened: the picture of it its call returned, over its site, with a button that shows the page in the Viewer.
 final class PageCardView: NSView, CardContent {
@@ -29,7 +30,7 @@ final class PageCardView: NSView, CardContent {
     picture.wantsLayer = true
     divider.boxType = .separator
 
-    if let data = page.thumbnail?.data, let image = NSImage(data: data)?.cgImage(forProposedRect: nil, context: nil, hints: nil), image.width > 0 {
+    if let image = page.thumbnail?.fullSizeImage, image.width > 0 {
       shape = min(Double(image.height) / Double(image.width), 0.6)
       picture.layer?.contents = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: Int(Double(image.width) * shape)))
     }

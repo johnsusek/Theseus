@@ -14,27 +14,16 @@ public struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
   public var columnWidth: CGFloat
   public var style = RenderStyle.conversation
-  /// Makes the view attachment for a task list or a permission request.
-  public var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
-  /// The moving mark of something running.
-  public var mark: (RunningMark) -> NSTextAttachment = { _ in NSTextAttachment() }
-  /// The running turn's timer, with a chevron after it when it heads a group that is open (true) or closed (false).
-  public var clock: (Date, Bool?) -> NSTextAttachment = { _, _ in NSTextAttachment() }
-  public var thumbnail: (Thumbnail, NSSize) -> NSTextAttachment = { _, _ in NSTextAttachment() }
-  /// Makes the view attachment for a prompt's image at an index among its images.
-  public var promptImage: ([Thumbnail], Int) -> NSTextAttachment = { _, _ in NSTextAttachment() }
-  /// Makes the view attachment for a file attached to a prompt, the tile the prompt field showed for it.
-  public var promptFile: (URL) -> NSTextAttachment = { _ in NSTextAttachment() }
-  /// An image SendUserFile showed, drawn no wider than the column.
-  public var picture: (SentFile, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
-  /// A file SendUserFile attached, as a card.
-  public var sentFile: (SentFile) -> NSTextAttachment = { _ in NSTextAttachment() }
+  /// Makes the views the text holds. Without one, as in a test, each is an empty attachment.
+  public weak var attachments: (any AttachmentSource)?
 
   public init(columnWidth: CGFloat = TranscriptStyle.columnWidth) {
     self.columnWidth = columnWidth
   }
 
   private var secondary: [NSAttributedString.Key: Any] { [.font: TranscriptStyle.font, .foregroundColor: NSColor.secondaryLabelColor] }
+
+  private func attachment(_ make: (any AttachmentSource) -> NSTextAttachment) -> NSAttributedString { NSAttributedString(attachment: attachments.map(make) ?? NSTextAttachment()) }
 
   /// The element's text, ended by a newline. Empty for an element with nothing to show, such as a reply that is only an opening code fence.
   public func attributedString(for element: TranscriptElement) -> NSAttributedString {
@@ -65,10 +54,10 @@ public struct TranscriptRenderer {
   }
 
   /// What a permission card shows of the tool call it asks about.
-  public func permissionBody(_ body: PermissionPrompt.Body) -> NSAttributedString {
+  public static func permissionBody(_ body: PermissionPrompt.Body, style: RenderStyle = .conversation) -> NSAttributedString {
     switch body {
     case .diff(let lines, let language):
-      diffLines(lines, language: language, inset: 0).joined(terminated: false)
+      diffLines(lines, language: language, inset: 0, style: style).joined(terminated: false)
     case .code(let text, let language):
       codeLines(text.components(separatedBy: "\n"), language: language, inset: 0, color: .labelColor).joined(terminated: false)
     case .markdown(let text):
@@ -104,9 +93,9 @@ public struct TranscriptRenderer {
     case .reply(let text), .thought(let text):
       return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth))
     case .activity(let text, let since):
-      let content = NSMutableAttributedString(attachment: mark(.turn))
+      let content = NSMutableAttributedString(attributedString: attachment { $0.mark(.turn) })
       content.append(NSAttributedString(string: " \(text)  ", attributes: secondary))
-      content.append(NSAttributedString(attachment: clock(since, nil)))
+      content.append(attachment { $0.clock(since: since, chevron: nil) })
       return [line(content)]
     case .tool(let row):
       return toolRow(row, inset: inset)
@@ -115,9 +104,9 @@ public struct TranscriptRenderer {
 
       // The clock is last on the line, so it draws the chevron after its own changing width.
       if let activity = group.activity {
-        content.append(NSAttributedString(attachment: mark(.turn)))
+        content.append(attachment { $0.mark(.turn) })
         content.append(NSAttributedString(string: " \(activity.text)  ", attributes: secondary))
-        content.append(NSAttributedString(attachment: clock(activity.since, group.isExpanded)))
+        content.append(attachment { $0.clock(since: activity.since, chevron: group.isExpanded) })
         return [line(content, toggle: group.id)]
       }
 
@@ -139,7 +128,9 @@ public struct TranscriptRenderer {
       var lines = output.isEmpty ? [String(localized: .transcriptNoOutput)] : output.components(separatedBy: "\n")
       let language = output.isEmpty ? nil : codeLanguage(ofOutput: output)
 
-      if lines.count > 16 { lines = lines.prefix(16) + [String(localized: .transcriptMoreLines(count: (lines.count - 16).formatted()))] }
+      let folded = TranscriptElement.foldedOutputLines
+
+      if lines.count > folded { lines = lines.prefix(folded) + [String(localized: .transcriptMoreLines(count: (lines.count - folded).formatted()))] }
 
       let commandLines = command.map { Markdown.codeLines($0, language: "bash", left: 0, right: 0, before: 0, width: columnWidth) } ?? []
       return commandLines + Markdown.codeLines(lines.joined(separator: "\n"), language: language, left: 0, right: 0, before: commandLines.isEmpty ? 0 : 6, color: .secondaryLabelColor, width: columnWidth, symbol: "apple.terminal")
@@ -162,15 +153,15 @@ public struct TranscriptRenderer {
       if !paragraphs.isEmpty { paragraphs[paragraphs.count - 1].restyle { $0.paragraphSpacing += 4 } }
       return paragraphs
     case .image(let image):
-      var paragraph = line(NSAttributedString(attachment: picture(image, columnWidth)))
+      var paragraph = line(attachment { $0.picture(image, columnWidth: columnWidth) })
       paragraph.base[.fitsColumn] = true
       return [paragraph]
     case .file(let file):
-      return [line(NSAttributedString(attachment: sentFile(file)))]
+      return [line(attachment { $0.sentFileCard(file) })]
     case .review(let card):
       return review(card, inset: inset)
     case .status(let text):
-      let content = NSMutableAttributedString(attachment: mark(.agentsTurn))
+      let content = NSMutableAttributedString(attributedString: attachment { $0.mark(.agentsTurn) })
       content.append(NSAttributedString(string: " " + text, attributes: secondary))
       return [line(content)]
     case .ask(let text, let isExpanded):
@@ -183,8 +174,20 @@ public struct TranscriptRenderer {
       return [promptAttachments(images, files: files)]
     case .gallery(let images):
       return [tileGrid(images, inset: inset)]
-    case .tasks, .permission, .nextStep, .footer, .page, .widget, .sendNow:
-      return [line(NSAttributedString(attachment: card(element)))]
+    case .tasks(let steps):
+      return [line(attachment { $0.taskCard(steps) })]
+    case .permission(let requestId):
+      return [line(attachment { $0.permissionCard(requestId: requestId) })]
+    case .nextStep(let step):
+      return [line(attachment { $0.nextStepCard(step, id: element.id) })]
+    case .footer(let footer):
+      return [line(attachment { $0.footer(footer, turn: element.turn) })]
+    case .page(let page):
+      return [line(attachment { $0.pageCard(page) })]
+    case .widget(let widget):
+      return [line(attachment { $0.widgetCard(widget, id: element.id) })]
+    case .sendNow:
+      return [line(attachment { $0.sendNowCard() })]
     }
   }
 
@@ -217,17 +220,17 @@ public struct TranscriptRenderer {
   /// A prompt's images and then its other files in a row that ends at the column's right edge, where its bubble ends.
   private func promptAttachments(_ images: [Thumbnail], files: [URL]) -> Paragraph {
     let gap = NSAttributedString(string: " ", attributes: secondary)
-    let attachments = images.indices.map { promptImage(images, $0) } + files.map(promptFile)
+    let tiles = images.indices.map { index in attachment { $0.promptImage(images, at: index) } } + files.map { url in attachment { $0.promptFile(url) } }
     let content = NSMutableAttributedString()
 
-    for (index, attachment) in attachments.enumerated() {
+    for (index, tile) in tiles.enumerated() {
       if index > 0 { content.append(gap) }
 
-      content.append(NSAttributedString(attachment: attachment))
+      content.append(tile)
     }
 
     // An attachment with bounds of its own gets no view, so the row is measured from the sizes its views take.
-    let width = images.reduce(0) { $0 + TranscriptStyle.promptImageSize($1).width } + CGFloat(files.count) * TranscriptStyle.promptFileSide + CGFloat(attachments.count - 1) * ceil(gap.size().width)
+    let width = images.reduce(0) { $0 + TranscriptStyle.promptImageSize($1).width } + CGFloat(files.count) * TranscriptStyle.promptFileSide + CGFloat(tiles.count - 1) * ceil(gap.size().width)
     return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(indent: max(columnWidth - width - 1, 0)), .font: TranscriptStyle.font, .fitsColumn: true])
   }
 
@@ -334,7 +337,7 @@ public struct TranscriptRenderer {
     let content = NSMutableAttributedString()
 
     if row.state == .running || row.state == .waiting {
-      content.append(NSAttributedString(attachment: mark(row.agent == nil ? .tool : .agent)))
+      content.append(attachment { $0.mark(row.agent == nil ? .tool : .agent) })
       content.append(NSAttributedString(string: " ", attributes: secondary))
     }
 
@@ -489,7 +492,7 @@ public struct TranscriptRenderer {
     for (index, thumbnail) in thumbnails.enumerated() {
       if index > 0 { content.append(gap) }
 
-      content.append(NSAttributedString(attachment: self.thumbnail(thumbnail, TranscriptStyle.thumbnailSize)))
+      content.append(attachment { $0.thumbnail(thumbnail, size: TranscriptStyle.thumbnailSize) })
     }
 
     // A right tab measures a view attachment by its placeholder image, so a left tab starts the images their own width from the edge.
@@ -508,7 +511,7 @@ public struct TranscriptRenderer {
     for (index, thumbnail) in thumbnails.enumerated() {
       if index > 0 { content.append(gap) }
 
-      content.append(NSAttributedString(attachment: self.thumbnail(thumbnail, TranscriptStyle.tileSize(thumbnail, width: columnWidth - inset - 1))))
+      content.append(attachment { $0.thumbnail(thumbnail, size: TranscriptStyle.tileSize(thumbnail, width: columnWidth - inset - 1)) })
     }
 
     return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(before: 6, after: 6, indent: inset, lineSpacing: 6), .font: TranscriptStyle.font, .fitsColumn: true])
@@ -549,9 +552,9 @@ public struct TranscriptRenderer {
       case .command(let text):
         added = Markdown.codeLines(text, language: "bash", left: inset, right: inset, before: before)
       case .output(let text, let language):
-        added = codeLines(text.components(separatedBy: "\n"), language: language, inset: inset, color: .labelColor)
+        added = Self.codeLines(text.components(separatedBy: "\n"), language: language, inset: inset, color: .labelColor)
       case .diff(let lines, let file, let link, let plus, let minus):
-        added = diffLines(lines, language: file.flatMap(codeLanguage(ofFile:)), inset: inset)
+        added = Self.diffLines(lines, language: file.flatMap(codeLanguage(ofFile:)), inset: inset, style: style)
 
         // The file's name heads its patch, with the patch's usual gap under it.
         if let file, !added.isEmpty {
@@ -585,7 +588,7 @@ public struct TranscriptRenderer {
   }
 
   /// Monospaced lines, colored as `language`.
-  private func codeLines(_ lines: [String], language: String?, inset: CGFloat, color: NSColor) -> [Paragraph] {
+  private static func codeLines(_ lines: [String], language: String?, inset: CGFloat, color: NSColor) -> [Paragraph] {
     CodeHighlighter.lines(lines, language: language, font: TranscriptStyle.code, color: color).map { text in
       Paragraph(content: text, base: [.paragraphStyle: TranscriptStyle.paragraph(indent: inset + 10, tail: inset + 4, lineSpacing: TranscriptStyle.codeLineSpacing), .font: TranscriptStyle.code, .foregroundColor: color])
     }
@@ -593,18 +596,18 @@ public struct TranscriptRenderer {
 
   /// Patch lines without their `+`, `-` or space. Added and removed lines get a tinted row with a bar at its leading edge.
   /// After a hunk header, or in a new file, each line follows its number in the file: the new number, or the old one for a removed line.
-  private func diffLines(_ lines: [String], language: String?, inset: CGFloat) -> [Paragraph] {
-    let font = style.diffFont
+  private static func diffLines(_ lines: [String], language: String?, inset: CGFloat, style renderStyle: RenderStyle) -> [Paragraph] {
+    let font = renderStyle.diffFont
     let fills: [Character: Decoration.Fill] = ["+": .added, "-": .removed]
     var rows: [(number: Int?, text: String, fill: Decoration.Fill?, isGap: Bool)] = []
     var next: (old: Int, new: Int)? = lines.allSatisfy { $0.hasPrefix("+") } ? (1, 1) : nil
 
     for line in lines {
-      if let match = line.prefixMatch(of: /@@ -(\d+)(?:,\d+)? \+(\d+)/) {
+      if let header = HunkHeader(line) {
         // The first hunk's header only sets the numbers; a later one leaves a gap where lines were skipped.
         if !rows.isEmpty { rows.append((nil, "\u{22EF}", nil, true)) }
 
-        next = (Int(match.1) ?? 1, Int(match.2) ?? 1)
+        next = (header.oldStart, header.newStart)
         continue
       }
 
@@ -644,7 +647,7 @@ public struct TranscriptRenderer {
       let color = row.isGap ? NSColor.tertiaryLabelColor : .labelColor
       style.firstLineHeadIndent = start
 
-      if self.style.truncatesDiffLines { style.lineBreakMode = .byTruncatingTail }
+      if renderStyle.truncatesDiffLines { style.lineBreakMode = .byTruncatingTail }
 
       if gutter > 0 {
         style.tabStops = [NSTextTab(textAlignment: .right, location: start + gutter - 12), NSTextTab(textAlignment: .left, location: start + gutter)]

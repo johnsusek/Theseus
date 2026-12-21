@@ -2,8 +2,26 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-private let cappedLines = 16
 private let mostLines = 2000
+
+extension TranscriptElement {
+  /// How many lines of a command's or a tool's output show before the rest folds away.
+  public static let foldedOutputLines = 16
+}
+
+/// A unified diff's hunk header, "@@ -3,2 +3,3 @@": the lines its hunk starts at in the old file and the new.
+public struct HunkHeader {
+  public let oldStart: Int
+  public let newStart: Int
+
+  /// Nil for a line that is not a hunk header.
+  public init?(_ line: String) {
+    guard let match = line.prefixMatch(of: /@@ -(\d+)(?:,\d+)? \+(\d+)/) else { return nil }
+
+    oldStart = Int(match.1) ?? 1
+    newStart = Int(match.2) ?? 1
+  }
+}
 
 extension TurnBuilding {
   /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
@@ -68,10 +86,10 @@ extension TurnBuilding {
     var new = 1
 
     for line in patch {
-      if let match = line.prefixMatch(of: /@@ -(\d+)(?:,\d+)? \+(\d+)/) {
+      if let header = HunkHeader(line) {
         hunk += 1
-        old = Int(match.1) ?? 1
-        new = Int(match.2) ?? 1
+        old = header.oldStart
+        new = header.newStart
         continue
       }
 
@@ -117,7 +135,7 @@ extension TurnBuilding {
   /// The lines to show of a long output, and the lines under them that say what was left out.
   private func capped(_ lines: [String], id: String) -> (lines: [String], trailer: [DetailBlock]) {
     let isUnfolded = unfolded.contains(id)
-    let limit = isUnfolded ? mostLines : cappedLines
+    let limit = isUnfolded ? mostLines : TranscriptElement.foldedOutputLines
     let shown = lines.prefix(limit).map { $0.count > 2000 ? String($0.prefix(2000)) + "\u{2026}" : $0 }
     var trailer: [DetailBlock] = []
 
@@ -125,7 +143,7 @@ extension TurnBuilding {
 
     if lines.count > limit, isUnfolded { trailer.append(.note(String(localized: .transcriptMoreLinesNotShown(count: (lines.count - limit).formatted(.number.locale(locale)))))) }
 
-    if lines.count > cappedLines, isUnfolded { trailer.append(.less(id: "\(id)/more")) }
+    if lines.count > TranscriptElement.foldedOutputLines, isUnfolded { trailer.append(.less(id: "\(id)/more")) }
 
     return (shown, trailer)
   }

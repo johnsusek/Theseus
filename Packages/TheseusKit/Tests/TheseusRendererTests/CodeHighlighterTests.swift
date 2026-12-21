@@ -75,7 +75,7 @@ struct CodeHighlighterTests {
   }
 
   @Test func eachSideOfADiffIsColoredOnItsOwn() {
-    let body = TranscriptRenderer().permissionBody(.diff([" a = 1", "-s = \"open", "+t = 2"], language: "python"))
+    let body = TranscriptRenderer.permissionBody(.diff([" a = 1", "-s = \"open", "+t = 2"], language: "python"))
 
     #expect(color(of: "t =", in: body) == .labelColor)
     #expect(color(of: "2", in: body) != .labelColor)
