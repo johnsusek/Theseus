@@ -33,8 +33,8 @@ final class ConversationPreview: NSViewController {
     transcript.canFork = false
     transcript.canEdit = false
     transcript.canStep = false
-    transcript.canReply = false
-    transcript.onCloseNextStep = { [unowned self] in session?.dismissAsk() }
+    transcript.cards.canReply = false
+    transcript.cards.onCloseNextStep = { [unowned self] in session?.dismissAsk() }
     transcript.onLink = { [unowned self] link in
       guard let url = link as? URL, url.scheme == turnLinkScheme else { return conversation()?.openLink(link) ?? false }
 
@@ -42,7 +42,7 @@ final class ConversationPreview: NSViewController {
 
       return true
     }
-    transcript.onOpenPage = { [unowned self] address in conversation()?.showInViewer(.page(address)) }
+    transcript.cards.onOpenPage = { [unowned self] address in conversation()?.showInViewer(.page(address)) }
     transcript.onOpenFile = { [unowned self] path in
       guard let conversation = conversation() else { return }
 

@@ -8,21 +8,16 @@ import TheseusRenderer
 /// The text is a list of elements; an update replaces only the ranges of the elements that changed.
 final class TranscriptView: NSView {
   let textView = TranscriptTextView(usingTextLayoutManager: true)
-  /// Answers a permission request from its card or from the Conversation menu.
-  var onDecision: (PermissionRequest, PermissionDecision) -> Void = { _, _ in }
+  /// The cards and other views in the text, with the unanswered requests whose cards they are.
+  private(set) lazy var cards = TranscriptAttachments(textView: textView, style: renderer.style, fileActions: fileActions, hover: hover, toggle: { [unowned self] in toggle($0) }, relayout: { [unowned self] in relayout($0) }, openLink: { [unowned self] in onLink($0) }, transcript: { [unowned self] in input.transcript })
   /// A click on a link. Returns false to let the text view open it as usual.
   var onLink: (Any) -> Bool = { _ in false }
-  /// A next-step card's button, whose title is the reply.
-  var onReply: (String) -> Void = { _ in }
-  /// A page card's Open button, with the page's address.
-  var onOpenPage: (String) -> Void = { _ in }
   /// Opens a file row in the Viewer, with the file's path as the call gave it.
   var onOpenFile: (String) -> Void = { _ in }
   /// The file a link or a file row's path points at, nil for a web link.
   var fileOfLink: (Any) -> URL? = { _ in nil }
   /// The commands on the files the transcript names, in the menus of its file links, file rows and sent files.
   let fileActions = FileActions()
-  private static let fileCommands: Set<Selector> = [#selector(FileActions.openFiles(_:)), #selector(FileActions.quickLookFiles(_:)), #selector(FileActions.revealFiles(_:)), #selector(FileActions.revealFilesInSidebar(_:)), #selector(FileActions.copyFilePaths(_:))]
   /// A prompt's Fork from Here: fork the conversation after the message with this uuid.
   var onFork: (_ messageId: String) -> Void = { _ in }
   /// A prompt's Edit: the turn it opened, the uuid of the last message before it, where the conversation resumes, and its text.
@@ -39,23 +34,6 @@ final class TranscriptView: NSView {
   var canStep = true
   /// The version a step button asked for, whose buttons come back once it shows: the pointer was on them when the text changed.
   private var stepped: (turn: Int, promptId: String)?
-  /// Send Now under the queued prompts.
-  var onSendNow: () -> Void = {}
-  /// Edit beside Send Now.
-  var onEditQueued: () -> Void = {}
-  /// Esc in a question card, or answering it from the keyboard, hands focus back to the prompt.
-  var onLeaveCard: () -> Void = {}
-  /// The next-step card's close button.
-  var onCloseNextStep: () -> Void = {}
-
-  /// Off while another process has the session open, which turns off the next-step card's buttons.
-  var canReply = true {
-    didSet {
-      guard canReply != oldValue else { return }
-
-      for card in views(NextStepCardView.self) { card.canReply = canReply }
-    }
-  }
 
   /// Space kept clear under the last line, for the prompt field floating over the bottom edge.
   var bottomInset = 0.0 {
@@ -71,7 +49,7 @@ final class TranscriptView: NSView {
       guard level != oldValue else { return }
 
       cancelHistoryWork()
-      guard suspendedScroll == nil, !text.isEmpty, level != builder.level else { return }
+      guard suspendedScroll == nil, !text.isEmpty, level != pager.builder.level else { return }
 
       modeChange = Task { [weak self] in
         do {
@@ -90,40 +68,23 @@ final class TranscriptView: NSView {
 
   var isEmpty: Bool { text.isEmpty }
 
-  /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
-  var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
-
   private lazy var scrollView = TranscriptScrollView(textView: textView)
   private let layoutDelegate = TranscriptLayoutDelegate()
-  /// Makes the builder for a conversation shown for the first time: one for the whole conversation, or one for only what it did.
-  private let makeBuilder: () -> TranscriptBuilder
-  private var builder: TranscriptBuilder
+  private let pager: TranscriptPager
   private var renderer = TranscriptRenderer()
   private var input = TranscriptInput()
-  private var projectName = ""
-  /// Unanswered requests, oldest first.
-  private var requests: [PermissionRequest] = []
-  private var cardStates: [String: PermissionCardState] = [:]
-  private var questionStates: [String: QuestionFormState] = [:]
   private var text = TranscriptText()
   private var fontSize = TranscriptSettings.shared.size
   private var imageSize = TranscriptSettings.shared.imageSize
-  /// The turn under the pointer, whose footer shows.
-  private var hoveredTurn: Int?
-  /// The buttons under the prompt bubble the pointer is on.
-  private var promptActions: PromptActionsView?
-  /// The buttons on the code block the pointer is on.
-  private var codeButtons: CodeButtonsView?
+  private lazy var hover = TranscriptHoverAccessories(textView: textView, frame: { [unowned self] in frame(of: $0) }) { [unowned self] element, prompt in
+    let commands = promptCommands(for: element, prompt: prompt)
+    return PromptActionsView(elementId: element.id, text: prompt, versions: commands.versions, onVersion: commands.steps ? { [unowned self] promptId in run(.version(turn: commands.turn, promptId: promptId)) } : nil, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
+  }
   private var suspendedScroll: SavedScroll?
   private var backfill: Task<Void, Never>?
   private var modeChange: Task<Void, Never>?
   private var search: Task<Void, Never>?
   private var isReplacingDocument = false
-  private var lastTurn: Int? {
-    didSet { scrollView.hasLaterTurns = lastTurn != nil }
-  }
-  private static let initialTurns = 12
-  private static let backfillTurns = 16
 
   /// A conversation's open rows and the reader's place among them.
   struct Place {
@@ -174,15 +135,14 @@ final class TranscriptView: NSView {
   }
 
   init(builder makeBuilder: @escaping () -> TranscriptBuilder = { TranscriptBuilder() }, style: RenderStyle = .conversation) {
-    self.makeBuilder = makeBuilder
-    builder = makeBuilder()
+    pager = TranscriptPager(builder: makeBuilder)
     super.init(frame: .zero)
     renderer.style = style
-    renderer.attachments = self
+    renderer.attachments = cards
     textView.needsMoreHistory = { [weak self] in
       guard let self else { return false }
 
-      return hasMoreHistory || builder.level != level
+      return pager.hasMore || pager.builder.level != level
     }
     textView.loadWholeDocument = { [weak self] in await self?.finishBackfill() ?? false }
     textView.isEditable = false
@@ -204,25 +164,20 @@ final class TranscriptView: NSView {
 
       if id.hasPrefix(openAgentPrefix) { return onOpenAgent(String(id.dropFirst(openAgentPrefix.count))) }
 
-      builder.toggle(id)
-      update(keepsPosition: true)
+      toggle(id)
     }
     textView.contextItems = { [unowned self] offset in contextItems(at: offset) }
-    textView.linkItems = { [unowned self] link in fileOfLink(link).map { fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } ?? [] }
+    textView.linkItems = { [unowned self] link in fileOfLink(link).map { cards.fileItems(for: $0) } ?? [] }
     textView.fileOfLink = { [unowned self] link in fileOfLink(link) }
     fileActions.quickLook = { [unowned self] urls in textView.quickLook(urls.map { $0 as NSURL }, at: 0) }
-    textView.onHover = { [unowned self] offset in
-      let element = offset.flatMap { text.element(at: $0) }
-      hover(element?.turn)
-      hoverPrompt(element)
-      hoverCode()
-    }
+    textView.onHover = { [unowned self] offset in hover.update(over: offset.flatMap { text.element(at: $0) }) }
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size, imageSize: TranscriptSettings.shared.imageSize) }
 
     scrollView.onDocumentResize = { [weak self] in self?.documentResized() }
     scrollView.onApproachEdge = { [weak self] in self?.scheduleBackfill() }
     scrollView.onJumpToBottom = { [weak self] in self?.followBottom() }
+    pager.onLaterTurns = { [unowned self] in scrollView.hasLaterTurns = $0 }
     addSubview(scrollView)
 
     spinner.style = .spinning
@@ -287,16 +242,13 @@ final class TranscriptView: NSView {
 
   /// Shows the conversation as it is now. `requests` are the unanswered permission prompts, oldest first.
   func show(_ input: TranscriptInput, requests: [PermissionRequest], projectName: String) {
-    let known = Set(self.requests.map(\.requestId))
+    let known = Set(cards.requests.map(\.requestId))
     let arrived = requests.first { !known.contains($0.requestId) }
     let firstShow = self.input.transcript.turns.isEmpty && text.isEmpty
 
     self.input = input
-    self.requests = requests
-    self.projectName = projectName
-    cardStates = cardStates.filter { state in requests.contains { $0.requestId == state.key } }
-    questionStates = questionStates.filter { state in requests.contains { $0.requestId == state.key } }
-    var firstTurn = suspendedScroll?.firstTurn ?? builder.unloadedTurnCount
+    cards.show(requests, projectName: projectName)
+    var firstTurn = suspendedScroll?.firstTurn ?? pager.builder.unloadedTurnCount
 
     let startsAtEnd: Bool
 
@@ -306,16 +258,16 @@ final class TranscriptView: NSView {
     case .line?: startsAtEnd = false
     }
 
-    if builder.startsAtLatestTurns, startsAtEnd { firstTurn = setRenderWindow(around: nil) }
+    if pager.builder.startsAtLatestTurns, startsAtEnd { firstTurn = pager.moveWindow(around: nil, in: input.transcript) }
 
-    let modeChanged = builder.level != level
+    let modeChanged = pager.builder.level != level
 
     if firstShow || suspendedScroll != nil {
       if modeChanged {
-        builder.level = level
-        firstTurn = setRenderWindow(around: suspendedScroll?.anchor?.turn)
+        pager.setLevel(level)
+        firstTurn = pager.moveWindow(around: suspendedScroll?.anchor?.turn, in: input.transcript)
       } else {
-        lastTurn = startsAtEnd ? nil : suspendedScroll?.lastTurn
+        pager.reopen(endingBefore: startsAtEnd ? nil : suspendedScroll?.lastTurn)
       }
     }
 
@@ -331,7 +283,7 @@ final class TranscriptView: NSView {
       if !modeChanged, !selection.isEmpty { textView.selectedRanges = selection }
     }
 
-    if let arrived, scrollView.isPinned { reveal("permission/\(arrived.requestId)") }
+    if let arrived, scrollView.isPinned { reveal(TranscriptAttachments.elementId(ofRequest: arrived.requestId)) }
 
     keepPromptActions()
   }
@@ -349,94 +301,64 @@ final class TranscriptView: NSView {
     guard suspendedScroll == nil, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
     let position = scrollView.position
-    suspendedScroll = SavedScroll(position: position, selection: textView.selectedRanges, firstTurn: builder.unloadedTurnCount, lastTurn: lastTurn, anchor: readingAnchor(at: position))
-    lastTurn = nil
+    let anchor = readingAnchor(at: position)
+    let window = pager.suspend()
+    suspendedScroll = SavedScroll(position: position, selection: textView.selectedRanges, firstTurn: window.firstTurn, lastTurn: window.lastTurn, anchor: anchor)
     input = TranscriptInput()
-    builder.discardCache()
     text = TranscriptText()
-    hoverPrompt(nil)
+    hover.updatePromptActions(for: nil)
     content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
-    hoverCode()
+    hover.updateCodeButtons()
   }
 
   /// Releases the document and hands back its conversation's open rows and the reader's place, for a transcript that lists one
   /// conversation after another.
   func takePlace() -> Place {
     suspend()
-    return Place(builder: builder, scroll: suspendedScroll)
+    return Place(builder: pager.builder, scroll: suspendedScroll)
   }
 
   /// Turns to another conversation after `takePlace`. One listed before comes back with its open rows where the reader left it;
   /// a new one starts with its rows as they open by default, at its end.
   func resume(_ place: Place?) {
-    builder = place?.builder ?? makeBuilder()
+    pager.resume(place?.builder)
     suspendedScroll = place?.scroll ?? SavedScroll(position: .end, selection: [], firstTurn: 0)
   }
 
   /// Builds every turn again, so rows that name files catch up with files since deleted.
   func rebuild() {
-    let firstTurn = builder.unloadedTurnCount
-    builder.discardCache()
+    let firstTurn = pager.builder.unloadedTurnCount
+    pager.discardCache()
     keepingPlace { update(keepsPosition: false, startingAt: firstTurn) }
   }
 
   private func scheduleBackfill() {
-    guard backfill == nil, modeChange == nil, suspendedScroll == nil, !isReplacingDocument, hasMoreHistory else { return }
+    guard backfill == nil, modeChange == nil, suspendedScroll == nil, !isReplacingDocument, pager.hasMore else { return }
 
     // Scroll notifications can arrive during TextKit layout. Edit the storage after the notification returns.
     backfill = Task { [weak self] in
       guard let self, !Task.isCancelled else { return }
 
       backfill = nil
-      if scrollView.isNearTop, builder.unloadedTurnCount > 0 { loadEarlier() }
-      if scrollView.isNearBottom, lastTurn != nil { loadLater() }
+      if scrollView.isNearTop, pager.hasEarlier { prependHistory() }
+      if scrollView.isNearBottom, pager.hasLater { loadLater() }
     }
   }
 
-  private var hasMoreHistory: Bool { builder.unloadedTurnCount > 0 || lastTurn != nil }
-
   private func applyLevel() {
-    guard builder.level != level, suspendedScroll == nil else { return }
+    guard pager.builder.level != level, suspendedScroll == nil else { return }
 
     let position = scrollView.position
     let anchor = readingAnchor(at: position)
-    builder.level = level
-    let first = setRenderWindow(around: anchor?.turn)
+    pager.setLevel(level)
+    let first = pager.moveWindow(around: anchor?.turn, in: input.transcript)
     update(keepsPosition: false, startingAt: first, replacesDocument: true)
     restore(position, anchor: anchor)
   }
 
-  private func setRenderWindow(around turn: Int?) -> Int {
-    let transcript = input.transcript
-    let turns = transcript.turns
-
-    if let turn, let index = turns.firstIndex(where: { $0.id == turn }) {
-      let older = (0..<index).reversed().prefix(Self.initialTurns / 3)
-      let newer = (index..<turns.count).prefix(Self.initialTurns - older.count)
-      let candidates = Array(newer) + older
-      let count = TranscriptRenderWindow.batchCount(in: transcript, indices: candidates, limit: Self.initialTurns)
-      let end = index + min(count, newer.count)
-      lastTurn = end < turns.count ? end : nil
-      return index - max(0, count - newer.count)
-    }
-
-    lastTurn = nil
-    return turns.count - TranscriptRenderWindow.batchCount(in: transcript, indices: turns.indices.reversed(), limit: Self.initialTurns)
-  }
-
-  private func loadEarlier() {
-    let first = builder.unloadedTurnCount
-    let count = TranscriptRenderWindow.batchCount(in: input.transcript, indices: (0..<first).reversed(), limit: Self.backfillTurns)
-    prependHistory(count)
-  }
-
   private func loadLater() {
-    guard let lastTurn else { return }
+    guard let end = pager.extendLater(in: input.transcript) else { return }
 
-    let total = input.transcript.turns.count
-    let count = TranscriptRenderWindow.batchCount(in: input.transcript, indices: min(lastTurn, total)..<total, limit: Self.backfillTurns)
-    let end = lastTurn + count
-    self.lastTurn = end < total ? end : nil
     keepingPlace { update(keepsPosition: false, extendingThrough: end) }
   }
 
@@ -457,7 +379,7 @@ final class TranscriptView: NSView {
     modeChange = nil
     applyLevel()
 
-    while hasMoreHistory {
+    while pager.hasMore {
       do {
         try await Task.sleep(for: .milliseconds(1))
       } catch {
@@ -466,22 +388,23 @@ final class TranscriptView: NSView {
 
       guard !Task.isCancelled, suspendedScroll == nil else { return false }
 
-      if lastTurn != nil {
+      if pager.hasLater {
         loadLater()
       } else {
-        let first = builder.unloadedTurnCount
-        loadEarlier()
-        if builder.unloadedTurnCount == first { return false }
+        let first = pager.builder.unloadedTurnCount
+        prependHistory()
+        if pager.builder.unloadedTurnCount == first { return false }
       }
     }
 
     return !Task.isCancelled
   }
 
-  private func prependHistory(_ count: Int) {
+  /// Adds the turns just before the rendered ones to the top of the text.
+  private func prependHistory() {
     guard let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
-    let earlier = builder.earlierElements(count, for: input)
+    let earlier = pager.earlierElements(for: input)
 
     keepingPlace {
       let selected = textView.selectedRanges
@@ -494,36 +417,16 @@ final class TranscriptView: NSView {
         textView.selectedRanges = selected.map { NSValue(range: NSRange(location: $0.rangeValue.location + inserted, length: $0.rangeValue.length)) }
       }
 
-      if !input.pending.isEmpty || earlier.isEmpty && builder.unloadedTurnCount == 0 {
-        update(keepsPosition: false, startingAt: builder.unloadedTurnCount)
+      if !input.pending.isEmpty || earlier.isEmpty && pager.builder.unloadedTurnCount == 0 {
+        update(keepsPosition: false, startingAt: pager.builder.unloadedTurnCount)
       } else if inserted > 0 {
         layoutSubtreeIfNeeded()
         scrollView.contentChanged(wasEmpty: false)
-        hoverPrompt(nil)
-        hoverCode()
+        hover.updatePromptActions(for: nil)
+        hover.updateCodeButtons()
       }
     }
   }
-
-  /// Conversation > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
-  /// with what is picked on its card, and Skip Question. Returns false when the question's card has no complete answer yet.
-  @discardableResult func answerOldestRequest(allow: Bool) -> Bool {
-    guard let request = requests.first else { return false }
-
-    guard RequestKind(request) == .question else {
-      answer(request, allow: allow)
-      return true
-    }
-
-    guard let card = views(QuestionCardView.self).first else { return false }
-
-    if !allow { card.skip() }
-
-    return allow ? card.submit() : true
-  }
-
-  /// Moves focus into the oldest question's card. Returns false when no question card is shown.
-  func focusQuestion() -> Bool { views(QuestionCardView.self).first?.focus() ?? false }
 
   // MARK: Text
 
@@ -537,11 +440,7 @@ final class TranscriptView: NSView {
 
     if keepsPosition { scrollView.beginPreservingPosition() }
 
-    if let lastTurn, lastTurn >= input.transcript.turns.count { self.lastTurn = nil }
-
-    let appended = end.flatMap { builder.laterElements(for: input, endingBefore: $0) }
-    let (start, elements) = appended ?? (streamingOnly ? builder.streamingElements(for: input) : nil)
-      ?? (0, builder.elements(for: input, startingAt: startingAt ?? builder.unloadedTurnCount, endingBefore: lastTurn))
+    let (start, elements) = pager.elements(for: input, streamingOnly: streamingOnly, startingAt: startingAt, extendingThrough: end)
     let wasEmpty = replacesDocument || storage.length == 0
     var written: [NSRange] = []
 
@@ -558,7 +457,7 @@ final class TranscriptView: NSView {
 
     layoutSubtreeIfNeeded()
     // The prompt can move or go; the next pointer move puts the buttons back.
-    hoverPrompt(nil)
+    hover.updatePromptActions(for: nil)
 
     if keepsPosition {
       scrollView.endPreservingPosition()
@@ -567,7 +466,13 @@ final class TranscriptView: NSView {
     }
 
     // A code block's buttons stay through a streaming reply, moved to where the block now is.
-    hoverCode()
+    hover.updateCodeButtons()
+  }
+
+  /// Opens or closes an element the reader clicked.
+  private func toggle(_ id: String) {
+    pager.toggle(id)
+    update(keepsPosition: true)
   }
 
   /// Renders every element again at the sizes View > Font Size and, in the Activity panel, View > Image Size set.
@@ -650,10 +555,8 @@ final class TranscriptView: NSView {
       }
     } anchor: { elementAnchor($0) } find: { elementOffset($0) }
 
-    hoverCode()
+    hover.updateCodeButtons()
   }
-
-  // MARK: Cards
 
   /// Lays an element out again after a card in it changed its height.
   private func relayout(_ id: String) {
@@ -666,42 +569,7 @@ final class TranscriptView: NSView {
     textView.needsDisplay = true
   }
 
-  /// Shows the footer of the turn under the pointer and hides the rest.
-  private func hover(_ turn: Int?) {
-    guard turn != hoveredTurn else { return }
-
-    hoveredTurn = turn
-
-    for footer in views(TurnFooterView.self) { footer.animator().alphaValue = footer.turn == turn ? 1 : 0 }
-  }
-
-  /// Shows the buttons under a prompt bubble while the pointer is on the bubble or on the buttons, and hides them otherwise.
-  private func hoverPrompt(_ element: TranscriptElement?) {
-    if let element, element.id == promptActions?.elementId { return }
-
-    let pointer = window.map { textView.convert($0.mouseLocationOutsideOfEventStream, from: nil) }
-
-    if let promptActions, let pointer, let bubble = frame(of: promptActions.elementId), bubble.union(promptActions.frame).insetBy(dx: -4, dy: -4).contains(pointer), element != nil {
-      return
-    }
-
-    promptActions?.removeFromSuperview()
-    promptActions = nil
-
-    guard let element, case .prompt(let text, _, _, let source, _) = element.kind, let bubble = frame(of: element.id) else { return }
-
-    let prompt = source ?? text
-    let commands = promptCommands(for: element, prompt: prompt)
-    let actions = PromptActionsView(elementId: element.id, text: prompt, versions: commands.versions, onVersion: commands.steps ? { [unowned self] promptId in run(.version(turn: commands.turn, promptId: promptId)) } : nil, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
-    // The bubble pads its text by `bubbleInset` on the right and 12 points below; the buttons sit 4 points under it, flush with its right edge.
-    actions.frame.origin = NSPoint(x: bubble.maxX + Decoration.bubbleInset - actions.frame.width, y: bubble.maxY + 16)
-
-    // Send Now sits under the last queued prompt, where the buttons would cover it.
-    if let sendNow = frame(of: "sendNow"), sendNow.intersects(actions.frame) { return }
-
-    textView.addSubview(actions)
-    promptActions = actions
-  }
+  // MARK: Prompt commands
 
   /// What a prompt's buttons and menu items do beyond Copy.
   private enum PromptCommand {
@@ -780,61 +648,7 @@ final class TranscriptView: NSView {
     guard let range = text.range(of: id, in: textView.textStorage?.length ?? 0), let element = text.element(at: range.location) else { return }
 
     reveal(id)
-    hoverPrompt(element)
-  }
-
-  /// Shows Copy, and Run for a shell block, at the end of the first line of the code block under the pointer, and hides them otherwise.
-  /// The buttons are kept while the pointer stays on the same block, and moved to where its first line is now.
-  private func hoverCode() {
-    let pointer = window.map { textView.convert($0.mouseLocationOutsideOfEventStream, from: nil) }
-    let place = pointer.flatMap { textView.visibleRect.contains($0) ? textView.paragraphOffset(at: $0) : nil }.flatMap(codeButtonsPlace)
-
-    guard let place else {
-      codeButtons?.removeFromSuperview()
-      codeButtons = nil
-      return
-    }
-
-    if codeButtons?.block != place.block {
-      codeButtons?.removeFromSuperview()
-      let buttons = CodeButtonsView(block: place.block)
-      textView.addSubview(buttons)
-      codeButtons = buttons
-    }
-
-    codeButtons?.frame.origin = place.origin
-  }
-
-  /// The code block whose line starts at `offset`, and where its buttons go: flush with its text's right edge, on its first line's baseline.
-  private func codeButtonsPlace(_ offset: Int) -> (block: CodeBlockValue, origin: NSPoint)? {
-    guard let storage = textView.textStorage, let content = textView.textContentStorage, let layout = textView.textLayoutManager, let width = textView.textContainer?.size.width, offset < storage.length else { return nil }
-    guard let block = storage.attribute(.codeBlock, at: offset, effectiveRange: nil) as? CodeBlockValue else { return nil }
-
-    let string = storage.string as NSString
-    var start = offset
-
-    func decoration(at offset: Int) -> Decoration? { (storage.attribute(.decoration, at: offset, effectiveRange: nil) as? DecorationValue)?.decoration }
-
-    while start > 0, decoration(at: start)?.roundsTop != true { start = string.paragraphRange(for: NSRange(location: start - 1, length: 0)).location }
-
-    guard let right = decoration(at: start)?.right, let location = content.location(content.documentRange.location, offsetBy: start) else { return nil }
-
-    layout.ensureLayout(for: NSTextRange(location: location))
-    guard let fragment = layout.textLayoutFragment(for: location), let line = fragment.textLineFragments.first else { return nil }
-
-    // The buttons reach 3 points under the baseline, as an attachment of their height would.
-    let baseline = fragment.layoutFragmentFrame.minY + line.typographicBounds.minY + line.glyphOrigin.y
-    let origin = NSPoint(x: textView.textContainerOrigin.x + width - right - Decoration.codeInset - TranscriptStyle.codeButtonsWidth(language: block.language), y: textView.textContainerOrigin.y + baseline + 3 - 18)
-    return (block, origin)
-  }
-
-  /// The cards of one kind now in the text view.
-  private func views<Card: NSView>(_ kind: Card.Type, in view: NSView? = nil) -> [Card] {
-    (view ?? textView).subviews.flatMap { ($0 as? Card).map { [$0] } ?? views(kind, in: $0) }
-  }
-
-  private func answer(_ request: PermissionRequest, allow: Bool) {
-    onDecision(request, permissionDecision(for: request, allow: allow, always: cardStates[request.requestId]?.always ?? false))
+    hover.updatePromptActions(for: element)
   }
 
   // MARK: Context menu
@@ -868,7 +682,7 @@ final class TranscriptView: NSView {
     }
     guard let url = file.flatMap(fileOfLink) else { return items + promptItems }
 
-    return items + [.separator()] + fileActions.menuItems(for: [url], keeping: Self.fileCommands)
+    return items + [.separator()] + cards.fileItems(for: url)
   }
 
   @objc private func showFile(_ sender: NSMenuItem) {
@@ -896,12 +710,10 @@ final class TranscriptView: NSView {
   }
 
   func hasTurn(_ turn: Int) -> Bool {
-    if let index = input.transcript.turns.firstIndex(where: { $0.id == turn }),
-       index < builder.unloadedTurnCount || index >= (lastTurn ?? input.transcript.turns.count) {
+    if pager.leavesOut(turn, in: input.transcript) {
       cancelHistoryWork()
-      if builder.level != level { builder.level = level }
-
-      let first = setRenderWindow(around: turn)
+      pager.setLevel(level)
+      let first = pager.moveWindow(around: turn, in: input.transcript)
       update(keepsPosition: false, startingAt: first, replacesDocument: true)
     }
 
@@ -939,11 +751,10 @@ final class TranscriptView: NSView {
 
   /// Pins the view to the bottom again, for a prompt the user just sent.
   func followBottom() {
-    if lastTurn != nil || builder.level != level {
+    if pager.hasLater || pager.builder.level != level {
       cancelHistoryWork()
-      if builder.level != level { builder.level = level }
-
-      let first = setRenderWindow(around: nil)
+      pager.setLevel(level)
+      let first = pager.moveWindow(around: nil, in: input.transcript)
       update(keepsPosition: false, startingAt: first, replacesDocument: true)
     }
 
@@ -982,106 +793,7 @@ extension TranscriptView: NSTextViewDelegate {
   func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
     guard let url = link as? URL, url.scheme == toggleScheme else { return onLink(link) }
 
-    builder.toggle(String(url.absoluteString.dropFirst(toggleScheme.count + 1)))
-    update(keepsPosition: true)
+    toggle(String(url.absoluteString.dropFirst(toggleScheme.count + 1)))
     return true
-  }
-}
-
-extension TranscriptView: AttachmentSource {
-  func taskCard(_ steps: [PlanStep]) -> NSTextAttachment { ViewAttachment { TaskCardView(steps: steps) } }
-
-  func pageCard(_ page: PageCard) -> NSTextAttachment {
-    ViewAttachment { [unowned self] in PageCardView(page: page) { [unowned self] in onOpenPage(page.address) } }
-  }
-
-  func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment {
-    ViewAttachment { [unowned self] in
-      WidgetView(widget, onReply: { [unowned self] in onReply($0) }, onLink: { [unowned self] url in
-        if !onLink(url) { NSWorkspace.shared.open(url) }
-      }, onResize: { [unowned self] in relayout(id) })
-    }
-  }
-
-  func sendNowCard() -> NSTextAttachment {
-    ViewAttachment { [unowned self] in SendNowView(onSend: { [unowned self] in onSendNow() }, onEdit: { [unowned self] in onEditQueued() }) }
-  }
-
-  func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment {
-    guard let turn else { return NSTextAttachment() }
-
-    return ViewAttachment { [unowned self] in TurnFooterView(footer: footer, turn: turn, isShown: turn == hoveredTurn) }
-  }
-
-  func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment {
-    ViewAttachment { [unowned self] in
-      NextStepCardView(step: step, canReply: canReply, reply: { [unowned self] in onReply($0) }, close: { [unowned self] in
-        builder.toggle(id)
-        update(keepsPosition: true)
-        onCloseNextStep()
-      })
-    }
-  }
-
-  func permissionCard(requestId: String) -> NSTextAttachment {
-    guard let request = requests.first(where: { $0.requestId == requestId }) else { return NSTextAttachment() }
-
-    if RequestKind(request) == .question {
-      let state = questionStates[requestId] ?? QuestionFormState()
-      questionStates[requestId] = state
-
-      return ViewAttachment { [unowned self] in
-        QuestionCardView(questions: request.questions, state: state, leave: { [unowned self] in onLeaveCard() }) { [unowned self] answers in
-          onDecision(request, answers.map { .answer($0, to: request) } ?? .deny(message: "The user declined to answer."))
-        }
-      }
-    }
-
-    let prompt = PermissionPrompt(request, projectName: projectName)
-    let body = TranscriptRenderer.permissionBody(prompt.body, style: renderer.style)
-    let state = cardStates[requestId] ?? PermissionCardState()
-    cardStates[requestId] = state
-
-    return ViewAttachment { [unowned self] in
-      // A plan is read in full before it is approved, so it gets more room than a command or a diff.
-      PermissionCardView(prompt: prompt, body: body, bodyLimit: prompt.isPlan ? 360 : 320, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in answer(request, allow: allow) }
-    }
-  }
-
-  func mark(_ running: RunningMark) -> NSTextAttachment {
-    let mark = running.mark
-    let size = mark.image?.size ?? .zero
-    return ViewAttachment(size: NSSize(width: max(ceil(size.width), 18), height: max(ceil(size.height), 14))) { MarkView(mark) }
-  }
-
-  func clock(since: Date, chevron: Bool?) -> NSTextAttachment { ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
-
-  func thumbnail(_ thumbnail: Thumbnail, size: NSSize) -> NSTextAttachment {
-    ViewAttachment(size: size) { [unowned self] in
-      ThumbnailView(thumbnail, size: size) { [unowned self] in
-        // Every image the main thread's tool calls returned, in order, so Quick Look's arrow keys step through them. Ids match the rows'.
-        let images = input.transcript.turns.flatMap(\.toolCallIds).flatMap { callId in thumbnails(input.transcript.toolCall(callId)?.result ?? [], id: callId) }
-        let shown = images.contains(thumbnail) ? images : [thumbnail]
-        textView.quickLook(shown.map { ImagePreview($0) }, at: shown.firstIndex(of: thumbnail) ?? 0)
-      }
-    }
-  }
-
-  func promptImage(_ images: [Thumbnail], at index: Int) -> NSTextAttachment {
-    let size = TranscriptStyle.promptImageSize(images[index])
-    return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map { ImagePreview($0) }, at: index) } }
-  }
-
-  func promptFile(_ url: URL) -> NSTextAttachment {
-    ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { AttachmentTile(url: url, imageData: nil, side: TranscriptStyle.promptFileSide) }
-  }
-
-  func picture(_ image: SentFile, columnWidth: CGFloat) -> NSTextAttachment {
-    let size = SentImageView.size(of: image, columnWidth: columnWidth)
-    return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0) as NSURL], at: 0) } }
-  }
-
-  func sentFileCard(_ file: SentFile) -> NSTextAttachment {
-    ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } }
   }
 }

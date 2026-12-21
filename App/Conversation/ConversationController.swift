@@ -120,9 +120,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       showPicks(takeShortcode()?.shortcode)
     }
     content.prompt.onAttachmentsChange = { [unowned self] attachments in Drafts.setAttachments(attachments, for: draftId) }
-    content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
+    content.transcript.cards.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     wire(content.transcript)
-    content.transcript.onReply = { [unowned self] text in send(text) }
+    content.transcript.cards.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId in fork(at: messageId) }
     content.transcript.onEdit = { [unowned self] turn, messageId, prompt in beginEdit(of: turn, resumingAt: messageId, prompt: prompt) }
@@ -133,10 +133,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       cancelEdit(nil)
       return true
     }
-    content.transcript.onCloseNextStep = { [unowned self] in session?.dismissAsk() }
+    content.transcript.cards.onCloseNextStep = { [unowned self] in session?.dismissAsk() }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
-    content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
-    content.transcript.onEditQueued = { [unowned self] in editQueued() }
+    content.transcript.cards.onSendNow = { [unowned self] in stopSession(nil) }
+    content.transcript.cards.onEditQueued = { [unowned self] in editQueued() }
     content.prompt.bar.worktree.target = self
     content.prompt.bar.worktree.action = #selector(toggleWorktree(_:))
     content.prompt.bar.meter.target = self
@@ -177,7 +177,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// open here.
   func wire(_ transcript: TranscriptView) {
     transcript.onLink = { [unowned self] link in openLink(link) }
-    transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
+    transcript.cards.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
     transcript.fileOfLink = { [unowned self] link in Self.file(ofLink: link, in: folder) }
     transcript.fileActions.window = { [unowned self] in window }
@@ -520,7 +520,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let showsEarlierVersion = session.transcript.earlierVersionTurn != nil && edit == nil
     content.prompt.isLocked = owner != nil || session.agent != nil || showsEarlierVersion
     content.prompt.bar.cancelEdit.isHidden = edit == nil
-    content.transcript.canReply = owner == nil && !showsEarlierVersion
+    content.transcript.cards.canReply = owner == nil && !showsEarlierVersion
     content.transcript.canEdit = owner == nil
     content.transcript.canStep = owner == nil && !isBusy && sent.isEmpty && rewinding == nil
 
@@ -667,11 +667,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// Conversation > Allow and Deny answer the oldest permission request, as its card's buttons would.
   @objc func allowRequest(_ sender: Any?) {
-    if !content.transcript.answerOldestRequest(allow: true) { NSSound.beep() }
+    if !content.transcript.cards.answerOldestRequest(allow: true) { NSSound.beep() }
   }
 
   @objc func denyRequest(_ sender: Any?) {
-    content.transcript.answerOldestRequest(allow: false)
+    content.transcript.cards.answerOldestRequest(allow: false)
   }
 
   // MARK: History
@@ -776,10 +776,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     case #selector(compactConversation(_:)):
       return canCompact
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
-      let isQuestion = content.transcript.oldestRequestKind == .question
+      let isQuestion = content.transcript.cards.oldestRequestKind == .question
       let isAllow = menuItem.action == #selector(allowRequest(_:))
       menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuConversationAllow : .menuConversationDeny))
-      return content.transcript.oldestRequestKind != nil
+      return content.transcript.cards.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
       menuItem.title = String(localized: showsHistory ? .conversationMenuHideHistory : .menuConversationShowAllHistory)
       return true
