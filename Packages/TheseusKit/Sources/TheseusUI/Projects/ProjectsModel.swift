@@ -182,17 +182,22 @@ package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: Project
 /// Project groups by the conversation in each that comes first in the order: the one needing attention first, the newest, or by name.
 @MainActor
 private func projectGroupOrder(_ groups: [ProjectsGroup], _ style: ProjectsStyle) -> [ProjectsGroup] {
-  let rank = { (group: ProjectsGroup) in group.sessions.map { SidebarStatus($0).rawValue }.min() ?? SidebarStatus.idle.rawValue }
-  let newest = { (group: ProjectsGroup) in group.sessions.map(\.lastActive).max() ?? .distantPast }
-  let created = { (group: ProjectsGroup) in group.sessions.map { $0.createdAt ?? $0.updatedAt }.max() ?? .distantPast }
-
-  let ordered = groups.sorted { first, second in
-    switch style.order {
-    case .attention: (rank(first), newest(second)) < (rank(second), newest(first))
-    case .lastActive: newest(first) > newest(second)
-    case .created: created(first) > created(second)
-    case .title: first.title.localizedStandardCompare(second.title) == .orderedAscending
-    }
+  // Keys are worked out once per group, not per comparison, since a status reads each session's whole state.
+  let keyed = groups.map { group in
+    (
+      group: group,
+      rank: group.sessions.map { SidebarStatus($0).rawValue }.min() ?? SidebarStatus.idle.rawValue,
+      newest: group.sessions.map(\.lastActive).max() ?? .distantPast,
+      created: group.sessions.map { $0.createdAt ?? $0.updatedAt }.max() ?? .distantPast
+    )
   }
+  let ordered = keyed.sorted { first, second in
+    switch style.order {
+    case .attention: (first.rank, second.newest) < (second.rank, first.newest)
+    case .lastActive: first.newest > second.newest
+    case .created: first.created > second.created
+    case .title: first.group.title.localizedStandardCompare(second.group.title) == .orderedAscending
+    }
+  }.map(\.group)
   return style.isReversed ? ordered.reversed() : ordered
 }

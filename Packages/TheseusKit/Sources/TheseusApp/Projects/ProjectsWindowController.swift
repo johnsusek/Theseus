@@ -250,7 +250,8 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   /// the cells on screen follow their own values, so a streaming conversation refreshes its row without ordering every one again.
   private func watchRows() {
     rowsWatch += 1
-    keepCurrent(self) { [generation = rowsWatch] controller in
+    // Every project's conversations feed the rows, so streaming anywhere would rebuild them on each change without the delay.
+    keepCurrent(self, coalescing: .milliseconds(250)) { [generation = rowsWatch] controller in
       guard controller.rowsWatch == generation else { return }
 
       let style = controller.style

@@ -157,14 +157,15 @@ public func dateSections<Item>(_ items: [Item], date: (Item) -> Date, byHour: Bo
 public func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Session] {
   switch order {
   case .attention:
-    let rank = { (session: Session) in SidebarStatus(session).rawValue }
-    return sessions.sorted { (rank($0), $1.lastActive) < (rank($1), $0.lastActive) }
+    let keyed = sessions.map { (session: $0, rank: SidebarStatus($0).rawValue, active: $0.lastActive) }
+    return keyed.sorted { ($0.rank, $1.active) < ($1.rank, $0.active) }.map(\.session)
   case .lastActive:
     return sessions.sorted { $0.lastActive > $1.lastActive }
   case .created:
     return sessions.sorted { ($0.createdAt ?? $0.updatedAt) > ($1.createdAt ?? $1.updatedAt) }
   case .title:
-    return sessions.sorted { $0.rowTitle.localizedStandardCompare($1.rowTitle) == .orderedAscending }
+    let keyed = sessions.map { (session: $0, title: $0.rowTitle) }
+    return keyed.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }.map(\.session)
   }
 }
 
