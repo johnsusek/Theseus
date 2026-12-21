@@ -58,6 +58,20 @@ struct ClaudeConfigTests {
     #expect(skills[3].project == app)
   }
 
+  @Test func readsAgents() throws {
+    defer { cleanUp() }
+    try write("---\nname: reviewer\ndescription: Reviews a change.\n---\n\nBody.\n", "config/agents/review.md")
+    try write("No frontmatter", "config/agents/team/helper.md")
+    try write("---\ndescription: Hidden.\n---\n", "config/agents/.hidden/secret.md")
+    try write("---\ndescription: Builds.\n---\n", "App/.claude/agents/builder.md")
+
+    let agents = ClaudeConfig.agents(config: config, projects: [app, site])
+    #expect(agents.map(\.name) == ["reviewer", "helper", "builder"])
+    #expect(agents.map(\.scope) == [.user, .user, .project])
+    #expect(agents.map(\.summary) == ["Reviews a change.", "", "Builds."])
+    #expect(agents[2].project == app)
+  }
+
   @Test func readsPluginsOfTheProjectsAskedAbout() throws {
     defer { cleanUp() }
     let installed = """

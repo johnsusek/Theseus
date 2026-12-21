@@ -32,6 +32,8 @@ struct ConfigRow: Equatable, Sendable {
     switch section {
     case .skills:
       return ClaudeConfig.skills(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url) }
+    case .agents:
+      return ClaudeConfig.agents(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url) }
     case .memories:
       return projects.flatMap { project in
         Memory.all(in: ClaudeConfig.memoryFolder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url) }

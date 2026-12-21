@@ -29,6 +29,7 @@ extension ProjectsSection {
 
   var emptyTitle: String {
     switch self {
+    case .agents: String(localized: .projectsConfigEmptyAgents)
     case .memories: String(localized: .projectsConfigEmptyMemories)
     case .instructions: String(localized: .projectsConfigEmptyInstructions)
     case .plugins: String(localized: .projectsConfigEmptyPlugins)
@@ -40,6 +41,7 @@ extension ProjectsSection {
   /// "4 skills", for the window's subtitle.
   func count(_ count: Int) -> String {
     switch self {
+    case .agents: String(localized: .projectsConfigCountAgents(count: count))
     case .memories: String(localized: .projectsConfigCountMemories(count: count))
     case .instructions: String(localized: .projectsConfigCountInstructions(count: count))
     case .plugins: String(localized: .projectsConfigCountPlugins(count: count))

@@ -267,6 +267,10 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Skills" } } }
     },
+    "projects.config.empty.agents": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Agents" } } }
+    },
     "projects.config.empty.memories": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Memories" } } }
@@ -286,6 +290,10 @@
     "projects.config.count.skills": {
       "extractionState": "manual",
       "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld skill" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld skills" } } } } } }
+    },
+    "projects.config.count.agents": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld agent" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld agents" } } } } } }
     },
     "projects.config.count.memories": {
       "extractionState": "manual",
@@ -844,6 +852,10 @@
     "projects.section.memories": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Memories" } } }
+    },
+    "projects.section.agents": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Agents" } } }
     },
     "projects.section.instructions": {
       "extractionState": "manual",

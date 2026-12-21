@@ -3,7 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 
-/// The pane of Skills, Memories, Instructions, Plugins or MCP Servers: a table of the section's items at user scope and in every project,
+/// The pane of Skills, Agents, Memories, Instructions, Plugins or MCP Servers: a table of the section's items at user scope and in every project,
 /// over the selected item's file, read-only. It reads them again when it shows and when the window comes forward. An MCP server's status
 /// and tools come from a conversation running in its project.
 @Observable

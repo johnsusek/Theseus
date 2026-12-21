@@ -138,6 +138,27 @@ public enum ClaudeConfig {
     return File(name: name, scope: scope, project: project, url: url, summary: frontmatter(of: text)["description"] ?? "", modified: modified)
   }
 
+  // MARK: Agents
+
+  /// `agents/**/*.md` at user scope and in each project's `.claude` folder, named by the frontmatter's `name`, else the file name.
+  public static func agents(config: URL, projects: [URL]) -> [File] {
+    var found = agents(in: config, scope: .user, project: nil)
+
+    for project in projects { found += agents(in: project.appending(path: ".claude"), scope: .project, project: project) }
+
+    return found
+  }
+
+  private static func agents(in folder: URL, scope: Scope, project: URL?) -> [File] {
+    markdownPaths(in: folder, below: "agents").compactMap { path in
+      let url = folder.appending(path: path)
+      guard let text = text(of: url), let modified = modified(url) else { return nil }
+
+      let fields = frontmatter(of: text)
+      return File(name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, scope: scope, project: project, url: url, summary: fields["description"] ?? "", modified: modified)
+    }
+  }
+
   // MARK: Plugins
 
   /// The plugins `installed_plugins.json` lists, user and managed ones and the project and local ones of the projects asked about, and
