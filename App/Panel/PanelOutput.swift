@@ -133,7 +133,7 @@ final class PanelOutput: NSView {
     guard selection != displayedLog || stamp != shownStamp else { return }
 
     readingLog = Task { [weak self, file = server.log, commandLine = server.commandLine] in
-      var output = await PreviewServers.readLog(file, lines: 500, onlyErrors: selection.onlyErrors, search: nil)
+      var output = await ServerLog(file).tail(lines: 500, onlyErrors: selection.onlyErrors, search: nil)
       // The command stays the first line when the log's start is cut off or filtered out.
       if let commandLine, !output.hasPrefix(commandLine + "\n") { output = commandLine + "\n" + output }
 

@@ -112,7 +112,6 @@ public final class PreviewServers {
   @ObservationIgnored private var joiners: [StartKey: Int] = [:]
   /// Each watched project's file watches and how many windows show it.
   @ObservationIgnored private var watchers: [URL: (consumers: Int, tasks: [Task<Void, Never>])] = [:]
-  @ObservationIgnored private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
   /// Where each run of Theseus records the process groups it started.
   @ObservationIgnored private let records: URL
   @ObservationIgnored private var groups: [ProcessMark] = []
@@ -248,7 +247,7 @@ public final class PreviewServers {
     try Task.checkCancellation()
 
     started += 1
-    try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+    let serverLog = try ServerLog(number: started)
 
     let url: URL?
     let runsCommand: Bool
@@ -263,7 +262,7 @@ public final class PreviewServers {
     }
 
     let prefix = job.isTask ? "task" : "server"
-    let server = Run(id: "\(prefix)-\(started)", job: job, project: project, url: url, log: logs.appending(path: "\(getpid())-\(started).log"), runsCommand: runsCommand)
+    let server = Run(id: "\(prefix)-\(started)", job: job, project: project, url: url, log: serverLog.file, runsCommand: runsCommand)
     runs.append(server)
 
     do {
@@ -331,18 +330,18 @@ public final class PreviewServers {
       let answered = await Self.answers(address)
       try Task.checkCancellation()
 
-      if let ending = server.ending { throw ToolFailure("\(server.name) \(ending) before \(address.absoluteString) answered.\n\(await logText(server, lines: 30, onlyErrors: false, search: nil))") }
+      if let ending = server.ending { throw ToolFailure("\(server.name) \(ending) before \(address.absoluteString) answered.\n\(await ServerLog(server.log).tail(lines: 30, onlyErrors: false, search: nil))") }
       if server.isStopping { throw ToolFailure("\(server.name) was stopped before \(address.absoluteString) answered.") }
       if answered { return }
 
-      if followsOutput, let printed = await printedAddress(server, at: address), printed.port != address.port {
+      if followsOutput, let printed = await ServerLog(server.log).printedAddress(at: address), printed.port != address.port {
         address = printed
         server.url = printed
         continue
       }
 
       guard ContinuousClock.now < deadline else {
-        let failure = ToolFailure("\(server.name) did not answer at \(address.absoluteString) within 60 s, so it was stopped.\n\(await logText(server, lines: 30, onlyErrors: false, search: nil))")
+        let failure = ToolFailure("\(server.name) did not answer at \(address.absoluteString) within 60 s, so it was stopped.\n\(await ServerLog(server.log).tail(lines: 30, onlyErrors: false, search: nil))")
         fail(server, failure)
         stop(server)
         throw failure
@@ -352,29 +351,6 @@ public final class PreviewServers {
     }
   }
 
-  /// The first local address the server printed to its log, on the port it printed and the configured path.
-  private func printedAddress(_ server: Run, at url: URL) async -> URL? {
-    let logFile = server.log
-    let text = await Task.detached {
-      do {
-        return try String(contentsOf: logFile, encoding: .utf8)
-      } catch CocoaError.fileReadNoSuchFile {
-        return ""
-      } catch {
-        log.error("Server log not read \(logFile.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        return ""
-      }
-    }.value
-    // Past the header Theseus writes, whose command line could hold an address of its own.
-    let output = text.range(of: "\n\n").map { text[$0.upperBound...] } ?? ""
-    let plain = output.replacing(/\u{1B}\[[0-9;]*m/, with: "")
-    guard let match = plain.firstMatch(of: /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)/), let port = Int(match.1) else { return nil }
-
-    var address = URLComponents(url: url, resolvingAgainstBaseURL: false)
-    address?.port = port
-    return address?.url
-  }
-
   /// Marks a start as failed and adds why to the end of its log, which is all the log holds when nothing ran.
   private func fail(_ server: Run, _ error: Error) {
     guard server.startFailure == nil else { return }
@@ -382,17 +358,7 @@ public final class PreviewServers {
     let reason = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? error.localizedDescription
 
     server.startFailure = reason
-
-    if !FileManager.default.fileExists(atPath: server.log.path) { FileManager.default.createFile(atPath: server.log.path, contents: nil) }
-
-    do {
-      let file = try FileHandle(forWritingTo: server.log)
-      _ = try file.seekToEnd()
-      try file.write(contentsOf: Data("\n# \(reason)\n".utf8))
-      try file.close()
-    } catch {
-      log.error("Start failure not written to \(server.log.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-    }
+    ServerLog(server.log).append(failure: reason)
 
     if server.processId == nil { end(server, "could not start") }
   }
@@ -401,9 +367,8 @@ public final class PreviewServers {
     let command = command.map { $0.replacing("${workspaceFolder}", with: server.project.path) }
     let commandLine = "$ \(command.joined(separator: " "))"
     server.commandLine = commandLine
-    let header = "\(commandLine)\n# \(server.name), started \(server.started.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n\n"
 
-    try Data(header.utf8).write(to: server.log)
+    try ServerLog(server.log).begin(commandLine, name: server.name, started: server.started, in: directory)
     return command
   }
 
@@ -472,7 +437,6 @@ public final class PreviewServers {
   /// and deletes the logs of runs that are gone.
   public func stopLeftovers() {
     let records = records
-    let logs = logs
 
     leftovers = Task {
       let files: [URL]
@@ -506,28 +470,7 @@ public final class PreviewServers {
         }
       }
 
-      let logFiles: [URL]
-
-      do {
-        logFiles = try FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)
-      } catch CocoaError.fileReadNoSuchFile {
-        logFiles = []
-      } catch {
-        log.error("Could not list \(logs.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        logFiles = []
-      }
-
-      // A log is named for the pid of the Theseus that wrote it.
-      for file in logFiles {
-        guard let pid = file.lastPathComponent.split(separator: "-").first.flatMap({ pid_t($0) }), kill(pid, 0) != 0, errno == ESRCH else { continue }
-
-        do {
-          try FileManager.default.removeItem(at: file)
-        } catch {
-          log.error("Server log not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-      }
-
+      ServerLog.removeLeftovers()
       await stopProcessGroups(stale, grace: .seconds(2))
     }
   }
@@ -584,46 +527,6 @@ public final class PreviewServers {
     }
 
     return server
-  }
-
-  /// The end of the server's output, optionally only the lines that look like errors or that contain `search`.
-  public func logText(_ server: Run, lines: Int, onlyErrors: Bool, search: String?) async -> String {
-    await Self.readLog(server.log, lines: lines, onlyErrors: onlyErrors, search: search)
-  }
-
-  @concurrent
-  public static func readLog(_ file: URL, lines: Int, onlyErrors: Bool, search: String?) async -> String {
-    let handle: FileHandle
-
-    do {
-      handle = try FileHandle(forReadingFrom: file)
-    } catch CocoaError.fileNoSuchFile {
-      return "(no output yet)"
-    } catch {
-      log.error("Server log not opened \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      return "(no output yet)"
-    }
-
-    defer { do { try handle.close() } catch { log.error("Server log not closed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)") } }
-
-    let limit = 512 * 1024
-    let data: Data
-
-    do {
-      let end = try handle.seekToEnd()
-      let start = end > limit ? end - UInt64(limit) : 0
-      try handle.seek(toOffset: start)
-      data = try handle.read(upToCount: Int(end - start)) ?? Data()
-    } catch {
-      return "(no output yet)"
-    }
-
-    let errorWords = ["error", "exception", "failed", "fatal"]
-    let kept = String(decoding: data, as: UTF8.self).replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").trimmingCharacters(in: .newlines).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init).filter { line in
-      (!onlyErrors || errorWords.contains { line.localizedCaseInsensitiveContains($0) }) && (search.map { line.localizedCaseInsensitiveContains($0) } ?? true)
-    }
-
-    return kept.isEmpty ? "(no matching output)" : kept.suffix(lines).joined(separator: "\n").trimmingCharacters(in: .newlines)
   }
 
   /// Whether something answers HTTP there. A refused connection is the one sure no; a slow first build times out and is asked again.

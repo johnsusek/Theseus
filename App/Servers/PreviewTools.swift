@@ -73,7 +73,7 @@ enum PreviewTools {
       // checkCounts has turned away a count below zero.
       guard let lines = (input["lines"] ?? 50).int else { throw ToolFailure("lines must be a nonnegative integer.") }
 
-      return HostToolResult(await servers.logText(server, lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
+      return HostToolResult(await ServerLog(server.log).tail(lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
     }
   }
 

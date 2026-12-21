@@ -14,20 +14,6 @@ import TheseusCore
 
   private func records() -> URL { FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-records-\(UUID().uuidString)") }
 
-  @Test func readsAndFiltersOnlyTheLogTail() async throws {
-    let file = records()
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
-
-    try Data("error too old\n".utf8).write(to: file)
-    let handle = try FileHandle(forWritingTo: file)
-    try handle.seek(toOffset: 16 * 1024 * 1024)
-    try handle.write(contentsOf: Data("\nready\n\u{1B}[31merror latest\u{1B}[0m\n".utf8))
-    try handle.close()
-
-    #expect(await PreviewServers.readLog(file, lines: 10, onlyErrors: true, search: nil) == "error latest")
-    #expect(await PreviewServers.readLog(file, lines: 10, onlyErrors: false, search: "too old") == "(no matching output)")
-  }
-
   /// Whether the group is gone within `limit`: a killed leader stays a zombie until the runner reaps it.
   private func groupEnds(_ group: pid_t, limit: Duration = .seconds(5)) async throws -> Bool {
     let deadline = ContinuousClock.now + limit
@@ -89,7 +75,7 @@ import TheseusCore
     let broken = try #require(runner.run(.server("broken"), in: folder))
     #expect(broken.failed && broken.needsAttention && broken.exitCode == 3)
     #expect(broken.menuStatus(now: .now)?.hasPrefix("Exit 3 after") == true)
-    #expect(await runner.logText(broken, lines: 3, onlyErrors: false, search: nil) == "boom\n\n# broken exited (3) before http://localhost:48211 answered.")
+    #expect(await ServerLog(broken.log).tail(lines: 3, onlyErrors: false, search: nil) == "boom\n\n# broken exited (3) before http://localhost:48211 answered.")
     #expect(failures == ["broken"])
 
     async let firstStart = runner.start("files", in: folder)
@@ -135,7 +121,7 @@ import TheseusCore
     let taken = try #require(runner.run(.server("taken"), in: folder))
     #expect(taken.failed && !taken.isRunning && taken.processId == nil)
     #expect(taken.startFailure?.contains("already answers") == true)
-    #expect(await runner.logText(taken, lines: 1, onlyErrors: false, search: nil).contains("already answers"))
+    #expect(await ServerLog(taken.log).tail(lines: 1, onlyErrors: false, search: nil).contains("already answers"))
 
     runner.stop(holder)
     await runner.wait(for: holder, limit: .seconds(10))
@@ -238,7 +224,7 @@ import TheseusCore
     await runner.wait(for: ok, limit: .seconds(10))
     #expect(!ok.isRunning && !ok.failed && ok.exitCode == 0)
     #expect(ok.menuStatus(now: .now)?.hasPrefix("Done in") == true)
-    #expect(await runner.logText(ok, lines: 1, onlyErrors: false, search: nil) == "done in \(folder.standardizedFileURL.path)")
+    #expect(await ServerLog(ok.log).tail(lines: 1, onlyErrors: false, search: nil) == "done in \(folder.standardizedFileURL.path)")
 
     let bad = try await runner.runTask("bad", in: folder)
     await runner.wait(for: bad, limit: .seconds(10))
@@ -267,7 +253,7 @@ import TheseusCore
     #expect(throws: ToolFailure.self) { try runner.server(task.id, in: folder) }
     await runner.wait(for: task, limit: .seconds(10))
     #expect(task.succeeded && server.isRunning)
-    #expect(await runner.logText(task, lines: 1, onlyErrors: false, search: nil) == "task-output")
+    #expect(await ServerLog(task.log).tail(lines: 1, onlyErrors: false, search: nil) == "task-output")
 
     runner.stop(server)
     await runner.wait(for: server, limit: .seconds(10))
