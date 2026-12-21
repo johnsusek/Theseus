@@ -6,12 +6,11 @@ import TheseusUI
 import Usage
 
 /// The app's shared stores and runtimes, made once by the app delegate and handed at init to the windows, panes and commands that use
-/// them. Most are made at first use, as they were on the delegate. `windows` reaches the project windows, which the delegate keeps.
+/// them. Most are made at first use, as they were on the delegate.
 @MainActor
 final class AppServices {
   let workspace: Workspace
-  /// The app delegate, which outlives everything that holds the services.
-  unowned let windows: any AppWindows
+  private(set) lazy var windows = WindowRegistry(services: self)
   let localArtifacts = LocalArtifacts()
   let shownArtifacts = ShownArtifacts()
   let triggers = Triggers()
@@ -37,9 +36,8 @@ final class AppServices {
   private(set) lazy var appTriggers = AppTriggers(services: self)
   private var projectFiles: [String: ProjectFiles] = [:]
 
-  init(workspace: Workspace, windows: any AppWindows) {
+  init(workspace: Workspace) {
     self.workspace = workspace
-    self.windows = windows
   }
 
   func files(in project: URL) -> ProjectFiles {

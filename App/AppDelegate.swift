@@ -9,10 +9,9 @@ import TheseusUI
 import UserNotifications
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWindows, AppActions {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppActions {
   private let workspace: Workspace
-  /// Made in `init`, as it needs the delegate as its `windows`.
-  private lazy var services = AppServices(workspace: workspace, windows: self)
+  private let services: AppServices
   private lazy var requestNotifications = RequestNotifications(workspace: workspace)
   #if DEBUG
   /// Stopped in Debug, so a dev copy in /Applications never offers to replace itself with a release.
@@ -20,20 +19,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
   #else
   private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
   #endif
-  private let projectWindows = ProjectWindows()
-  /// The open project windows, observable through `keepCurrent`.
-  private var windows: [ProjectWindowController] {
-    get { projectWindows.all }
-    set {
-      projectWindows.all = newValue
-      saveWindows()
-      services.watchProjectFiles()
-    }
-  }
-  var all: [ProjectWindowController] { windows }
-  /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
-  private var quick: ProjectWindowController?
-  var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? []) + services.appPanels.controllers).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let viewMenus = ViewMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
@@ -41,28 +26,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
   private lazy var appMenus = OpenAppMenuDelegate(services: services)
   private lazy var settings = SettingsWindowController(services: services)
   private lazy var projectsWindow = ProjectsWindowController(services: services)
-  private var projectPanel: NSOpenPanel?
-  private static let savedWindowsKey = "OpenWindows"
   /// Sessions that were mid-turn at quit.
   private static let resumeKey = "ResumeAtLaunch"
-  /// Standardized project paths to when a window last opened them, for Open Recent.
-  private static let projectOpenedKey = "ProjectOpenedAt"
   /// Sessions that were waiting on a permission, question or plan approval at quit.
   private static let resumeWaitingKey = "ResumeWaitingAtLaunch"
   private static let resumeWorkingPrompt = "The app was quit while you were working. Please continue from where you left off."
   private static let resumeWaitingPrompt = "The app was quit while your last request to the user (a permission, question or plan approval) was waiting. It was never answered, so nothing was approved. Make the same request again and wait for the answer."
-  /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
-  private var isRestoring = false
-  private var isSaveScheduled = false
-  /// The projects shown in a window.
-  var openProjects: [URL] { windows.map(\.project) }
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records, folders and launches elsewhere. The Viewer
   /// state, links, attached paths, server records and search index stay in `AppPaths.support`.
   init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: ModelServerStore())) {
     self.workspace = workspace
+    services = AppServices(workspace: workspace)
     super.init()
-    let services = services
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
     workspace.appendSystemPrompt = HostTools.prompt(notes:)
@@ -139,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
 
     _ = firstScan
     services.viewerStore.reloadUnreadableFiles()
-    restoreWindows()
+    services.windows.restoreWindows(after: firstScan)
     resumeQuitTurns()
     Task { await reportUnreadableWorkspaceFiles() }
 
@@ -173,17 +149,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
 
   /// A click on the Dock icon brings back a minimized window when none is showing, and opens nothing.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-    let projectWindows = windows.compactMap(\.window)
-
-    // A hidden app's windows are not visible either; unhiding brings them back.
-    if sender.isHidden || projectPanel != nil || projectWindows.contains(where: \.isVisible) { return false }
-
-    projectWindows.first(where: \.isMiniaturized)?.deminiaturize(nil)
+    services.windows.reopen(isAppHidden: sender.isHidden)
     return false
   }
 
-  /// A folder opened from Finder or the Dock answers an open Open panel, so the panel goes. A folder that launched the app waits for
-  /// the first scan, since its conversation saves records.json and would replace the records the scan has not read yet.
+  /// App links install or open an app once the first scan is done; folders open a conversation.
   func application(_ application: NSApplication, open urls: [URL]) {
     let links = urls.filter { $0.scheme == AppLink.scheme }
 
@@ -198,13 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
     let folders = urls.filter { $0.isFileURL && $0.hasDirectoryPath }
     guard !folders.isEmpty else { return }
 
-    projectPanel?.cancel(nil)
-
-    Task {
-      await firstScan.value
-
-      for url in folders { openConversation(in: url) }
-    }
+    // Read in a task, so a folder that launched the app does not start the scan before launch starts the tasks that precede it.
+    services.windows.open(folders, after: Task { await firstScan.value })
   }
 
   /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn asks first,
@@ -224,14 +189,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
       switch alert.runModal() {
       case .alertFirstButtonReturn: break
       case .alertThirdButtonReturn:
-        showConversation(first)
+        services.windows.showConversation(first)
         return .terminateCancel
       default: return .terminateCancel
       }
     }
 
     Task {
-      for conversation in conversations {
+      for conversation in services.windows.conversations {
         guard await conversation.viewer.drafts.confirmClosing(in: nil) else {
           sender.reply(toApplicationShouldTerminate: false)
           return
@@ -270,79 +235,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
   private func runningLive() -> [LiveSession] { workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning) }
 
   func applicationWillTerminate(_ notification: Notification) {
-    for window in windows { window.closeTerminals() }
+    for window in services.windows.all { window.closeTerminals() }
 
-    quick?.closeTerminals()
+    services.windows.quick?.closeTerminals()
     services.extensionLoader.quit()
-  }
-
-  /// Saves the open project windows, front to back, for the next launch to open again. It saves on every change rather than at quit,
-  /// so the windows come back after the app is killed or crashes. Changes in one pass save once.
-  func saveWindows() {
-    guard !isRestoring, !isSaveScheduled else { return }
-
-    isSaveScheduled = true
-
-    Task {
-      isSaveScheduled = false
-      let open = windows.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) }.map(\.saved)
-
-      do {
-        UserDefaults.standard.set(try JSONEncoder().encode(open), forKey: Self.savedWindowsKey)
-      } catch {
-        log.error("Could not save the open windows: \(error.localizedDescription)")
-      }
-    }
-  }
-
-  // MARK: Projects
-
-  /// Opens a blank conversation in `folder`, in the project's front window when it has one.
-  func openConversation(in folder: URL) {
-    let project = folder.standardizedFileURL
-
-    // A library app is no project; it opens as the app.
-    if AppBundle.isApp(project) {
-      Task {
-        do {
-          try await services.appHost.open(project)
-        } catch {
-          presentAppError(error, as: String(localized: .appOpenFailed(name: services.extensionLoader.name(of: project))))
-        }
-      }
-      return
-    }
-
-    if let host = window(for: project) {
-      host.newConversation(nil)
-      host.window?.makeKeyAndOrderFront(nil)
-    } else {
-      openWindow(for: project)
-    }
-
-    UserDefaults.standard.set(project.path, forKey: "LastProject")
-  }
-
-  /// A new window of `project`, showing `session`'s conversation or a blank one.
-  @discardableResult
-  func openWindow(for project: URL, session: Session?) -> ProjectWindowController {
-    let host = ProjectWindowController(services: services, project: project.standardizedFileURL)
-    var opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) ?? [:]
-    opened[project.standardizedFileURL.path] = Date()
-    UserDefaults.standard.set(opened, forKey: Self.projectOpenedKey)
-
-    windows.append(host)
-    host.navigator.show(ConversationController(services: services, host: host, session: session))
-    host.open()
-    return host
-  }
-
-  /// The frontmost window showing the project.
-  func window(for project: URL) -> ProjectWindowController? {
-    let path = project.standardizedFileURL.path
-    let shown = windows.filter { $0.project.path == path }
-
-    return NSApp.orderedWindows.lazy.compactMap { window in shown.first { $0.window === window } }.first ?? shown.first
   }
 
   /// Continues the turns that quitting cut off, with the prompt and origin the desktop app sends, so the transcript shows it as a notice.
@@ -428,186 +324,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
     }
   }
 
-  /// Opens the project windows that were open at quit, in their frames and front to back, once the scan has found their sessions. A
-  /// session that no longer exists comes back as a blank conversation, and a project folder that no longer exists does not come back.
-  private func restoreWindows() {
-    var saved: [SavedWindow] = []
+  // MARK: Menu commands
 
-    do {
-      if let data = UserDefaults.standard.data(forKey: Self.savedWindowsKey) { saved = try JSONDecoder().decode([SavedWindow].self, from: data) }
-    } catch {
-      log.error("Could not read the windows open at quit: \(error.localizedDescription)")
-    }
-
-    isRestoring = true
-    // The windows count as open before the scan, so opening a folder from Finder meanwhile finds its window instead of making another.
-    let restoring = saved.reversed().compactMap { entry -> (ProjectWindowController, SavedWindow)? in
-      let project = URL(filePath: entry.project, directoryHint: .isDirectory).standardizedFileURL
-      var isFolder: ObjCBool = false
-      guard FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder), isFolder.boolValue else { return nil }
-
-      let host = ProjectWindowController(services: services, project: project)
-      windows.append(host)
-      return (host, entry)
-    }
-
-    guard !restoring.isEmpty else {
-      isRestoring = false
-      return
-    }
-
-    Task {
-      await firstScan.value
-
-      var placed: [NSPoint] = []
-
-      for (host, entry) in restoring where windows.contains(where: { $0 === host }) {
-        var session = entry.session.flatMap(workspace.session)
-
-        if let restored = session, conversation(for: restored) != nil { session = nil }
-
-        if host.current == nil || session != nil { host.navigator.show(ConversationController(services: services, host: host, session: session)) }
-
-        host.panelShowsActivity = entry.showsActivity
-        var frame = entry.frame
-
-        // A window saved on top of another steps down and right, so neither hides the other.
-        while placed.contains(frame.origin) { frame.origin = NSPoint(x: frame.minX + 24, y: frame.minY - 24) }
-
-        placed.append(frame.origin)
-        host.window?.setFrame(frame, display: false)
-        host.window?.makeKeyAndOrderFront(nil)
-      }
-
-      isRestoring = false
-      saveWindows()
-    }
-  }
-
-  /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
-  func showConversation(_ session: Session, in preferred: ProjectWindowController?) {
-    if let open = conversation(for: session) {
-      open.host.navigator.show(open)
-
-      if case .appPanel = open.host.style { return services.appPanels.show(open.host.project) }
-
-      open.host.window?.makeKeyAndOrderFront(nil)
-      return
-    }
-
-    let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
-
-    // An app's conversations show in its panel.
-    if AppBundle.isApp(project) {
-      let panel = services.appPanels.panel(for: project)
-
-      panel.navigator.show(ConversationController(services: services, host: panel, session: session))
-      services.appPanels.show(project)
-      return
-    }
-
-    guard let host = preferred?.project == project ? preferred : window(for: project) else {
-      openWindow(for: project, session: session)
-      return
-    }
-
-    host.navigator.show(ConversationController(services: services, host: host, session: session))
-    host.window?.makeKeyAndOrderFront(nil)
-  }
-
-  /// The sidebar's Open in New Window: a conversation open elsewhere moves to the new window, since a session has one conversation.
-  func showConversationInNewWindow(_ session: Session) {
-    let project = session.project?.path ?? session.workingDirectory
-
-    guard let open = conversation(for: session) else {
-      openWindow(for: project, session: session)
-      return
-    }
-
-    let old = open.host
-    let host = ProjectWindowController(services: services, project: old.project)
-
-    windows.append(host)
-    old.navigator.remove(open)
-    host.navigator.show(open)
-    host.open()
-  }
-
-  func conversation(for session: Session) -> ConversationController? { conversations.first { $0.session === session } }
-
-  /// A project window closed, and its conversations with it.
-  func closed(_ host: ProjectWindowController) {
-    windows.removeAll { $0 === host }
-  }
-
-  /// File > Quick Conversation: the floating Scratch window, made with a blank conversation the first time.
-  @objc func showQuickConversation(_ sender: Any?) {
-    if let quick {
-      quick.window?.makeKeyAndOrderFront(nil)
-      quick.window?.makeFirstResponder(quick.current?.focusView)
-      return
-    }
-
-    let host = ProjectWindowController(services: services, project: workspace.scratchDirectory, style: .quick)
-    quick = host
-    host.navigator.show(ConversationController(services: services, host: host, session: nil))
-    host.open()
-  }
+  /// File > Quick Conversation: the floating Scratch window.
+  @objc func showQuickConversation(_ sender: Any?) { services.windows.showQuickConversation() }
 
   /// File > New Conversation with no project window in front.
-  @objc func newConversation(_ sender: Any?) { newConversation() }
+  @objc func newConversation(_ sender: Any?) { services.windows.newConversation() }
 
-  /// The last project, or the Open panel.
-  func newConversation() {
-    var isFolder: ObjCBool = false
-
-    guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return openProject(nil) }
-
-    openConversation(in: URL(filePath: path, directoryHint: .isDirectory))
-  }
-
-  @objc func openProject(_ sender: Any?) {
-    if let projectPanel { return projectPanel.makeKeyAndOrderFront(sender) }
-
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = false
-    panel.canChooseDirectories = true
-    panel.canCreateDirectories = true
-    projectPanel = panel
-
-    Task {
-      let response = await panel.begin()
-      projectPanel = nil
-      guard response == .OK, let url = panel.url else { return }
-
-      openConversation(in: url)
-    }
-  }
+  @objc func openProject(_ sender: Any?) { services.windows.openProject() }
 
   @objc func openRecentProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
 
-    openConversation(in: url)
+    services.windows.openConversation(in: url)
   }
 
   /// Every project item in Open Recent and the Dock menu.
   @objc func showProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
 
-    showProject(at: url)
+    services.windows.showProject(at: url)
   }
-
-  /// Brings `preferred` forward when it shows the project, else the project's front window, or opens one.
-  @discardableResult
-  func showProject(at url: URL, preferring preferred: ProjectWindowController?) -> ProjectWindowController {
-    let project = url.standardizedFileURL
-    guard let host = preferred?.project == project ? preferred : window(for: project) else { return openWindow(for: project) }
-
-    host.window?.makeKeyAndOrderFront(nil)
-    return host
-  }
-
-  // MARK: Menu commands
 
   @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
 
@@ -635,16 +373,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
 
   // MARK: Open Recent
 
-  var recentProjects: [ProjectEntry] {
-    let opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) as? [String: Date] ?? [:]
-    return TheseusCore.recentProjects(workspace.projects, open: openProjects, opened: opened) { FileManager.default.fileExists(atPath: $0.path) }
-  }
-
-  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = projectItems([recentProjects], action: #selector(openRecentProject(_:)), target: self) }
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = projectItems([services.windows.recentProjects], action: #selector(openRecentProject(_:)), target: self) }
 
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
-    menu.items = projectItems([recentProjects], action: #selector(showProject(_:)), target: self)
+    menu.items = projectItems([services.windows.recentProjects], action: #selector(showProject(_:)), target: self)
     return menu
   }
 
@@ -674,7 +407,7 @@ extension AppDelegate: NSMenuItemValidation {
 extension AppDelegate: UNUserNotificationCenterDelegate {
   /// Posts a notification for a server that quit on its own, unless a window showing that project is in front.
   private func announce(_ server: PreviewServers.Run) {
-    let isWatched = NSApp.isActive && windows.contains { $0.window?.isMainWindow == true && $0.servers.project == server.project }
+    let isWatched = NSApp.isActive && services.windows.all.contains { $0.window?.isMainWindow == true && $0.servers.project == server.project }
     guard !isWatched else { return }
 
     let content = UNMutableNotificationContent()
@@ -716,13 +449,13 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     await MainActor.run {
       if let trigger, let project {
         NSApp.activate()
-        return showProject(at: URL(filePath: project, directoryHint: .isDirectory)).triggerApproval.approveTrigger(at: trigger)
+        return services.windows.showProject(at: URL(filePath: project, directoryHint: .isDirectory)).triggerApproval.approveTrigger(at: trigger)
       }
 
       // A server's window may have closed since, so the project opens again on the run that failed.
       if let project {
         NSApp.activate()
-        let host = showProject(at: URL(filePath: project, directoryHint: .isDirectory))
+        let host = services.windows.showProject(at: URL(filePath: project, directoryHint: .isDirectory))
 
         if let server { host.servers.panel?.showLog(isTask ? .task(server) : .server(server)) }
 
@@ -732,7 +465,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
       guard let id, let session = workspace.session(id) else { return }
 
       NSApp.activate()
-      showConversation(session)
+      services.windows.showConversation(session)
     }
   }
 

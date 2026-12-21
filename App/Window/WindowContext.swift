@@ -11,7 +11,7 @@ final class WindowContext {
   let servers: WindowServers
   let panel: BottomPanel
   let navigator: ConversationNavigator
-  /// The window's controller, set once it is made. Read only to name the window to an `AppWindows` call, to reach its `NSWindow`, or to
+  /// The window's controller, set once it is made. Read only to name the window to a `WindowRegistry` call, to reach its `NSWindow`, or to
   /// lay its sidebar out again.
   weak var controller: ProjectWindowController?
 
