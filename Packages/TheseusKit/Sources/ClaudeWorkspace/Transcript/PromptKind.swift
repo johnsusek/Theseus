@@ -72,21 +72,32 @@ public struct ShellRun: Sendable, Hashable {
   }
 }
 
+// A regex literal is parsed and compiled each time its line runs, and these run for every row title, so they are built once. `Regex`
+// is not marked Sendable, but it compiles its program once with an atomic swap, so sharing one across threads is safe.
+nonisolated(unsafe) private let noticeBlock = /<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/
+nonisolated(unsafe) private let pasteTag = /<\/?pasted[_-]content(?:\s[^>]*)?>\n?/
+nonisolated(unsafe) private let forkDirective = /^\s*<fork-boilerplate>[\s\S]*?<\/fork-boilerplate>\s*(\S[\s\S]*)/
+nonisolated(unsafe) private let sessionContext = /^\s*<session-context nonce="([0-9A-Za-z_-]{1,64})">/
+
 extension String {
   // A notification that lands mid-turn has no origin, so its tags are dropped here too.
-  public var withoutPromptNotices: String { replacing(/<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/, with: "") }
+  public var withoutPromptNotices: String {
+    guard contains("<system-reminder>") || contains("<task-notification>") || contains("<local-command-caveat>") else { return self }
+
+    return replacing(noticeBlock, with: "")
+  }
 
   /// The desktop app wraps pasted text in `<pasted_content id="...">` and repeats the id on the closing tag.
-  public var withoutPasteTags: String { replacing(/<\/?pasted[_-]content(?:\s[^>]*)?>\n?/, with: "") }
+  public var withoutPasteTags: String { contains("pasted") ? replacing(pasteTag, with: "") : self }
 
   /// A prompt without what the desktop app does not show of it: notes for Claude, paste tags, a fork's instructions around its
   /// directive, and context sent ahead of it, which closes with its nonce.
   public var unwrappedPrompt: String {
     var prompt = withoutPromptNotices.withoutPasteTags
 
-    if let fork = prompt.firstMatch(of: /^\s*<fork-boilerplate>[\s\S]*?<\/fork-boilerplate>\s*(\S[\s\S]*)/) { prompt = String(fork.1.trimmingPrefix("Your directive: ")) }
+    if let fork = prompt.firstMatch(of: forkDirective) { prompt = String(fork.1.trimmingPrefix("Your directive: ")) }
 
-    if let context = prompt.firstMatch(of: /^\s*<session-context nonce="([0-9A-Za-z_-]{1,64})">/), let end = prompt.range(of: "</session-context nonce=\"\(context.1)\">", range: context.range.upperBound..<prompt.endIndex) {
+    if let context = prompt.firstMatch(of: sessionContext), let end = prompt.range(of: "</session-context nonce=\"\(context.1)\">", range: context.range.upperBound..<prompt.endIndex) {
       prompt = String(prompt[end.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
