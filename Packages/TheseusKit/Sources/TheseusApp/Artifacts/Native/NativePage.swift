@@ -6,17 +6,17 @@ import TheseusCore
 /// view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do
 /// a web page.
 @MainActor
-final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
+final class NativePage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   let id: String
   let itemId: String
   var lastUsed = 0
-  let loaded: LoadedExtension
+  let loaded: NativeArtifact
   let surface: RunnerScene.Surface
   /// The tab's or list's id; empty for the artifact's first tab.
   let item: String
   /// The tab's or list's `mount://` address.
   let url: URL
-  let view: ExtensionPageView
+  let view: NativePageView
   let loader: ArtifactRuntime
   private let host = EXHostViewController()
   private let scenePage = UUID().uuidString
@@ -35,7 +35,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   var focusView: NSView { view.remote }
   let layout = ViewerPageLayout.belowToolbar
 
-  init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ArtifactRuntime, window: @escaping () -> ProjectWindowController?) {
+  init(id: String, itemId: String, loaded: NativeArtifact, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ArtifactRuntime, window: @escaping () -> ProjectWindowController?) {
     self.id = id
     self.itemId = itemId
     self.loaded = loaded
@@ -44,7 +44,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
     self.url = url
     self.loader = loader
     self.window = window
-    view = ExtensionPageView(identifier: "extension-page-\(id)", remote: host.view)
+    view = NativePageView(identifier: "extension-page-\(id)", remote: host.view)
     super.init()
 
     host.delegate = self
@@ -121,7 +121,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
       return
     case .off:
       show(nil)
-      view.status = .stopped(title: ExtensionEntry.State.off.title, detail: loader.trust.registryNotice ?? loaded.folder.path)
+      view.status = .stopped(title: NativeArtifactEntry.State.off.title, detail: loader.trust.registryNotice ?? loaded.folder.path)
       return
     case .crashed:
       show(nil)
@@ -168,7 +168,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   }
 
   /// What the manifest declares, or why it cannot open.
-  private var approvalStatus: ExtensionPageView.Status {
+  private var approvalStatus: NativePageView.Status {
     let check: ManifestCheck
     let source: AppSource?
 
@@ -233,7 +233,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   }
 
   /// Runs Copy, Cut or Paste for the app's focused text field, since the runner's sandbox keeps it off the clipboard.
-  private func clipboard(_ action: ExtensionPageView.ClipboardAction) {
+  private func clipboard(_ action: NativePageView.ClipboardAction) {
     Task {
       do {
         try await performClipboard(action)
@@ -243,7 +243,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
     }
   }
 
-  func performClipboard(_ action: ExtensionPageView.ClipboardAction, computer: Bool = false) async throws {
+  func performClipboard(_ action: NativePageView.ClipboardAction, computer: Bool = false) async throws {
     guard let scene, loader.trust.approval(of: loaded.folder) == .on, !computer || loader.trust.isVouched(loaded.folder) else {
       throw ToolFailure("The app cannot use the clipboard.")
     }

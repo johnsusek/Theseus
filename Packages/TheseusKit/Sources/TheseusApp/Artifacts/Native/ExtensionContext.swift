@@ -281,7 +281,7 @@ final class ContextService {
 
   /// An app's process has no project window and Theseus cannot tell when the person last used it, so a link it opens shows its full
   /// address first, and then opens in the default browser.
-  private func openInBrowser(_ url: URL, for loaded: LoadedExtension) throws -> Data {
+  private func openInBrowser(_ url: URL, for loaded: NativeArtifact) throws -> Data {
     guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("An app's open(_:) takes an http or https address.") }
     guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
     guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
@@ -298,7 +298,7 @@ final class ContextService {
 
   /// An app the user vouched for opens links without a question. Any other app's link shows its full address first, since the address
   /// can carry anything the app read.
-  private func mayOpen(_ url: URL, for loaded: LoadedExtension, in window: ProjectWindowController) async throws -> Bool {
+  private func mayOpen(_ url: URL, for loaded: NativeArtifact, in window: ProjectWindowController) async throws -> Bool {
     guard !runtime.trust.isVouched(loaded.folder) else { return true }
     guard let sheetWindow = window.window else { throw ToolFailure("The artifact's window has closed.") }
     guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
@@ -333,7 +333,7 @@ final class ContextService {
   func forget(_ path: String) { fetchers[path] = nil }
 
   /// `AttachmentImage`'s thumbnails and `trash(attachment:)`.
-  private func answerAttachment(_ request: ContextRequest, _ loaded: LoadedExtension) async throws -> Data {
+  private func answerAttachment(_ request: ContextRequest, _ loaded: NativeArtifact) async throws -> Data {
     let attachments = AppAttachments(folder: loaded.folder)
 
     switch request {

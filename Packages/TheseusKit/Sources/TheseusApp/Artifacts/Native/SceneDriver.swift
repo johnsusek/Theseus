@@ -3,7 +3,7 @@ import ClaudeEngine
 import TheseusCore
 import TheseusUI
 
-extension ExtensionPage {
+extension NativePage {
   /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
   /// which the user cannot see under the errors, and its reply starts with the compiler's errors and says so.
   func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
@@ -23,7 +23,7 @@ extension ExtensionPage {
     return try await loader.withSettled(loaded) { errors in
       var result = try await driver.perform(tool, input)
 
-      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(LoadedExtension.text(errors))\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
+      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(NativeArtifact.text(errors))\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
 
       return result
     }
@@ -40,9 +40,9 @@ struct SceneDriver: ToolPage {
   let name: String
   /// The first line of read_page and get_page_text.
   let heading: String
-  let loaded: LoadedExtension
+  let loaded: NativeArtifact
   /// Runs Command-C, X and V typed with the computer tool, for a process kept off the clipboard; nil sends them as keys.
-  let clipboard: ((ExtensionPageView.ClipboardAction) async throws -> Void)?
+  let clipboard: ((NativePageView.ClipboardAction) async throws -> Void)?
   /// Sends an action to the scene in its process.
   let act: (RunnerAction) async throws -> RunnerAnswer
 
@@ -257,7 +257,7 @@ struct SceneDriver: ToolPage {
   }
 
   func press(_ strokes: [KeyStroke]) async throws {
-    let actions: [String: ExtensionPageView.ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+    let actions: [String: NativePageView.ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
     var pending: [RunnerKey] = []
 
     for stroke in strokes {

@@ -33,7 +33,7 @@ public final class ArtifactRuntime {
   @ObservationIgnored private var stores: [String: ArtifactDataStore] = [:]
   @ObservationIgnored private var watches: [String: Task<Void, Never>] = [:]
   /// Every artifact met in this launch, by folder path; only those that are on build.
-  @ObservationIgnored private var extensions: [String: LoadedExtension] = [:]
+  @ObservationIgnored private var extensions: [String: NativeArtifact] = [:]
   /// The open project windows.
   @ObservationIgnored private var windows: [ProjectWindowController] = []
   @ObservationIgnored private var quitting = false
@@ -93,7 +93,7 @@ public final class ArtifactRuntime {
     return LocalArtifacts.isInLibrary(folder) || folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
   }
 
-  func loadedExtension(at path: String) -> LoadedExtension? { extensions[path] }
+  func loadedExtension(at path: String) -> NativeArtifact? { extensions[path] }
 
   /// The manifest's name, or the folder's when the manifest does not read.
   func name(of folder: URL) -> String {
@@ -108,7 +108,7 @@ public final class ArtifactRuntime {
   // MARK: Loading
 
   /// The artifact in `folder`, registered so its addresses find it again.
-  func load(_ folder: URL) -> LoadedExtension {
+  func load(_ folder: URL) -> NativeArtifact {
     let folder = LocalArtifact.canonicalFolder(folder)
 
     if let loaded = extensions[folder.path] { return loaded }
@@ -119,13 +119,13 @@ public final class ArtifactRuntime {
       log.error("Artifact \(folder.path, privacy: .public) not registered: \(error.localizedDescription, privacy: .public)")
     }
 
-    let loaded = LoadedExtension(build: builds.build(for: folder), name: name(of: folder))
+    let loaded = NativeArtifact(build: builds.build(for: folder), name: name(of: folder))
 
     extensions[folder.path] = loaded
     return loaded
   }
 
-  private func monitor(_ loaded: LoadedExtension) {
+  private func monitor(_ loaded: NativeArtifact) {
     let folder = loaded.folder
     let path = folder.path
     let approval = trust.approval(of: folder)
@@ -175,7 +175,7 @@ public final class ArtifactRuntime {
   }
 
   /// Gives the artifact a runner and loads its newest build there, as when a tab showing it comes on screen.
-  func wake(_ loaded: LoadedExtension) {
+  func wake(_ loaded: NativeArtifact) {
     guard loaded.inUse, trust.approval(of: loaded.folder) == .on else { return }
 
     monitor(loaded)
@@ -188,7 +188,7 @@ public final class ArtifactRuntime {
   }
 
   /// A tab or list began showing the artifact.
-  func attach(_ loaded: LoadedExtension) {
+  func attach(_ loaded: NativeArtifact) {
     loaded.pages += 1
     loaded.idleTask?.cancel()
     loaded.idleTask = nil
@@ -196,12 +196,12 @@ public final class ArtifactRuntime {
   }
 
   /// A tab or list stopped showing the artifact.
-  func detach(_ loaded: LoadedExtension) {
+  func detach(_ loaded: NativeArtifact) {
     loaded.pages -= 1
     parkWhenIdle(loaded)
   }
 
-  private func parkWhenIdle(_ loaded: LoadedExtension) {
+  private func parkWhenIdle(_ loaded: NativeArtifact) {
     guard !loaded.inUse, loaded.idleTask == nil else { return }
 
     loaded.idleTask = Task { [weak self, weak loaded] in
@@ -219,7 +219,7 @@ public final class ArtifactRuntime {
   }
 
   /// Ends the artifact's process; its builds wait until something shows it again.
-  private func park(_ loaded: LoadedExtension) {
+  private func park(_ loaded: NativeArtifact) {
     pool.release(loaded.folder)
     loaded.capacityLimited = false
     loaded.parked = true
@@ -228,7 +228,7 @@ public final class ArtifactRuntime {
     revision += 1
   }
 
-  func withSettled<Result>(_ loaded: LoadedExtension, evenIfHeld: Bool = false, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
+  func withSettled<Result>(_ loaded: NativeArtifact, evenIfHeld: Bool = false, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
     try trust.requireActive(loaded)
     loaded.toolUses += 1
     loaded.idleTask?.cancel()
@@ -247,7 +247,7 @@ public final class ArtifactRuntime {
   }
 
   /// Sends a new build to the artifact's runner as soon as it is made; one that fails to load leaves the one before running.
-  private func buildChanged(_ loaded: LoadedExtension) {
+  private func buildChanged(_ loaded: NativeArtifact) {
     guard trust.approval(of: loaded.folder) == .on else { return }
 
     // A build that is running or whose sources are unchecked since a cold start waits, so stale code never loads into a fresh runner.
@@ -264,7 +264,7 @@ public final class ArtifactRuntime {
     revision += 1
   }
 
-  private func send(_ loaded: LoadedExtension, dylib: URL, generation: Int) async {
+  private func send(_ loaded: NativeArtifact, dylib: URL, generation: Int) async {
     guard trust.approval(of: loaded.folder) == .on, !loaded.parked else {
       if loaded.requested == generation { loaded.requested = loaded.generation }
 
@@ -633,7 +633,7 @@ public final class ArtifactRuntime {
   }
 
   /// The library's artifacts, then those each project has loaded, as Settings lists them.
-  func entries(in projects: [URL]) -> [ExtensionEntry] {
+  func entries(in projects: [URL]) -> [NativeArtifactEntry] {
     _ = revision
     var seen = Set<String>()
     let library = LocalArtifacts.libraryFolders().map { ($0, nil as URL?) }
@@ -646,11 +646,11 @@ public final class ArtifactRuntime {
       // An app is listed before it has any Swift files.
       guard seen.insert(folder.path).inserted, LocalArtifact.isNative(folder) || AppBundle.isApp(folder) else { return nil }
 
-      return ExtensionEntry(folder: folder, project: project, name: name(of: folder), state: state(of: folder), isApp: AppBundle.isApp(folder))
+      return NativeArtifactEntry(folder: folder, project: project, name: name(of: folder), state: state(of: folder), isApp: AppBundle.isApp(folder))
     }
   }
 
-  private func state(of folder: URL) -> ExtensionEntry.State {
+  private func state(of folder: URL) -> NativeArtifactEntry.State {
     switch trust.approval(of: folder) {
     case .unapproved: return .unapproved
     case .off: return .off
@@ -676,17 +676,17 @@ public final class ArtifactRuntime {
 
   /// The sidebar lists of the artifacts in the window's scope, as their last loaded builds declared them. One turned off or crashed
   /// keeps its lists, which then say why it stopped.
-  func sidebarLists(in window: ProjectWindowController) -> [ExtensionListEntry] {
+  func sidebarLists(in window: ProjectWindowController) -> [NativeListEntry] {
     _ = revision
     guard windows.contains(where: { $0 === window }) else { return [] }
 
-    return trust.recorded(in: window.project).flatMap { folder -> [ExtensionListEntry] in
+    return trust.recorded(in: window.project).flatMap { folder -> [NativeListEntry] in
       let lists = trust.lists(at: folder.path) ?? []
       guard !lists.isEmpty, !AppBundle.isApp(folder) else { return [] }
 
       let name = name(of: folder)
 
-      return lists.map { ExtensionListEntry(mount: $0, artifactName: name, folder: folder, address: address(of: folder, list: $0.id)) }
+      return lists.map { NativeListEntry(mount: $0, artifactName: name, folder: folder, address: address(of: folder, list: $0.id)) }
     }
   }
 
@@ -732,7 +732,7 @@ public final class ArtifactRuntime {
     revision += 1
   }
 
-  private func stopBuilding(_ loaded: LoadedExtension) {
+  private func stopBuilding(_ loaded: NativeArtifact) {
     stores.removeValue(forKey: loaded.folder.path)?.stop()
     loaded.build.stopObserving(self)
     park(loaded)
@@ -833,7 +833,7 @@ public final class ArtifactRuntime {
 }
 
 /// A native artifact as the Artifacts menu and Settings list it.
-struct ExtensionEntry: Identifiable {
+struct NativeArtifactEntry: Identifiable {
   enum State {
     case unapproved, off, crashed, building, buildFailed, running, idle
 
@@ -862,7 +862,7 @@ struct ExtensionEntry: Identifiable {
 }
 
 /// A sidebar list of an artifact in a window's scope. Its address names the list and keys its segment.
-struct ExtensionListEntry: Hashable {
+struct NativeListEntry: Hashable {
   let mount: TheseusCore.Mount
   let artifactName: String
   let folder: URL

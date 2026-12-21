@@ -89,7 +89,7 @@ public enum AppTools {
     return try await loader.withSettled(loaded) { errors in
       var result = try await driver.perform(tool, input)
 
-      if !errors.isEmpty { result.text = "The newest build failed, and the build before it still runs in the app's windows:\n\(LoadedExtension.text(errors))\n\nThis is from the build before:\n\(result.text)" }
+      if !errors.isEmpty { result.text = "The newest build failed, and the build before it still runs in the app's windows:\n\(NativeArtifact.text(errors))\n\nThis is from the build before:\n\(result.text)" }
 
       return result
     }
@@ -118,7 +118,7 @@ public enum AppTools {
     guard let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)), loader.isAppConnected(folder) else { throw ToolFailure("The app did not connect to Theseus.") }
 
     return try await loader.withSettled(loaded, evenIfHeld: true) { errors in
-      guard errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the app's windows:\n\(LoadedExtension.text(errors))"]).joined(separator: "\n\n") }
+      guard errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the app's windows:\n\(NativeArtifact.text(errors))"]).joined(separator: "\n\n") }
 
       let windows = try windows(of: folder, services: services)
       var lines = ["Built and loaded."]

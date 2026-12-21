@@ -3,7 +3,7 @@ import TheseusCore
 
 /// Makes the extension tabs of a Viewer, which its page cache keeps. A cooled tab lets go of its view; its extension stays loaded.
 @MainActor
-final class ViewerExtensionPages: ViewerPageFactory {
+final class ViewerNativePages: ViewerPageFactory {
   let kinds: [ViewerItem.Kind] = [.native]
   private unowned let viewer: Viewer
   private let loader: ArtifactRuntime
@@ -13,10 +13,10 @@ final class ViewerExtensionPages: ViewerPageFactory {
     self.loader = loader
   }
 
-  var loaded: [ExtensionPage] { viewer.pages.loaded.compactMap { $0 as? ExtensionPage } }
+  var loaded: [NativePage] { viewer.pages.loaded.compactMap { $0 as? NativePage } }
 
-  func page(for itemId: String) -> ExtensionPage? { viewer.pages.mostRecent(for: itemId) as? ExtensionPage }
-  func page(withId id: String) -> ExtensionPage? { viewer.pages.page(withId: id) as? ExtensionPage }
+  func page(for itemId: String) -> NativePage? { viewer.pages.mostRecent(for: itemId) as? NativePage }
+  func page(withId id: String) -> NativePage? { viewer.pages.page(withId: id) as? NativePage }
 
   /// Loads the item's artifact for a tab with no page. An address whose artifact Theseus cannot find leaves the tab empty.
   func open(_ item: ViewerItem) {
@@ -26,7 +26,7 @@ final class ViewerExtensionPages: ViewerPageFactory {
 
     let conversation = viewer.conversation
     // Web tabs count from 1 too, and a tool names a tab of either kind by its id. An empty mount is the artifact's first tab.
-    let page = ExtensionPage(id: "extension-\(viewer.pages.nextId(for: self))", itemId: item.id, loaded: loader.load(folder), item: address.mount, url: address.url, loader: loader) { [weak conversation] in conversation?.host }
+    let page = NativePage(id: "extension-\(viewer.pages.nextId(for: self))", itemId: item.id, loaded: loader.load(folder), item: address.mount, url: address.url, loader: loader) { [weak conversation] in conversation?.host }
     let itemId = item.id
 
     page.label = { [weak viewer] in viewer?.item(itemId)?.label }

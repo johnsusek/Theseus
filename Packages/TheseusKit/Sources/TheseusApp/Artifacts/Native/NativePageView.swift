@@ -3,7 +3,7 @@ import TheseusCore
 
 /// Holds an extension's view in a Viewer tab: the runner's scene, drawn by ExtensionKit's remote view. A failed build lays its errors
 /// over the running view.
-final class ExtensionPageView: NSView, NSMenuItemValidation {
+final class NativePageView: NSView, NSMenuItemValidation {
   enum Status: Equatable {
     /// The first build is running or loading, so there is nothing to show yet.
     case building
@@ -50,7 +50,7 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
   var onInput: () -> Void = {}
 
   /// Every page alive, so the input monitor passes over windows that hold none.
-  private static let livePages = NSHashTable<ExtensionPageView>.weakObjects()
+  private static let livePages = NSHashTable<NativePageView>.weakObjects()
 
   /// The runner can't see input in its remote view, so a click or key aimed at a scene is timed here.
   private static let inputMonitor: Any? = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
@@ -98,7 +98,7 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
   private let spinner = NSProgressIndicator()
   /// Shown under the spinner while the shared module cache is empty, since that first compile takes about 20 seconds.
   private let firstBuild = NSTextField(labelWithString: String(localized: .extensionFirstBuild))
-  private let notice = ExtensionNotice()
+  private let notice = NativeNotice()
   private let vouchBar: NSStackView
   private let remoteAtTop: NSLayoutConstraint
   private let remoteBelowBar: NSLayoutConstraint
@@ -169,7 +169,7 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ExtensionPageView is built in code") }
+  required init?(coder: NSCoder) { fatalError("NativePageView is built in code") }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()

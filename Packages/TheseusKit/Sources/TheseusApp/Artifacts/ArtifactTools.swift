@@ -31,7 +31,7 @@ enum ArtifactTools {
           let lines = windows.isEmpty
             ? contents?.tabs.first.map { ["- one window showing its first ViewerTab \"\($0.title.isEmpty ? loaded.name : $0.title)\""] } ?? []
             : windows.map { "- AppWindow \"\($0.title.isEmpty ? loaded.name : $0.title)\"\($0.id.isEmpty ? "" : " with id \"\($0.id)\"")" }
-          let failed = errors.isEmpty ? "" : "The newest build failed, and the build before it still runs:\n\(LoadedExtension.text(errors))\n\n"
+          let failed = errors.isEmpty ? "" : "The newest build failed, and the build before it still runs:\n\(NativeArtifact.text(errors))\n\n"
 
           return HostToolResult("\(failed)Opened the app \(loaded.name) from \(loaded.folder.path) in its own process.\n" + (lines.isEmpty ? "It declares no window." : "It declares:\n" + lines.joined(separator: "\n")))
         }
@@ -71,7 +71,7 @@ enum ArtifactTools {
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
         let lines = tabLines + listLines
-        let failed = errors.isEmpty ? "" : "The newest build failed, and the user sees these errors in place of the view, with the build before it still running under them:\n\(LoadedExtension.text(errors))\n\n"
+        let failed = errors.isEmpty ? "" : "The newest build failed, and the user sees these errors in place of the view, with the build before it still running under them:\n\(NativeArtifact.text(errors))\n\n"
 
         return HostToolResult("\(failed)Showing \(loaded.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It declares no tab or list." : "It declares:\n" + lines.joined(separator: "\n")))
       },

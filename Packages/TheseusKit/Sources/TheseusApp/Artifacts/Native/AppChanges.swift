@@ -164,7 +164,7 @@ final class AppChanges {
   /// The grants `loaded` runs Claude's work with, or nil when the user said no. An app the user did not vouch for that connects to
   /// hosts could pass on what it gets, so the user decides on every send or edit, whatever the permission mode. `question` makes the
   /// question from the app's name and hosts, and `work` names the work when the grant changed while the question waited.
-  private func askIfItCanFetch(_ loaded: LoadedExtension, work: String, detail: String, confirm: String, in window: ProjectWindowController, question: (_ name: String, _ hosts: String) -> String) async throws -> AppGrants? {
+  private func askIfItCanFetch(_ loaded: NativeArtifact, work: String, detail: String, confirm: String, in window: ProjectWindowController, question: (_ name: String, _ hosts: String) -> String) async throws -> AppGrants? {
     let grants = runtime.trust.grants(of: loaded.folder)
     guard !runtime.trust.isVouched(loaded.folder), grants.allows(.fetch) else { return grants }
     guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }

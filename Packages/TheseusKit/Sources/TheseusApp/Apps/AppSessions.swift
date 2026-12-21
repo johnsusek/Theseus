@@ -134,17 +134,17 @@ public final class AppSessions {
     }
   }
 
-  private func watch(_ loaded: LoadedExtension) { loaded.observe(self) { [weak self, weak loaded] in if let loaded { self?.showBanner(for: loaded) } } }
+  private func watch(_ loaded: NativeArtifact) { loaded.observe(self) { [weak self, weak loaded] in if let loaded { self?.showBanner(for: loaded) } } }
 
   /// Tells the app's windows whether its newest sources fail to build while no turn runs.
-  private func showBanner(for loaded: LoadedExtension) {
+  private func showBanner(for loaded: NativeArtifact) {
     let path = loaded.folder.path
     var problem: String?
 
     if !loaded.build.isHeld, case .failed(let diagnostics, let output) = loaded.build.result {
       let errors = diagnostics.filter { $0.severity == .error }
 
-      problem = errors.isEmpty ? output : LoadedExtension.text(errors)
+      problem = errors.isEmpty ? output : NativeArtifact.text(errors)
     }
 
     guard banners[path] != problem, let process = loader.appProcess(of: loaded.folder)?.runner else { return }

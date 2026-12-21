@@ -3,7 +3,7 @@ import TheseusCore
 
 /// What an extension's tab lays over its view when the newest build does not run: a failed build's errors, each opening its file at
 /// its line, or why nothing can be built or loaded.
-final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
+final class NativeNotice: NSVisualEffectView, NSTextViewDelegate {
   var onOpen: (URL, Int?) -> Void = { _, _ in }
   var onRestart: () -> Void = {}
   var onApprove: () -> Void = {}
@@ -72,7 +72,7 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ExtensionNotice is built in code") }
+  required init?(coder: NSCoder) { fatalError("NativeNotice is built in code") }
 
   /// One paragraph per error: its file and line as a link, then the message. Without errors to point at, what the compiler printed.
   func show(errors: [CompilerDiagnostic], output: String) {

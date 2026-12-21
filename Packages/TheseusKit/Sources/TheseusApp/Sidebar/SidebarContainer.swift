@@ -16,19 +16,19 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let artifacts: ArtifactsSidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
-  let extensionLists: ExtensionSidebar
+  let extensionLists: NativeSidebar
   /// The built-in lists; every extension list shows in `extensionLists`.
   private lazy var builtIns: [SidebarKind: SidebarList] = [.sessions: sessions, .files: files, .run: servers, .triggers: triggers, .artifacts: artifacts, .search: search, .memories: memories, .skills: skills]
   private(set) var kind: SidebarKind = .sessions
   private var savedExtensionList: SidebarKind?
   /// The extension lists in the window's scope. Setting it after the view loads starts following, since the placeholder read nothing
   /// to observe.
-  var listEntries: () -> [ExtensionListEntry] = { [] } {
+  var listEntries: () -> [NativeListEntry] = { [] } {
     didSet { if isViewLoaded { keepCurrent(self) { $0.followLists() } } }
   }
   /// The kinds the picker has a segment for, in its order.
   private var segments: [SidebarKind] = []
-  private var entries: [MountAddress: ExtensionListEntry] = [:]
+  private var entries: [MountAddress: NativeListEntry] = [:]
   /// Each segment's tint, which outlasts the picker being rebuilt.
   private var tints: [SidebarKind: NSColor] = [:]
   var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
@@ -42,7 +42,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, extensionLists: ExtensionSidebar) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, extensionLists: NativeSidebar) {
     self.sessions = sessions
     self.extensionLists = extensionLists
     self.files = files
@@ -155,7 +155,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     return visible.isEmpty ? [.sessions] : visible
   }
 
-  var visibleExtensionLists: [ExtensionListEntry] {
+  var visibleExtensionLists: [NativeListEntry] {
     let hidden = SidebarSettings.shared.hiddenLists
     return listEntries().filter { !hidden.contains(SidebarKind.extensionList($0.address).key) }
   }

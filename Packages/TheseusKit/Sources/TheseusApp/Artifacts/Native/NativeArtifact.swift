@@ -4,7 +4,7 @@ import TheseusCore
 /// One native artifact folder as the app runs it: its build, what the newest build loaded in the runner declares, and the lines it
 /// logged.
 @MainActor
-final class LoadedExtension {
+final class NativeArtifact {
   let build: ExtensionBuild
   /// The manifest's name, read again whenever a build loads.
   private(set) var name: String

@@ -55,7 +55,7 @@ public final class ArtifactTrust {
     return decisions.notice
   }
 
-  func requireActive(_ loaded: LoadedExtension) throws {
+  func requireActive(_ loaded: NativeArtifact) throws {
     let name = isVouched(loaded.folder) ? loaded.name : "App \(loaded.id)"
 
     switch approval(of: loaded.folder) {
@@ -234,7 +234,7 @@ public final class ArtifactTrust {
 
   /// Every artifact that loads gets a record, which lists it in Settings and keeps its sidebar lists across launches. The lists are
   /// those of the build its runner loaded last.
-  func recordLists(of loaded: LoadedExtension) {
+  func recordLists(of loaded: NativeArtifact) {
     guard let contents = loaded.contents else { return }
 
     let path = loaded.folder.path

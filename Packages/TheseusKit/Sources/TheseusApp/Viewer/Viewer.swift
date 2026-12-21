@@ -18,7 +18,7 @@ final class Viewer: NSObject {
   let session: ViewerSession
   private(set) lazy var pages = ViewerPageCache(viewer: self)
   private(set) lazy var livePages = ViewerLivePages(viewer: self, services: services)
-  private(set) lazy var extensionPages = ViewerExtensionPages(viewer: self, loader: services.extensionLoader)
+  private(set) lazy var extensionPages = ViewerNativePages(viewer: self, loader: services.extensionLoader)
   private(set) lazy var modPages = ViewerModPages(viewer: self)
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
@@ -54,7 +54,7 @@ final class Viewer: NSObject {
   var shown: (any ViewerTabPage)? { selectedId.flatMap(pages.mostRecent(for:)) }
   /// The selected tab's live page, which the tools call the tab in front.
   var shownPage: LivePage? { shown as? LivePage }
-  var shownExtension: ExtensionPage? { shown as? ExtensionPage }
+  var shownExtension: NativePage? { shown as? NativePage }
   var shownMod: ModPanePage? { shown as? ModPanePage }
   /// The open tabs of mod panes, with their addresses.
   var modTabs: [(id: String, address: ModAddress)] { tabs.group.items.compactMap { tab in item(tab.id).flatMap { ModAddress($0.address) }.map { (tab.id, $0) } } }
@@ -672,7 +672,7 @@ final class Viewer: NSObject {
   }
 
   /// The extension tab a tool names by its tab id, or the one in front when the tool names no tab.
-  func extensionTab(_ id: String?) -> ExtensionPage? { id.map(extensionPages.page(withId:)) ?? shownExtension }
+  func extensionTab(_ id: String?) -> NativePage? { id.map(extensionPages.page(withId:)) ?? shownExtension }
 
   func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }
 

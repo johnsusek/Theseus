@@ -6,7 +6,7 @@ import SwiftUI
 struct ArtifactsPane: View {
   let services: AppServices
   private var loader: ArtifactRuntime { services.extensionLoader }
-  @State private var selection: ExtensionEntry.ID?
+  @State private var selection: NativeArtifactEntry.ID?
   @State private var trashFailure: (name: String, reason: String)?
 
   var body: some View {
@@ -39,7 +39,7 @@ struct ArtifactsPane: View {
             .foregroundStyle(entry.state == .running ? .primary : .secondary)
         }
       }
-      .contextMenu(forSelectionType: ExtensionEntry.ID.self) { ids in
+      .contextMenu(forSelectionType: NativeArtifactEntry.ID.self) { ids in
         if let entry = entries.first(where: { ids.contains($0.id) }) {
           Button(String(localized: .changesReveal)) { NSWorkspace.shared.activateFileViewerSelecting([entry.folder]) }
           Button(String(localized: .filesMoveToTrash)) { trash(entry) }
@@ -66,7 +66,7 @@ struct ArtifactsPane: View {
   }
 
   /// Quits the app and moves its bundle and library entry to the Trash together.
-  private func trash(_ entry: ExtensionEntry) {
+  private func trash(_ entry: NativeArtifactEntry) {
     Task {
       do {
         try await services.appHost.trash(entry.folder)

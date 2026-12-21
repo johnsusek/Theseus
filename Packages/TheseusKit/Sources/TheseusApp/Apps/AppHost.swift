@@ -189,7 +189,7 @@ public final class AppHost {
 
   /// Opens the app and waits until its newest build loaded in its process, for `show_artifact`. Returns the compiler's errors when the
   /// newest build failed and an older one runs, and nil for an app with no Swift files, which builds nothing.
-  func show(_ folder: URL) async throws -> (loaded: LoadedExtension, errors: [CompilerDiagnostic])? {
+  func show(_ folder: URL) async throws -> (loaded: NativeArtifact, errors: [CompilerDiagnostic])? {
     try await open(folder)
 
     guard !ExtensionSources.files(in: folder).isEmpty else { return nil }
