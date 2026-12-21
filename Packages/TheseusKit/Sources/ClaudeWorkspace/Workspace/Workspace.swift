@@ -53,10 +53,10 @@ public final class Workspace {
   @ObservationIgnored public var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   /// Called with each file a session's own Write, Edit, MultiEdit or NotebookEdit call saved, its subagents' calls included.
   @ObservationIgnored public var onFileWritten: @MainActor (URL) -> Void = { _ in }
-  @ObservationIgnored private var deferredHistory: (session: Session, release: Task<Void, Never>)?
   @ObservationIgnored private let records: RecordStore
   @ObservationIgnored private let index: SessionIndex
   @ObservationIgnored private let usage = AccountUsage()
+  @ObservationIgnored private let history: HistoryStore
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil) {
@@ -65,7 +65,9 @@ public final class Workspace {
     self.projectsDirectory = projectsDirectory
     self.sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     self.records = RecordStore(directory: recordsDirectory)
-    self.index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
+    let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
+    self.index = index
+    self.history = HistoryStore(index: index)
     self.launchesURL = recordsDirectory.appending(path: "launches.json")
     self.scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     self.desktopSessionsDirectory = desktopSessionsDirectory
@@ -126,7 +128,7 @@ public final class Workspace {
     try records.file(session, under: parent, in: folderId)
 
     session.live = makeLive(options, session)
-    session.historyLoad = Task {}
+    history.markStarted(session)
     index.insert(session)
     rebuild()
 
@@ -150,7 +152,7 @@ public final class Workspace {
   public func fork(_ source: Session, at messageId: String, in directory: URL? = nil, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: messageId) }
 
-    let history = try await Self.history(of: file, through: messageId)
+    let carried = try await HistoryStore.history(of: file, through: messageId)
     let session = try await start(in: directory ?? source.workingDirectory, settings: source.settings, customModel: source.customModel, configure: {
       configure(&$0)
       $0.resume = file.deletingPathExtension().lastPathComponent
@@ -158,7 +160,7 @@ public final class Workspace {
       $0.resumeSessionAt = messageId
     }, authorize: authorize)
     session.forkedFrom = source
-    session.transcript = history
+    history.seed(session, with: carried)
     session.live?.seedTasks()
     return session
   }
@@ -167,8 +169,8 @@ public final class Workspace {
   public func forkLatest(_ source: Session, in directory: URL, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: "last") }
 
-    let history = try await Self.latestHistory(of: file)
-    guard let turn = history.turns.last, let messageId = history.forkPoints(of: turn.id).after else { throw EngineError.forkPointMissing(messageId: "last") }
+    let latest = try await HistoryStore.latestHistory(of: file)
+    guard let turn = latest.turns.last, let messageId = latest.forkPoints(of: turn.id).after else { throw EngineError.forkPointMissing(messageId: "last") }
 
     return try await fork(source, at: messageId, in: directory, configure: configure, authorize: authorize)
   }
@@ -185,13 +187,9 @@ public final class Workspace {
 
     await retire(session)
     let earlier = session.transcript.promptVersions[promptId] ?? [promptId]
-    var history = try await Self.history(of: file, through: messageId)
-    history.replacedPrompts = earlier
-    session.historyGeneration += 1
-    session.historyReader = nil
-    session.historyLoad = Task {}
-    session.unloadedHistory = nil
-    session.transcript = history
+    var rewound = try await HistoryStore.history(of: file, through: messageId)
+    rewound.replacedPrompts = earlier
+    history.reset(session, to: rewound)
 
     do {
       // The prompt about to be sent makes its branch the newest.
@@ -204,7 +202,7 @@ public final class Workspace {
     } catch {
       // Nothing was sent, so the conversation reads as its transcript still has it.
       do {
-        try await read(session, from: file).value
+        try await history.read(session, from: file).value
       } catch let readError {
         log.error("Transcript \(file.path, privacy: .public) not read: \(readError.localizedDescription, privacy: .public)")
       }
@@ -221,9 +219,7 @@ public final class Workspace {
 
     await retire(session)
     try records.setBranch(promptId, of: session)
-    session.historyGeneration += 1
-    session.historyReader = nil
-    try await read(session, from: file).value
+    try await history.reread(session, from: file).value
 
     // A version on the newest branch needs nothing kept to show it.
     if promptId != nil, session.branch == promptId, session.transcript.earlierVersionTurn == nil { try records.setBranch(nil, of: session) }
@@ -281,7 +277,7 @@ public final class Workspace {
 
     // A conversation started outside Theseus names its model only in its transcript, which decides whether it resumes on a server.
     if session.customModel == nil {
-      try await loadHistory(session)
+      try await history.load(session)
       if let opening = session.opening { return try await opening.value }
       if let live = session.live, live.isRunning { return live }
 
@@ -292,7 +288,7 @@ public final class Workspace {
     options.resume = session.id
 
     let opening = Task {
-      try await loadHistory(session)
+      try await history.load(session)
       options.workingDirectory = try await authorizedDirectory(options.workingDirectory, using: authorize)
 
       if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
@@ -302,7 +298,7 @@ public final class Workspace {
 
       do {
         try await live.start()
-        session.historyReader = nil
+        history.handOff(session)
         return live
       } catch {
         await live.close()
@@ -342,125 +338,18 @@ public final class Workspace {
 
   /// Reads the session's transcript from disk the first time it is called. `open` calls it before resuming.
   /// A caller that comes while the read is in flight waits for it, so a later read never replaces turns added since.
-  public func loadHistory(_ session: Session) async throws {
-    if let load = session.historyLoad { return try await load.value }
-
-    // A subagent's transcript is its part of its parent's, which keeps it current from then on.
-    if session.agent != nil, let parent = session.parent {
-      try await loadHistory(parent)
-      guard session.historyLoad == nil else { return }
-
-      session.historyLoad = Task {}
-      session.unloadedHistory = nil
-      parent.refreshAgentHistory(session)
-      return
-    }
-
-    guard let file = session.transcriptFile else { return }
-
-    try await read(session, from: file).value
-  }
+  public func loadHistory(_ session: Session) async throws { try await history.load(session) }
 
   /// Reads a transcript for a single request without adding it to the workspace's resident histories.
-  public func transcriptSnapshot(_ session: Session) async throws -> Transcript {
-    if let load = session.historyLoad {
-      do {
-        try await load.value
-      } catch is CancellationError where !Task.isCancelled {
-        // The conversation may have released its history while this request was waiting.
-      }
-
-      if session.historyLoad != nil { return session.transcript }
-    }
-
-    if let agent = session.agent, let parent = session.parent {
-      let transcript = try await transcriptSnapshot(parent)
-      return transcript.agentFrames(agent.toolUseId).map(transcript.agentTranscript) ?? Transcript()
-    }
-
-    if session.live?.isRunning == true { return session.transcript }
-    guard let file = session.transcriptFile else { return session.transcript }
-
-    let (transcript, _) = try await Self.readHistory(TranscriptHistoryReader(), file, branch: session.branch, leavesLastTurnOpen: session.owner?.isBusy == true, keepsAgentsActive: session.owner != nil)
-    return transcript ?? Transcript()
-  }
+  public func transcriptSnapshot(_ session: Session) async throws -> Transcript { try await history.snapshot(session) }
 
   /// Drops the decoded history of a conversation that is off screen and can be loaded from disk again.
-  public func releaseHistory(_ session: Session) async {
-    guard !Task.isCancelled else { return }
-
-    cancelDeferredRelease(of: session)
-    session.releasesHistory = true
-    await releaseHiddenHistory(session)
-  }
+  public func releaseHistory(_ session: Session) async { await history.release(session) }
 
   /// Keeps one recently hidden history for quick switches between conversations.
-  public func deferHistoryRelease(_ session: Session) {
-    session.releasesHistory = true
-    guard session.live?.isRunning != true, !session.transcript.turns.isEmpty else {
-      Task { await releaseHiddenHistory(session) }
-      return
-    }
+  public func deferHistoryRelease(_ session: Session) { history.deferRelease(session) }
 
-    if let previous = deferredHistory {
-      guard previous.session !== session else { return }
-
-      previous.release.cancel()
-      Task { await releaseHiddenHistory(previous.session) }
-    }
-
-    deferredHistory = (session, Task { [weak self] in
-      do {
-        try await Task.sleep(for: .seconds(10))
-      } catch {
-        return
-      }
-
-      guard let self, !Task.isCancelled else { return }
-
-      deferredHistory = nil
-      await releaseHiddenHistory(session)
-    })
-  }
-
-  public func retainHistory(_ session: Session) {
-    cancelDeferredRelease(of: session)
-    session.releasesHistory = false
-  }
-
-  private func cancelDeferredRelease(of session: Session) {
-    guard deferredHistory?.session === session else { return }
-
-    deferredHistory?.release.cancel()
-    deferredHistory = nil
-  }
-
-  private func releaseHiddenHistory(_ session: Session) async {
-    // A subagent on screen reads its parent's transcript.
-    guard session.releasesHistory, deferredHistory?.session !== session, session.live?.isRunning != true, session.opening == nil, !session.children.contains(where: { $0.agent != nil && $0.historyLoad != nil }) else { return }
-
-    if session.transcriptFile == nil, !session.transcript.turns.isEmpty,
-       let summary = await index.summaries(of: [session.id]).first,
-       !Task.isCancelled, session.releasesHistory, session.live?.isRunning != true, session.opening == nil {
-      index.apply(summary)
-    }
-
-    guard !Task.isCancelled, session.releasesHistory, deferredHistory?.session !== session, session.transcriptFile != nil, session.live?.isRunning != true, session.opening == nil else { return }
-
-    session.historyLoad?.cancel()
-    session.historyLoad = nil
-    session.historyReader = nil
-    session.historyGeneration += 1
-    session.agentHistoryRevisions = []
-
-    if !session.transcript.turns.isEmpty {
-      session.unloadedHistory = (session.firstPrompt, session.lastTurnStatus, session.lastTurnStartedAt)
-    }
-
-    session.transcript = Transcript()
-
-    if session.agent != nil, let parent = session.parent { await releaseHiddenHistory(parent) }
-  }
+  public func retainHistory(_ session: Session) { history.retain(session) }
 
   /// Adds the sessions other processes started since the last scan, marks the sessions another process has open,
   /// and re-reads the history of each one already read here whose transcript changed, or whose process went idle, busy or away.
@@ -507,7 +396,7 @@ public final class Workspace {
         guard session.historyGeneration == generation, session.live?.isRunning != true else { continue }
 
         do {
-          try await read(session, from: file).value
+          try await history.read(session, from: file).value
         } catch {
           log.error("Transcript \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
         }
@@ -537,35 +426,6 @@ public final class Workspace {
 
   /// Records that the session is on screen now. Saves only when it was unread.
   public func markRead(_ session: Session) throws { try records.markRead(session) }
-
-  /// Reads the transcript into the session, leaving its last turn open while another process is busy with it.
-  private func read(_ session: Session, from file: URL) -> Task<Void, any Error> {
-    let isOpen = session.owner?.isBusy == true
-    let isOwned = session.owner != nil
-    let generation = session.historyGeneration
-    let reader = session.historyReader ?? TranscriptHistoryReader()
-    let previous = session.historyLoad
-    let branch = session.branch
-    let load = Task {
-      do {
-        let (transcript, reader) = try await Self.readHistory(reader, file, branch: branch, leavesLastTurnOpen: isOpen, keepsAgentsActive: isOwned)
-        guard !Task.isCancelled, session.historyGeneration == generation else { return }
-
-        session.historyReader = reader
-
-        if let transcript {
-          session.unloadedHistory = nil
-          session.transcript = transcript
-        }
-      } catch {
-        if session.historyGeneration == generation { session.historyLoad = previous }
-        throw error
-      }
-    }
-
-    session.historyLoad = load
-    return load
-  }
 
   /// Sets the app's title for a session; nil falls back to the CLI's.
   public func rename(_ session: Session, to title: String?) throws { try records.rename(session, to: title) }
@@ -665,7 +525,7 @@ public final class Workspace {
     live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
     live.onExit = { [weak self] session in
       self?.index.noteStopped(session.id)
-      Task { await self?.releaseHiddenHistory(session) }
+      Task { await self?.history.releaseHidden(session) }
     }
     return live
   }
@@ -730,22 +590,6 @@ public final class Workspace {
 
   /// The folder name the desktop app gives a session started on "This computer": `scratch-2026-11-26-0b4522`.
   private static let scratchName = /scratch-\d{4}-\d{2}-\d{2}-[0-9a-f]{6}/
-
-  @concurrent
-  private static func readHistory(_ reader: TranscriptHistoryReader, _ file: URL, branch: String?, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) async throws -> (Transcript?, TranscriptHistoryReader) {
-    var reader = reader
-    let transcript = try reader.read(file, branch: branch, leavesLastTurnOpen: leavesLastTurnOpen, keepsAgentsActive: keepsAgentsActive)
-    return (transcript, reader)
-  }
-
-  @concurrent
-  private static func history(of file: URL, through messageId: String) async throws -> Transcript { try TranscriptHistoryReader.read(file, through: messageId) }
-
-  @concurrent
-  private static func latestHistory(of file: URL) async throws -> Transcript {
-    var reader = TranscriptHistoryReader()
-    return try reader.read(file, leavesLastTurnOpen: false, keepsAgentsActive: false) ?? Transcript()
-  }
 
   /// Adds the sessions whose transcripts appeared since the last scan with no process registered for them, such as a short `claude -p`
   /// run that came and went between two reads.
