@@ -13,7 +13,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController
   let content = ConversationView()
-  private(set) lazy var conversation = Conversation(workspace: services.workspace, project: project, attachedPaths: services.attachedPaths, configure: GeneralSettings.configureLaunch, authorize: { [weak self] folder in
+  private(set) lazy var conversation = Conversation(workspace: services.workspace, project: project, attachedPaths: services.sessionStores.attachedPaths, configure: GeneralSettings.configureLaunch, authorize: { [weak self] folder in
     guard let self else { throw ProjectTrust.Declined() }
 
     try await confirmProjectTrust(folder)
@@ -44,8 +44,8 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   /// The rows opened in the Activity panel and the reader's place there, kept while the panel lists another conversation or is closed.
   var activityPlace: TranscriptView.Place?
   /// The right panel shows the Activity list in place of the Viewer while this conversation is on screen. A new conversation starts
-  /// as the last one set it.
-  lazy var panelShowsActivity = host.isProject && UserDefaults.standard.bool(forKey: ProjectWindowController.showsActivityKey)
+  /// as its window's panel shows.
+  lazy var panelShowsActivity = host.isProject && host.panelShowsActivity
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
@@ -101,11 +101,11 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
-      Drafts.set(text, for: conversation.draftId)
+      services.sessionStores.drafts.setText(text, for: conversation.draftKey)
 
       showPicks(takeShortcode()?.shortcode)
     }
-    content.prompt.onAttachmentsChange = { [unowned self] attachments in Drafts.setAttachments(attachments, for: conversation.draftId) }
+    content.prompt.onAttachmentsChange = { [unowned self] attachments in services.sessionStores.drafts.setAttachments(attachments, for: conversation.draftKey) }
     content.transcript.cards.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     wire(content.transcript)
     content.transcript.cards.onReply = { [unowned self] text in send(text) }
@@ -136,8 +136,8 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
     wirePicks()
     keepCurrent(self) { controller in
-      let picked = controller.session.flatMap { TranscriptLevels.shared.level(of: $0.id) }
-      let level = picked ?? ProjectViewSettings.of(controller.project).transcriptLevel
+      let picked = controller.session?.transcriptLevel.flatMap(TranscriptLevel.init)
+      let level = picked ?? controller.services.projectStates.state(of: controller.project).transcriptLevel
       controller.content.prompt.bar.picksTranscript = picked != nil
 
       if controller.content.transcript.level != level { controller.content.transcript.level = level }
@@ -151,8 +151,9 @@ final class ConversationController: NSObject, NSMenuItemValidation {
       start()
     }
 
-    content.prompt.draft = Drafts.text(for: conversation.draftId)
-    content.prompt.attachments = Drafts.attachments(for: conversation.draftId)
+    let draft = services.sessionStores.drafts[conversation.draftKey]
+    content.prompt.draft = draft.text
+    content.prompt.attachments = draft.attachments
   }
 
   /// Links, file rows and page cards in this conversation's transcript, or in the Activity panel while it lists this conversation,
@@ -280,7 +281,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
       services.workspace.retainHistory(session)
 
       if conversation.hasSent, session.live?.isRunning != true {
-        loadHistory(session)
+        loadHistory()
       } else {
         refresh()
       }
@@ -300,28 +301,19 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   }
 
   /// Until the history is in, the transcript shows a spinner and the prompt reads as a reply with its picks, not as a new conversation.
-  private func loadHistory(_ session: Session) {
+  private func loadHistory() {
     display.isLoadingHistory = true
     content.transcript.isLoading = true
     content.prompt.placeholder = String(localized: .conversationPlaceholderReply)
     showPicks(draftShortcode()?.shortcode)
-    historyLoading = Task { [weak self, workspace = services.workspace] in
+    historyLoading = Task { [weak self, conversation] in
       do {
-        try await workspace.loadHistory(session)
+        try await conversation.loadHistory()
       } catch {
         if !Task.isCancelled { self?.report(error, as: String(localized: .conversationLoadFailed)) }
       }
 
       guard let self, !Task.isCancelled else { return }
-
-      // A conversation started outside Theseus has no saved picks, so its next launch takes the ones its transcript recorded.
-      if session.settings == SessionSettings(), session.owner == nil, session.live?.isRunning != true, session.agent == nil {
-        do {
-          try workspace.changeSettings(of: session) { $0 = SessionSettings(transcript: session.transcript, fallback: .lastChosen, models: InitializeInfo.Model.lastReported) }
-        } catch {
-          log.error("Could not save recorded settings: \(error.localizedDescription)")
-        }
-      }
 
       display.isLoadingHistory = false
       content.transcript.isLoading = false
@@ -389,7 +381,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     // The rows wait for the history, so the reader's place is found among all of them.
     guard session == nil || display.isShown && !display.isLoadingHistory else { return }
 
-    host.activity.show(TranscriptInput(transcript: session?.transcript ?? Transcript(), folder: folder, attachedPaths: services.attachedPaths.all), projectName: project.lastPathComponent)
+    host.activity.show(TranscriptInput(transcript: session?.transcript ?? Transcript(), folder: folder, attachedPaths: services.sessionStores.attachedPaths.byPrompt), projectName: project.lastPathComponent)
   }
 
   /// Updates the transcript and prompt after a change to the visible session.
@@ -412,25 +404,19 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: services.attachedPaths.all)
+    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: services.sessionStores.attachedPaths.byPrompt)
     input.switchBack = conversation.modelFallback.map { ($0.fallback.itemId, $0.title) }
     let cut = edit ?? rewinding
 
     // A prompt being edited hides its turn and the ones after it, which run on until the edit is sent.
-    if let cut { input = TranscriptInput(transcript: session.transcript.ending(beforeTurn: cut.turn), tasks: tasks, sent: sent, folder: folder, attachedPaths: services.attachedPaths.all) }
+    if let cut { input = TranscriptInput(transcript: session.transcript.ending(beforeTurn: cut.turn), tasks: tasks, sent: sent, folder: folder, attachedPaths: services.sessionStores.attachedPaths.byPrompt) }
 
     busySince = busy ? busySince ?? .now : nil
 
     if let custom = session.customModel {
       let process = session.live.map(ObjectIdentifier.init)
 
-      if localNetwork?.session != session.id || localNetwork?.process != process {
-        do {
-          localNetwork = (session.id, process, try ModelServerStore().server(custom.serverId)?.isOnLocalNetwork == true)
-        } catch {
-          log.error("Reading model servers failed: \(error.localizedDescription)")
-        }
-      }
+      if localNetwork?.session != session.id || localNetwork?.process != process { localNetwork = (session.id, process, services.modelServers.server(custom.serverId)?.isOnLocalNetwork == true) }
 
       input.isOnLocalNetwork = localNetwork?.isLocal == true
     }
@@ -721,6 +707,6 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     setShown(false)
     if let session { releaseHistory(session) }
 
-    viewer.close(discarding: !conversation.hasSent)
+    viewer.close()
   }
 }

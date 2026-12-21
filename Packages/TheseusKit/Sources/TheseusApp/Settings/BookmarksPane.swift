@@ -80,7 +80,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 
   private func reload() {
-    rows = services.linkStore.locatedBookmarks()
+    rows = services.bookmarkStore.locatedBookmarks()
     table.reloadData()
     remove.isEnabled = !table.selectedRowIndexes.isEmpty
   }
@@ -90,7 +90,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
     guard !links.isEmpty else { return }
 
     do {
-      try services.linkStore.toggleBookmark(links)
+      try services.bookmarkStore.toggleBookmark(links)
     } catch {
       showError(error, as: String(localized: .bookmarkFailed), on: view.window)
     }
@@ -158,7 +158,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
     guard !offsets.isEmpty else { return false }
 
     do {
-      try services.linkStore.moveBookmarks(fromOffsets: offsets, toOffset: row)
+      try services.bookmarkStore.moveBookmarks(fromOffsets: offsets, toOffset: row)
     } catch {
       showError(error, as: String(localized: .bookmarkFailed), on: view.window)
     }

@@ -176,7 +176,7 @@ public final class ArtifactRuntime {
 
   /// Gives the artifact a runner and loads its newest build there, as when a tab showing it comes on screen.
   func wake(_ loaded: NativeArtifact) {
-    guard loaded.inUse, trust.approval(of: loaded.folder) == .on else { return }
+    guard loaded.inUse, trust.mayServe(loaded.folder) else { return }
 
     monitor(loaded)
     loaded.lastShown = .now
@@ -248,7 +248,7 @@ public final class ArtifactRuntime {
 
   /// Sends a new build to the artifact's runner as soon as it is made; one that fails to load leaves the one before running.
   private func buildChanged(_ loaded: NativeArtifact) {
-    guard trust.approval(of: loaded.folder) == .on else { return }
+    guard trust.mayServe(loaded.folder) else { return }
 
     // A build that is running or whose sources are unchecked since a cold start waits, so stale code never loads into a fresh runner.
     if !loaded.parked, !quitting, loaded.build.isCurrent, case .built(let dylib, let generation) = loaded.build.result,
@@ -265,7 +265,7 @@ public final class ArtifactRuntime {
   }
 
   private func send(_ loaded: NativeArtifact, dylib: URL, generation: Int) async {
-    guard trust.approval(of: loaded.folder) == .on, !loaded.parked else {
+    guard trust.mayServe(loaded.folder), !loaded.parked else {
       if loaded.requested == generation { loaded.requested = loaded.generation }
 
       return
@@ -312,18 +312,18 @@ public final class ArtifactRuntime {
     do {
       let capabilities = trust.grants(of: loaded.folder).capabilities
       let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ArtifactSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
-        guard self.runner(of: loaded.folder) === runner, trust.approval(of: loaded.folder) == .on,
+        guard self.runner(of: loaded.folder) === runner, trust.mayServe(loaded.folder),
               let store = stores[path] else { throw CancellationError() }
 
         let files = try await store.files()
-        guard stores[path] === store, trust.approval(of: loaded.folder) == .on else { throw CancellationError() }
+        guard stores[path] === store, trust.mayServe(loaded.folder) else { throw CancellationError() }
 
         return files
       }
 
       guard self.runner(of: loaded.folder) === runner else { return }
 
-      if trust.approval(of: loaded.folder) == .on, generation > loaded.generation {
+      if trust.mayServe(loaded.folder), generation > loaded.generation {
         loaded.loaded(contents, generation: generation, name: name(of: loaded.folder))
 
         if runner is ProcessRunner { Task { await sendAttachments(loaded.folder) } }
@@ -490,7 +490,7 @@ public final class ArtifactRuntime {
   /// Writes a data file the slot's artifact set, or with nil data removes a record.
   private func write(_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?) {
     guard let folder = folder(in: slot), let store = stores[folder.path], let loaded = artifacts[folder.path],
-          trust.approval(of: folder) == .on else { return (nil, "This artifact is stopped.") }
+          trust.mayServe(folder) else { return (nil, "This artifact is stopped.") }
 
     do {
       let (change, failure) = try await store.write(name, data: data, expected: expected)
@@ -534,7 +534,7 @@ public final class ArtifactRuntime {
   /// The same watch handles approval, source builds and data for each visible or tool-used artifact.
   private func folderChanged(_ path: String, _ change: TreeFileChange) async {
     guard let loaded = artifacts[path] else { return }
-    guard trust.approval(of: loaded.folder) == .on else {
+    guard trust.mayServe(loaded.folder) else {
       if stores[path] != nil {
         stopBuilding(loaded)
       } else {
@@ -596,7 +596,7 @@ public final class ArtifactRuntime {
     if !windows.contains(where: { $0 === window }) {
       windows.append(window)
 
-      for folder in trust.recorded(in: window.project) where trust.approval(of: folder) == .on && !(trust.lists(at: folder.path)?.isEmpty ?? true) { _ = load(folder) }
+      for folder in trust.recorded(in: window.project) where trust.mayServe(folder) && !(trust.lists(at: folder.path)?.isEmpty ?? true) { _ = load(folder) }
 
       revision += 1
     }
@@ -744,7 +744,7 @@ public final class ArtifactRuntime {
     let saved = edit()
 
     for (path, loaded) in artifacts where prior[path] != trust.approval(of: loaded.folder) {
-      if trust.approval(of: loaded.folder) == .on {
+      if trust.mayServe(loaded.folder) {
         start(loaded.folder)
       } else {
         stop(path)

@@ -13,6 +13,6 @@ public enum ArtifactCapability: String, CaseIterable, Codable, Sendable {
   case open
   /// HTTPS requests to the hosts listed under its `hosts`.
   case fetch
-  /// Short questions to Claude with no tools, up to `AskBudget.daily` a day.
+  /// Short questions to Claude with no tools, up to 50 a day.
   case ask
 }

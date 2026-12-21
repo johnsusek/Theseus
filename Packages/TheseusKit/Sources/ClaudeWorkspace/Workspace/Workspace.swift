@@ -36,6 +36,8 @@ public final class Workspace {
   @ObservationIgnored private let index: SessionIndex
   @ObservationIgnored private let history: HistoryStore
   @ObservationIgnored private let launcher: Launcher
+  /// Where the rest of a session's state is kept, which `forget` clears with its record.
+  @ObservationIgnored public weak var sessionStores: (any SessionStateStore)?
 
   /// The host's default policy for launches without an interactive confirmation.
   public var authorizeLaunch: LaunchAuthorization {
@@ -108,6 +110,8 @@ public final class Workspace {
     self.history = history
     self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, installation: installation, notes: notes, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
     launcher.rebuild = { [weak self] in self?.rebuild() }
+    launcher.forgetSessions = { [weak self] in try self?.forget($0) }
+    launcher.forkedSession = { [weak self] in self?.sessionStores?.forked($0, as: $1) }
   }
 
   /// The project a session run in `directory` files under: Scratch for a scratch folder, a worktree's project, else the directory.
@@ -147,11 +151,31 @@ public final class Workspace {
     unreadable = scan.unreadable + scan.unlisted
     let seen = index.merge(scan)
 
-    // A session that was given settings and then never ran, in an app that quit without closing it, left a record and no transcript.
-    // Records are pruned only after a scan that listed every folder, or a read failure would drop them for good.
-    if scan.unlisted.isEmpty { records.prune { scan.onDisk.contains($0) || seen.contains($0) || scan.added.contains($0) || index.sessions[$0]?.live != nil } }
+    // A session that was given settings and then never ran, in an app that quit without closing it, left a record and no transcript,
+    // and the CLI deletes old transcripts. Sessions are forgotten only after a scan that listed every folder, or a read failure would
+    // drop their state for good. A projects folder that does not list throws above. One that lists empty, as an unmounted volume or a
+    // new config folder can, forgets nothing either.
+    if scan.unlisted.isEmpty, !scan.onDisk.isEmpty {
+      let held = records.sessionIds.union(sessionStores?.sessionIds ?? [])
+      let gone = held.filter { !(scan.onDisk.contains($0) || seen.contains($0) || scan.added.contains($0) || index.sessions[$0]?.live != nil) }
+
+      do {
+        try forget(gone)
+      } catch {
+        log.error("Sessions not forgotten: \(error.localizedDescription, privacy: .public)")
+      }
+    }
 
     rebuild()
+  }
+
+  /// Drops what the app keeps for `sessions`: their records, and through `sessionStores` the rest. Called for every session that
+  /// leaves: one closed before it ever ran, one whose start failed, and those a reload no longer finds.
+  func forget(_ sessions: Set<String>) throws {
+    guard !sessions.isEmpty else { return }
+
+    sessionStores?.forget(sessions)
+    try records.forget(sessions)
   }
 
   /// Adds the sessions whose transcripts appeared since the last scan with no process registered for them, such as a short `claude -p`
@@ -266,6 +290,9 @@ public final class Workspace {
   }
 
   public func setPinned(_ session: Session, _ isPinned: Bool) throws { try records.setPinned(session, isPinned) }
+
+  /// Sets the raw value of the session's own transcript level; nil goes back to its project's.
+  public func setTranscriptLevel(_ level: Int?, of session: Session) throws { try records.setTranscriptLevel(level, of: session) }
 
   /// Files `sessions` in the folder `id`, unpinning them so they list in it, or takes them out of their folder when nil.
   public func setFolder(_ id: String?, for sessions: [Session]) throws { try records.setFolder(id, for: sessions) }

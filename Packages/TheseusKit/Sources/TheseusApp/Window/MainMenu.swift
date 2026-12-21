@@ -35,10 +35,8 @@ final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
   func menuWillOpen(_ menu: NSMenu) {
     guard kind(of: menu) == .model, let conversation = ProjectWindowController.front?.current else { return }
 
-    CustomModelMenu.opened(menu, for: conversation)
+    conversation.services.modelServers.fetchAll()
   }
-
-  func menuDidClose(_ menu: NSMenu) { CustomModelMenu.closed(menu) }
 
   func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 
@@ -65,18 +63,8 @@ public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
       let item = NSMenuItem(title: list.mount.title, action: #selector(ProjectWindowController.showNativeList(_:)), keyEquivalent: "")
       item.target = host
       item.representedObject = list.address
-      item.state = host.split.shows(.nativeList(list.address)) ? .on : .off
       menu.insertItem(item, at: anchor + index + 1)
     }
-  }
-}
-
-extension ProjectWindowController {
-  @objc func showNativeList(_ sender: NSMenuItem) {
-    guard let address = sender.representedObject as? MountAddress,
-          split.container?.visibleNativeLists.contains(where: { $0.address == address }) == true else { return }
-
-    split.showSidebar(.nativeList(address))
   }
 }
 
@@ -120,8 +108,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .option]),
       item(.menuFileQuickConversation, #selector(AppActions.showQuickConversation(_:)), "n", [.command, .shift]),
       item(.menuFileNewTheseusApp, #selector(AppActions.newTheseusApp(_:))),
-      item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
-      item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
+      item(.filesNewFile, #selector(FileActions.newFile(_:))),
+      item(.filesNewFolder, #selector(FileActions.newFolder(_:))),
       .separator(),
       item(.menuFileOpenProject, #selector(AppActions.openProject(_:)), "o"),
       submenu(recent),
@@ -129,13 +117,13 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       .separator(),
       item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
       .separator(),
-      item(.changesOpen, #selector(FileSidebar.openFiles(_:))),
-      item(.filesQuickLook, #selector(FileSidebar.quickLookFiles(_:))),
-      item(.changesReveal, #selector(FileSidebar.revealFiles(_:))),
-      item(.changesCopyPath, #selector(FileSidebar.copyFilePaths(_:)), "c", [.command, .option]),
-      item(.filesRename, #selector(FileSidebar.renameFile(_:))),
-      item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
-      item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
+      item(.changesOpen, #selector(FileActions.openFiles(_:))),
+      item(.filesQuickLook, #selector(FileActions.quickLookFiles(_:))),
+      item(.changesReveal, #selector(FileActions.revealFiles(_:))),
+      item(.changesCopyPath, #selector(FileActions.copyFilePaths(_:)), "c", [.command, .option]),
+      item(.filesRename, #selector(FileActions.renameFile(_:))),
+      item(.filesDuplicate, #selector(FileActions.duplicateFiles(_:))),
+      item(.filesMoveToTrash, #selector(FileActions.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
       item(.artifactVouchAllow, #selector(ArtifactCommands.vouchForApp(_:))),
       item(.artifactMenuShowSource, #selector(ArtifactCommands.showAppSource(_:))),
@@ -204,8 +192,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.sidebarMemories, #selector(ProjectSplitController.showSidebarKind(_:)), "7", tag: SidebarKind.memories.tag),
       item(.sidebarSkills, #selector(ProjectSplitController.showSidebarKind(_:)), "8", tag: SidebarKind.skills.tag),
       .separator(),
-      menu(.menuViewSortBy, sidebarMenuItems(.order, nil)),
-      menu(.menuViewGroupBy, [projectsOnly(item(.projectsGroupingProject, #selector(ProjectsWindowController.groupByProject(_:))))] + sidebarMenuItems(.grouping, nil)),
+      menu(.menuViewSortBy, choiceItems(SidebarStyle.Order.self, action: #selector(SessionListCommands.sortSidebar(_:)))),
+      menu(.menuViewGroupBy, [projectsOnly(item(.projectsGroupingProject, #selector(ProjectsWindowController.groupByProject(_:))))] + choiceItems(SidebarStyle.Grouping.self, action: #selector(SessionListCommands.groupSidebar(_:)))),
       projectsOnly(item(.projectsFilter, #selector(ProjectsWindowController.toggleConversationFilter(_:)), "l", [.command, .shift])),
       projectsOnly(menu(.projectsFilterBy, SidebarStatus.allCases.map { status in
         let item = NSMenuItem(title: status.title, action: #selector(ProjectsWindowController.filterByStatus(_:)), keyEquivalent: "")
@@ -278,7 +266,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     menu(.menuProject, [
       item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
       .separator(),
-      item(.menuProjectNewFolder, #selector(SessionCommands.newFolder(_:))),
+      item(.menuProjectNewFolder, #selector(SessionCommands.newSessionFolder(_:))),
       item(.menuProjectRenameFolder, #selector(SessionCommands.renameFolder(_:))),
       item(.sidebarFolderDelete, #selector(SessionCommands.deleteFolder(_:))),
       .separator(),

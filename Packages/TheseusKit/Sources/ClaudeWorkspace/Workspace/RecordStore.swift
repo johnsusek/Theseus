@@ -2,9 +2,9 @@ import Foundation
 import TheseusStorage
 
 /// What only this app knows about each session, kept in `records.json`: subsession links, titles set here, the archived and pinned
-/// flags, the folder, the settings, the custom model, when it was read and its last turn ended, and the branch it shows. And each
-/// project's folders, kept in `folders.json`. Every change is saved first and reaches the session or project only once the save
-/// succeeds, so a failed save never reaches disk later.
+/// flags, the folder, the settings, the custom model, when it was read and its last turn ended, the branch and the transcript level
+/// it shows. And each project's folders, kept in `folders.json`. Every change is saved first and reaches the session or project only
+/// once the save succeeds, so a failed save never reaches disk later.
 @MainActor
 final class RecordStore {
   struct Record: Codable {
@@ -18,6 +18,7 @@ final class RecordStore {
     var readAt: Date?
     var turnEndedAt: Date?
     var branch: String?
+    var transcriptLevel: Int?
   }
 
   private var records: StoredValue<[String: Record]>
@@ -59,6 +60,7 @@ final class RecordStore {
     session.readAt = record?.readAt
     session.turnEndedAt = record?.turnEndedAt
     session.branch = record?.branch
+    session.transcriptLevel = record?.transcriptLevel
   }
 
   /// Gives the project the folders saved for it.
@@ -74,32 +76,18 @@ final class RecordStore {
     try update(session.id) { $0 = Record(parentId: parent?.id, folderId: folderId, settings: session.settings, customModel: session.customModel) }
   }
 
-  /// Drops the records of the sessions `keep` refuses. Logs a failed save, and saves nothing while `records.json` is unreadable.
-  func prune(keeping keep: (String) -> Bool) {
-    let kept = records.value.filter { keep($0.key) }
-    guard recordsError == nil, kept.count < records.value.count else { return }
+  /// The sessions that have a record.
+  var sessionIds: Set<String> { Set(records.value.keys) }
 
-    do {
-      try records.save(kept)
-    } catch {
-      log.error("Records not pruned: \(error.localizedDescription, privacy: .public)")
-    }
+  func forget(_ sessions: Set<String>) throws {
+    guard !sessionIds.isDisjoint(with: sessions) else { return }
+
+    try records.save(records.value.filter { !sessions.contains($0.key) })
   }
 
-  func forget(_ id: String) throws {
-    guard records.value[id] != nil else { return }
-
-    var kept = records.value
-    kept[id] = nil
-    try records.save(kept)
-  }
-
-  /// Saves the settings and turn end a live process set on the session.
+  /// Saves the turn end a live process set on the session.
   func saveLive(_ session: Session) throws {
-    try update(session.id) { record in
-      record.settings = session.settings
-      record.turnEndedAt = session.turnEndedAt
-    }
+    try update(session.id) { $0.turnEndedAt = session.turnEndedAt }
   }
 
   func rename(_ session: Session, to title: String?) throws {
@@ -122,6 +110,11 @@ final class RecordStore {
   func setBranch(_ promptId: String?, of session: Session) throws {
     try update(session.id) { $0.branch = promptId }
     session.branch = promptId
+  }
+
+  func setTranscriptLevel(_ level: Int?, of session: Session) throws {
+    try update(session.id) { $0.transcriptLevel = level }
+    session.transcriptLevel = level
   }
 
   func markRead(_ session: Session) throws {

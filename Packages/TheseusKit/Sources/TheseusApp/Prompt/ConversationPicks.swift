@@ -7,7 +7,7 @@ import TheseusCore
 extension ConversationController {
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
-    content.prompt.bar.modelMenuOpened = { [unowned self] in CustomModelMenu.opened($0, for: self) }
+    content.prompt.bar.modelMenuOpened = { [unowned self] in services.modelServers.fetchAll() }
   }
 
   /// Whether the session menu has items, without building the Model menu's server sections.
@@ -39,9 +39,11 @@ extension ConversationController {
       if ref != current { switchProvider(to: ref) }
     } else if current != nil || session == nil {
       content.prompt.consumePrefix(match.length)
-      SessionSettings.lastChosen.model = code.model
+      ConversationPickState.remember { settings in
+        settings.model = code.model
 
-      if let effort = code.effort { SessionSettings.lastChosen.effort = effort }
+        if let effort = code.effort { settings.effort = effort }
+      }
 
       switchProvider(to: nil)
     } else {
@@ -60,7 +62,7 @@ extension ConversationController {
     // Read on every keystroke, so codes are matched only once the draft starts with a word ending in a colon.
     guard draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return nil }
 
-    return Shortcode.prefix(of: draft, among: conversation.models, custom: custom ? conversation.cachedCustomModels : [])
+    return Shortcode.prefix(of: draft, among: conversation.models, custom: custom ? services.modelServers.listedModels : [])
   }
 
   /// Applies a shortcode's model and effort together.
@@ -121,8 +123,8 @@ extension ConversationController {
     let models = conversation.models
     let root = session.agentRoot
     let call = root?.transcript.toolCall(agent.toolUseId)
-    let modelId = session.transcript.lastReply()?.reply.message.model ?? call?.input["model"]?.string ?? root?.live?.model ?? root?.settings.model
-    let effort = call?.input["effort"]?.string ?? root?.live?.effort ?? root?.settings.effort
+    let modelId = session.transcript.lastReply()?.reply.message.model ?? call?.input["model"]?.string ?? root?.live?.applied.model ?? root?.settings.model
+    let effort = call?.input["effort"]?.string ?? root?.live?.applied.effort ?? root?.settings.effort
     let model = modelId.flatMap { models.model(matching: $0) }
 
     return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName), isFable: modelId?.localizedCaseInsensitiveContains("fable") == true)
@@ -176,9 +178,9 @@ extension ConversationController {
     case .folder:
       return host.sessionCommands.folderMenuItems(nil)
     case .transcript:
-      guard let id = session?.id else { return [] }
+      guard let session else { return [] }
 
-      let picked = TranscriptLevels.shared.level(of: id)
+      let picked = session.transcriptLevel
       let levels: [(LocalizedStringResource, TranscriptLevel)] = [(.menuViewTranscriptNormal, .normal), (.menuViewTranscriptVerbose, .verbose), (.menuViewTranscriptEverything, .everything)]
       let items = levels.map { name, level in
         let item = pickItem(String(localized: name), #selector(pickTranscriptLevel(_:)), "\(level.rawValue)")
@@ -195,9 +197,13 @@ extension ConversationController {
 
   /// The prompt row's transcript level, for this conversation alone. Use Default goes back to the project's level.
   @objc func pickTranscriptLevel(_ sender: NSMenuItem) {
-    guard let id = session?.id else { return }
+    guard let session else { return }
 
-    TranscriptLevels.shared.set((sender.representedObject as? String).flatMap(Int.init).flatMap(TranscriptLevel.init), for: id)
+    do {
+      try services.workspace.setTranscriptLevel((sender.representedObject as? String).flatMap(Int.init), of: session)
+    } catch {
+      report(error, as: String(localized: .conversationTranscriptLevelFailed))
+    }
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
@@ -215,7 +221,7 @@ extension ConversationController {
     if session == nil || session?.customModel != nil {
       guard conversation.canSwitchProvider else { return }
 
-      SessionSettings.lastChosen.model = value
+      ConversationPickState.remember { $0.model = value }
       return switchProvider(to: nil)
     }
 

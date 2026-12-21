@@ -11,7 +11,7 @@ public final class ArtifactTrust {
 
   private unowned let runtime: ArtifactRuntime
   private let localArtifacts: LocalArtifacts
-  private let decisions = ArtifactDecisions(store: ArtifactRegistryStore(folder: LocalArtifacts.library))
+  private let decisions = ArtifactDecisions(library: LocalArtifacts.library)
 
   init(runtime: ArtifactRuntime, localArtifacts: LocalArtifacts) {
     self.runtime = runtime
@@ -22,26 +22,32 @@ public final class ArtifactTrust {
 
   // MARK: Queries
 
+  /// The approval's state, for what shows it: the tab's status, Settings, menus and the messages that name why an artifact is stopped.
   func approval(of folder: URL) -> ArtifactApproval { decisions.approval(of: folder) }
 
+  /// Whether the native artifact may build, load, run and be answered now. Every gate on running an artifact asks this.
+  func mayServe(_ folder: URL) -> Bool { decisions.mayServe(folder) }
+
   /// Whether the user lets Claude read and drive the artifact, with its sources as they were when the user vouched for them.
-  func isVouched(_ folder: URL) -> Bool { decisions.registry.isVouched(folder) }
+  func isVouched(_ folder: URL) -> Bool { decisions.readable?.isVouched(folder) ?? false }
 
   /// Whether a source changed outside Claude since the user vouched for the artifact.
-  func vouchIsStale(_ folder: URL) -> Bool { decisions.registry.vouchIsStale(folder) }
+  func vouchIsStale(_ folder: URL) -> Bool { decisions.readable?.vouchIsStale(folder) ?? false }
 
+  /// The folder an `artifact://` address names with the registry as saved now, for `WebArtifactAccess.mayServe()` to check off the
+  /// main actor. Nil while the registry does not read or a decision is not saved, so no page is served on a guess.
   func webArtifactAccess(id: String) -> WebArtifactAccess? {
-    guard decisions.failure == nil, let folder = localArtifacts.folder(id: id) else { return nil }
-    return WebArtifactAccess(folder: folder, registry: decisions.registry)
+    guard decisions.failure == nil, let registry = decisions.readable, let folder = localArtifacts.folder(id: id) else { return nil }
+    return WebArtifactAccess(folder: folder, registry: registry)
   }
 
   /// What the running artifact was granted: what its approved manifest declares.
   func grants(of folder: URL) -> AppGrants {
     do {
       let check = try ManifestCheck(folder: folder)
-      guard decisions.approval(of: folder, check: check) == .on else { return AppGrants(declared: [:]) }
+      guard decisions.mayServe(folder, check: check), let registry = decisions.readable else { return AppGrants(declared: [:]) }
 
-      return decisions.registry.appGrants(of: folder, manifest: check.manifest) ?? check.grants
+      return registry.appGrants(of: folder, manifest: check.manifest) ?? check.grants
     } catch CocoaError.fileReadNoSuchFile {
       return AppGrants(declared: [:])
     } catch {
@@ -72,21 +78,21 @@ public final class ArtifactTrust {
 
   /// The sources the user vouched for, while they still match the folder; nil otherwise.
   func vouchedSources(of folder: URL) -> [String: String]? {
-    isVouched(folder) ? decisions.registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch : nil
+    isVouched(folder) ? decisions.readable?.artifacts[ArtifactRegistry.key(for: folder)]?.vouch : nil
   }
 
   /// The sidebar lists the last loaded build of the artifact at `path` declared, nil while it has no record.
-  func lists(at path: String) -> [TheseusCore.Mount]? { decisions.registry.artifacts[path]?.lists }
+  func lists(at path: String) -> [TheseusCore.Mount]? { decisions.readable?.artifacts[path]?.lists }
 
   /// The recorded artifacts a project window shows whose folders are still there, sorted by path.
   func recorded(in project: URL) -> [URL] {
-    decisions.registry.artifacts.keys.sorted().map { URL(filePath: $0, directoryHint: .isDirectory) }.filter { folder in
+    (decisions.readable?.artifacts.keys.sorted() ?? []).map { URL(filePath: $0, directoryHint: .isDirectory) }.filter { folder in
       ArtifactRuntime.isInScope(folder, project: project) && FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: folder).path)
     }
   }
 
   /// What the folder's last approved manifest declared, nil before any approval.
-  func approved(_ folder: URL) -> ArtifactRegistry.Approved? { decisions.registry.artifacts[ArtifactRegistry.key(for: folder)]?.approved }
+  func approved(_ folder: URL) -> ArtifactRegistry.Approved? { decisions.readable?.artifacts[ArtifactRegistry.key(for: folder)]?.approved }
 
   /// A line per capability of `grants` for the approval page, each one the folder's last approval did not cover marked as new.
   func approvalLines(for folder: URL, grants: AppGrants) -> [String] { grants.approvalLines(marking: approved(folder)?.added(in: grants) ?? []) }
@@ -103,7 +109,7 @@ public final class ArtifactTrust {
   /// What the app's manifest declares beyond its grants, as approval page lines; empty when nothing waits.
   func pendingGrantLines(of folder: URL) -> [String] {
     do {
-      let pending = decisions.registry.pendingGrants(of: folder, manifest: try ManifestCheck(folder: folder).manifest)
+      let pending = decisions.readable?.pendingGrants(of: folder, manifest: try ManifestCheck(folder: folder).manifest) ?? [:]
       guard !pending.isEmpty else { return [] }
 
       let grants = AppGrants(declared: pending)
@@ -174,7 +180,7 @@ public final class ArtifactTrust {
 
   /// The user vouches again for an artifact whose sources changed outside Claude, as they are now.
   func vouch(for folder: URL, window: NSWindow?) {
-    guard approval(of: folder) == .on, vouchIsStale(folder) else { return }
+    guard mayServe(folder), vouchIsStale(folder) else { return }
 
     let key = ArtifactRegistry.key(for: folder)
 
@@ -202,7 +208,7 @@ public final class ArtifactTrust {
   /// connected process, which only the process's hello produces, so no caller can name a folder to run without approval.
   func trustApp(_ runner: ProcessRunner) throws {
     let path = ArtifactRegistry.key(for: runner.folder)
-    guard decisions.registry.artifacts[path]?.granted == nil else { return }
+    guard decisions.readable?.artifacts[path]?.granted == nil else { return }
 
     let saved = editRegistry { registry in
       if registry.artifacts[path]?.granted == nil { registry.artifacts[path, default: .init()].granted = [:] }
@@ -224,7 +230,7 @@ public final class ArtifactTrust {
   /// its vouch. Changes made any other way are outside edits.
   public func sessionWrote(_ file: URL) {
     let path = LocalArtifact.canonicalFolder(file).path
-    guard decisions.registry.artifacts.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) else { return }
+    guard decisions.readable?.artifacts.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true else { return }
 
     var changed: [String] = []
     editRegistry { changed = $0.vouchForWrite(of: file) }
@@ -239,9 +245,21 @@ public final class ArtifactTrust {
 
     let path = loaded.folder.path
     let lists = contents.lists
-    guard decisions.registry.artifacts[path]?.lists != lists else { return }
+    guard let registry = decisions.readable, registry.artifacts[path]?.lists != lists else { return }
 
     editRegistry { $0.artifacts[path, default: .init()].lists = lists }
+  }
+
+  /// Counts one `ask` call of the running artifact against its `ArtifactRegistry.dailyAsks` for today, saved so a relaunch does not
+  /// reset it. A refused call edits nothing; throws when the registry does not read or save.
+  func spendAsk(by loaded: NativeArtifact) throws -> ArtifactRegistry.AskOutcome {
+    let now = Date.now
+    var outcome = try decisions.askOutcome(by: loaded.folder, on: now)
+    guard outcome == .counted else { return outcome }
+
+    guard editRegistry({ outcome = $0.spendAsk(by: loaded.folder, on: now) }) else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
+
+    return outcome
   }
 
   /// Turns off the artifact at `path` as crashed, which holds for this launch even when the registry can't be saved.

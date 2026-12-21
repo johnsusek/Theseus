@@ -194,7 +194,7 @@ struct SessionStatusTests {
     let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
       .appending(path: "ClaudeWorkspaceTests/Fixtures/fake_claude.py")
     let installation = ClaudeInstallation(executable: fixture, searchPath: "/usr/bin:/bin")
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: projects, sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: installation, customModels: ModelServerStore.inside(root))
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: projects, sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: installation, customModels: ModelServerCatalog.inside(root))
     try await workspace.reload()
     let session = try await workspace.start(in: root)
     let live = try #require(session.live)
@@ -221,7 +221,7 @@ struct SessionStatusTests {
     let session = sessions([("missing", 1)])[0]
     var options = SessionOptions(workingDirectory: FileManager.default.temporaryDirectory)
     options.installation = ClaudeInstallation(executable: options.workingDirectory.appending(path: UUID().uuidString), searchPath: "/usr/bin:/bin")
-    let live = LiveSession(options: options, session: session, hostServers: [], onPlanUsage: { _ in }, saveRecord: { _ in })
+    let live = LiveSession(options: options, session: session, hostServers: [], onPlanUsage: { _ in }, saveSettings: { _, _ in }, saveTurnEnd: { _ in })
     await #expect(throws: (any Error).self) { try await live.start() }
 
     await live.close()

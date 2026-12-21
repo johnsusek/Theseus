@@ -1,19 +1,18 @@
 import AppKit
 import TheseusCore
-import TheseusUI
 
 /// The sidebar's Run list: the pinned servers and tasks, then the launch.json servers and the tasks.json tasks, under their own headers,
 /// a line saying there are none, or a button that says why a file can't be read. A double-click or Return opens a running server's page
 /// and starts anything else; the context menu has the rest.
-final class ServerSidebar: SidebarListController<ServerListRow>, SidebarList, LinkSource {
+final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("ServerSidebarCell")
   unowned let servers: WindowServers
   private let problem = NSButton(title: String(localized: .serverProblemMenu), target: nil, action: nil)
-  private var shown: [ServerListRow] = []
+  private var shown: [WindowServers.Entry] = []
 
-  init(servers: WindowServers, pins: LinkStore) {
+  init(servers: WindowServers, links: SidebarLinks) {
     self.servers = servers
-    super.init(label: String(localized: .sidebarRun), empty: String(localized: .sidebarRunNone), headers: .open, opensOn: [.doubleClick, .returnKey], rowSize: .custom, links: pins, id: \.id)
+    super.init(label: String(localized: .sidebarRun), empty: String(localized: .sidebarRunNone), headers: .open, opensOn: [.doubleClick, .returnKey], rowSize: .custom, links: links, id: \.id)
   }
 
   @available(*, unavailable)
@@ -44,7 +43,7 @@ final class ServerSidebar: SidebarListController<ServerListRow>, SidebarList, Li
 
   private func refresh() {
     let broken = servers.offer.problem != nil
-    let rows = broken ? [] : servers.entries.map(ServerListRow.init)
+    let rows = broken ? [] : servers.entries
 
     problem.isHidden = !broken
     showsEmpty = !broken && rows.isEmpty
@@ -55,89 +54,39 @@ final class ServerSidebar: SidebarListController<ServerListRow>, SidebarList, Li
     relist()
   }
 
-  override func sections() -> [Section] { [Section(String(localized: .sidebarServers), rows: shown.filter { !$0.isTask }), Section(String(localized: .serverTasks), rows: shown.filter(\.isTask))] }
-
-  /// The clicked row while a context menu is open, else the selected one.
-  private var targetRow: ServerListRow? { outline.clickedRow >= 0 ? row(at: outline.clickedRow) : selectedRows.first }
+  override func sections() -> [Section] { [Section(String(localized: .sidebarServers), rows: shown.filter { !$0.id.isTask }), Section(String(localized: .serverTasks), rows: shown.filter(\.id.isTask))] }
 
   // MARK: Actions
 
-  override func open(_ row: ServerListRow) { servers.activate(row.job) }
-
-  private func showLog(_ row: ServerListRow) { servers.panel?.showLog(row.job) }
+  override func open(_ row: WindowServers.Entry) { servers.activate(row.id) }
 
   /// A right-click on no row shows the selected row's menu.
   override func menuNeedsUpdate(_ menu: NSMenu) {
     super.menuNeedsUpdate(menu)
 
-    guard outline.clickedRow < 0, let row = targetRow else { return }
+    guard outline.clickedRow < 0, let row = selectedRows.first else { return }
 
     menu.items = menuItems(for: row)
   }
 
-  override func menuItems(for row: ServerListRow) -> [NSMenuItem] {
-    var items: [NSMenuItem] = []
-    let add = { (title: LocalizedStringResource, action: Selector) in
-      let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
-      item.target = self
-      items.append(item)
-    }
-
-    add(row.isRunning ? .serverStop : .serverStart, #selector(toggle))
-
-    if row.isRunning { add(.serverRestart, #selector(restart)) }
-
-    if !row.isTask {
-      items.append(.separator())
-
-      if row.state == .running { add(.serverOpenPageCommand, #selector(openPage)) }
-
-      add(.serverCopyAddress, #selector(copyAddress))
-    }
-
-    if row.hasLog {
-      items.append(.separator())
-      add(.serverShowLog, #selector(showClickedLog))
-    }
-
+  override func menuItems(for row: WindowServers.Entry) -> [NSMenuItem] {
+    let items = servers.items(for: row.id)
     let links = linkItems(for: row)
-    return links.isEmpty ? items : items + [.separator()] + links
-  }
-
-  @objc private func toggle() {
-    if let row = targetRow { servers.toggle(row.job) }
-  }
-
-  @objc private func restart() {
-    guard let row = targetRow, let server = servers.run(row.job) else { return }
-
-    Task { await servers.restart(server) }
-  }
-
-  @objc private func openPage() {
-    if let row = targetRow, let server = servers.run(row.job) { servers.openPage(server) }
-  }
-
-  @objc private func copyAddress() {
-    if let address = targetRow?.address { copyToPasteboard(address) }
-  }
-
-  @objc private func showClickedLog() {
-    if let row = targetRow { showLog(row) }
+    return items.isEmpty || links.isEmpty ? items + links : items + [.separator()] + links
   }
 
   // MARK: Outline
 
-  override func typeSelectTitle(of row: ServerListRow) -> String? { row.name }
+  override func typeSelectTitle(of row: WindowServers.Entry) -> String? { row.name }
 
   /// The status mark and the name, with how it ended or its address as the tooltip.
-  override func cell(for row: ServerListRow, shown: NSView?) -> NSView? {
+  override func cell(for row: WindowServers.Entry, shown: NSView?) -> NSView? {
     let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true, showsBookmark: true)
     let mark = row.mark
     cell.iconWidth = 16
     cell.show(icon: NSImage(systemSymbolName: mark.symbol, accessibilityDescription: mark.label)?.withSymbolConfiguration(.init(scale: .small)), tint: mark.color)
     cell.show(title: row.name)
-    cell.toolTip = row.ending ?? row.address
+    cell.toolTip = row.ending ?? row.host
     return cell
   }
 }

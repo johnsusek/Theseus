@@ -15,7 +15,7 @@ struct ConversationTests {
 
   let root = URL.temporaryDirectory.appending(path: "ConversationTests-\(UUID())")
   var project: URL { root.appending(path: "project") }
-  var modelServers: ModelServerStore { .inside(root) }
+  var modelServers: ModelServerCatalog { .inside(root) }
 
   func makeWorkspace() async throws -> Workspace {
     let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "ClaudeWorkspaceTests/Fixtures/fake_claude.py")
@@ -183,7 +183,7 @@ struct ConversationTests {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let server = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://127.0.0.1:1234")), contextTokens: 32_768)
-    try modelServers.save([server])
+    try modelServers.save(server)
     let workspace = try await makeWorkspace()
     let session = try await workspace.start(in: project, customModel: CustomModelRef(serverId: server.id, modelId: "qwen/qwen3.8-27b"))
     let flags = try await launchFlags(session)
@@ -267,16 +267,39 @@ struct ConversationTests {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let conversation = makeConversation(try await makeWorkspace())
-    #expect(conversation.draftId == "new " + project.path)
+    #expect(conversation.draftKey == .newConversation(project: project))
 
     let session = try await started(conversation).get()
-    #expect(conversation.draftId == "new " + project.path)
+    #expect(conversation.draftKey == .newConversation(project: project))
 
     _ = conversation.queue("Hello", attachments: [])
-    #expect(conversation.draftId == session.id)
+    #expect(conversation.draftKey == .session(session.id))
 
     await session.live?.close()
-    #expect(try attached([]).draftId == "existing")
+    #expect(try attached([]).draftKey == .session("existing"))
+  }
+
+  @Test func historyGivesAConversationWithoutPicksTheOnesItsTranscriptRecorded() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let reply: JSONValue = ["type": "assistant", "requestedModel": "opus", "effort": "high", "message": ["id": "m", "model": "claude-opus-5-5", "content": [["type": "text", "text": "Done."]], "usage": ["speed": "fast"]], "parent_tool_use_id": nil]
+    let conversation = try attached([prompt("Go"), reply, finished()])
+    let session = try #require(conversation.session)
+
+    try await conversation.loadHistory()
+
+    #expect(session.settings.model == "opus")
+    #expect(session.settings.effort == "high")
+    #expect(session.settings.fastMode == true)
+    let reloaded = Session(id: session.id, workingDirectory: project, updatedAt: .now)
+    RecordStore(directory: root.appending(path: "records")).apply(to: reloaded)
+    #expect(reloaded.settings == session.settings)
+
+    // Picks saved here win over the transcript's.
+    let picked = try attached([prompt("Go"), reply, finished()])
+    let pickedSession = try #require(picked.session)
+    pickedSession.settings = SessionSettings(model: "haiku")
+    try await picked.loadHistory()
+    #expect(pickedSession.settings == SessionSettings(model: "haiku"))
   }
 
   @Test func echoedPromptsLeaveSent() throws {

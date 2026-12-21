@@ -31,8 +31,9 @@ public struct ViewerItemHistory {
     return keptItems
   }
 
-  public mutating func item(_ id: String, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> ViewerItem? {
-    let place = places[id]
+  /// The item `id`, at its place, or else at `pin`, where its tab was pinned.
+  public mutating func item(_ id: String, pin: ViewerEntry? = nil, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> ViewerItem? {
+    let place = places[id] ?? pin
 
     guard var item = kept(in: transcript(), folder: folder()).first(where: { $0.id == id }) else {
       return place.map { ViewerItem(id: id, origin: .browser, address: $0.address, title: $0.title) }

@@ -6,41 +6,33 @@ import Foundation
 public struct AppSettings {
   public enum Key: Sendable, Equatable {
     case promptSuggestions, allowsBypassPermissions, usageThresholdColors
-    /// The session sidebar's `SidebarStyle`, as JSON.
-    case sidebarStyle
-    case showsSidebarFilterBar
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
     case transcriptFontSize, activityImageSize
     case viewerHomeIconSize
-    /// Transcript level raw values by session id.
-    case transcriptLevelOverrides
-    /// One project's sidebar filters and transcript level as a dictionary, by the project folder's path.
-    case projectView(path: String)
     /// The Projects window's `ProjectsStyle`, as JSON.
     case projectsStyle
     /// The Projects window Artifacts pane's `ArtifactOrder`, as JSON.
     case projectsArtifactsOrder
+    /// The project windows' `SavedWindows`, as JSON.
+    case windows
 
     var name: String {
       switch self {
       case .promptSuggestions: "PromptSuggestions"
       case .allowsBypassPermissions: "AllowsBypassPermissions"
       case .usageThresholdColors: "UsageThresholdColors"
-      case .sidebarStyle: "SidebarStyle"
-      case .showsSidebarFilterBar: "ShowsSidebarFilterBar"
       case .sidebarHiddenLists: "SidebarHiddenLists"
       case .transcriptFontSize: "TranscriptFontSize"
       case .activityImageSize: "ActivityImageSize"
       case .viewerHomeIconSize: "ViewerHomeIconSize"
-      case .transcriptLevelOverrides: "TranscriptLevelOverrides"
-      case .projectView(let path): "ProjectViewSettings \(path)"
       case .projectsStyle: "ProjectsStyle"
       case .projectsArtifactsOrder: "ProjectsArtifactsOrder"
+      case .windows: "Windows"
       }
     }
 
-    var isJSON: Bool { [.sidebarStyle, .projectsStyle, .projectsArtifactsOrder].contains(self) }
+    var isJSON: Bool { [.projectsStyle, .projectsArtifactsOrder, .windows].contains(self) }
   }
 
   public static let shared = AppSettings(.standard)

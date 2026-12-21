@@ -181,7 +181,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   }
 
   /// The session ids of the bookmarked conversations.
-  private var bookmarkedIds: Set<String> { Set(services.linkStore.bookmarks.filter { $0.kind == .conversation }.map(\.key)) }
+  private var bookmarkedIds: Set<String> { Set(services.bookmarkStore.bookmarks.filter { $0.kind == .conversation }.map(\.key)) }
 
   private func embed(_ child: NSViewController, in parent: NSViewController) {
     parent.addChild(child)

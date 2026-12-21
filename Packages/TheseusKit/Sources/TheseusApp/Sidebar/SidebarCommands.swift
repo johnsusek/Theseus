@@ -5,47 +5,6 @@ import Observation
 import TheseusCore
 import TheseusUI
 
-enum SidebarMenu: CaseIterable {
-  case grouping, order
-
-  var title: String {
-    switch self {
-    case .grouping: String(localized: .menuViewGroupBy)
-    case .order: String(localized: .menuViewSortBy)
-    }
-  }
-
-  /// This menu for the list `commands` changes; the sort menu holds the grouping too.
-  @MainActor func menu(_ commands: SessionListCommands) -> NSMenu {
-    let section = { (kind: SidebarMenu) in [NSMenuItem.sectionHeader(title: kind.title)] + sidebarMenuItems(kind, commands) }
-    let menu = NSMenu(title: title)
-    menu.items = section(self)
-
-    if self == .order { menu.items += [.separator()] + section(.grouping) }
-
-    return menu
-  }
-}
-
-/// Items for the View menu, the sidebar's bar and the toolbar's sidebar menus, aimed at the sidebar `commands` changes.
-/// With no `commands`, as in the View menu, they reach the front window's sidebar.
-@MainActor
-func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> [NSMenuItem] {
-  let item = { (title: String, action: Selector, tag: Int) in
-    let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-    item.tag = tag
-    item.target = commands
-    return item
-  }
-
-  switch kind {
-  case .grouping:
-    return SidebarStyle.Grouping.allCases.map { item($0.title, #selector(SessionListCommands.groupSidebar(_:)), $0.rawValue) }
-  case .order:
-    return SidebarStyle.Order.allCases.map { item($0.title, #selector(SessionListCommands.sortSidebar(_:)), $0.rawValue) }
-  }
-}
-
 /// A list or view whose selection Pin and Add Bookmark act on, found by walking the responder chain from the window's first responder.
 @MainActor
 protocol LinkSource: AnyObject {
@@ -95,28 +54,36 @@ func stopRunningAgents(_ sessions: [Session], window: NSWindow?) {
   }
 }
 
-/// Sort, grouping, filter and row commands for a project window's sidebar, whose filter is its own and the rest shared
-/// by every window. They apply while a project window is in front.
+/// Sort, grouping, filter and row commands for a project window's sidebar, which set the window's sidebar choices. They apply while a
+/// project window with a sidebar is in front.
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
   var query = ""
   var filter = ConversationFilter()
+  @ObservationIgnored private unowned let window: ProjectWindowState
 
-  var style: SidebarStyle {
-    get { SidebarSettings.shared.style }
-    set { if newValue != SidebarSettings.shared.style { SidebarSettings.shared.style = newValue } }
+  init(window: ProjectWindowState) {
+    self.window = window
+    super.init()
   }
 
   @objc func sortSidebar(_ sender: NSMenuItem) {
     guard let order = SidebarStyle.Order(rawValue: sender.tag) else { return }
 
-    style.order = order
+    window.sessionStyle.order = order
   }
 
   @objc func groupSidebar(_ sender: NSMenuItem) {
     guard let grouping = SidebarStyle.Grouping(rawValue: sender.tag) else { return }
 
-    style.grouping = grouping
+    window.sessionStyle.grouping = grouping
+  }
+
+  /// The filter bar's and the toolbar's sort menu: Sort By, then Group By.
+  var sortMenu: NSMenu {
+    let order = choiceItems(SidebarStyle.Order.self, action: #selector(sortSidebar(_:)), target: self)
+    let grouping = choiceItems(SidebarStyle.Grouping.self, action: #selector(groupSidebar(_:)), target: self)
+    return sortAndGroupMenu(title: String(localized: .menuViewSortBy), order: order, grouping: grouping)
   }
 
   @objc func toggleSidebarFilter(_ sender: Any?) { filter.isOn.toggle() }
@@ -150,15 +117,17 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     return menu
   }
 
-  @objc func showResponseLines(_ sender: NSMenuItem) { style.responseLines = sender.tag }
+  @objc func showResponseLines(_ sender: NSMenuItem) { window.sessionStyle.responseLines = sender.tag }
 
-  @objc func toggleLastPrompt(_ sender: Any?) { style.showsPrompt.toggle() }
+  @objc func toggleLastPrompt(_ sender: Any?) { window.sessionStyle.showsPrompt.toggle() }
 
-  @objc func toggleStatusLine(_ sender: Any?) { style.showsStatus.toggle() }
+  @objc func toggleStatusLine(_ sender: Any?) { window.sessionStyle.showsStatus.toggle() }
 
-  @objc func toggleFilterBar(_ sender: Any?) { SidebarSettings.shared.showsFilterBar.toggle() }
+  @objc func toggleFilterBar(_ sender: Any?) { window.showsFilterBar.toggle() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    let style = window.sessionStyle
+
     switch menuItem.action {
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)):
@@ -169,10 +138,11 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     case #selector(showResponseLines(_:)): menuItem.state = menuItem.tag == style.responseLines ? .on : .off
     case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
     case #selector(toggleStatusLine(_:)): menuItem.title = String(localized: style.showsStatus ? .menuViewHideStatusLine : .menuViewShowStatusLine)
-    case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: SidebarSettings.shared.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
+    case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: window.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
     default: break
     }
 
-    return NSApp.mainWindow?.windowController is ProjectWindowController
+    // The quick conversation and an app's panel have no sidebar to change.
+    return window.container != nil && NSApp.mainWindow?.windowController is ProjectWindowController
   }
 }

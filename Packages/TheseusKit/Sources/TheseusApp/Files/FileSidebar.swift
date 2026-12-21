@@ -51,9 +51,9 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   let notesNode: FileNode?
   /// The empty row between Notes and the project's files.
   private let notesGap = NSObject()
-  let viewSettings: ProjectViewSettings
+  let projectState: ProjectState
   let git: UncommittedFiles
-  private let pins: LinkStore
+  private let bookmarks: BookmarkStore
   private var pinnedRows: [PinnedFileRow] = []
   private let pinnedHeader = SidebarHeader(String(localized: SidebarSection.pinnedTitle))
   private let filesHeader = SidebarHeader(String(localized: .sidebarFiles))
@@ -91,16 +91,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// The item whose name is being edited in place.
   var renaming: FileNode?
   lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.actions.showError(error, action, names: name.map { [$0] } ?? []) }
-  private var expandedKey: String { "FilesExpanded \(rootPath)" }
-  private var expanded: Set<String> {
-    get { Set(UserDefaults.standard.stringArray(forKey: expandedKey) ?? []) }
-    set { UserDefaults.standard.set(newValue.sorted(), forKey: expandedKey) }
-  }
-
-  init(root: URL, notes: URL?, viewSettings: ProjectViewSettings, git: UncommittedFiles, pins: LinkStore) {
-    self.viewSettings = viewSettings
+  init(root: URL, notes: URL?, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore) {
+    self.projectState = projectState
     self.git = git
-    self.pins = pins
+    self.bookmarks = bookmarks
     self.root = root.standardizedFileURL
     rootPath = self.root.path
     notesNode = notes.flatMap { DirectoryEntry.make(from: $0) }.map { FileNode($0, label: String(localized: .filesNotes)) }
@@ -144,9 +138,9 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     outline.menu?.delegate = self
     connectActions()
     keepCurrent(self) { sidebar in
-      guard sidebar.viewSettings.changedFilesOnly != sidebar.changedOnly else { return }
+      guard sidebar.projectState.changedFilesOnly != sidebar.changedOnly else { return }
 
-      sidebar.changedOnly = sidebar.viewSettings.changedFilesOnly
+      sidebar.changedOnly = sidebar.projectState.changedFilesOnly
       sidebar.reloadFiltered()
     }
     keepCurrent(self) { sidebar in
@@ -168,10 +162,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
   /// New File, and a filter menu with Changed Files Only.
   var barContent: FilterBarContent? {
-    FilterBarContent(new: (String(localized: .filesNewFile), #selector(newFile(_:)), self)) { [unowned self] in
+    FilterBarContent(new: (String(localized: .filesNewFile), #selector(FileActions.newFile(_:)), actions)) { [unowned self] in
       let menu = NSMenu(title: String(localized: .sidebarFilter))
       menu.addItem(withTitle: String(localized: .filesChangedOnly), action: #selector(ProjectSplitController.toggleChangedFiles(_:)), keyEquivalent: "")
-      return (menu, viewSettings.changedFilesOnly)
+      return (menu, projectState.changedFilesOnly)
     }
   }
 
@@ -188,7 +182,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     expandNotes()
     // Cells read their bookmark as the outline makes them, so reading the bookmarks here follows them for the cells made already.
     keepCurrent(self) { sidebar in
-      _ = sidebar.pins.bookmarks
+      _ = sidebar.bookmarks.bookmarks
       sidebar.refreshCells()
     }
   }
@@ -209,7 +203,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   private func refreshPins() {
     guard isActive else { return }
 
-    let urls = pins.pins(in: root).filter { $0.kind == .file }.map { URL(filePath: $0.key) }
+    let urls = projectState.pins.filter { $0.kind == .file }.map { URL(filePath: $0.key) }
     guard urls.map(\.path) != pinnedRows.map(\.path) else { return }
 
     let old = Dictionary(pinnedRows.map { ($0.path, $0) }) { first, _ in first }
@@ -237,9 +231,9 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     if isFiltered {
       outline.expandItem(notesNode)
       expandShown(in: notesNode.path)
-    } else if expanded.contains(notesNode.path) {
+    } else if projectState.expandedFolders.contains(notesNode.path) {
       outline.expandItem(notesNode)
-      expandRemembered(in: notesNode.path, remembered: expanded)
+      expandRemembered(in: notesNode.path, remembered: projectState.expandedFolders)
     }
   }
 
@@ -290,7 +284,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
     let folder = URL(filePath: path, directoryHint: .isDirectory)
 
-    if isFiltered, path != rootPath, !expanded.contains(path) {
+    if isFiltered, path != rootPath, !projectState.expandedFolders.contains(path) {
       Task { [weak self] in
         let entries = await Task.detached { DirectoryEntry.enumerate(directory: folder, order: ListingOrder(), showsHiddenFiles: true) }.value
         guard let self, watchedPaths.contains(path) else { return }
@@ -355,7 +349,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
     if path == rootPath { expandNotes() }
 
-    let remembered = expanded
+    let remembered = projectState.expandedFolders
 
     for child in fresh where child.isFolder && remembered.contains(child.path) && !outline.isItemExpanded(child) { outline.expandItem(child) }
 
@@ -531,7 +525,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     } else {
       outline.collapseItem(nil, collapseChildren: true)
       expandHeaders()
-      expandRemembered(in: rootPath, remembered: expanded)
+      expandRemembered(in: rootPath, remembered: projectState.expandedFolders)
     }
 
     expandNotes()
@@ -542,7 +536,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
   /// Stops watching the folders the tree no longer shows open, or that only a filter opened. A folder that opens again watches anew.
   private func unwatchClosed() {
-    let remembered = expanded
+    let remembered = projectState.expandedFolders
 
     for path in watchers.keys where path != rootPath {
       let isOpen = node(forPath: path).map { outline.row(forItem: $0) >= 0 && outline.isItemExpanded($0) } == true
@@ -599,7 +593,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     let ignoredHere = node.path.hasPrefix(rootPath + "/") && isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
     let dimmed = node !== notesNode && (node.entry.isHidden || node.name.hasPrefix(".") || ignoredHere)
     cell.show(name: node.label ?? node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path))
-    cell.bookmark.isBookmarked = pins.isBookmarked(node, in: root)
+    cell.bookmark.isBookmarked = bookmarks.isBookmarked(node, in: root)
   }
 
   /// A pinned row: its name, then its folder in the secondary color, relative to the project or under Notes.
@@ -616,7 +610,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     }
 
     cell.show(name: pinned.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: pinned.path), dimmed: false, change: changed[pinned.path], unwatched: false, detail: place)
-    cell.bookmark.isBookmarked = pins.isBookmarked(pinned, in: root)
+    cell.bookmark.isBookmarked = bookmarks.isBookmarked(pinned, in: root)
     cell.toolTip = pinned.path
   }
 
@@ -675,7 +669,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     // A folder whose watch failed tries again each time it opens.
     if unwatched.remove(node.path) != nil { refreshCells() }
 
-    if !isFiltered, !isReloading { expanded.insert(node.path) }
+    if !isFiltered, !isReloading { projectState.expandedFolders.insert(node.path) }
 
     watch(node.path)
     watchOpen(in: node.path)
@@ -687,7 +681,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     unwatchClosed()
     guard !isFiltered else { return }
 
-    expanded.remove(node.path)
+    projectState.expandedFolders.remove(node.path)
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {

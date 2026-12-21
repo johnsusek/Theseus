@@ -1226,11 +1226,11 @@ struct WorkspaceTests {
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
 
-    #expect(live.model == "claude-test")
+    #expect(live.applied.model == "claude-test")
     #expect(live.modelInfo?.value == "default")
-    #expect(live.effort == "medium")
-    #expect(live.permissionMode == .default)
-    #expect(!live.fastMode)
+    #expect(live.applied.effort == "medium")
+    #expect(live.applied.permissionMode == .default)
+    #expect(live.applied.fastMode == false)
     #expect(session.settings == SessionSettings())
 
     try await live.setModel("small")
@@ -1238,25 +1238,25 @@ struct WorkspaceTests {
     try await live.setPermissionMode(.plan)
     try await live.setFastMode(true)
 
-    #expect(live.model == "claude-small")
+    #expect(live.applied.model == "claude-small")
     #expect(live.modelInfo?.displayName == "Small")
-    #expect(live.effort == "high")
-    #expect(live.permissionMode == .plan)
-    #expect(live.fastMode)
+    #expect(live.applied.effort == "high")
+    #expect(live.applied.permissionMode == .plan)
+    #expect(live.applied.fastMode == true)
     #expect(session.settings == SessionSettings(model: "small", effort: "high", permissionMode: .plan, fastMode: true))
 
     // A refused pick throws and leaves the value where it was.
     await #expect(throws: EngineError.self) { try await live.setPermissionMode(.bypassPermissions) }
     await #expect(throws: EngineError.self) { try await live.setModel("ghost") }
-    #expect(live.permissionMode == .plan)
-    #expect(live.model == "claude-small")
+    #expect(live.applied.permissionMode == .plan)
+    #expect(live.applied.model == "claude-small")
     #expect(session.settings.model == "small")
 
     // The first turn's init frame agrees with what was read before it.
     try await live.send("hello")
     try await until { session.transcript.turns.first?.status == .completed }
-    #expect(live.model == "claude-small")
-    #expect(live.permissionMode == .plan)
+    #expect(live.applied.model == "claude-small")
+    #expect(live.applied.permissionMode == .plan)
 
     await live.close()
   }
@@ -1272,10 +1272,10 @@ struct WorkspaceTests {
     let live = try #require(session.live)
 
     // The fake CLI takes the model, effort and mode from its launch flags; fast mode is applied after `initialize`.
-    #expect(live.model == "claude-small")
-    #expect(live.effort == "high")
-    #expect(live.permissionMode == .plan)
-    #expect(live.fastMode)
+    #expect(live.applied.model == "claude-small")
+    #expect(live.applied.effort == "high")
+    #expect(live.applied.permissionMode == .plan)
+    #expect(live.applied.fastMode == true)
     #expect(try await live.engine.settings()["effective"]?["fastMode"] == true)
     #expect(session.settings == picks)
 
@@ -1299,10 +1299,10 @@ struct WorkspaceTests {
 
     let resumed = try await fresh.open(reloaded)
 
-    #expect(resumed.model == "claude-small")
-    #expect(resumed.effort == "low")
-    #expect(resumed.permissionMode == .acceptEdits)
-    #expect(resumed.fastMode)
+    #expect(resumed.applied.model == "claude-small")
+    #expect(resumed.applied.effort == "low")
+    #expect(resumed.applied.permissionMode == .acceptEdits)
+    #expect(resumed.applied.fastMode == true)
     #expect(reloaded.settings == saved)
 
     await resumed.close()
@@ -1557,14 +1557,14 @@ struct WorkspaceTests {
 
     // Allowing with the CLI's suggestions is "allow all edits this session": the CLI moves to acceptEdits itself.
     live.respond(to: request, with: .allow(updatedPermissions: request.suggestions))
-    try await until { live.permissionMode == .acceptEdits }
+    try await until { live.applied.permissionMode == .acceptEdits }
     #expect(session.settings.permissionMode == .acceptEdits)
 
     try await until { session.transcript.turns.first?.status == .completed }
     try await live.send("plan")
     try await until { !live.pendingPermissions.isEmpty }
     live.respond(to: try #require(live.pendingPermissions.first), with: .approvePlan(continuingIn: .default))
-    try await until { live.permissionMode == .default }
+    try await until { live.applied.permissionMode == .default }
     #expect(session.settings.permissionMode == .default)
 
     await live.close()
@@ -1616,23 +1616,23 @@ struct LiveWorkspaceTests {
     let session = try await workspace.start(in: root.appending(path: "repo"), settings: SessionSettings(model: "haiku", effort: "low", permissionMode: .plan))
     let live = try #require(session.live)
 
-    #expect(live.model?.contains("haiku") == true)
+    #expect(live.applied.model?.contains("haiku") == true)
     #expect(live.modelInfo?.value == "haiku")
-    #expect(live.effort == "low")
-    #expect(live.permissionMode == .plan)
-    #expect(!live.fastMode)
+    #expect(live.applied.effort == "low")
+    #expect(live.applied.permissionMode == .plan)
+    #expect(live.applied.fastMode == false)
 
     try await live.setPermissionMode(.acceptEdits)
     try await live.setEffort("medium")
-    #expect(live.permissionMode == .acceptEdits)
-    #expect(live.effort == "medium")
+    #expect(live.applied.permissionMode == .acceptEdits)
+    #expect(live.applied.effort == "medium")
     await #expect(throws: EngineError.self) { try await live.setPermissionMode(.bypassPermissions) }
-    #expect(live.permissionMode == .acceptEdits)
+    #expect(live.applied.permissionMode == .acceptEdits)
 
     for _ in 0..<200 where live.contextUsage == nil { try await Task.sleep(for: .milliseconds(50)) }
     #expect((live.contextUsage?.maxTokens ?? 0) > 0)
     #expect(session.settings == SessionSettings(model: "haiku", effort: "medium", permissionMode: .acceptEdits))
-    print("Live settings: \(live.model ?? "nil"), \(live.effort ?? "nil"), \(live.permissionMode?.rawValue ?? "nil"), context \(live.contextUsage?.totalTokens ?? 0) of \(live.contextUsage?.maxTokens ?? 0), issues \(live.issues)")
+    print("Live settings: \(live.applied.model ?? "nil"), \(live.applied.effort ?? "nil"), \(live.applied.permissionMode?.rawValue ?? "nil"), context \(live.contextUsage?.totalTokens ?? 0) of \(live.contextUsage?.maxTokens ?? 0), issues \(live.issues)")
     #expect(live.issues.isEmpty)
     try await workspace.close(session)
   }

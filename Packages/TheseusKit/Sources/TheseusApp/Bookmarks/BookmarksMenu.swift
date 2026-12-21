@@ -15,7 +15,7 @@ public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
     guard NSApp.currentEvent?.type != .keyDown else { return }
 
     let commands = Array(menu.items.prefix(Self.commandCount))
-    let located = services.linkStore.locatedBookmarks()
+    let located = services.bookmarkStore.locatedBookmarks()
     let paths = Dictionary(located.map { ($0.link.id, $0.path) }) { first, _ in first }
     let sections = bookmarkSections(located.map(\.link), front: ProjectWindowController.frontProject?.project.path)
 

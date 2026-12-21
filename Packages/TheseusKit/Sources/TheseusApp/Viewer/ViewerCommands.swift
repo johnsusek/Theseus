@@ -10,12 +10,12 @@ extension Viewer: NSMenuItemValidation {
 
     reveal()
 
-    let unpinned = tabs.group.items.filter { !$0.isPinned }.map(\.id)
+    let pins = pinIds
 
     // A Viewer with only the start page open shows the first pinned tab in its place.
-    if tabs.isHomeSelected, unpinned == [ViewerTabs.homeId], let pinned = tabs.group.items.first(where: \.isPinned) {
-      tabs.discard(ViewerTabs.homeId)
-      return present(pinned.id)
+    if tabs.isHomeSelected, tabs.ids == [ViewerTabs.homeId], let pinned = pins.first {
+      tabs.discard(ViewerTabs.homeId, pinned: pins)
+      return present(pinned)
     }
 
     if tabs.isHomeSelected { viewController.focusAddress() }
@@ -32,8 +32,9 @@ extension Viewer: NSMenuItemValidation {
 
   @objc func reopenClosedViewerTab(_ sender: Any?) {
     guard let id = tabs.popClosed() else { return NSSound.beep() }
+    guard item(id) != nil else { return }
 
-    tabs.open(tabItem(id))
+    tabs.open(id, pinned: pinIds)
     present(id)
   }
 
@@ -48,24 +49,24 @@ extension Viewer: NSMenuItemValidation {
   /// File > Close: closes the selected unpinned tab, the start page included, or moves off a pinned one to the nearest unpinned tab.
   /// The last tab, with none pinned, closes and hides the Viewer. With only pinned tabs left, or the Viewer hidden, it closes the window.
   @objc func closeTabOrWindow(_ sender: Any?) {
-    let items = tabs.group.items
+    let pins = pinIds
+    let items = tabIds
 
-    guard isVisible, items.contains(where: { !$0.isPinned }), let selection = tabs.selection,
-      let index = items.firstIndex(where: { $0.id == selection }) else {
+    guard isVisible, items.contains(where: { !pins.contains($0) }), let selection = tabs.selection, let index = items.firstIndex(of: selection) else {
       NSApp.keyWindow?.performClose(sender)
       return
     }
 
     if items.count == 1 {
-      guard selection != ViewerTabs.homeId, let pending = change({ $0.apply(.close(selection)) }) else { return hide() }
+      guard selection != ViewerTabs.homeId, let pending = change({ $0.apply(.close(selection), pinned: $1) }) else { return hide() }
 
       Task { if await pending.value { hide() } }
       return
     }
 
-    guard items[index].isPinned else { return closeTab(selection) }
+    guard pins.contains(selection) else { return closeTab(selection) }
 
-    if let nearest = items[index...].first(where: { !$0.isPinned }) ?? items[..<index].last(where: { !$0.isPinned }) { present(nearest.id) }
+    if let nearest = items[index...].first(where: { !pins.contains($0) }) ?? items[..<index].last(where: { !pins.contains($0) }) { present(nearest) }
   }
 
   @objc func showNextViewerTab(_ sender: Any?) { step(1) }
@@ -74,10 +75,14 @@ extension Viewer: NSMenuItemValidation {
 
   /// The first tab with unsaved edits after the selection, wrapping. The selected tab counts only while the Viewer is hidden.
   var nextUnsavedTab: String? {
-    let items = tabs.group.items
-    let start = items.firstIndex { $0.id == tabs.selection }.map { $0 + 1 } ?? 0
+    guard drafts.hasUnsaved else { return nil }
 
-    return (items[start...] + items[..<start]).first { $0.isEdited && ($0.id != tabs.selection || !isVisible) }?.id
+    let items = tabIds
+    let start = items.firstIndex { $0 == tabs.selection }.map { $0 + 1 } ?? 0
+
+    return (items[start...] + items[..<start]).first { id in
+      drafts.unsaved(at: item(id)?.fileURL) != nil && (id != tabs.selection || !isVisible)
+    }
   }
 
   @objc func showNextUnsavedViewerTab(_ sender: Any?) {
@@ -136,7 +141,7 @@ extension Viewer: NSMenuItemValidation {
       return refresh()
     }
 
-    change { $0.backToHome(from: selectedId) }
+    change { $0.backToHome(from: selectedId, pinned: $1) }
   }
 
   @objc func viewerForward(_ sender: Any?) {
@@ -213,49 +218,16 @@ extension Viewer: NSMenuItemValidation {
     if let turn = target(sender)?.turn { conversation.showTurn(turn) }
   }
 
-  // MARK: Servers
-
-  /// Opens a running server's page, or starts the server, which opens its page once it answers.
-  func openServer(_ name: String) {
-    let servers = conversation.host.servers
-
-    if let server = servers.run(.server(name)), server.isRunning { return servers.openPage(server) }
-
-    Task { await servers.start(.server(name)) }
-  }
-
   /// A pin's menu on the start page: a file's or server's own menu, then Unpin and Add Bookmark.
   func pinMenuItems(_ link: ItemLink) -> [NSMenuItem] {
     switch link.kind {
     case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
-    case .server: return serverMenuItems(link.key) + [.separator()] + linkMenuItems([link], target: conversation.host.sessionCommands)
+    case .server:
+      let items = conversation.host.servers.items(for: .server(link.key))
+      let links = linkMenuItems([link], target: conversation.host.sessionCommands)
+      return items.isEmpty ? links : items + [.separator()] + links
     default: return linkMenuItems([link], target: conversation.host.sessionCommands)
     }
-  }
-
-  /// A server's menu on the start page: Open Page, Stop and Restart while it runs, Start while it does not, and Show Log once it has run.
-  func serverMenuItems(_ name: String) -> [NSMenuItem] {
-    let servers = conversation.host.servers
-    let server = servers.run(.server(name))
-    var entries: [(LocalizedStringResource, Selector, AnyObject)] = [(.serverStart, #selector(WindowServers.startServer(_:)), servers)]
-
-    if server?.isRunning == true {
-      entries = [(.serverOpenPageCommand, #selector(WindowServers.openServerPage(_:)), servers), (.serverStop, #selector(WindowServers.stopServer(_:)), servers), (.serverRestart, #selector(WindowServers.restartServer(_:)), servers)]
-    }
-
-    if server != nil { entries.append((.serverShowLog, #selector(showLogOfServer(_:)), self)) }
-
-    return entries.map { title, action, target in
-      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
-
-      entry.target = target
-      entry.representedObject = PreviewServers.JobID.server(name)
-      return entry
-    }
-  }
-
-  @objc func showLogOfServer(_ sender: NSMenuItem) {
-    if let job = sender.representedObject as? PreviewServers.JobID { conversation.host.servers.panel?.showLog(job) }
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -264,11 +236,11 @@ extension Viewer: NSMenuItemValidation {
       menuItem.title = String(localized: isVisible ? .menuViewHideViewer : .menuViewShowViewer)
       return true
     case #selector(closeViewerTab(_:)):
-      return isVisible && !(tabs.isHomeSelected && tabs.group.items.count == 1)
+      return isVisible && !(tabs.isHomeSelected && tabIds.count == 1)
     case #selector(reopenClosedViewerTab(_:)):
       return !tabs.closed.isEmpty
     case #selector(showNextViewerTab(_:)), #selector(showPreviousViewerTab(_:)):
-      return isVisible && tabs.group.items.count > 1
+      return isVisible && tabIds.count > 1
     case #selector(showNextUnsavedViewerTab(_:)):
       return nextUnsavedTab != nil
     case #selector(toggleMarkdownSource(_:)):

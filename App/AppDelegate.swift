@@ -28,11 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private lazy var settings = SettingsWindowController(services: services)
   private lazy var projectsWindow = ProjectsWindowController(services: services)
 
-  /// A headless check passes a workspace that runs a stand-in CLI and keeps its records, folders and launches elsewhere. The Viewer
-  /// state, links, attached paths, server records and search index stay in `AppPaths.support`.
-  init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: ModelServerStore())) {
-    self.workspace = workspace
-    services = AppServices(workspace: workspace)
+  override init() {
+    let modelServers = ModelServerCatalog()
+    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: modelServers)
+    services = AppServices(workspace: workspace, modelServers: modelServers)
     notifications = AppNotifications(services: services)
     quit = QuitCoordinator(services: services)
     super.init()
@@ -104,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     }
 
     _ = firstScan
-    services.viewerStore.reloadUnreadableFiles()
+    services.sessionStores.viewer.reloadIfUnreadable()
     services.windows.restoreWindows(after: firstScan)
     quit.resumeQuitTurns(after: firstScan)
     Task { await reportUnreadableWorkspaceFiles() }
@@ -184,10 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
       try await workspace.reload()
     } catch {
       log.error("Could not scan the Claude projects: \(error.localizedDescription)")
-      return
     }
-
-    await MainActor.run { TranscriptLevels.shared.prune { workspace.session($0) != nil } }
   }
 
   /// Reports unreadable workspace files whose writes are blocked.
@@ -210,10 +206,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
       if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
-    for (file, error) in services.viewerStore.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
+    let drafts = services.sessionStores.drafts.files.map { ($0.url, $0.readError) }
+
+    for (file, error) in [(services.sessionStores.viewer.url, services.sessionStores.viewer.readError), (services.projectStates.url, services.projectStates.readError)] + drafts {
+      guard let error else { continue }
+
       let alert = NSAlert()
-      alert.messageText = String(localized: .viewerStateUnreadable)
-      alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: .viewerStateUnreadableReopen)
+      alert.messageText = String(localized: .savedStateUnreadable)
+      alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: .savedStateUnreadableReopen)
       alert.addButton(withTitle: String(localized: .commonOk))
       alert.addButton(withTitle: String(localized: .recordsShowInFinder))
 

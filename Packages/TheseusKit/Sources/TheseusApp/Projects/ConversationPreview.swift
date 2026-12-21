@@ -152,7 +152,7 @@ final class ConversationPreview: NSViewController {
       guard preview.loading == nil else { return }
 
       let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-      let input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, isLive: isRunning || session.owner != nil || session.isAgentRunning, folder: session.workingDirectory, attachedPaths: preview.services.attachedPaths.all)
+      let input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, isLive: isRunning || session.owner != nil || session.isAgentRunning, folder: session.workingDirectory, attachedPaths: preview.services.sessionStores.attachedPaths.byPrompt)
       preview.transcript.show(input, requests: [], projectName: session.project?.name ?? session.workingDirectory.lastPathComponent)
       preview.renderedRevision = session.transcriptRevision
       preview.revealTurn()

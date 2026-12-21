@@ -1,9 +1,10 @@
 import AppKit
 import Observation
 import TheseusCore
+import TheseusUI
 
-/// A project window's dev servers and tasks, for the project of the conversation on screen. The Servers menu, the toolbar's Run pulldown and
-/// the bottom panel act through it; swapping conversations swaps the project and stops nothing.
+/// A project window's dev servers and tasks, for the project of the conversation on screen. The Servers menu, the toolbar's Run pulldown,
+/// the bottom panel and each job's own menu act through it; swapping conversations swaps the project and stops nothing.
 @MainActor
 @Observable
 final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
@@ -15,18 +16,6 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
   @ObservationIgnored private let runner: PreviewServers
 
   var offer: PreviewServers.Offer { project.flatMap { runner.offers[$0] } ?? .init() }
-
-  @MainActor
-  struct Entry {
-    let id: PreviewServers.JobID
-    let run: PreviewServers.Run?
-    let configured: Bool
-    let configuredAddress: String?
-
-    var name: String { id.name }
-    var isRunning: Bool { run?.isRunning == true }
-    var address: String? { isRunning ? run?.url?.absoluteString : configuredAddress }
-  }
 
   /// Launch configurations, tasks, then jobs still running after their configuration was removed.
   var entries: [Entry] {
@@ -105,7 +94,7 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
   }
 
   /// A server opens its page and a task opens its log. A start failure opens the log or, if no run was created, a sheet.
-  func start(_ job: PreviewServers.JobID) async {
+  private func start(_ job: PreviewServers.JobID) async {
     guard let project else { return }
 
     // A start already in progress is shared.
@@ -132,14 +121,6 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
     }
   }
 
-  func restart(_ run: PreviewServers.Run) async {
-    runner.stop(run)
-    await runner.wait(for: run, limit: .seconds(10))
-    guard project == run.project else { return }
-
-    await start(run.job)
-  }
-
   private func report(_ title: String, _ text: String) async {
     guard let window else { return }
 
@@ -150,7 +131,7 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
   }
 
   /// Opens a running server's page in the shown conversation's Viewer, where that server already shows or as a new page.
-  func openPage(_ run: PreviewServers.Run) {
+  private func openPage(_ run: PreviewServers.Run) {
     if let url = run.url { conversation?.showInViewer(.page(url.absoluteString)) }
   }
 
@@ -174,11 +155,25 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
   @objc func restartServer(_ sender: NSMenuItem) {
     guard let server = run(sender) else { return }
 
-    Task { await restart(server) }
+    Task {
+      runner.stop(server)
+      await runner.wait(for: server, limit: .seconds(10))
+      guard project == server.project else { return }
+
+      await start(server.job)
+    }
   }
 
   @objc func openServerPage(_ sender: NSMenuItem) {
     if let server = run(sender) { openPage(server) }
+  }
+
+  @objc func copyServerAddress(_ sender: NSMenuItem) {
+    if let host = entries.first(where: { $0.id == job(sender) })?.host { copyToPasteboard(host) }
+  }
+
+  @objc func showJobLog(_ sender: NSMenuItem) {
+    if let job = job(sender) { panel?.showLog(job) }
   }
 
   @objc func stopAllServers(_ sender: Any?) {
@@ -234,6 +229,28 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
     let log = item(String(localized: .serverShowLog), #selector(BottomPanel.showServerLog(_:)))
     log.target = panel
     return items + [.separator(), item(String(localized: .serverStopAll), #selector(stopAllServers(_:))), log]
+  }
+
+  /// A job's own menu, wherever its row or pin shows: Start, or Stop and Restart, then a server's Open Page once it answers and Copy
+  /// Address once it has one, then Show Log once it has run. Empty for a job the project no longer has.
+  func items(for job: PreviewServers.JobID) -> [NSMenuItem] {
+    guard let entry = entries.first(where: { $0.id == job }) else { return [] }
+
+    var items = [entry.isRunning ? item(String(localized: .serverStop), #selector(stopServer(_:)), job) : item(String(localized: .serverStart), #selector(startServer(_:)), job)]
+
+    if entry.isRunning { items.append(item(String(localized: .serverRestart), #selector(restartServer(_:)), job)) }
+
+    var page: [NSMenuItem] = []
+
+    if !job.isTask, entry.state == .running { page.append(item(String(localized: .serverOpenPageCommand), #selector(openServerPage(_:)), job)) }
+
+    if !job.isTask, entry.host != nil { page.append(item(String(localized: .serverCopyAddress), #selector(copyServerAddress(_:)), job)) }
+
+    if !page.isEmpty { items += [.separator()] + page }
+
+    guard entry.run != nil else { return items }
+
+    return items + [.separator(), item(String(localized: .serverShowLog), #selector(showJobLog(_:)), job)]
   }
 
   /// The Run pulldown's menu, whose first item the pull-down takes for its title, so a blank one keeps the first header.

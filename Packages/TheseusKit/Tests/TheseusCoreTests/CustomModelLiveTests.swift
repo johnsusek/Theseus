@@ -19,14 +19,14 @@ struct CustomModelLiveTests {
     let modelId = environment["CUSTOM_MODEL_LIVE_MODEL"] ?? "qwen/qwen3.8-27b"
     let url = try #require(environment["CUSTOM_MODEL_LIVE_URL"])
     let server = ModelServer(name: "Live", baseURL: try #require(URL(string: url)), contextTokens: 32_768)
-    let store = ModelServerStore.inside(root)
-    try store.save([server])
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), customModels: store)
+    let catalog = ModelServerCatalog.inside(root)
+    try catalog.save(server)
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), customModels: catalog)
     workspace.onPlanUsage = { _ in Issue.record("A custom model's session reported plan usage.") }
 
     let session = try await workspace.start(in: repo, customModel: CustomModelRef(serverId: server.id, modelId: modelId))
     let live = try #require(session.live)
-    #expect(live.model == modelId)
+    #expect(live.applied.model == modelId)
     #expect(live.initializeInfo != nil)
 
     let clock = ContinuousClock()

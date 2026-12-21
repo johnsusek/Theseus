@@ -244,7 +244,7 @@ final class NativePage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   }
 
   func performClipboard(_ action: NativePageView.ClipboardAction, computer: Bool = false) async throws {
-    guard let scene, runtime.trust.approval(of: loaded.folder) == .on, !computer || runtime.trust.isVouched(loaded.folder) else {
+    guard let scene, runtime.trust.mayServe(loaded.folder), !computer || runtime.trust.isVouched(loaded.folder) else {
       throw ToolFailure("The app cannot use the clipboard.")
     }
 
@@ -258,7 +258,7 @@ final class NativePage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
         throw ToolFailure("Select up to 64 KB of text to copy.")
       }
 
-      guard self.scene == scene, runtime.trust.approval(of: loaded.folder) == .on, !computer || runtime.trust.isVouched(loaded.folder) else {
+      guard self.scene == scene, runtime.trust.mayServe(loaded.folder), !computer || runtime.trust.isVouched(loaded.folder) else {
         throw ToolFailure("The app cannot use the clipboard.")
       }
 

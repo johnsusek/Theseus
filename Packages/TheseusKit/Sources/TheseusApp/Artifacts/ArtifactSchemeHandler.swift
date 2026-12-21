@@ -29,7 +29,7 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
       defer { loads[id] = nil }
 
       do {
-        let folder = try await Self.fileIO { access.validatedFolder() }
+        let folder = try await Self.fileIO { access.mayServe() }
         try Task.checkCancellation()
         guard let folder, runtime.trust.webArtifactAccess(id: host)?.hasSameApproval(as: access, for: folder) == true else {
           return send(.status(404), to: task)

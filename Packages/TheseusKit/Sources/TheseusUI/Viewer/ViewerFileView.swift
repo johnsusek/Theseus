@@ -2,15 +2,47 @@ import AppKit
 import MarkdownEngine
 import TheseusCore
 
-/// An editor for one file's draft: plain text with syntax colors, or Markdown with live styling.
-@MainActor protocol ViewerEditorView: NSView {
-  var onEdit: (String) -> Void { get set }
+/// Where a file's content sits in the file view.
+enum ViewerFilePlacement {
+  /// Fills the view, its text scrolling under what covers the top, whose height it takes as its `topInset`.
+  case underToolbar
+  /// Sits below what covers the top, inset by `margin` on every side.
+  case belowToolbar(margin: CGFloat)
+}
+
+/// What the file view shows for a file: an editor, read-only source, Quick Look or a placeholder.
+@MainActor protocol ViewerFileContent: NSView {
+  /// The text the keyboard, find and a reveal go to, nil for content without text.
   var editingText: NSTextView? { get }
-  /// The height of what covers the editor's top, such as a toolbar, which its text scrolls under.
+  var placement: ViewerFilePlacement { get }
+  /// The height of what covers the content's top, such as a toolbar, while it sits under it.
   var topInset: CGFloat { get set }
+  /// Lets go of what it shows once another view takes its place.
+  func clear()
+}
+
+extension ViewerFileContent {
+  var editingText: NSTextView? { nil }
+  var placement: ViewerFilePlacement { .belowToolbar(margin: 0) }
+  var topInset: CGFloat {
+    get { 0 }
+    set {}
+  }
+
+  func clear() {}
+}
+
+/// An editor for one file's draft: plain text with syntax colors, or Markdown with live styling.
+@MainActor protocol ViewerEditorView: ViewerFileContent {
+  var onEdit: (String) -> Void { get set }
   func reload(_ text: String)
 }
 
+extension ViewerEditorView {
+  var placement: ViewerFilePlacement { .underToolbar }
+}
+
+/// Read-only source is a source view whose text is not editable.
 extension ViewerSourceView: ViewerEditorView {
   var editingText: NSTextView? { textView }
   var topInset: CGFloat {
@@ -18,6 +50,13 @@ extension ViewerSourceView: ViewerEditorView {
     set { setTopInset(newValue) }
   }
 }
+
+/// Quick Look draws to its edges, so it gets a margin.
+extension ViewerQuickLookView: ViewerFileContent {
+  var placement: ViewerFilePlacement { .belowToolbar(margin: 16) }
+}
+
+extension ViewerPlaceholder: ViewerFileContent {}
 
 extension NSScrollView {
   /// Insets the content for what covers the top, keeping a document that showed its start showing it.
@@ -33,7 +72,8 @@ extension NSScrollView {
   }
 }
 
-/// One file's draft and the editor that shows it. Other Viewers can share the draft, so the editor notes which of its changes it shows.
+/// One file's draft and the editor that shows it. Other Viewers can share the draft, so the editor notes the revision it last wrote or
+/// took in, and the unsaved and conflict state it last reported.
 @MainActor final class ViewerFileEditor {
   let draft: ViewerFileDraft
   private(set) var view: any ViewerEditorView
@@ -41,6 +81,8 @@ extension NSScrollView {
   private var other: (any ViewerEditorView)?
   var shownRevision: Int
   var shownState = (dirty: false, conflict: false)
+  /// A view is taking in the draft's text, so the edit it reports back is not a new one.
+  private(set) var isTaking = false
 
   init(draft: ViewerFileDraft, view: any ViewerEditorView) {
     self.draft = draft
@@ -48,11 +90,18 @@ extension NSScrollView {
     shownRevision = draft.revision
   }
 
+  /// Puts `text` in `view`, which reports it back as an edit that is left out.
+  func take(_ text: String, into view: any ViewerEditorView) {
+    isTaking = true
+    view.reload(text)
+    isTaking = false
+  }
+
   /// Shows the other editor, made by `make` the first time, brought up to the draft's text.
   func swap(make: () -> any ViewerEditorView) {
     let next = other ?? make()
 
-    next.reload(draft.text)
+    take(draft.text, into: next)
     other = view
     view = next
   }
@@ -63,8 +112,6 @@ package final class ViewerFileView: NSView {
   private static let markdownExtensions: Set = ["md", "markdown", "mdown", "mkd"]
   /// The space between what covers the top and the start of the text, as in the transcript.
   private static let topGap = 16.0
-  /// Posted with a shared draft as its object whenever a Viewer changes it.
-  private static let sharedDraftChanged = Notification.Name("ViewerFileView.sharedDraftChanged")
 
   private var url: URL?
   package var onChange: (URL) -> Void = { _ in }
@@ -78,7 +125,7 @@ package final class ViewerFileView: NSView {
   private let quickLook = ViewerQuickLookView()
   private lazy var readOnlySource = sourceView()
   private var editors: [String: ViewerFileEditor] = [:]
-  private var shown: NSView?
+  private var shown: (any ViewerFileContent)?
   private let placeholder = ViewerPlaceholder()
   private lazy var conflict = conflictLabel()
   private var watch: DispatchSourceFileSystemObject?
@@ -87,7 +134,7 @@ package final class ViewerFileView: NSView {
   private var isMissing = false
 
   private var editor: ViewerFileEditor? { url.flatMap { editors[editorKey(for: $0)] } }
-  package var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
+  package var focusView: NSView { shown?.editingText ?? shown ?? self }
   package var isEditing: Bool { editor != nil }
   /// The file showing is an editable Markdown file, which can show as styled text or as its source.
   package var canShowSource: Bool { editor.map { Self.markdownExtensions.contains($0.draft.url.pathExtension.lowercased()) } == true }
@@ -115,40 +162,34 @@ package final class ViewerFileView: NSView {
     check.matches(editors[editorKey(for: url)]?.draft)
   }
 
-  package override init(frame: NSRect) {
-    super.init(frame: frame)
-    NotificationCenter.default.addObserver(self, selector: #selector(sharedDraftChanged(_:)), name: Self.sharedDraftChanged, object: nil)
-  }
+  package override init(frame: NSRect) { super.init(frame: frame) }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerFileView is built in code") }
 
-  private func draftChanged() {
-    updateConflict()
-    onDraftChange()
-  }
+  /// Follows the editor's draft for as long as the editor lives: its text when another Viewer changed it, while the editor shows on
+  /// screen, and its unsaved and conflict state. A change the editor wrote itself is already at its revision, so it stays as it is.
+  private func follow(_ editor: ViewerFileEditor) {
+    keepCurrent(editor) { [weak self] editor in
+      let draft = editor.draft
+      let state = (dirty: draft.isDirty, conflict: draft.hasConflict)
+      guard let self, editors[editorKey(for: draft.url)] === editor else { return }
 
-  private func publish(_ draft: ViewerFileDraft) {
-    NotificationCenter.default.post(name: Self.sharedDraftChanged, object: draft)
-  }
+      if editor === self.editor, window != nil, !isHiddenOrHasHiddenAncestor { sync(editor) }
 
-  @objc private func sharedDraftChanged(_ notification: Notification) {
-    guard let draft = notification.object as? ViewerFileDraft, let editor = editors[editorKey(for: draft.url)], editor.draft === draft else { return }
+      guard state != editor.shownState else { return }
 
-    if editor === self.editor, window != nil, !isHiddenOrHasHiddenAncestor { sync(editor) }
-
-    let state = (dirty: draft.isDirty, conflict: draft.hasConflict)
-    guard state != editor.shownState else { return }
-
-    editor.shownState = state
-    draftChanged()
+      editor.shownState = state
+      updateConflict()
+      onDraftChange()
+    }
   }
 
   /// Brings the editor's text up to the draft, which another Viewer may have changed while this one was not on screen.
   private func sync(_ editor: ViewerFileEditor) {
     guard editor.shownRevision != editor.draft.revision else { return }
 
-    editor.view.reload(editor.draft.text)
+    editor.take(editor.draft.text, into: editor.view)
     editor.shownRevision = editor.draft.revision
   }
 
@@ -224,7 +265,6 @@ package final class ViewerFileView: NSView {
     guard let editor = editors[editorKey(for: url)], editor.draft.isDirty else { return }
 
     editor.draft.revert()
-    publish(editor.draft)
   }
 
   private func openEditor(for draft: ViewerFileDraft) {
@@ -236,7 +276,7 @@ package final class ViewerFileView: NSView {
     editors[editorKey(for: url)] = editor
 
     display(editor.view)
-    publish(draft)
+    follow(editor)
   }
 
   private func editorView(for draft: ViewerFileDraft, source: Bool) -> any ViewerEditorView {
@@ -256,12 +296,11 @@ package final class ViewerFileView: NSView {
   }
 
   private func connect(_ view: any ViewerEditorView, to editor: ViewerFileEditor) {
-    view.onEdit = { [weak self, weak editor] text in
-      guard let self, let editor else { return }
+    view.onEdit = { [weak editor] text in
+      guard let editor, !editor.isTaking else { return }
 
       editor.draft.text = text
       editor.shownRevision = editor.draft.revision
-      publish(editor.draft)
     }
   }
 
@@ -288,10 +327,7 @@ package final class ViewerFileView: NSView {
     do {
       try editor.draft.save()
     } catch {
-      if (error as? ViewerFileDraft.Failure) == .changedOnDisk {
-        editor.draft.hasConflict = true
-        publish(editor.draft)
-      }
+      if (error as? ViewerFileDraft.Failure) == .changedOnDisk { editor.draft.hasConflict = true }
 
       throw error
     }
@@ -301,23 +337,6 @@ package final class ViewerFileView: NSView {
     if editor === self.editor { watchFile() }
 
     onChange(editor.draft.url)
-    publish(editor.draft)
-  }
-
-  /// Saves every Viewer's unsaved edits to the file at `url` or to files inside it, so a rename or move takes the edits with it.
-  package static func saveDrafts(under url: URL) throws {
-    for draft in ViewerFileDraft.dirtyDrafts(under: url) {
-      do {
-        try draft.save()
-      } catch {
-        if (error as? ViewerFileDraft.Failure) == .changedOnDisk { draft.hasConflict = true }
-
-        NotificationCenter.default.post(name: sharedDraftChanged, object: draft)
-        throw error
-      }
-
-      NotificationCenter.default.post(name: sharedDraftChanged, object: draft)
-    }
   }
 
   package func closeDraft(at url: URL) {
@@ -333,7 +352,7 @@ package final class ViewerFileView: NSView {
   /// Scrolls to `place` once the text view has its size: a line is selected and centered, a Markdown heading anchor is left to the
   /// engine, which puts the caret at its heading.
   package func reveal(_ place: FilePlace) {
-    guard let textView = (shown as? any ViewerEditorView)?.editingText else { return }
+    guard let textView = shown?.editingText else { return }
 
     switch place {
     case .line(let line):
@@ -393,8 +412,6 @@ package final class ViewerFileView: NSView {
 
         if editor.draft.isDirty { editor.draft.hasConflict = true } else { removeEditor(at: url) }
       }
-
-      publish(editor.draft)
     }
 
     present(url, keepingScroll: keepingScroll)
@@ -441,13 +458,12 @@ package final class ViewerFileView: NSView {
     }
   }
 
-  private func display(_ view: NSView) {
+  private func display(_ view: any ViewerFileContent) {
     if let source = view as? ViewerSourceView, let url { markChanges(in: source, of: url) }
 
     guard shown !== view else { return }
 
-    if shown === quickLook { quickLook.clear() }
-
+    shown?.clear()
     shown?.removeFromSuperview()
     shown = view
     addSubview(view, positioned: .below, relativeTo: conflict)
@@ -460,9 +476,9 @@ package final class ViewerFileView: NSView {
     needsLayout = true
   }
 
-  /// An editor fills the view and its text scrolls under the toolbar, unless the conflict note sits below the toolbar. Quick Look draws
-  /// to its edges, so it gets a margin; Markdown has its own. The view may still be zero-sized when a file first shows, where `insetBy`
-  /// would give a null rect, so the margin is clamped.
+  /// Content that scrolls under the toolbar fills the view, unless the conflict note sits below the toolbar; other content sits below
+  /// it, inset by its margin. The view may still be zero-sized when a file first shows, where `insetBy` would give a null rect, so the
+  /// margin is clamped.
   package override func layout() {
     super.layout()
 
@@ -476,15 +492,14 @@ package final class ViewerFileView: NSView {
       belowToolbar.size.height = max(belowToolbar.height - labelHeight - 12, 0)
     }
 
-    if var editor = shown as? any ViewerEditorView {
+    switch shown.placement {
+    case .underToolbar:
       let underToolbar = conflict.isHidden
-      editor.frame = underToolbar ? bounds : belowToolbar
-      editor.topInset = underToolbar ? safeAreaInsets.top + Self.topGap : 0
-      return
+      shown.frame = underToolbar ? bounds : belowToolbar
+      shown.topInset = underToolbar ? safeAreaInsets.top + Self.topGap : 0
+    case .belowToolbar(let margin):
+      shown.frame = NSRect(x: margin, y: margin, width: max(belowToolbar.width - margin * 2, 0), height: max(belowToolbar.height - margin * 2, 0))
     }
-
-    let margin = shown === quickLook ? 16.0 : 0
-    shown.frame = NSRect(x: margin, y: margin, width: max(belowToolbar.width - margin * 2, 0), height: max(belowToolbar.height - margin * 2, 0))
   }
 
   package func stop() {

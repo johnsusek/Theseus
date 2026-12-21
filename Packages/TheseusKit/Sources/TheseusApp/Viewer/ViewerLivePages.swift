@@ -41,7 +41,7 @@ final class ViewerLivePages: ViewerPageFactory {
   func cooled(_ page: any ViewerTabPage) {
     guard let page = page as? LivePage, page.isBlank, viewer.pages.mostRecent(for: page.itemId) == nil else { return }
 
-    if !viewer.session.isPinned(page.itemId) { viewer.tabs.discard(page.itemId) }
+    if !viewer.session.isPinned(page.itemId) { viewer.tabs.discard(page.itemId, pinned: viewer.pinIds) }
   }
 
   /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
@@ -119,7 +119,7 @@ final class ViewerLivePages: ViewerPageFactory {
 
     if viewer.item(id) == nil { viewer.session.history.setPlace(ViewerEntry(id: id, address: address, title: page.title)) }
 
-    if viewer.tabs.contains(previous) { viewer.tabs.rename(previous, to: viewer.tabItem(id)) }
+    viewer.tabs.rename(previous, to: id, pinned: viewer.pinIds)
 
     return true
   }
@@ -133,7 +133,7 @@ final class ViewerLivePages: ViewerPageFactory {
   func pageLoaded(_ page: LivePage, isFailure: Bool) {
     guard viewer.pages.contains(page) else { return }
 
-    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, viewer.tabs.contains(page.itemId), !viewer.session.isPinned(page.itemId) {
+    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, viewer.hasTab(page.itemId), !viewer.session.isPinned(page.itemId) {
       return viewer.closeTab(page.itemId)
     }
 

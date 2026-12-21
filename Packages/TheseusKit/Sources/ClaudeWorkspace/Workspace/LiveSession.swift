@@ -21,14 +21,11 @@ public final class LiveSession {
   public private(set) var activity: String?
   /// The CLI's guess at the next prompt, from `prompt_suggestion`. Nil from the start of the next turn.
   public private(set) var promptSuggestion: String?
-  /// The model the next request will use, as the CLI resolves it, such as `claude-opus-5-5`.
-  public private(set) var model: String?
-  /// low, medium, high, xhigh or max. Nil for a model without effort levels.
-  public private(set) var effort: String?
-  /// Follows the CLI, which changes the mode itself when a plan is approved or an answer allows edits for the session.
-  public private(set) var permissionMode: PermissionMode?
-  /// Whether the session asks for fast output. The CLI honors it when the model and the account allow.
-  public private(set) var fastMode = false
+  /// What the process has in force. The model is the one the next request will use as the CLI resolves it, such as
+  /// `claude-opus-5-5`, and the effort is nil for a model without effort levels. The permission mode follows the CLI, which changes
+  /// it itself when a plan is approved or an answer allows edits for the session. Fast mode asks for fast output, which the CLI
+  /// honors when the model and the account allow.
+  public private(set) var applied = SessionSettings()
   /// How full the context window is. Read once the process is up, after every turn's result and after a change of model, which changes the window.
   public private(set) var contextUsage: ContextUsage?
   /// Slash commands and skills, from `initialize` and then every `commands_changed`.
@@ -47,14 +44,16 @@ public final class LiveSession {
 
   public var isRunning: Bool { exit == nil }
 
-  /// The entry of `initializeInfo.models` in force: the one picked through `setModel` when it resolves to `model`, else the first that does.
-  public var modelInfo: InitializeInfo.Model? { initializeInfo?.models.model(applied: model, preferredValue: session?.settings.model) }
+  /// The entry of `initializeInfo.models` in force: the one picked through `setModel` when it resolves to the applied model, else the first that does.
+  public var modelInfo: InitializeInfo.Model? { initializeInfo?.models.model(applied: applied.model, preferredValue: session?.settings.model) }
 
   @ObservationIgnored private var answers: [String: CheckedContinuation<PermissionDecision, Never>] = [:]
   @ObservationIgnored private var attemptedStart = false
   @ObservationIgnored private var eventLoop: Task<Void, Never>?
-  /// Writes the session's settings and turn end to the workspace's records.
-  @ObservationIgnored private let saveRecord: @MainActor (Session) throws -> Void
+  /// Changes the session's settings in the workspace's records, which the next launch of this conversation starts with.
+  @ObservationIgnored private let saveSettings: @MainActor (Session, (inout SessionSettings) -> Void) throws -> Void
+  /// Writes the session's turn end to the workspace's records.
+  @ObservationIgnored private let saveTurnEnd: @MainActor (Session) throws -> Void
   @ObservationIgnored var onExit: @MainActor (Session) -> Void = { _ in }
   /// Called with each file a Write, Edit, MultiEdit or NotebookEdit call of this session or its subagents saved.
   @ObservationIgnored var onFileWritten: @MainActor (URL) -> Void = { _ in }
@@ -69,10 +68,11 @@ public final class LiveSession {
   /// Takes the task list from the history, for a fork whose history is read after its process started.
   func seedTasks() { taskList = TaskList(session?.transcript ?? Transcript()) }
 
-  init(options: SessionOptions, session: Session, hostServers: [HostServer], onPlanUsage: @escaping @MainActor (PlanUsage) -> Void, saveRecord: @escaping @MainActor (Session) throws -> Void) {
+  init(options: SessionOptions, session: Session, hostServers: [HostServer], onPlanUsage: @escaping @MainActor (PlanUsage) -> Void, saveSettings: @escaping @MainActor (Session, (inout SessionSettings) -> Void) throws -> Void, saveTurnEnd: @escaping @MainActor (Session) throws -> Void) {
     self.session = session
     self.onPlanUsage = onPlanUsage
-    self.saveRecord = saveRecord
+    self.saveSettings = saveSettings
+    self.saveTurnEnd = saveTurnEnd
     // A resumed session's history already holds its task calls.
     taskList = TaskList(session.transcript)
     let owner = Owner()
@@ -92,14 +92,14 @@ public final class LiveSession {
     let info = try await engine.start()
     initializeInfo = info
     commands = info.commands
-    permissionMode = info.currentPermissionMode
-    fastMode = (info.fastModeState ?? "off") != "off"
+    applied.permissionMode = info.currentPermissionMode
+    applied.fastMode = (info.fastModeState ?? "off") != "off"
 
     // The CLI has no launch flag for fast mode, so a session that had it on gets it back here.
-    if session?.settings.fastMode == true, !fastMode {
+    if session?.settings.fastMode == true, applied.fastMode != true {
       do {
         try await engine.setFastMode(true)
-        fastMode = true
+        applied.fastMode = true
       } catch {
         issues.append("Could not turn fast mode back on: \(error.localizedDescription)")
       }
@@ -129,22 +129,20 @@ public final class LiveSession {
   /// The CLI refuses `bypassPermissions` unless it was launched with `--dangerously-skip-permissions`.
   public func setPermissionMode(_ mode: PermissionMode) async throws {
     try await engine.setPermissionMode(mode)
-    permissionMode = mode
+    applied.permissionMode = mode
     try record { $0.permissionMode = mode }
   }
 
   public func setFastMode(_ enabled: Bool) async throws {
     try await engine.setFastMode(enabled)
-    fastMode = enabled
+    applied.fastMode = enabled
     try record { $0.fastMode = enabled }
   }
 
-  /// Changes the session's saved settings, which the next launch of this conversation starts with.
   private func record(_ change: (inout SessionSettings) -> Void) throws {
     guard let session else { return }
 
-    change(&session.settings)
-    try saveRecord(session)
+    try saveSettings(session, change)
   }
 
   @discardableResult
@@ -239,11 +237,13 @@ public final class LiveSession {
     let read = appliedReads
 
     do {
-      let applied = try await engine.appliedSettings()
+      let reported = try await engine.appliedSettings()
       guard read == appliedReads else { return }
 
-      model = applied.model
-      effort = applied.effort
+      // Read after every turn, so an unchanged value is left alone rather than waking every observer of the live model.
+      if applied.model != reported.model { applied.model = reported.model }
+
+      if applied.effort != reported.effort { applied.effort = reported.effort }
     } catch {
       if isRunning { issues.append("Could not read the session's model and effort: \(error.localizedDescription)") }
     }
@@ -272,9 +272,9 @@ public final class LiveSession {
 
   /// Takes a permission mode the CLI reports, which is also the mode a resumed session should come back in.
   private func follow(_ mode: PermissionMode) {
-    guard mode != permissionMode else { return }
+    guard mode != applied.permissionMode else { return }
 
-    permissionMode = mode
+    applied.permissionMode = mode
 
     do {
       try record { $0.permissionMode = mode }
@@ -335,7 +335,8 @@ public final class LiveSession {
       case .promptSuggestion(let text):
         promptSuggestion = text.isEmpty ? nil : text
       case .systemInit(let info):
-        model = info.model
+        if applied.model != info.model { applied.model = info.model }
+
         follow(info.permissionMode)
       case .result where message.raw["parent_tool_use_id"]?.string == nil:
         activity = nil
@@ -350,7 +351,7 @@ public final class LiveSession {
           session.tail = TurnTail(session.transcript)
 
           do {
-            try saveRecord(session)
+            try saveTurnEnd(session)
           } catch {
             issues.append("Could not save when the turn ended: \(error.localizedDescription)")
           }

@@ -52,7 +52,7 @@ public final class SettingsWindowController: NSWindowController {
       Self.tab(Self.hosted(AccountPane(services: services, settings: .shared)), .settingsAccount, "person.crop.circle"),
       Self.tab(BookmarksPane(services: services), .menuBookmarks, "bookmark"),
       Self.tab(Self.hosted(ArtifactsPane(services: services)), .settingsArtifacts, "fossil.shell"),
-      Self.tab(Self.hosted(ModelsPane()), .settingsModels, "cpu")
+      Self.tab(Self.hosted(ModelsPane(services: services)), .settingsModels, "cpu")
     ]
 
     let window = NSWindow(contentViewController: tabs)

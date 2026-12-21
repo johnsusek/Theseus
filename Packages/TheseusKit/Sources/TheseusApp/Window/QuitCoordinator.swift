@@ -65,7 +65,8 @@ public final class QuitCoordinator {
       }
 
       await servers
-      await services.viewerStore.flush()
+      await services.sessionStores.flush()
+      await services.projectStates.flush()
       // Apps run only while Theseus does, and quit before it so none asks the agent to start it again.
       let apps = services.appHost.connectedFolders
       await services.appHost.quitAll()

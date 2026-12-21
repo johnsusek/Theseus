@@ -17,7 +17,7 @@ import Testing
   }
 
   private func workspace(root: URL) -> Workspace {
-    Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), notes: ProjectNotes(root: root.appending(path: "notes")), customModels: ModelServerStore.inside(root))
+    Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), notes: ProjectNotes(root: root.appending(path: "notes")), customModels: ModelServerCatalog.inside(root))
   }
 
   private func session(in folder: URL) -> Session { Session(id: "s", workingDirectory: folder, updatedAt: .now) }

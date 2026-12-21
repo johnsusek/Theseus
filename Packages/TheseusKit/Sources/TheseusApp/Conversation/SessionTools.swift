@@ -83,7 +83,7 @@ enum SessionTools {
         if let custom {
           guard call.arguments["model"] == nil, call.arguments["effort"] == nil else { throw ToolFailure("This session runs on \(custom.modelId), so its sessions do too; leave out model and effort.") }
 
-          settings = SessionSettings(permissionMode: caller.permissionMode)
+          settings = SessionSettings(permissionMode: caller.applied.permissionMode)
           modelName = custom.modelId
         } else {
           var model = caller.modelInfo
@@ -91,14 +91,14 @@ enum SessionTools {
           if let name = call.arguments["model"]?.string { model = try Self.model(named: name, in: caller) }
 
           let levels = model?.supportedEffortLevels ?? []
-          var effort = caller.effort.flatMap { levels.contains($0) ? $0 : nil }
+          var effort = caller.applied.effort.flatMap { levels.contains($0) ? $0 : nil }
 
           if let level = call.arguments["effort"]?.string {
             try checkEffort(level, in: levels)
             effort = level
           }
 
-          settings = SessionSettings(model: model?.value ?? caller.model, effort: effort, permissionMode: caller.permissionMode, fastMode: caller.fastMode && model?.supportsFastMode == true)
+          settings = SessionSettings(model: model?.value ?? caller.applied.model, effort: effort, permissionMode: caller.applied.permissionMode, fastMode: caller.applied.fastMode == true && model?.supportsFastMode == true)
           modelName = model?.displayName ?? settings.model ?? "the default model"
         }
 

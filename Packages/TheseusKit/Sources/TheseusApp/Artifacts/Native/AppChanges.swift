@@ -149,7 +149,7 @@ final class AppChanges {
     options.appendSystemPrompt = Self.editPrompt
     _ = try await AppAsk.run(instruction, options: options, for: folder.lastPathComponent, limit: .seconds(600))
 
-    guard runtime.trust.approval(of: folder) == .on else { return "The edit is saved. It changed artifact.json, so the app waits for the user to approve it again." }
+    guard runtime.trust.mayServe(folder) else { return "The edit is saved. It changed artifact.json, so the app waits for the user to approve it again." }
 
     do {
       return try await runtime.withSettled(loaded) { errors in

@@ -13,7 +13,7 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
   var onlyErrors = false
   @ObservationIgnored private var terminals: [PanelRows.Source: EmbeddedTerminal] = [:]
   @ObservationIgnored private var listed: [PanelRows.Job] = []
-  @ObservationIgnored private let servers: WindowServers
+  @ObservationIgnored let servers: WindowServers
 
   var selectedTerminal: EmbeddedTerminal? { rows.selectedId.flatMap { terminals[$0] } }
   var selectedServer: PreviewServers.Run? { rows.selectedId.flatMap { server($0) } }

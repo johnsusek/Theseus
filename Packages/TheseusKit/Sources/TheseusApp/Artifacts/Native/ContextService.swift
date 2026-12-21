@@ -78,7 +78,7 @@ final class ContextService {
   private var conversationBudgets: [String: ArtifactConversationBudget] = [:]
   /// Each app's fetches, by folder, made again when its approved hosts change.
   private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
-  private let asks = AppAsk()
+  private let asks: AppAsk
 
   /// Owns the runtime that owns this, so it is held unowned.
   private unowned let services: AppServices
@@ -86,6 +86,7 @@ final class ContextService {
   init(runtime: ArtifactRuntime, services: AppServices) {
     self.runtime = runtime
     self.services = services
+    asks = AppAsk(trust: runtime.trust)
   }
 
   /// The id the runners know the window by, which starts mirroring the window there on first use.
@@ -148,7 +149,7 @@ final class ContextService {
   /// the request's runner holds, never one the runner names. An app in its own process has no project window.
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
-    guard let loaded = runtime.nativeArtifact(at: folder), runtime.trust.approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
+    guard let loaded = runtime.nativeArtifact(at: folder), runtime.trust.mayServe(loaded.folder) else { throw ToolFailure("The artifact is not running.") }
 
     // Running means the manifest is the approved one, so what it declares now is what was granted.
     if let needed = request.capability {
@@ -269,7 +270,7 @@ final class ContextService {
 
       return try JSONEncoder().encode(TheseusResponse(status: response.status, headers: response.headers, body: response.body))
     case .ask(let prompt):
-      return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded.folder))
+      return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded))
     case .copy(let text):
       guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
 

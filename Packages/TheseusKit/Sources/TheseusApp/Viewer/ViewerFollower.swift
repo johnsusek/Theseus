@@ -41,7 +41,7 @@ final class ViewerFollower {
 
     guard needsUpdate else { return }
 
-    if changedSession || viewer.tabs.group.items.contains(where: { $0.id != ViewerTabs.homeId && viewer.session.history.place(for: $0.id) == nil }) { viewer.update() }
+    if changedSession || viewer.tabs.ids.contains(where: { $0 != ViewerTabs.homeId && !viewer.session.isPinned($0) && viewer.session.history.place(for: $0) == nil }) { viewer.update() }
 
     let sends = followed.transcript.toolCalls.filter { $0.kind == .sentFile && $0.status == .completed }
     let fresh = sentCalls.map { seen in sends.filter { !seen.contains($0.id) } } ?? []

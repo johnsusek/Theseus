@@ -13,7 +13,8 @@ public struct CustomModelRef: Codable, Sendable, Hashable {
 }
 
 /// The model servers custom-model conversations run on, which the launcher reads on every launch and resume.
-public protocol CustomModelSource: Sendable {
+@MainActor
+public protocol CustomModelSource {
   /// Points a launch at `ref`'s server and model instead of Claude.
   func apply(_ ref: CustomModelRef, to options: inout SessionOptions) throws
   /// The custom model of a conversation started outside Theseus whose last reply came from `modelId`; nil when no server lists it.

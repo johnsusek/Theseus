@@ -74,8 +74,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     content.file.onDraftChange = { [unowned self] in
       guard let viewer else { return }
 
-      viewer.updateFileDraftIndicators()
-      strip.group = viewer.tabs.group
+      strip.group = viewer.tabGroup
       refreshToolbar()
     }
     content.file.onDisplay = { [unowned self] in (parent as? ViewerPanel)?.refreshFileBar() }
@@ -86,7 +85,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
-    content.home.onServer = { [unowned self] name in viewer?.openServer(name) }
+    content.home.onServer = { [unowned self] name in viewer?.conversation.host.servers.activate(.server(name)) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 
@@ -96,7 +95,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     content.home.menuForServer = { [unowned self] name in
       let menu = NSMenu()
 
-      menu.items = viewer?.serverMenuItems(name) ?? []
+      menu.items = viewer?.conversation.host.servers.items(for: .server(name)) ?? []
       return menu
     }
     content.home.onPin = { [unowned self] link in viewer?.conversation.host.open(link) }
@@ -166,7 +165,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     let selected = viewer.selected
     let editorHadFocus = content.file.isEditing && view.window?.firstResponder === content.file.focusView
 
-    strip.group = viewer.tabs.group
+    strip.group = viewer.tabGroup
     content.show(showing(selected, in: viewer))
 
     if let revealing = viewer.revealing, revealing.id == selected?.id {

@@ -1,0 +1,32 @@
+public enum MemoryOrder: Int, CaseIterable, Codable, Sendable {
+  case name, modified
+}
+
+public enum MemoryGrouping: Int, CaseIterable, Codable, Sendable {
+  case none, type, date
+}
+
+public enum SkillGrouping: Int, CaseIterable, Codable, Sendable {
+  case none, source
+}
+
+/// A window's sidebar as the View menu and the lists' sort menus set it: the list picked, the conversations' sort, grouping and rows,
+/// the filter bar, and the memories' and skills' sort and grouping.
+public struct SidebarChoices: Codable, Equatable, Sendable {
+  /// The picked list's key; nil for the conversations.
+  public var list: String?
+  public var sessions = SidebarStyle()
+  public var showsFilterBar = true
+  public var memoryOrder = MemoryOrder.name
+  public var memoryGrouping = MemoryGrouping.none
+  public var skillGrouping = SkillGrouping.source
+
+  public init(list: String? = nil, sessions: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source) {
+    self.list = list
+    self.sessions = sessions
+    self.showsFilterBar = showsFilterBar
+    self.memoryOrder = memoryOrder
+    self.memoryGrouping = memoryGrouping
+    self.skillGrouping = skillGrouping
+  }
+}

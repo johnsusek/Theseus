@@ -63,10 +63,10 @@ public final class Conversation {
   public var folder: URL { session?.workingDirectory ?? project }
 
   /// A conversation keeps its draft under its session's id once it has sent a prompt; before that, under its project's.
-  public var draftId: String {
-    guard !isBlank || !sent.isEmpty, let id = session?.id else { return "new " + project.path }
+  public var draftKey: DraftKey {
+    guard !isBlank || !sent.isEmpty, let id = session?.id else { return .newConversation(project: project) }
 
-    return id
+    return .session(id)
   }
 
   /// Takes a session that already exists. Its first send resumes it, unless its process is still running.
@@ -74,6 +74,22 @@ public final class Conversation {
     self.session = session
     hasSent = true
     starting = Task { session }
+  }
+
+  /// Reads the session's history. A conversation started outside Theseus has no saved picks, so its next launch takes the ones its
+  /// transcript recorded, and the last chosen ones for any the transcript leaves out.
+  public func loadHistory() async throws {
+    guard let session else { return }
+
+    try await workspace.loadHistory(session)
+    // A conversation hidden while its history was read may have let it go again.
+    guard !Task.isCancelled, session.settings == SessionSettings(), session.owner == nil, session.live?.isRunning != true, session.agent == nil else { return }
+
+    do {
+      try workspace.changeSettings(of: session) { $0 = SessionSettings(transcript: session.transcript, fallback: ConversationPickState.lastChosen, models: InitializeInfo.Model.lastReported) }
+    } catch {
+      log.error("Could not save recorded settings: \(error.localizedDescription)")
+    }
   }
 
   /// Starts the `claude` process, discarding the one before. `settled` hears how this start ended, with the start's generation: its
@@ -84,7 +100,7 @@ public final class Conversation {
     session = nil
     generation += 1
     let starting = Task { [workspace, project, worktree, folderId, customModel, configure, authorize] in
-      try await workspace.start(in: project, folderId: folderId, settings: .lastChosen, customModel: customModel, configure: { options in
+      try await workspace.start(in: project, folderId: folderId, settings: ConversationPickState.lastChosen, customModel: customModel, configure: { options in
         configure(&options)
         options.worktree = worktree.map { .named($0) }
       }, authorize: authorize)
@@ -194,8 +210,7 @@ public final class Conversation {
         if let code {
           do {
             try await live.apply(code)
-            SessionSettings.lastChosen.model = code.model
-            SessionSettings.lastChosen.effort = code.effort
+            ConversationPickState.remember { $0.model = code.model; $0.effort = code.effort }
           } catch {
             return giveBack(prompt, prefix: code.code + ": ", failure: .shortcode(error), steps: steps)
           }
@@ -204,7 +219,7 @@ public final class Conversation {
         let attachments = try await steps.importAttachments(prompt.attachments)
 
         // Recorded ahead of the send, so the echo finds its files.
-        attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
+        attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid, in: session.id)
         try await live.send(PromptAttachment.blocks(text: prompt.text, attachments: attachments, base: folder), uuid: prompt.uuid)
         hasSent = true
       } catch {
@@ -300,18 +315,6 @@ public final class Conversation {
     return (fallback, model?.value ?? fallback.original, switchBackTitle(modelName(model, id: fallback.original, among: models)))
   }
 
-  /// Every server's last fetched models, in Settings order, which the model menu also lists.
-  public var cachedCustomModels: [CustomModelRef] {
-    let store = ModelServerStore()
-
-    do {
-      return try store.servers().flatMap { server in try (store.cachedModels(of: server.id) ?? []).map { CustomModelRef(serverId: server.id, modelId: $0.id) } }
-    } catch {
-      log.error("Custom models not read for shortcodes: \(error.localizedDescription, privacy: .public)")
-      return []
-    }
-  }
-
   /// Puts a prompt that was not sent back for the view, forgetting the paths it was to go out with.
   private func giveBack(_ prompt: SentPrompt, prefix: String = "", editing: PromptEdit? = nil, failure: SendFailure? = nil, steps: SendSteps) {
     unqueue(prompt, editing: editing)
@@ -326,7 +329,7 @@ public final class Conversation {
     }
 
     sent.removeAll { $0 == prompt }
-    attachedPaths.record([], for: prompt.uuid)
+    attachedPaths.remove(prompt.uuid)
   }
 
   /// Also removes the worktree the blank session started in, with its branch, unless removing it would lose work.

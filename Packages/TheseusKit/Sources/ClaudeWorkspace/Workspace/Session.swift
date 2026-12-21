@@ -85,7 +85,11 @@ public final class Session: Identifiable {
   @ObservationIgnored weak var forkedFrom: Session?
   /// The uuid of a prompt on the branch the conversation shows, from `Workspace.showBranch`. Nil for the transcript's newest branch.
   public internal(set) var branch: String?
-  /// The model, effort, permission mode and fast mode picked through `LiveSession`, and the mode the CLI itself moved to.
+  /// The raw value of the transcript level picked for this conversation alone, from `Workspace.setTranscriptLevel`. Nil follows its
+  /// project's level.
+  public internal(set) var transcriptLevel: Int?
+  /// The model, effort, permission mode and fast mode the next launch passes: the picks, and the mode the CLI itself moved to. Set from
+  /// the session's record once the record is saved; `LiveSession.applied` holds what a running process has in force.
   public internal(set) var settings = SessionSettings()
   /// The server and model this conversation runs on; nil for Claude.
   public internal(set) var customModel: CustomModelRef?

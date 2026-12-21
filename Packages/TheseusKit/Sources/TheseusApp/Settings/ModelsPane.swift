@@ -5,20 +5,20 @@ import TheseusCore
 /// The servers whose models a new conversation can run on: a list with +/- on the left, the selected server's fields and its models on
 /// the right. Edits save as they are made; the API key goes to the Keychain.
 struct ModelsPane: View {
-  private let store = ModelServerStore()
-  @State private var servers: [ModelServer] = []
+  let services: AppServices
+  private var catalog: ModelServerCatalog { services.modelServers }
   @State private var selection: ModelServer.ID?
   @State private var apiKey = ""
   /// The selected server's key as the Keychain has it, so only the user's edits are saved.
   @State private var savedKey = ""
-  @State private var models: [ServerModel]?
-  @State private var fetchFailure: String?
   @State private var failure: ModelsFailure?
 
   var body: some View {
+    let selected = selection.flatMap(catalog.server)
+
     HStack(alignment: .top, spacing: 16) {
       VStack(spacing: 0) {
-        List(servers, selection: $selection) { server in
+        List(catalog.servers, selection: $selection) { server in
           Text(server.name)
         }
         .listStyle(.bordered)
@@ -38,8 +38,8 @@ struct ModelsPane: View {
       }
       .frame(width: 160)
 
-      if let index = servers.firstIndex(where: { $0.id == selection }) {
-        detail(index)
+      if let selected {
+        detail(selected)
       } else {
         ContentUnavailableView(String(localized: .modelsNoServers), systemImage: "server.rack")
       }
@@ -49,16 +49,16 @@ struct ModelsPane: View {
     .onAppear(perform: load)
     .onChange(of: selection) { select() }
     .onChange(of: apiKey) { saveKey() }
-    .task(id: FetchKey(server: servers.first { $0.id == selection }, apiKey: apiKey)) { await fetch() }
+    .task(id: FetchKey(server: selected, apiKey: apiKey)) { await fetch() }
     .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
     } message: {
       Text(failure?.message ?? "")
     }
   }
 
-  private func detail(_ index: Int) -> some View {
-    let server = Binding(get: { servers[index] }, set: { servers[index] = $0; save() })
-    let listed = models ?? []
+  private func detail(_ selected: ModelServer) -> some View {
+    let server = Binding(get: { catalog.server(selected.id) ?? selected }, set: { save($0) })
+    let listed = catalog.models[selected.id] ?? []
 
     return VStack(alignment: .leading, spacing: 12) {
       Form {
@@ -81,8 +81,8 @@ struct ModelsPane: View {
       }
       .formStyle(.columns)
 
-      if let fetchFailure {
-        Text(fetchFailure)
+      if let fetchFailure = catalog.failures[selected.id] {
+        Text(CustomModelMenu.failureText(fetchFailure, server: selected))
           .foregroundStyle(.secondary)
           .textSelection(.enabled)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -108,28 +108,26 @@ struct ModelsPane: View {
   }
 
   private func load() {
-    do {
-      servers = try store.servers()
-    } catch {
-      failure = ModelsFailure(.modelsLoadFailed, error)
-    }
+    catalog.rereadIfUnreadable()
 
-    selection = selection ?? servers.first?.id
+    if let error = catalog.serversError { failure = ModelsFailure(.modelsLoadFailed, error) }
+
+    selection = selection ?? catalog.servers.first?.id
     select()
   }
 
-  /// Reads the selected server's key and cached models, so the table shows before the fetch returns.
+  /// Reads the selected server's key, and tells of a cached list of its models that did not read.
   private func select() {
-    fetchFailure = nil
     // The previous server's key must not stay in the field, where a fetch would send it to this server.
     apiKey = ""
     savedKey = ""
-    guard let selection else { return models = nil }
+    guard let selection else { return }
+
+    if let error = catalog.cacheErrors[selection] { failure = ModelsFailure(.modelsLoadFailed, error) }
 
     do {
-      apiKey = try ModelServerStore.apiKey(for: selection) ?? ""
+      apiKey = try catalog.apiKey(for: selection) ?? ""
       savedKey = apiKey
-      models = try store.cachedModels(of: selection)
     } catch {
       failure = ModelsFailure(.modelsLoadFailed, error)
     }
@@ -137,28 +135,26 @@ struct ModelsPane: View {
 
   private func add() {
     let server = ModelServer(name: String(localized: .modelsNewServer), baseURL: URL(string: "http://localhost:1234")!)
-    servers.append(server)
-    save()
+    save(server)
     selection = server.id
   }
 
   private func remove() {
-    guard let index = servers.firstIndex(where: { $0.id == selection }) else { return }
-
-    let removed = servers.remove(at: index)
+    guard let selection, let index = catalog.servers.firstIndex(where: { $0.id == selection }) else { return }
 
     do {
-      try store.remove(removed.id)
+      try catalog.remove(selection)
     } catch {
       failure = ModelsFailure(.modelsSaveFailed, error)
     }
 
-    selection = servers.indices.contains(index) ? servers[index].id : servers.last?.id
+    let servers = catalog.servers
+    self.selection = servers.indices.contains(index) ? servers[index].id : servers.last?.id
   }
 
-  private func save() {
+  private func save(_ server: ModelServer) {
     do {
-      try store.save(servers)
+      try catalog.save(server)
     } catch {
       failure = ModelsFailure(.modelsSaveFailed, error)
     }
@@ -168,7 +164,7 @@ struct ModelsPane: View {
     guard let selection, apiKey != savedKey else { return }
 
     do {
-      try ModelServerStore.setAPIKey(apiKey, for: selection)
+      try catalog.setAPIKey(apiKey, for: selection)
       savedKey = apiKey
     } catch {
       failure = ModelsFailure(.modelsSaveFailed, error)
@@ -177,22 +173,15 @@ struct ModelsPane: View {
 
   /// Lists the selected server's models once its URL, auth or key has stopped changing for half a second.
   private func fetch() async {
-    guard let server = servers.first(where: { $0.id == selection }) else { return }
+    guard let selection else { return }
 
     do {
       try await Task.sleep(for: .milliseconds(500))
-      let listed = try await ModelListFetch.models(of: server, apiKey: apiKey)
-      models = listed
-      fetchFailure = nil
-      try store.cache(listed, of: server.id)
-    } catch is CancellationError {
-      return
     } catch {
-      // URLSession reports a cancelled task as URLError.cancelled, not CancellationError.
-      if Task.isCancelled { return }
-
-      fetchFailure = CustomModelMenu.failureText(error, server: server)
+      return
     }
+
+    catalog.fetch(selection)
   }
 }
 

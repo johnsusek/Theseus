@@ -5,8 +5,8 @@ import FolderKit
 /// or on the whole selection when the clicked row is part of it. Renames, new files and folders, duplicates and trashing undo with the tree's own
 /// undo stack.
 extension FileSidebar: NSMenuItemValidation {
-  /// Hooks `actions` up to the tree: what is selected, opening folders in place, selecting what Quick Look shows, renaming on rows,
-  /// and selecting where an item lands.
+  /// Hooks `actions` up to the tree: what is selected, opening folders in place, selecting what Quick Look shows, renaming on rows
+  /// and whether one is under way, and selecting where an item lands.
   func connectActions() {
     actions.window = { [weak self] in self?.view.window }
     actions.showsShortcuts = true
@@ -20,6 +20,7 @@ extension FileSidebar: NSMenuItemValidation {
       panelControl.show(from: outline)
     }
     actions.beginRename = { [weak self] url in self?.node(forPath: url.path).map { self?.beginRename($0) } }
+    actions.isRenaming = { [weak self] in self?.isRenaming == true }
     actions.fixed = notesNode.map { [$0.url] } ?? []
     actions.newItemParent = { [weak self] urls in
       guard let self else { return nil }
@@ -59,9 +60,14 @@ extension FileSidebar: NSMenuItemValidation {
     return super.responds(to: selector)
   }
 
-  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    if isRenaming, menuItem.action == #selector(moveFilesToTrash(_:)) { return false }
+  /// The menu bar's file commands go to `actions`, which acts on the selection and validates them.
+  override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+    if actions.responds(to: action) { return actions }
 
+    return super.supplementalTarget(forAction: action, sender: sender)
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(undo(_:)):
       menuItem.title = actions.undoStack.undoMenuItemTitle
@@ -69,31 +75,13 @@ extension FileSidebar: NSMenuItemValidation {
     case #selector(redo(_:)):
       menuItem.title = actions.undoStack.redoMenuItemTitle
       return actions.undoStack.canRedo
-    default: return actions.validateMenuItem(menuItem)
+    default: return true
     }
   }
 
   @objc func undo(_ sender: Any?) { actions.undoStack.undo() }
 
   @objc func redo(_ sender: Any?) { actions.undoStack.redo() }
-
-  @objc func openFiles(_ sender: Any?) { actions.openFiles(sender) }
-
-  @objc func quickLookFiles(_ sender: Any?) { actions.quickLookFiles(sender) }
-
-  @objc func revealFiles(_ sender: Any?) { actions.revealFiles(sender) }
-
-  @objc func copyFilePaths(_ sender: Any?) { actions.copyFilePaths(sender) }
-
-  @objc func renameFile(_ sender: Any?) { actions.renameFile(sender) }
-
-  @objc func duplicateFiles(_ sender: Any?) { actions.duplicateFiles(sender) }
-
-  @objc func newFile(_ sender: Any?) { actions.newFile(sender) }
-
-  @objc func newFolder(_ sender: Any?) { actions.newFolder(sender) }
-
-  @objc func moveFilesToTrash(_ sender: Any?) { actions.moveFilesToTrash(sender) }
 
   /// Opens files in their apps; a lone folder expands or collapses instead.
   func openItems(_ urls: [URL]) {

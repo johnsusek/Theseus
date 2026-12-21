@@ -3,12 +3,10 @@ import TheseusCore
 import TheseusUI
 
 /// A project window's content: the sidebar of sessions, files and the other lists, and a slot that holds the conversation on screen
-/// and the Viewer over the bottom panel. Showing or hiding the sidebar is remembered for every window. The quick conversation has no sidebar.
+/// and the Viewer over the bottom panel. The quick conversation has no sidebar.
 final class ProjectSplitController: NSSplitViewController {
-  private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
   let state: ProjectWindowState
-  var viewSettings: ProjectViewSettings { state.viewSettings }
   var container: SidebarContainer? { state.container }
   let slot: ConversationSlot
   private let sidebarItem: NSSplitViewItem?
@@ -18,9 +16,14 @@ final class ProjectSplitController: NSSplitViewController {
   /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
   private var filteredByUncommitted = false
   private var collapseObservation: NSKeyValueObservation?
+  /// Whether the sidebar shows when the window opens, which the split's autosave would otherwise decide.
+  private let showsSidebarAtOpen: Bool
+  /// Runs when the sidebar shows or hides, by a command or a divider drag.
+  var onSidebarShownChange: () -> Void = {}
 
-  init(state: ProjectWindowState, servers: WindowServers) {
+  init(state: ProjectWindowState, servers: WindowServers, showsSidebar: Bool) {
     self.state = state
+    showsSidebarAtOpen = showsSidebar
     slot = ConversationSlot(servers: servers)
     sidebarItem = state.container.map { NSSplitViewItem(sidebarWithViewController: $0) }
     super.init(nibName: nil, bundle: nil)
@@ -47,14 +50,14 @@ final class ProjectSplitController: NSSplitViewController {
     guard let sidebarItem else { return }
 
     splitView.autosaveName = Self.autosaveName
-    sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
+    sidebarItem.isCollapsed = !showsSidebarAtOpen
     // Covers View > Show Sidebar, the toolbar button and dragging the divider closed or open.
     collapseObservation = sidebarItem.observe(\.isCollapsed) { [weak self] _, _ in
       MainActor.assumeIsolated {
         guard let self, let shows = self.sidebarItem.map({ !$0.isCollapsed }) else { return }
 
-        UserDefaults.standard.set(shows, forKey: Self.showsSidebarKey)
         self.container?.setShown(shows)
+        self.onSidebarShownChange()
       }
     }
   }
@@ -76,7 +79,7 @@ final class ProjectSplitController: NSSplitViewController {
     guard let container else { return }
 
     if kind == .sessions, filteredByUncommitted {
-      viewSettings.changedFilesOnly = false
+      state.projectState.changedFilesOnly = false
       filteredByUncommitted = false
     }
 
@@ -101,10 +104,10 @@ final class ProjectSplitController: NSSplitViewController {
   @objc func showUncommitted(_ sender: Any?) {
     guard container != nil else { return }
 
-    if shows(.files), viewSettings.changedFilesOnly { return showSidebar(.sessions) }
+    if shows(.files), state.projectState.changedFilesOnly { return showSidebar(.sessions) }
 
-    if !viewSettings.changedFilesOnly {
-      viewSettings.changedFilesOnly = true
+    if !state.projectState.changedFilesOnly {
+      state.projectState.changedFilesOnly = true
       filteredByUncommitted = true
     }
 
@@ -115,7 +118,7 @@ final class ProjectSplitController: NSSplitViewController {
   @objc func showTranscriptLevel(_ sender: NSMenuItem) {
     guard let level = TranscriptLevel(rawValue: sender.tag) else { return }
 
-    viewSettings.transcriptLevel = level
+    state.projectState.transcriptLevel = level
   }
 
   /// Narrows the files sidebar to the files git has changes to, or shows every file again.
@@ -123,7 +126,7 @@ final class ProjectSplitController: NSSplitViewController {
     guard container != nil else { return }
 
     filteredByUncommitted = false
-    viewSettings.changedFilesOnly.toggle()
+    state.projectState.changedFilesOnly.toggle()
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
@@ -132,12 +135,12 @@ final class ProjectSplitController: NSSplitViewController {
     if sidebarItem == nil, let action = item.action, sidebarActions.contains(action) { return false }
 
     if item.action == #selector(showTranscriptLevel(_:)) {
-      (item as? NSMenuItem)?.state = item.tag == viewSettings.transcriptLevel.rawValue ? .on : .off
+      (item as? NSMenuItem)?.state = item.tag == state.projectState.transcriptLevel.rawValue ? .on : .off
       return true
     }
 
     if item.action == #selector(toggleChangedFiles(_:)) {
-      (item as? NSMenuItem)?.state = viewSettings.changedFilesOnly ? .on : .off
+      (item as? NSMenuItem)?.state = state.projectState.changedFilesOnly ? .on : .off
       return shows(.files)
     }
 

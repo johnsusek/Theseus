@@ -35,6 +35,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// Whether the Files sidebar lists an item, so it can be revealed there.
   var sidebarHolds: (URL) -> Bool = { _ in false }
   var beginRename: (URL) -> Void = { _ in }
+  /// Whether a row's name is being edited, when Command-Delete belongs to the field and the menu bar's Move to Trash is off.
+  var isRenaming: () -> Bool = { false }
   /// Folders that stay where they are, so Rename, Duplicate and Move to Trash are off for them.
   var fixed: [URL] = []
   /// The folder a new file or folder goes in, given the items the command acts on.
@@ -86,6 +88,9 @@ final class FileActions: NSObject, NSMenuItemValidation {
   func targets(_ sender: Any?) -> [URL] { (sender as? NSMenuItem)?.representedObject as? [URL] ?? selection() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    // A context menu's item carries its rows; the menu bar's acts on the selection, which holds the row being renamed.
+    if menuItem.action == #selector(moveFilesToTrash(_:)), menuItem.representedObject == nil, isRenaming() { return false }
+
     let count = targets(menuItem).count
     let movesFixed = targets(menuItem).contains { url in fixed.contains { $0.path == url.standardizedFileURL.path } }
 
@@ -188,7 +193,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
     do {
       // Unsaved Viewer edits would stay with the old path, where they could no longer be saved.
-      try ViewerFileView.saveDrafts(under: source)
+      try ViewerFileDraft.saveDrafts(under: source)
       try FileManager.default.moveItem(at: source, to: destination)
     } catch {
       return showError(error, .rename, names: [source.lastPathComponent])

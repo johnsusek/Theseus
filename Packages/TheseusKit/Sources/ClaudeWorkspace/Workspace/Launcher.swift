@@ -14,6 +14,10 @@ final class Launcher {
   var onPlanUsage: @MainActor (PlanUsage) -> Void = { _ in }
   /// Files the sessions under their projects again, after a session came or went.
   var rebuild: @MainActor () -> Void = {}
+  /// Drops what the app keeps for sessions that left the workspace.
+  var forgetSessions: @MainActor (Set<String>) throws -> Void = { _ in }
+  /// Hands the source and the new session of every fork to the stores beside the records; `forkLatest` forks through `fork`.
+  var forkedSession: @MainActor (String, String) -> Void = { _, _ in }
 
   private let index: SessionIndex
   private let history: HistoryStore
@@ -88,6 +92,7 @@ final class Launcher {
       $0.resumeSessionAt = messageId
     }, authorize: authorize)
     session.forkedFrom = source
+    forkedSession(source.id, session.id)
     history.seed(session, with: carried)
     session.live?.seedTasks()
     return session
@@ -364,12 +369,16 @@ final class Launcher {
       guard let self, !isCustom else { return }
 
       self.onPlanUsage(usage)
-    }) { [weak self] session in
+    }, saveSettings: { [weak self] session, change in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, index.sessions[session.id] != nil else { return }
 
+      try records.changeSettings(of: session, change)
+    }, saveTurnEnd: { [weak self] session in
+      guard let self, index.sessions[session.id] != nil else { return }
+
       try records.saveLive(session)
-    }
+    })
 
     live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
     live.onExit = { [weak self] session in
@@ -382,6 +391,6 @@ final class Launcher {
   private func forget(_ session: Session) throws {
     index.remove(session.id)
     rebuild()
-    try records.forget(session.id)
+    try forgetSessions([session.id])
   }
 }

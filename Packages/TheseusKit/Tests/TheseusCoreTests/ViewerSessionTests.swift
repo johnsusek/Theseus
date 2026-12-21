@@ -7,15 +7,17 @@ struct ViewerSessionTests {
   private let project = URL(filePath: "/work/app", directoryHint: .isDirectory)
   private let docs = ViewerEntry(id: "page:example.com", address: "https://example.com/", title: "Docs")
   private let blog = ViewerEntry(id: "page:example.org", address: "https://example.org/", title: "Blog")
-  private let pane = ViewerEntry(id: "page:mod", address: "mod://plugin/pane", title: "Pane")
+  private let pane = ViewerEntry(id: "page:mod://plugin/pane", address: "mod://plugin/pane", title: "Pane")
 
-  /// Runs `body` on a store in a new folder, which goes once the store's writes have finished.
+  /// Runs `body` on a store and the project's state in a new folder, which goes once the store's writes have finished.
   private func withStore(_ body: (ViewerStore, ViewerSession, URL) async throws -> Void) async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let store = ViewerStore(directory: folder)
+    let states = ProjectStates(directory: folder)
 
-    try await body(store, ViewerSession(store: store, project: project), folder)
+    try await body(store, ViewerSession(store: store, project: states.state(of: project)), folder)
     await store.flush()
+    withExtendedLifetime(states) {}
 
     if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
   }
@@ -75,19 +77,6 @@ struct ViewerSessionTests {
     }
   }
 
-  @Test func forgettingDropsBothSessions() async throws {
-    try await withStore { store, session, _ in
-      store["started"] = ViewerState(tabs: [blog])
-      _ = session.adopt("first", unpinned: [])
-      session.save(tabs: [ViewerSession.homeId], selection: nil) { _ in nil }
-
-      session.forget(also: "started")
-
-      #expect(store["first"] == nil)
-      #expect(store["started"] == nil)
-    }
-  }
-
   @Test func otherSessionsListTheirTabsOnce() async throws {
     try await withStore { store, session, _ in
       store["a"] = ViewerState(tabs: [ViewerEntry(id: ViewerSession.homeId, address: ""), docs, ViewerEntry(id: "blank", address: "")])
@@ -97,21 +86,18 @@ struct ViewerSessionTests {
     }
   }
 
-  @Test func newPinsOpenAtTheirPinnedPlaceAndGonePinsLeave() async throws {
-    try await withStore { _, session, _ in
-      let local = ViewerEntry(id: blog.id, address: "https://example.org/post")
+  @Test func pinnedTabsAreTheProjectsTabLinks() async throws {
+    try await withStore { _, session, folder in
+      let file = ViewerEntry(id: ViewerItems.fileId(URL(filePath: "/work/app/notes.md")), address: "/work/app/notes.md")
       session.pin(docs)
-      session.pin(blog)
-      session.history.setPlace(local)
+      session.pin(file)
+      // A page with no site has an id its address does not give back, so it cannot be pinned.
+      session.pin(ViewerEntry(id: "page:blank-1", address: "about:blank"))
 
-      let leaving = session.syncPins(pinnedTabs: ["page:old", docs.id], open: ["page:old", docs.id], shown: session.pins)
-
-      #expect(leaving == ["page:old"])
-      #expect(session.history.place(for: docs.id) == nil)
-      #expect(session.history.place(for: blog.id) == local)
-
-      #expect(session.syncPins(pinnedTabs: [], open: [], shown: session.pins).isEmpty)
-      #expect(session.history.place(for: docs.id) == docs)
+      let links = ProjectStates(directory: folder).state(of: project).pinnedTabs
+      #expect(links == [ItemLink(.tab, project: project, key: docs.address, title: docs.title), ItemLink(.tab, project: project, key: file.address, title: "")])
+      #expect(session.pins == [docs, file])
+      #expect(session.pin(for: file.id) == file)
     }
   }
 
@@ -126,32 +112,69 @@ struct ViewerSessionTests {
   }
 
   @Test func pinningAndUnpinningATabChangesTheProjectsPins() async throws {
-    try await withStore { store, session, _ in
+    try await withStore { _, session, folder in
       session.pin(docs)
       session.pin(blog)
+      session.pin(ViewerEntry(id: "blank", address: ""))
 
       #expect(session.isPinned(blog.id))
-      #expect(store.pinned(in: project) == [docs, blog])
+      #expect(session.pins == [docs, blog])
 
       session.unpin(docs.id)
       #expect(!session.isPinned(docs.id))
-      #expect(store.pinned(in: project) == [blog])
+      #expect(session.pins == [blog])
 
       let renamed = ViewerEntry(id: "page:example.net", address: "https://example.net/")
       session.replacePin(blog.id, with: renamed)
-      #expect(store.pinned(in: project) == [renamed])
+      #expect(session.pins == [renamed])
+      #expect(ProjectStates(directory: folder).state(of: project).pinnedTabs.compactMap(ViewerEntry.init(tab:)) == [renamed])
+    }
+  }
+
+  @Test func anUnpinnedTabOpensWhereItWasPinned() async throws {
+    try await withStore { _, session, _ in
+      let artifact = ViewerEntry(id: "page:mount://notes/main", address: "mount://notes/main", title: "Notes")
+      session.pin(artifact)
+      session.pin(docs)
+
+      for entry in [artifact, docs] {
+        session.unpin(entry.id)
+        #expect(session.history.item(entry.id, pin: session.pin(for: entry.id), in: nil, folder: project)?.address == entry.address)
+      }
+    }
+  }
+
+  @Test func changingThePinsKeepsALinkThatGivesNoTab() async throws {
+    try await withStore { store, _, folder in
+      let states = ProjectStates(directory: folder)
+      let state = states.state(of: project)
+      let blank = ItemLink(.tab, project: project, key: "about:blank", title: "")
+      let renamed = ViewerEntry(id: "page:example.net", address: "https://example.net/")
+      state.setPinnedTabs([blank])
+      let session = ViewerSession(store: store, project: state)
+
+      for entry in [docs, blog] { session.pin(entry) }
+
+      session.movePin(blog.id, to: 0, among: session.pins)
+      session.replacePin(docs.id, with: renamed)
+      session.unpin(blog.id)
+
+      let expected = [blank, ItemLink(.tab, project: project, key: renamed.address, title: "")]
+      #expect(state.pinnedTabs == expected)
+      #expect(ProjectStates(directory: folder).state(of: project).pinnedTabs == expected)
+      withExtendedLifetime(states) {}
     }
   }
 
   @Test func movingAPinKeepsTheHiddenPinsInPlace() async throws {
-    try await withStore { store, session, _ in
+    try await withStore { _, session, _ in
       for entry in [pane, docs, blog] { session.pin(entry) }
 
       session.movePin(blog.id, to: 0, among: session.shownPins { _ in false })
-      #expect(store.pinned(in: project) == [pane, blog, docs])
+      #expect(session.pins == [pane, blog, docs])
 
       session.movePin(blog.id, to: 5, among: session.shownPins { _ in false })
-      #expect(store.pinned(in: project) == [pane, docs, blog])
+      #expect(session.pins == [pane, docs, blog])
     }
   }
 }

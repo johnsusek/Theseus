@@ -9,36 +9,30 @@ struct ProjectsServer {
   let project: URL
   let projectName: String
   let name: String
-  let run: PreviewServers.Run?
   /// Why the project's launch.json can't be read, for the row that stands in for its servers.
   let problem: String?
-  /// The run's state as the Run list shows it.
-  let state: ServerListRow
-  /// The running server's address, else the configured one.
-  let address: String?
+  /// The server and its latest run as the Run list shows them.
+  let entry: WindowServers.Entry
   let command: String
 
   init(project: URL, projectName: String, name: String, configuration: LaunchFiles.Configuration? = nil, run: PreviewServers.Run? = nil, problem: String? = nil) {
-    let entry = WindowServers.Entry(id: .server(name), run: run, configured: configuration != nil, configuredAddress: configuration?.address)
     self.project = project
     self.projectName = projectName
     self.name = name
-    self.run = run
     self.problem = problem
-    state = ServerListRow(entry)
-    address = entry.address
+    entry = WindowServers.Entry(id: .server(name), run: run, configured: configuration != nil, configuredAddress: configuration?.address)
     command = configuration?.command?.joined(separator: " ") ?? run?.commandLine.map { String($0.trimmingPrefix("$ ")) } ?? ""
   }
 
   /// Unique across projects.
   var id: String { "\(project.path)\n\(name)" }
 
-  var port: String { address.flatMap { URL(string: $0)?.port }.map(String.init) ?? "" }
+  var port: String { entry.address.flatMap { URL(string: $0)?.port }.map(String.init) ?? "" }
 
   var mark: Mark {
     if problem != nil { return Mark(symbol: "exclamationmark.triangle.fill", tint: .systemRed, size: 10, label: String(localized: .serverFailed)) }
 
-    let look = state.mark
+    let look = entry.mark
     return Mark(symbol: look.symbol, tint: look.color, size: 10, label: look.label)
   }
 }

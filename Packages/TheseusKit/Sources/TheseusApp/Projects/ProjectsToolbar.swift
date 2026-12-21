@@ -131,9 +131,9 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       return item
     case .projectsGroupBy:
       let project = NSMenuItem(title: String(localized: .projectsGroupingProject), action: #selector(ProjectsWindowController.groupByProject(_:)), keyEquivalent: "")
-      return pullDown(identifier, String(localized: .menuViewGroupBy), "rectangle.3.group", items: [project] + sidebarMenuItems(.grouping, nil))
+      return pullDown(identifier, String(localized: .menuViewGroupBy), "rectangle.3.group", items: [project] + choiceItems(SidebarStyle.Grouping.self, action: #selector(SessionListCommands.groupSidebar(_:))))
     case .projectsSortBy:
-      return pullDown(identifier, String(localized: .menuViewSortBy), "arrow.up.arrow.down", items: sidebarMenuItems(.order, nil))
+      return pullDown(identifier, String(localized: .menuViewSortBy), "arrow.up.arrow.down", items: choiceItems(SidebarStyle.Order.self, action: #selector(SessionListCommands.sortSidebar(_:))))
     case .projectsPreview:
       return button(identifier, String(localized: .projectsToolbarPreview), "rectangle.bottomthird.inset.filled", #selector(ProjectsWindowController.togglePreview(_:)))
     case .search:
