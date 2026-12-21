@@ -31,6 +31,19 @@ package enum SidebarStatus: Int, CaseIterable, Codable {
   }
 }
 
+/// The conversations the filter keeps while it is on: any with a checked status, and pinned ones when Pinned is checked. The Projects
+/// window and each project window's sidebar have their own.
+package struct ConversationFilter: Codable, Equatable {
+  package var isOn = false
+  package var statuses: Set<SidebarStatus> = [.waiting, .unread]
+  package var keepsPinned = false
+
+  package init() {}
+
+  @MainActor
+  package func keeps(_ session: Session) -> Bool { !isOn || statuses.contains(SidebarStatus(session)) || (keepsPinned && session.isPinned) }
+}
+
 /// How a conversation window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
 package struct SidebarStyle: Codable, Equatable {
   package enum Grouping: Int, CaseIterable, Codable {
@@ -168,11 +181,11 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
 }
 
 /// The sessions a sidebar lists: any with a transcript or a turn, the window's `drafts` that have neither yet, and every waiting or
-/// running one. Archived sessions list last, under their own header. With a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its eligible ancestors in the list.
+/// running one. Archived sessions list last, under their own header. With a `query` or a `filter` on, only sessions that match the query (by title or last prompt) and that the filter keeps list, and a matching subsession keeps its eligible ancestors in the list.
 /// `folders` follow Pinned, by name, each holding its unpinned sessions; the grouping splits only the sessions outside them. Empty
-/// folders list too, except while a query hides them.
+/// folders list too, except while a query or the filter is on.
 @MainActor
-package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], drafts: [Session] = [], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
+package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], drafts: [Session] = [], style: SidebarStyle, query: String = "", filter: ConversationFilter = ConversationFilter(), now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
 
@@ -183,7 +196,8 @@ package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], dr
 
     let id = ObjectIdentifier(session)
     let shown = session.children.filter(includes).sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
-    let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
+    let matches = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
+    let found = matches && filter.keeps(session)
 
     if !found {
       guard let childStatus = shown.compactMap({ groups[ObjectIdentifier($0)] }).min(by: { $0.rawValue < $1.rawValue }) else { return false }
@@ -207,7 +221,7 @@ package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], dr
   let rest = unpinned.filter { $0.folderId.map(filed.contains) != true }
   let named = folders.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   let folderSections = named.map { folder in SidebarSection(title: folder.name, sessions: unpinned.filter { $0.folderId == folder.id }, folder: folder) }
-  let listedFolders = folderSections.filter { query.isEmpty || !$0.sessions.isEmpty }
+  let listedFolders = folderSections.filter { (query.isEmpty && !filter.isOn) || !$0.sessions.isEmpty }
   var sections = [SidebarSection(title: String(localized: SidebarSection.pinnedTitle), sessions: pinned)] + listedFolders
 
   switch style.grouping {

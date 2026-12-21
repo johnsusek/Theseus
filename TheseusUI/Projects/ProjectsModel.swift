@@ -26,23 +26,13 @@ package enum ProjectsGrouping: Int, CaseIterable, Codable {
   case project, none, date, status
 }
 
-/// The conversations the filter keeps while it is on: any with a checked status, and pinned ones when Pinned is checked.
-package struct ProjectsFilter: Codable, Equatable {
-  package var isOn = false
-  package var statuses: Set<SidebarStatus> = [.waiting, .unread]
-  package var keepsPinned = false
-
-  @MainActor
-  package func keeps(_ session: Session) -> Bool { !isOn || statuses.contains(SidebarStatus(session)) || (keepsPinned && session.isPinned) }
-}
-
 /// How the Projects window lists conversations, kept across launches.
 package struct ProjectsStyle: Codable, Equatable {
   package var grouping = ProjectsGrouping.project
   package var order = SidebarStyle.Order.attention
   /// The order runs backwards, from a second click on its column's header.
   package var isReversed = false
-  package var filter = ProjectsFilter()
+  package var filter = ConversationFilter()
   /// Archived conversations join whatever else lists, with the filter on or off.
   package var showsArchived = false
   /// The selected conversation's transcript shows under the list.

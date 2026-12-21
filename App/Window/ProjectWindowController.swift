@@ -696,7 +696,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     let style = projectState.commands.style
     let query = projectState.commands.query
-    let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, now: .now)
+    let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, filter: projectState.commands.filter, now: .now)
     listed.sessions = layout.orderedSessions
 
     switch projectState.sidebarKind {

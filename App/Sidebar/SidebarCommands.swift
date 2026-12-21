@@ -106,6 +106,7 @@ struct FolderMove {
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
   var query = ""
+  var filter = ConversationFilter()
 
   var style: SidebarStyle {
     get { SidebarSettings.shared.style }
@@ -124,6 +125,37 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     style.grouping = grouping
   }
 
+  @objc func toggleSidebarFilter(_ sender: Any?) { filter.isOn.toggle() }
+
+  /// Checking or unchecking a status, whose item carries its `SidebarStatus` tag, turns the filter on.
+  @objc func filterSidebarByStatus(_ sender: NSMenuItem) {
+    guard let status = SidebarStatus(rawValue: sender.tag) else { return }
+
+    if filter.statuses.contains(status) { filter.statuses.remove(status) } else { filter.statuses.insert(status) }
+
+    filter.isOn = true
+  }
+
+  @objc func filterSidebarPinned(_ sender: Any?) {
+    filter.keepsPinned.toggle()
+    filter.isOn = true
+  }
+
+  /// The filter bar's filter menu: Filter on or off, then the statuses and Pinned it keeps.
+  var filterMenu: NSMenu {
+    let item = { (title: String, action: Selector, tag: Int) in
+      let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+      item.tag = tag
+      item.target = self
+      return item
+    }
+    let menu = NSMenu(title: String(localized: .projectsFilter))
+    menu.items = [item(String(localized: .projectsFilter), #selector(toggleSidebarFilter(_:)), 0), .separator()]
+      + SidebarStatus.allCases.map { item($0.title, #selector(filterSidebarByStatus(_:)), $0.rawValue) }
+      + [.separator(), item(String(localized: SidebarSection.pinnedTitle), #selector(filterSidebarPinned(_:)), 0)]
+    return menu
+  }
+
   @objc func showResponseLines(_ sender: NSMenuItem) { style.responseLines = sender.tag }
 
   @objc func toggleLastPrompt(_ sender: Any?) { style.showsPrompt.toggle() }
@@ -137,6 +169,9 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)):
       menuItem.state = menuItem.tag == style.grouping.rawValue ? .on : .off
+    case #selector(toggleSidebarFilter(_:)): menuItem.state = filter.isOn ? .on : .off
+    case #selector(filterSidebarByStatus(_:)): menuItem.state = SidebarStatus(rawValue: menuItem.tag).map(filter.statuses.contains) == true ? .on : .off
+    case #selector(filterSidebarPinned(_:)): menuItem.state = filter.keepsPinned ? .on : .off
     case #selector(showResponseLines(_:)): menuItem.state = menuItem.tag == style.responseLines ? .on : .off
     case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
     case #selector(toggleStatusLine(_:)): menuItem.title = String(localized: style.showsStatus ? .menuViewHideStatusLine : .menuViewShowStatusLine)
