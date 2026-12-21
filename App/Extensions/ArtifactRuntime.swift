@@ -10,8 +10,10 @@ import TheseusCore
 final class ArtifactRuntime {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let localArtifacts: LocalArtifacts
+  /// Owns the runtime, so it is held unowned.
+  @ObservationIgnored private unowned let services: AppServices
   @ObservationIgnored private(set) lazy var trust = ArtifactTrust(runtime: self, localArtifacts: localArtifacts)
-  @ObservationIgnored private(set) lazy var context = ContextService(runtime: self)
+  @ObservationIgnored private(set) lazy var context = ContextService(runtime: self, services: services)
   @ObservationIgnored private(set) lazy var changes = AppChanges(runtime: self)
   /// What runners and app processes send, filed by their slot.
   @ObservationIgnored private(set) lazy var hostCalls = RunnerHostCalls(
@@ -47,11 +49,12 @@ final class ArtifactRuntime {
   /// Changes with any artifact's state, build or windows, so the lists that show artifacts follow.
   private(set) var revision = 0
 
-  init(localArtifacts: LocalArtifacts) {
+  init(services: AppServices) {
     let bundle = Bundle.main.bundleURL.appending(path: "Contents", directoryHint: .isDirectory)
     let sdk = ExtensionSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
 
-    self.localArtifacts = localArtifacts
+    self.services = services
+    localArtifacts = services.localArtifacts
     builds = ExtensionBuilds(sdk: sdk, directory: ExtensionRunner.buildCache, moduleCache: ExtensionRunner.moduleCache)
   }
 

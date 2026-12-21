@@ -1,24 +1,23 @@
-import AppKit
 import ClaudeWorkspace
+import Foundation
 import Observation
-import TheseusCore
 import TheseusStorage
 
-package enum SidebarStatus: Int, CaseIterable, Codable {
+public enum SidebarStatus: Int, CaseIterable, Codable, Sendable {
   case waiting, working, unread, idle
 
-  package var title: String {
+  public var title: String {
     switch self {
-    case .waiting: String(localized: .Components.sidebarStatusWaiting)
-    case .working: String(localized: .Components.sidebarStatusWorking)
-    case .unread: String(localized: .Components.sidebarUnread)
-    case .idle: String(localized: .Components.sidebarStatusIdle)
+    case .waiting: String(localized: .sidebarStatusWaiting)
+    case .working: String(localized: .sidebarStatusWorking)
+    case .unread: String(localized: .sidebarUnread)
+    case .idle: String(localized: .sidebarStatusIdle)
     }
   }
 
   /// Made from the session's `state`; a session read while on screen keeps its unread rank, as `readInView` says.
   @MainActor
-  package init(_ session: Session) {
+  public init(_ session: Session) {
     let state = session.state
 
     switch state.activity {
@@ -33,110 +32,99 @@ package enum SidebarStatus: Int, CaseIterable, Codable {
 
 /// The conversations the filter keeps while it is on: any with a checked status, and pinned ones when Pinned is checked. The Projects
 /// window and each project window's sidebar have their own.
-package struct ConversationFilter: Codable, Equatable {
-  package var isOn = false
-  package var statuses: Set<SidebarStatus> = [.waiting, .unread]
-  package var keepsPinned = false
+public struct ConversationFilter: Codable, Equatable, Sendable {
+  public var isOn = false
+  public var statuses: Set<SidebarStatus> = [.waiting, .unread]
+  public var keepsPinned = false
 
-  package init() {}
+  public init() {}
 
   @MainActor
-  package func keeps(_ session: Session) -> Bool { !isOn || statuses.contains(SidebarStatus(session)) || (keepsPinned && session.isPinned) }
+  public func keeps(_ session: Session) -> Bool { !isOn || statuses.contains(SidebarStatus(session)) || (keepsPinned && session.isPinned) }
 }
 
 /// How a conversation window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
-package struct SidebarStyle: Codable, Equatable {
-  package enum Grouping: Int, CaseIterable, Codable {
+public struct SidebarStyle: Codable, Equatable, Sendable {
+  public enum Grouping: Int, CaseIterable, Codable, Sendable {
     case none, date, status
 
-    package var title: String {
+    public var title: String {
       switch self {
-      case .none: String(localized: .Components.sidebarGroupingNone)
-      case .date: String(localized: .Components.sidebarGroupingDate)
-      case .status: String(localized: .Components.sidebarGroupingStatus)
+      case .none: String(localized: .sidebarGroupingNone)
+      case .date: String(localized: .sidebarGroupingDate)
+      case .status: String(localized: .sidebarGroupingStatus)
       }
     }
   }
 
-  package enum Order: Int, CaseIterable, Codable {
+  public enum Order: Int, CaseIterable, Codable, Sendable {
     case attention, lastActive, created, title
 
-    package var title: String {
+    public var title: String {
       switch self {
-      case .attention: String(localized: .Components.sidebarOrderAttention)
-      case .lastActive: String(localized: .Components.sidebarOrderLastActive)
-      case .created: String(localized: .Components.sidebarOrderCreated)
-      case .title: String(localized: .Components.sidebarOrderTitle)
+      case .attention: String(localized: .sidebarOrderAttention)
+      case .lastActive: String(localized: .sidebarOrderLastActive)
+      case .created: String(localized: .sidebarOrderCreated)
+      case .title: String(localized: .sidebarOrderTitle)
       }
     }
   }
 
-  package static let standard = SidebarStyle()
+  public static let standard = SidebarStyle()
 
-  package var grouping = Grouping.none
-  package var order = Order.attention
-  package var showsPrompt = true
+  public var grouping = Grouping.none
+  public var order = Order.attention
+  public var showsPrompt = true
   /// Lines of the last response, none to leave it out; rows that show it also get a bold title and separators.
-  package var responseLines = 2
+  public var responseLines = 2
   /// A line under a row for what its conversation left open.
-  package var showsStatus = true
+  public var showsStatus = true
 
   /// One title per row, sized like Finder and Safari's sidebars.
-  package var titleOnly: Bool { !showsPrompt && responseLines == 0 }
+  public var titleOnly: Bool { !showsPrompt && responseLines == 0 }
   /// A title-only row stays one line, so it has no status line.
-  package var hasStatusLine: Bool { showsStatus && !titleOnly }
-  package func textPoints(_ size: NSTableView.RowSizeStyle) -> Double { titleOnly ? sidebarMetrics(size).textPoints : 13 }
-}
-
-/// The text points and row height Finder and Safari give sidebar rows at `size`, a table's effective row size style, which follows the
-/// sidebar size picked in System Settings > Appearance.
-package func sidebarMetrics(_ size: NSTableView.RowSizeStyle) -> (textPoints: Double, rowHeight: Double) {
-  switch size {
-  case .small: (11, 24)
-  case .large: (15, 40)
-  default: (13, 32)
-  }
+  public var hasStatusLine: Bool { showsStatus && !titleOnly }
 }
 
 /// The session sidebar's style, kept in UserDefaults, which every window draws apart from its filters.
 @MainActor @Observable
-package final class SidebarSettings {
-  package static let shared = SidebarSettings()
+public final class SidebarSettings {
+  public static let shared = SidebarSettings()
 
-  package var style = AppSettings.shared.read(.sidebarStyle) ?? SidebarStyle() {
+  public var style = AppSettings.shared.read(.sidebarStyle) ?? SidebarStyle() {
     didSet { AppSettings.shared.write(style, .sidebarStyle) }
   }
-  package var showsFilterBar = AppSettings.shared.read(.showsSidebarFilterBar) ?? true {
+  public var showsFilterBar = AppSettings.shared.read(.showsSidebarFilterBar) ?? true {
     didSet { AppSettings.shared.write(showsFilterBar, .showsSidebarFilterBar) }
   }
   /// The sidebar lists left out of the picker and the View menu, by key, in every window.
-  package var hiddenLists = Set(AppSettings.shared.read(.sidebarHiddenLists) ?? [String]()) {
+  public var hiddenLists = Set(AppSettings.shared.read(.sidebarHiddenLists) ?? [String]()) {
     didSet { AppSettings.shared.write(hiddenLists.sorted(), .sidebarHiddenLists) }
   }
   /// Sessions marked read while on screen keep their unread rank until another session replaces them, or the sidebar loses focus if
   /// it opened them, or the app moves to the background.
-  package var readInView: Set<String> = []
+  public var readInView: Set<String> = []
 
   private init() {}
 }
 
 /// A run of sidebar rows under an optional header, or a folder's sessions under the folder's row.
-package struct SidebarSection {
-  package static var sessionsTitle: LocalizedStringResource { .Components.sidebarSessions }
-  package static var archiveTitle: LocalizedStringResource { .Components.sidebarSectionArchive }
-  package static var pinnedTitle: LocalizedStringResource { .Components.sidebarSectionPinned }
-  package static var foldersTitle: LocalizedStringResource { .Components.sidebarSectionFolders }
-  package let title: String?
-  package let sessions: [Session]
-  package var folder: SessionFolder?
+public struct SidebarSection {
+  public static var sessionsTitle: LocalizedStringResource { .sidebarSessions }
+  public static var archiveTitle: LocalizedStringResource { .sidebarSectionArchive }
+  public static var pinnedTitle: LocalizedStringResource { .sidebarSectionPinned }
+  public static var foldersTitle: LocalizedStringResource { .sidebarSectionFolders }
+  public let title: String?
+  public let sessions: [Session]
+  public var folder: SessionFolder?
 }
 
-package struct SidebarLayout {
-  package let sections: [SidebarSection]
-  package let children: [ObjectIdentifier: [Session]]
+public struct SidebarLayout {
+  public let sections: [SidebarSection]
+  public let children: [ObjectIdentifier: [Session]]
 
   /// Every listed session followed by its descendants, independent of which rows are expanded.
-  package var orderedSessions: [Session] {
+  public var orderedSessions: [Session] {
     func flatten(_ sessions: [Session]) -> [Session] {
       sessions.flatMap { session in [session] + flatten(children[ObjectIdentifier(session)] ?? []) }
     }
@@ -147,12 +135,12 @@ package struct SidebarLayout {
 
 /// `items` under the stretch of time their `date` falls in, newest stretch first, each keeping the items' order and none left empty: the
 /// last hour, 2, 4 and 8 hours when `byHour`, then today, yesterday, the previous week and older.
-package func dateSections<Item>(_ items: [Item], date: (Item) -> Date, byHour: Bool, now: Date = .now, calendar: Calendar = .current) -> [(title: String, items: [Item])] {
+public func dateSections<Item>(_ items: [Item], date: (Item) -> Date, byHour: Bool, now: Date = .now, calendar: Calendar = .current) -> [(title: String, items: [Item])] {
   let today = calendar.startOfDay(for: now)
   let hours = byHour ? [1, 2, 4, 8] : []
   let starts = hours.map { now.addingTimeInterval(Double(-$0) * 3600) } + [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-  let hourTitles = hours.map { $0 == 1 ? String(localized: .Components.sidebarSectionLastHour) : String(localized: .Components.sidebarSectionLastHours(hours: $0)) }
-  let titles = hourTitles + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
+  let hourTitles = hours.map { $0 == 1 ? String(localized: .sidebarSectionLastHour) : String(localized: .sidebarSectionLastHours(hours: $0)) }
+  let titles = hourTitles + [String(localized: .dateToday), String(localized: .dateYesterday), String(localized: .sidebarSectionPreviousWeek), String(localized: .sidebarSectionOlder)]
   var members = Array(repeating: [Item](), count: starts.count)
 
   for item in items {
@@ -166,7 +154,7 @@ package func dateSections<Item>(_ items: [Item], date: (Item) -> Date, byHour: B
 
 /// Attention orders sessions by status (waiting, running, unread, idle), each newest first.
 @MainActor
-package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Session] {
+public func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Session] {
   switch order {
   case .attention:
     let rank = { (session: Session) in SidebarStatus(session).rawValue }
@@ -185,7 +173,7 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
 /// `folders` follow Pinned, by name, each holding its unpinned sessions; the grouping splits only the sessions outside them. Empty
 /// folders list too, except while a query or the filter is on.
 @MainActor
-package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], drafts: [Session] = [], style: SidebarStyle, query: String = "", filter: ConversationFilter = ConversationFilter(), now: Date, calendar: Calendar = .current) -> SidebarLayout {
+public func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], drafts: [Session] = [], style: SidebarStyle, query: String = "", filter: ConversationFilter = ConversationFilter(), now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
   // Subsessions archived on their own, which leave their unarchived parent for the Archive section.

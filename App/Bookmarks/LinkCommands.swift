@@ -9,7 +9,7 @@ extension ItemLink {
   }
 }
 
-extension AppDelegate {
+extension AppServices {
   /// Opens a bookmark: a page in the front project window's Viewer, anything else in its own project's window. A missing target asks
   /// whether to remove the bookmark and opens nothing.
   func open(_ link: ItemLink, path: String?) {
@@ -22,7 +22,7 @@ extension AppDelegate {
       return front.open(link)
     }
 
-    showProject(at: URL(filePath: link.project), preferring: front).open(link)
+    windows.showProject(at: URL(filePath: link.project), preferring: front).open(link)
   }
 
   /// Whether a bookmark's thing is gone: its project folder, its conversation, its file, or its name in launch.json or tasks.json.
@@ -71,7 +71,7 @@ extension ProjectWindowController {
 
     switch link.kind {
     case .conversation:
-      if let session = app.workspace.session(link.key) { app.showConversation(session, in: self) }
+      if let session = services.workspace.session(link.key) { services.windows.showConversation(session, in: self) }
     case .file:
       var isFolder: ObjCBool = false
 

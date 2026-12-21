@@ -139,7 +139,7 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
       menuItem.representedObject = item.path
       return menuItem
     }
-    let pauseAll = NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")
+    let pauseAll = NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppActions.togglePauseAllTriggers(_:)), keyEquivalent: "")
     return items + linkItems(for: row, target: linkTarget) + [.separator(), pauseAll]
   }
 }

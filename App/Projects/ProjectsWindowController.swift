@@ -7,7 +7,7 @@ import TheseusUI
 /// The Projects window: every project's conversations in one table, which the sidebar narrows to one project. Window > Projects
 /// shows it. The title names what the table lists, and the subtitle counts the conversations that wait, work or are unread.
 final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
-  unowned let app: AppDelegate
+  let services: AppServices
   let sidebar = ProjectsSidebar()
   let table = ConversationTable()
   private let tiles = ConversationTiles()
@@ -63,9 +63,9 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   /// The conversations as the window shows them: in the table or as tiles.
   var list: ConversationList { style.showsTiles ? tiles : table }
 
-  init(app: AppDelegate) {
-    self.app = app
-    preview = ConversationPreview(app: app)
+  init(services: AppServices) {
+    self.services = services
+    preview = ConversationPreview(services: services)
     previewItem = NSSplitViewItem(viewController: preview)
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     super.init(window: window)
@@ -151,8 +151,8 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       toolbar?.refresh()
     }
     tiles.onSelect = table.onSelect
-    table.onOpen = { [unowned app] sessions in
-      for session in sessions { app.showConversation(session) }
+    table.onOpen = { [services] sessions in
+      for session in sessions { services.windows.showConversation(session) }
     }
     tiles.onOpen = table.onOpen
     sidebar.projectMenu = { [unowned self] in projectMenuItems($0) }
@@ -206,7 +206,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   }
 
   /// The session ids of the bookmarked conversations.
-  private var bookmarkedIds: Set<String> { Set(app.linkStore.bookmarks.filter { $0.kind == .conversation }.map(\.key)) }
+  private var bookmarkedIds: Set<String> { Set(services.linkStore.bookmarks.filter { $0.kind == .conversation }.map(\.key)) }
 
   private func embed(_ child: NSViewController, in parent: NSViewController) {
     parent.addChild(child)
@@ -254,7 +254,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       guard controller.rowsWatch == generation else { return }
 
       let style = controller.style
-      let layout = projectsLayout(controller.app.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
+      let layout = projectsLayout(controller.services.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
       let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
       let bookmarks = controller.sidebar.section == .bookmarks ? controller.bookmarkedIds : nil
       let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, only: { bookmarks?.contains($0.id) ?? true }, now: .now)
@@ -349,6 +349,6 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   func reviewRow(_ sender: NSControl) {
     guard let picked = list.session(for: sender) else { return }
 
-    app.showConversation(picked)
+    services.windows.showConversation(picked)
   }
 }

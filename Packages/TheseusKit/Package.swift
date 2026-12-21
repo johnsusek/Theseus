@@ -11,7 +11,8 @@ let package = Package(
     .library(name: "TheseusCore", targets: ["TheseusCore"]),
     .library(name: "TheseusRenderer", targets: ["TheseusRenderer"]),
     .library(name: "Triggers", targets: ["Triggers"]),
-    .library(name: "StatsSnapshot", targets: ["StatsSnapshot"])
+    .library(name: "StatsSnapshot", targets: ["StatsSnapshot"]),
+    .library(name: "Usage", targets: ["Usage"])
   ],
   dependencies: [
     .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.15.0"),
@@ -20,7 +21,9 @@ let package = Package(
   targets: [
     // Where Theseus keeps its files and how it reads and writes them; Foundation only, so every process and extension can link it.
     .target(name: "TheseusStorage"),
-    .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "StatsSnapshot", "TheseusStorage"]),
+    .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "TheseusStorage"]),
+    // The account's plan usage and credits, their history on disk and the widgets' curves drawn from it, for the app and the agent.
+    .target(name: "Usage", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "StatsSnapshot", "TheseusStorage"]),
     // Theseus's logic that needs no UI framework, so it builds and tests without the app.
     .target(name: "TheseusCore", dependencies: ["ClaudeWorkspace", "TheseusStorage", "PinnedHTTPS", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess")], resources: [.process("Localizable.xcstrings")]),
     .target(name: "PinnedHTTPS", linkerSettings: [.linkedLibrary("curl")]),
@@ -31,9 +34,10 @@ let package = Package(
     .target(name: "StatsSnapshot", dependencies: ["TheseusStorage"]),
     .testTarget(name: "TheseusStorageTests", dependencies: ["TheseusStorage"]),
     .testTarget(name: "ClaudeWorkspaceTests", dependencies: ["ClaudeWorkspace"], resources: [.copy("Fixtures")]),
-    .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"]),
+    .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"], resources: [.copy("Fixtures")]),
     .testTarget(name: "TheseusRendererTests", dependencies: ["TheseusRenderer"]),
-    .testTarget(name: "TriggersTests", dependencies: ["Triggers"])
+    .testTarget(name: "TriggersTests", dependencies: ["Triggers"]),
+    .testTarget(name: "UsageTests", dependencies: ["ClaudeWorkspace", "Usage"])
   ],
   swiftLanguageModes: [.v6]
 )

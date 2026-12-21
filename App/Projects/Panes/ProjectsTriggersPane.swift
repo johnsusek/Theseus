@@ -3,15 +3,15 @@ import TheseusCore
 
 /// The Triggers row's pane: every project's triggers over the conversation the selected one started last, read only.
 final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
-  unowned let app: AppDelegate
+  private let services: AppServices
   private let table = PaneTable.triggers()
   private let detail: TriggerDetail
   private var query = ""
   private var clock: Timer?
 
-  init(app: AppDelegate) {
-    self.app = app
-    detail = TriggerDetail(app: app)
+  init(services: AppServices) {
+    self.services = services
+    detail = TriggerDetail(services: services)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -57,7 +57,7 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
   var subtitle: String { count == 1 ? String(localized: .projectsTriggersOne) : String(localized: .projectsTriggersMany(count: count)) }
 
   /// Trigger files as the project's window or the search last found them.
-  private var count: Int { app.workspace.projects.reduce(0) { $0 + (app.files(in: $1.path).triggers?.count ?? 0) } }
+  private var count: Int { services.workspace.projects.reduce(0) { $0 + (services.files(in: $1.path).triggers?.count ?? 0) } }
 
   func find(_ text: String) {
     guard text != query else { return }
@@ -69,14 +69,14 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
 
   /// Each project's triggers, with the projects by name, whose name or project matches the toolbar field.
   private var rows: [ProjectsTrigger] {
-    let agentOn = app.triggers.agentStatus == .enabled
-    let projects = app.workspace.projects.sorted { first, second in
+    let agentOn = services.triggers.agentStatus == .enabled
+    let projects = services.workspace.projects.sorted { first, second in
       let order = first.name.localizedStandardCompare(second.name)
       return order == .orderedSame ? first.path.path < second.path.path : order == .orderedAscending
     }
     var seen: Set<String> = []
     let triggers = projects.flatMap { project in
-      app.triggers.items(in: app.files(in: project.path)).filter { seen.insert($0.path).inserted }.map { ProjectsTrigger(project: project.path, projectName: project.name, item: $0, agentOn: agentOn) }
+      services.triggers.items(in: services.files(in: project.path)).filter { seen.insert($0.path).inserted }.map { ProjectsTrigger(project: project.path, projectName: project.name, item: $0, agentOn: agentOn) }
     }
     guard !query.isEmpty else { return triggers }
 
@@ -91,15 +91,15 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
   /// The selected trigger's latest conversation, followed only while the window is open.
   private func showDetail() {
     let trigger = table.selected
-    let session = view.window?.isVisible == true ? trigger?.latestSession.flatMap(app.workspace.session) : nil
+    let session = view.window?.isVisible == true ? trigger?.latestSession.flatMap(services.workspace.session) : nil
     detail.show(session, empty: String(localized: trigger == nil ? .projectsTriggersNoSelection : .projectsTriggersNoConversation))
   }
 
   /// A double-click or Return opens the conversation the trigger started last, in its project's window.
   private func open(_ trigger: ProjectsTrigger) {
-    guard let session = trigger.latestSession.flatMap(app.workspace.session) else { return NSSound.beep() }
+    guard let session = trigger.latestSession.flatMap(services.workspace.session) else { return NSSound.beep() }
 
-    app.showConversation(session)
+    services.windows.showConversation(session)
   }
 
   // MARK: Commands
@@ -120,7 +120,7 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
     if trigger.latestSession != nil { items.append(item(.projectsTriggersOpenConversation, #selector(openLatest(_:)), trigger)) }
 
     items += [item(.triggerMenuShowFile, #selector(showFile(_:)), trigger), item(.changesReveal, #selector(revealFile(_:)), trigger), .separator()]
-    items.append(NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: ""))
+    items.append(NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppActions.togglePauseAllTriggers(_:)), keyEquivalent: ""))
     return items
   }
 
@@ -137,19 +137,19 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
   @objc private func approve(_ sender: NSMenuItem) {
     guard let trigger = trigger(sender) else { return }
 
-    app.showProject(at: trigger.project).triggerApproval.approveTrigger(at: trigger.item.path)
+    services.windows.showProject(at: trigger.project).triggerApproval.approveTrigger(at: trigger.item.path)
   }
 
   @objc private func revoke(_ sender: NSMenuItem) {
-    if let trigger = trigger(sender) { app.triggers.revoke(trigger.item.path) }
+    if let trigger = trigger(sender) { services.triggers.revoke(trigger.item.path) }
   }
 
   @objc private func togglePaused(_ sender: NSMenuItem) {
-    if let trigger = trigger(sender) { app.triggers.togglePaused(trigger.item.path) }
+    if let trigger = trigger(sender) { services.triggers.togglePaused(trigger.item.path) }
   }
 
   @objc private func runNow(_ sender: NSMenuItem) {
-    if let trigger = trigger(sender) { app.triggers.runNow(trigger.item.path) }
+    if let trigger = trigger(sender) { services.triggers.runNow(trigger.item.path) }
   }
 
   @objc private func openLatest(_ sender: NSMenuItem) {
@@ -160,7 +160,7 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
   @objc private func showFile(_ sender: NSMenuItem) {
     guard let trigger = trigger(sender) else { return }
 
-    app.showProject(at: trigger.project).revealTrigger(trigger.item.path)
+    services.windows.showProject(at: trigger.project).revealTrigger(trigger.item.path)
   }
 
   @objc private func revealFile(_ sender: NSMenuItem) {

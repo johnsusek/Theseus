@@ -245,7 +245,7 @@ final class SidebarCell: NSTableCellView {
     for button in buttons { button.isEnabled = false }
 
     sender.cell?.representedObject = RowAnswer(session: session, requestId: question?.requestId, choice: sender.title)
-    NSApp.sendAction(#selector(AppDelegate.answerRow(_:)), to: nil, from: sender)
+    NSApp.sendAction(#selector(AppActions.answerRow(_:)), to: nil, from: sender)
   }
 
   /// Puts a button in the row for each of the question's choices, enabled again for a new question.

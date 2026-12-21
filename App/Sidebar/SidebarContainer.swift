@@ -16,7 +16,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let artifacts: ArtifactsSidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
-  let extensionLists = ExtensionSidebar()
+  let extensionLists: ExtensionSidebar
   /// The built-in lists; every extension list shows in `extensionLists`.
   private lazy var builtIns: [SidebarKind: SidebarList] = [.sessions: sessions, .files: files, .run: servers, .triggers: triggers, .artifacts: artifacts, .search: search, .memories: memories, .skills: skills]
   private(set) var kind: SidebarKind = .sessions
@@ -42,8 +42,9 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, extensionLists: ExtensionSidebar) {
     self.sessions = sessions
+    self.extensionLists = extensionLists
     self.files = files
     self.triggers = triggers
     self.memories = memories

@@ -2,7 +2,7 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 
-extension AppDelegate {
+extension AppServices {
   /// Moves the artifact into the library as an app, opens it, closes what showed the old folder, and starts the app's first conversation
   /// as a fork of the one that last showed the artifact, which is asked to write CLAUDE.md. An artifact no conversation showed gets no
   /// conversation.
@@ -13,8 +13,8 @@ extension AppDelegate {
 
     shownArtifacts.forget(folder)
 
-    for conversation in conversations { conversation.viewer.closeArtifact(artifact) }
-    for window in Set(windows + conversations.map(\.host)) { window.split.container?.removeArtifact(artifact) }
+    for conversation in windows.conversations { conversation.viewer.closeArtifact(artifact) }
+    for window in Set(windows.all + windows.conversations.map(\.host)) { window.split.container?.removeArtifact(artifact) }
 
     guard let source else { return }
 

@@ -75,13 +75,13 @@ extension ProjectsWindowController {
   func makePane(_ section: ProjectsSection) -> ProjectsPane? {
     switch section {
     case .bookmarks: return nil
-    case .search: return ProjectsSearchPane(app: app)
-    case .artifacts: return ProjectsArtifactsPane(app: app)
-    case .servers: return ProjectsServersPane(app: app)
-    case .triggers: return ProjectsTriggersPane(app: app)
-    case .skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions: return ProjectsConfigPane(app: app, section: section)
+    case .search: return ProjectsSearchPane(services: services)
+    case .artifacts: return ProjectsArtifactsPane(services: services)
+    case .servers: return ProjectsServersPane(services: services)
+    case .triggers: return ProjectsTriggersPane(services: services)
+    case .skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions: return ProjectsConfigPane(services: services, section: section)
     case .doctor:
-      let doctor = ProjectsDoctorPane(app: app)
+      let doctor = ProjectsDoctorPane(services: services)
       doctor.onShow = { [unowned self] in sidebar.pick($0) }
       return doctor
     }

@@ -1,7 +1,8 @@
+import ClaudeWorkspace
 import Foundation
 import StatsSnapshot
 import Testing
-@testable import ClaudeWorkspace
+import Usage
 
 @Suite struct LargeContextTests {
   private func reply(_ date: String, context: Int, sidechain: Bool = false) -> String {
@@ -26,7 +27,7 @@ import Testing
     let lines = [head, reply("2026-12-01T10:01:00Z", context: 900_000), reply("2026-12-14T10:01:00Z", context: 250_000), reply("2026-12-14T11:00:00Z", context: 150_000), reply("2026-12-14T11:30:00Z", context: 600_000, sidechain: true)]
     try (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
-    var scanner = LargeContextScanner(projectsDirectory: root)
+    var scanner = LargeContextScanner(projectsDirectory: root, label: Workspace.label(ofTranscript:))
 
     // The 900k reply is older than 7 days and the sidechain's is a subagent's, so neither counts.
     let first = scanner.scan(titles: [:], now: now)

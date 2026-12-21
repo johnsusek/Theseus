@@ -302,7 +302,7 @@ public final class Conversation {
 
   /// Every server's last fetched models, in Settings order, which the model menu also lists.
   public var cachedCustomModels: [CustomModelRef] {
-    let store = workspace.modelServers
+    let store = ModelServerStore()
 
     do {
       return try store.servers().flatMap { server in try (store.cachedModels(of: server.id) ?? []).map { CustomModelRef(serverId: server.id, modelId: $0.id) } }

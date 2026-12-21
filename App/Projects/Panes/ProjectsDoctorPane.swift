@@ -4,7 +4,7 @@ import TheseusCore
 /// The Doctor row's pane: the problems in Claude's setup for the user and every project, errors first, over the selected one's
 /// explanation, actions and the file behind it. The checks run again when the window comes forward and when the row is picked.
 final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
-  unowned let app: AppDelegate
+  private let services: AppServices
   /// Show in <List>: picks the section that holds what a problem is about.
   var onShow: (ProjectsSection) -> Void = { _ in }
   private let findings = DoctorFindings()
@@ -20,8 +20,8 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
     ])
   ])
 
-  init(app: AppDelegate) {
-    self.app = app
+  init(services: AppServices) {
+    self.services = services
     super.init(nibName: nil, bundle: nil)
     table.bar = filterBar
     filterBar?.onChange = { [unowned self] in showRows() }
@@ -66,7 +66,7 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
   }
 
   private func refresh() {
-    findings.refresh(projects: app.workspace.projects.map(\.path))
+    findings.refresh(projects: services.workspace.projects.map(\.path))
   }
 
   // MARK: Actions
@@ -115,9 +115,9 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
   /// Opens a new conversation with the problem as its draft, in the project's window, or in Scratch for the user's own setup. Anything
   /// already typed in the blank conversation stays, above the problem.
   private func fix(_ problem: DoctorProblem) {
-    let folder = problem.project ?? app.workspace.scratchDirectory
-    app.openConversation(in: folder)
-    guard let conversation = app.window(for: folder)?.current, conversation.isBlank else { return }
+    let folder = problem.project ?? services.workspace.scratchDirectory
+    services.windows.openConversation(in: folder)
+    guard let conversation = services.windows.window(for: folder)?.current, conversation.isBlank else { return }
 
     let draft = conversation.content.prompt.draft
     conversation.content.prompt.draft = draft.isEmpty ? problem.prompt : draft + "\n\n" + problem.prompt

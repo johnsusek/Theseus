@@ -180,20 +180,13 @@ final class Triggers {
     fresh.forEach { markNoticed($0.path) }
 
     Task {
-      let center = UNUserNotificationCenter.current()
-
       for trigger in fresh {
         let content = UNMutableNotificationContent()
         content.title = String(localized: .notificationTriggerNew(name: trigger.name))
         content.subtitle = files.project.lastPathComponent
         content.sound = .default
         content.userInfo = ["trigger": trigger.path, "project": files.project.path]
-
-        do {
-          try await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-        } catch {
-          log.error("New trigger notification for \(trigger.path, privacy: .public) not posted: \(error.localizedDescription, privacy: .public)")
-        }
+        await AppNotifications.post(content, what: "New trigger notification for \(trigger.path)")
       }
     }
   }

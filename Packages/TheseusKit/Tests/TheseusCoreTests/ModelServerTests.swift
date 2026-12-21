@@ -1,10 +1,17 @@
+import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import Testing
+import TheseusCore
+
+extension ModelServerStore {
+  /// A store whose list and cached models are in `root`, for tests.
+  static func inside(_ root: URL) -> ModelServerStore { ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists")) }
+}
 
 struct ModelServerTests {
   let root = FileManager.default.temporaryDirectory.appending(path: "model-servers-\(UUID().uuidString)")
-  var store: ModelServerStore { ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists")) }
+  var store: ModelServerStore { .inside(root) }
 
   @Test func serversRoundTripThroughTheStore() throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
@@ -56,6 +63,27 @@ struct ModelServerTests {
     #expect(try store.takesImages(CustomModelRef(serverId: server.id, modelId: "unlisted")))
     let gone = CustomModelRef(serverId: UUID(), modelId: "vlm")
     #expect(throws: CustomModelLaunch.Failure.serverMissing(gone)) { try store.takesImages(gone) }
+  }
+
+  @Test func launchesMatchTheServerThatListsTheModel() throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let first = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://localhost:1234")), contextTokens: 32_768)
+    let second = ModelServer(name: "OpenRouter", baseURL: try #require(URL(string: "https://openrouter.ai/api")), contextTokens: 200_000)
+    try store.save([first, second])
+    try store.cache([ServerModel(id: "qwen"), ServerModel(id: "shared")], of: first.id)
+    try store.cache([ServerModel(id: "gpt"), ServerModel(id: "shared")], of: second.id)
+
+    #expect(try store.match(modelId: "qwen") == CustomModelRef(serverId: first.id, modelId: "qwen"))
+    #expect(try store.match(modelId: "unlisted") == nil)
+    #expect(throws: CustomModelLaunch.Failure.modelAmbiguous("shared")) { try store.match(modelId: "shared") }
+
+    var options = SessionOptions(workingDirectory: root)
+    try store.apply(CustomModelRef(serverId: second.id, modelId: "gpt"), to: &options)
+    #expect(options.model == "gpt")
+    #expect(options.settings?.contains("https://openrouter.ai/api") == true)
+
+    let gone = CustomModelRef(serverId: UUID(), modelId: "qwen")
+    #expect(throws: CustomModelLaunch.Failure.serverMissing(gone)) { try store.apply(gone, to: &options) }
   }
 
   @Test func localNetworkServersArePrivateAddresses() throws {

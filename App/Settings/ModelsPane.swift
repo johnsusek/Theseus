@@ -1,11 +1,11 @@
 import AppKit
-import ClaudeWorkspace
 import SwiftUI
+import TheseusCore
 
 /// The servers whose models a new conversation can run on: a list with +/- on the left, the selected server's fields and its models on
 /// the right. Edits save as they are made; the API key goes to the Keychain.
 struct ModelsPane: View {
-  let store: ModelServerStore
+  private let store = ModelServerStore()
   @State private var servers: [ModelServer] = []
   @State private var selection: ModelServer.ID?
   @State private var apiKey = ""

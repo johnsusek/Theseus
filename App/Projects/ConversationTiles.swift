@@ -183,7 +183,7 @@ final class ConversationTileView: NSView {
     for case let button as NSButton in choices.views { button.isEnabled = false }
 
     sender.cell?.representedObject = RowAnswer(session: session, requestId: nil, choice: sender.title)
-    NSApp.sendAction(#selector(AppDelegate.answerRow(_:)), to: nil, from: sender)
+    NSApp.sendAction(#selector(AppActions.answerRow(_:)), to: nil, from: sender)
   }
 
   /// What the request would do: a command, a file's content, a change with added lines green and removed lines red, or a question.

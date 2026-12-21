@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import StatsSnapshot
 import TheseusCore
+import Usage
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
 package struct MeterRow: Equatable {

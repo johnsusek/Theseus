@@ -1,7 +1,8 @@
 import ClaudeEngine
 import Foundation
+import ClaudeWorkspace
 import Testing
-@testable import ClaudeWorkspace
+import TheseusCore
 
 /// Runs a turn with the installed CLI on a custom model server. Opt in with CUSTOM_MODEL_LIVE_URL, such as http://192.168.0.224:1234;
 /// CUSTOM_MODEL_LIVE_MODEL picks the model (qwen/qwen3.8-27b when unset). Local models are slow, so a turn may take minutes.
@@ -18,9 +19,10 @@ struct CustomModelLiveTests {
     let modelId = environment["CUSTOM_MODEL_LIVE_MODEL"] ?? "qwen/qwen3.8-27b"
     let url = try #require(environment["CUSTOM_MODEL_LIVE_URL"])
     let server = ModelServer(name: "Live", baseURL: try #require(URL(string: url)), contextTokens: 32_768)
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"))
-    workspace.modelServers = ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists"))
-    try workspace.modelServers.save([server])
+    let store = ModelServerStore.inside(root)
+    try store.save([server])
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), customModels: store)
+    workspace.onPlanUsage = { _ in Issue.record("A custom model's session reported plan usage.") }
 
     let session = try await workspace.start(in: repo, customModel: CustomModelRef(serverId: server.id, modelId: modelId))
     let live = try #require(session.live)
@@ -39,7 +41,6 @@ struct CustomModelLiveTests {
     print("Custom model replied in \(clock.now - started): \(result.result ?? "nil"), issues \(live.issues)")
     #expect(!result.isError)
     #expect(result.result?.lowercased().contains("pong") == true)
-    #expect(workspace.planUsage == nil)
     try await workspace.close(session)
   }
 }

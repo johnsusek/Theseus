@@ -1,7 +1,7 @@
-import ClaudeWorkspace
 import Foundation
 import Synchronization
 import Testing
+import TheseusCore
 
 struct ModelListFetchTests {
   /// Serves fixture bodies by request path; any other path answers 404. Keeps every request it saw.

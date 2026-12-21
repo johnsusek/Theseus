@@ -1,7 +1,5 @@
 import AppKit
-import Sparkle
 import TheseusCore
-import TheseusRenderer
 import TheseusUI
 
 /// The Conversation menu's submenus, whose items come from the conversation in front.
@@ -83,8 +81,9 @@ extension ProjectWindowController {
 }
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
+/// `checkForUpdates` comes ready-made with its own target.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDelegate, appMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let apps = NSMenu(title: String(localized: .menuFileOpenApp))
@@ -104,9 +103,9 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
   main.items = [
     menu(.menuApp, [
       item(.menuAppAbout, #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
-      item(.menuAppCheckForUpdates, #selector(SPUStandardUpdaterController.checkForUpdates(_:)), target: updater),
+      checkForUpdates,
       .separator(),
-      item(.menuAppSettings, #selector(AppDelegate.showSettings(_:)), ","),
+      item(.menuAppSettings, #selector(AppActions.showSettings(_:)), ","),
       .separator(),
       submenu(services),
       .separator(),
@@ -117,14 +116,14 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
       item(.menuAppQuit, #selector(NSApplication.terminate(_:)), "q")
     ]),
     menu(.menuFile, [
-      item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
+      item(.menuFileNewConversation, #selector(AppActions.newConversation(_:)), "n"),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .option]),
-      item(.menuFileQuickConversation, #selector(AppDelegate.showQuickConversation(_:)), "n", [.command, .shift]),
-      item(.menuFileNewTheseusApp, #selector(AppDelegate.newTheseusApp(_:))),
+      item(.menuFileQuickConversation, #selector(AppActions.showQuickConversation(_:)), "n", [.command, .shift]),
+      item(.menuFileNewTheseusApp, #selector(AppActions.newTheseusApp(_:))),
       item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       .separator(),
-      item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
+      item(.menuFileOpenProject, #selector(AppActions.openProject(_:)), "o"),
       submenu(recent),
       submenu(apps),
       .separator(),
@@ -142,7 +141,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
       item(.artifactMenuShowSource, #selector(ArtifactCommands.showAppSource(_:))),
       item(.artifactMenuRemove, #selector(ArtifactCommands.removeApp(_:))),
       .separator(),
-      item(.menuFileClose, #selector(AppDelegate.closeTabOrWindow(_:)), "w")
+      item(.menuFileClose, #selector(AppActions.closeTabOrWindow(_:)), "w")
     ]),
     menu(.menuEdit, [
       item(.menuEditUndo, Selector(("undo:")), "z"),
@@ -234,18 +233,18 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
         item(.menuViewTranscriptEverything, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
       ]),
       menu(.menuViewFontSize, [
-        item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "+"),
-        hidden(item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "=")),
-        item(.menuViewFontSizeDecrease, #selector(AppDelegate.decreaseTranscriptFontSize(_:)), "-"),
+        item(.menuViewFontSizeIncrease, #selector(AppActions.increaseTranscriptFontSize(_:)), "+"),
+        hidden(item(.menuViewFontSizeIncrease, #selector(AppActions.increaseTranscriptFontSize(_:)), "=")),
+        item(.menuViewFontSizeDecrease, #selector(AppActions.decreaseTranscriptFontSize(_:)), "-"),
         .separator(),
-        item(.menuViewFontSizeReset, #selector(AppDelegate.resetTranscriptFontSize(_:)), "0")
+        item(.menuViewFontSizeReset, #selector(AppActions.resetTranscriptFontSize(_:)), "0")
       ]),
       menu(.menuViewImageSize, [
-        item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseImageSize(_:)), "+", [.command, .option]),
-        hidden(item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseImageSize(_:)), "=", [.command, .option])),
-        item(.menuViewFontSizeDecrease, #selector(AppDelegate.decreaseImageSize(_:)), "-", [.command, .option]),
+        item(.menuViewFontSizeIncrease, #selector(AppActions.increaseImageSize(_:)), "+", [.command, .option]),
+        hidden(item(.menuViewFontSizeIncrease, #selector(AppActions.increaseImageSize(_:)), "=", [.command, .option])),
+        item(.menuViewFontSizeDecrease, #selector(AppActions.decreaseImageSize(_:)), "-", [.command, .option]),
         .separator(),
-        item(.menuViewFontSizeReset, #selector(AppDelegate.resetImageSize(_:)), "0", [.command, .option])
+        item(.menuViewFontSizeReset, #selector(AppActions.resetImageSize(_:)), "0", [.command, .option])
       ]),
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
@@ -293,7 +292,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       .separator(),
       item(.triggerNew, #selector(TriggerApproval.newTrigger(_:))),
-      item(.menuProjectPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
+      item(.menuProjectPauseAllTriggers, #selector(AppActions.togglePauseAllTriggers(_:)))
     ]),
     submenu(session),
     submenu(bookmarks),
@@ -305,7 +304,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
   bookmarks.items = [
     item(.bookmarkAdd, #selector(SessionCommands.toggleBookmark(_:)), "d", [.command, .shift]),
     item(.menuConversationPin, #selector(SessionCommands.togglePinned(_:)), "p"),
-    item(.bookmarkEdit, #selector(AppDelegate.editBookmarks(_:))),
+    item(.bookmarkEdit, #selector(AppActions.editBookmarks(_:))),
     .separator()
   ]
 
@@ -341,7 +340,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
     .separator(),
-    item(.menuWindowProjects, #selector(AppDelegate.showProjects(_:)), "0", [.command, .shift]),
+    item(.menuWindowProjects, #selector(AppActions.showProjects(_:)), "0", [.command, .shift]),
     .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]
@@ -353,11 +352,10 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
 }
 
 @MainActor
-private func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0, target: AnyObject? = nil) -> NSMenuItem {
+private func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
   let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: key)
   item.keyEquivalentModifierMask = modifiers
   item.tag = tag
-  item.target = target
   return item
 }
 
@@ -402,37 +400,6 @@ private func menu(_ title: LocalizedStringResource, _ items: [NSMenuItem], deleg
   menu.items = items
   menu.delegate = delegate
   return submenu(menu)
-}
-
-extension AppDelegate {
-  @objc func increaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: 1) }
-  @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
-  @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
-  @objc func increaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: 1) }
-  @objc func decreaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: -1) }
-  @objc func resetImageSize(_ sender: Any?) { TranscriptSettings.shared.imageSize = TranscriptSettings.defaultImageSize }
-  @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
-
-  @objc func showProjects(_ sender: Any?) { projectsWindow.showWindow(sender) }
-
-  /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
-  @objc func closeTabOrWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }
-}
-
-extension AppDelegate: NSMenuItemValidation {
-  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
-
-    if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = triggers.registry.pausedAll ? .on : .off }
-
-    if menuItem.action == #selector(increaseImageSize(_:)) { return TranscriptSettings.shared.imageSize < TranscriptSettings.imageSizes.upperBound }
-
-    if menuItem.action == #selector(decreaseImageSize(_:)) { return TranscriptSettings.shared.imageSize > 0 }
-
-    if menuItem.action == #selector(resetImageSize(_:)) { return TranscriptSettings.shared.imageSize != TranscriptSettings.defaultImageSize }
-
-    return true
-  }
 }
 
 /// The visible menu bar item with a shortcut that sends `action`, with `tag` for items that share one.

@@ -98,7 +98,7 @@ final class ActivityCellView: NSTableCellView {
     deny.toolTip = String(localized: .requestDenyTip)
     allow.toolTip = String(localized: .requestAllowTip)
     answer.controlSize = .small
-    answer.action = #selector(AppDelegate.answerRow(_:))
+    answer.action = #selector(AppActions.answerRow(_:))
     answer.addItem(withTitle: String(localized: .requestAnswer))
     buttons.orientation = .horizontal
     buttons.spacing = 4

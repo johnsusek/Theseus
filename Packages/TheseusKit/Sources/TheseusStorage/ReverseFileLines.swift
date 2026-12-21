@@ -1,17 +1,17 @@
 import Foundation
 
 /// Reads newline-delimited files from the end in chunks, carrying incomplete lines into the next chunk.
-struct ReverseFileLines {
+package struct ReverseFileLines {
   private let handle: FileHandle
-  private(set) var offset: UInt64
+  package private(set) var offset: UInt64
   private var partial = Data()
 
-  init(_ handle: FileHandle) throws {
+  package init(_ handle: FileHandle) throws {
     self.handle = handle
     offset = try handle.seekToEnd()
   }
 
-  mutating func nextChunk() throws -> [Data] {
+  package mutating func nextChunk() throws -> [Data] {
     guard offset > 0 else { return [] }
 
     let count = min(offset, 65_536)

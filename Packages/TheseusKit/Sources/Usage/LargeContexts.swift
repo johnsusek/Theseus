@@ -14,8 +14,11 @@ public struct LargeContextScanner: Sendable {
     var tail = Data()
     /// Each large reply's date and context.
     var replies: [(date: Date, context: Int)] = []
-    var summary: TranscriptSummary?
+    var label: Label?
   }
+
+  /// A transcript's own title and the name of the project it files under.
+  public typealias Label = (title: String?, project: String)
 
   private struct Row: Decodable {
     struct Message: Decodable {
@@ -38,10 +41,14 @@ public struct LargeContextScanner: Sendable {
   public static let span: TimeInterval = 7 * 86400
 
   private let projectsDirectory: URL
+  /// Reads a transcript's label; nil for one with no message yet.
+  private let label: @Sendable (URL) throws -> Label?
   private var files: [String: FileState] = [:]
 
-  public init(projectsDirectory: URL = ClaudePaths.configDirectory.appending(path: "projects")) {
+  /// `projectsDirectory` is the CLI's folder of project transcript folders.
+  public init(projectsDirectory: URL, label: @escaping @Sendable (URL) throws -> Label?) {
     self.projectsDirectory = projectsDirectory
+    self.label = label
   }
 
   /// Newest first; `titles` are the names set in the app, which win over the transcript's own.
@@ -85,7 +92,7 @@ public struct LargeContextScanner: Sendable {
           state.size = size
           state.modified = modified
 
-          if !state.replies.isEmpty { state.summary = try TranscriptSummary.read(file) }
+          if !state.replies.isEmpty { state.label = try label(file) }
 
           files[file.path] = state
         } catch {
@@ -98,12 +105,11 @@ public struct LargeContextScanner: Sendable {
 
     return files.compactMap { path, state in
       let recent = state.replies.filter { $0.date >= since }
-      guard let summary = state.summary, let peak = recent.map(\.context).max(), let last = recent.map(\.date).max() else { return nil }
+      guard let label = state.label, let peak = recent.map(\.context).max(), let last = recent.map(\.date).max() else { return nil }
 
       let id = URL(filePath: path).deletingPathExtension().lastPathComponent
-      let directory = ClaudePaths.worktree(of: summary.workingDirectory)?.project ?? summary.workingDirectory
-      let named = (titles[id] ?? summary.customTitle ?? summary.lastPrompt)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
-      return LargeContext(id: id, title: named ?? "", project: directory.lastPathComponent, peak: peak, lastReply: last)
+      let named = (titles[id] ?? label.title)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
+      return LargeContext(id: id, title: named ?? "", project: label.project, peak: peak, lastReply: last)
     }
     .sorted { $0.lastReply > $1.lastReply }
   }

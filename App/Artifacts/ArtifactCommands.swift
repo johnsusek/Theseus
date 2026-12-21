@@ -7,8 +7,12 @@ import TheseusCore
 @MainActor
 final class ArtifactCommands: NSObject, NSMenuItemValidation {
   private unowned let viewer: Viewer
+  private let services: AppServices
 
-  init(viewer: Viewer) { self.viewer = viewer }
+  init(viewer: Viewer, services: AppServices) {
+    self.viewer = viewer
+    self.services = services
+  }
 
   /// The commands that apply to the artifact in `folder`, shown on the tab `tabId` when they come from one.
   func menuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
@@ -41,7 +45,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
       case .artifacts:
         if let folder = sidebar.artifacts.selectedFolder { return folder }
       case .extensionList(let address):
-        return host.app.extensionLoader.folder(for: address)
+        return services.extensionLoader.folder(for: address)
       default: break
       }
     }
@@ -60,20 +64,17 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   }
 
   private func canKeepAsApp(_ folder: URL) -> Bool {
-    let host = viewer.conversation.host
-
-    return KeepAsApp.isOffered(folder, project: host.project, isVouched: host.app.extensionLoader.trust.isVouched(folder))
+    KeepAsApp.isOffered(folder, project: viewer.conversation.host.project, isVouched: services.extensionLoader.trust.isVouched(folder))
   }
 
   @objc func keepAsApp(_ sender: Any?) {
     guard let folder = keepFolder(sender), canKeepAsApp(folder) else { return }
 
-    let app = viewer.conversation.host.app
     let window = viewer.conversation.window
 
     Task {
       do {
-        try await app.keepAsApp(folder)
+        try await services.keepAsApp(folder)
       } catch {
         showError(error, as: String(localized: .appKeepFailed), on: window)
       }
@@ -88,7 +89,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
 
     Task {
       do {
-        try await conversation.host.app.extensionLoader.changes.undoSend(folder)
+        try await services.extensionLoader.changes.undoSend(folder)
       } catch {
         showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
       }
@@ -99,7 +100,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   @objc func vouchForApp(_ sender: Any?) {
     guard let folder = folder(sender) else { return }
 
-    viewer.conversation.host.app.extensionLoader.trust.vouch(for: folder, window: viewer.conversation.window)
+    services.extensionLoader.trust.vouch(for: folder, window: viewer.conversation.window)
   }
 
   private func linkedApp(_ folder: URL) -> AppSource? {
@@ -122,14 +123,12 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   @objc func removeApp(_ sender: Any?) {
     guard let folder = folder(sender), linkedApp(folder) != nil else { return }
 
-    let app = viewer.conversation.host.app
-
     do {
-      try app.appInstaller.removeLinkedApp(folder)
+      try services.appInstaller.removeLinkedApp(folder)
 
       let artifact = LocalArtifact.id(for: folder)
-      let conversations = app.conversations
-      let windows = Set(app.windows + conversations.map(\.host))
+      let conversations = services.windows.conversations
+      let windows = Set(services.windows.all + conversations.map(\.host))
 
       for conversation in conversations { conversation.viewer.closeArtifact(artifact) }
       for window in windows { window.split.container?.removeArtifact(artifact) }
@@ -139,7 +138,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    let loader = viewer.conversation.host.app.extensionLoader
+    let loader = services.extensionLoader
 
     switch menuItem.action {
     case #selector(keepAsApp(_:)):

@@ -23,6 +23,15 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   /// A page scrolls under the toolbar, so the column starts at the top of the view unless the find bar shows.
   private lazy var columnUnderToolbar = column.topAnchor.constraint(equalTo: view.topAnchor)
   private lazy var columnBelowToolbar = column.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+  private let services: AppServices
+
+  init(services: AppServices) {
+    self.services = services
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("ViewerViewController is built in code") }
 
   override func loadView() {
     view = NSView()
@@ -376,7 +385,7 @@ extension ViewerViewController: LinkSource {
     guard let viewer, let item = viewer.selected else { return [] }
 
     let host = viewer.conversation.host
-    let loader = host.app.extensionLoader
+    let loader = services.extensionLoader
     let folder: URL?
 
     switch item.kind {
@@ -392,7 +401,7 @@ extension ViewerViewController: LinkSource {
     case .native:
       folder = MountAddress(item.address).flatMap(loader.folder(for:))
     case .webArtifact:
-      folder = URL(string: item.address)?.host().flatMap(host.app.localArtifacts.folder(id:))
+      folder = URL(string: item.address)?.host().flatMap(services.localArtifacts.folder(id:))
     }
 
     return folder.map { [.artifact($0, project: host.project, title: loader.name(of: $0))] } ?? []

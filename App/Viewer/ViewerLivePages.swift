@@ -6,17 +6,23 @@ import WebKit
 final class ViewerLivePages: ViewerPageFactory {
   let kinds: [ViewerItem.Kind] = [.web, .webArtifact]
   private unowned let viewer: Viewer
+  private let services: AppServices
   /// Tabs restored from disk get one chance to load before an unreachable server closes them.
   private var restoredTabs: Set<String> = []
 
-  init(viewer: Viewer) { self.viewer = viewer }
+  init(viewer: Viewer, services: AppServices) {
+    self.viewer = viewer
+    self.services = services
+  }
 
   var loaded: [LivePage] { viewer.pages.loaded.compactMap { $0 as? LivePage } }
 
   func mostRecent(for id: String) -> LivePage? { viewer.pages.mostRecent(for: id) as? LivePage }
   func restoreTabs(_ ids: [String]) { restoredTabs = Set(ids) }
 
+  /// `configuration` is the one WebKit hands over for a window the page opens; nil makes the Viewer's own.
   func open(itemId: String?, isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
+    let configuration = configuration ?? LivePage.configuration(artifacts: services.artifactScheme)
     let page = LivePage(id: viewer.pages.nextId(for: self), viewer: viewer, itemId: itemId, configuration: configuration)
 
     page.isUsers = isUsers
