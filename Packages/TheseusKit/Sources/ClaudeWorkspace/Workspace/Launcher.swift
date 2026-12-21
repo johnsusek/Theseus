@@ -178,8 +178,24 @@ final class Launcher {
     try forgotten.get()
   }
 
+  /// Closes the processes left idle for `idleFor` seconds, and an archived session's as soon as it is idle. A process with a turn, a
+  /// permission prompt, background work or a pending wakeup keeps running; a later sweep closes it once that is done.
+  func closeIdle(idleFor: TimeInterval, now: Date = .now) {
+    for session in index.sessions.values {
+      guard let live = session.live, live.isRunning, !live.isClosing, live.state == .idle, live.pendingPermissions.isEmpty, session.backgroundWork.isEmpty else { continue }
+
+      if let wakeup = session.tail.wakeup, wakeup > now { continue }
+
+      guard session.isArchived || now.timeIntervalSince(live.idleSince) >= idleFor else { continue }
+
+      Task { await live.close() }
+    }
+  }
+
   func open(_ session: Session, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> LiveSession {
     if let opening = session.opening { return try await opening.value }
+    // A process the idle sweep is closing takes no more input, so a prompt sent meanwhile waits for it to exit and starts another.
+    if let live = session.live, live.isClosing { await live.close() }
     if let live = session.live, live.isRunning { return live }
 
     if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }

@@ -109,6 +109,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     quit.resumeQuitTurns(after: firstScan)
     Task { await reportUnreadableWorkspaceFiles() }
 
+    Task { [workspace] in
+      while !Task.isCancelled {
+        do {
+          try await Task.sleep(for: .seconds(60))
+        } catch {
+          return
+        }
+
+        workspace.closeIdleProcesses()
+      }
+    }
+
     // A test run hosts its tests in the app, which must not write the real index.
     guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
 

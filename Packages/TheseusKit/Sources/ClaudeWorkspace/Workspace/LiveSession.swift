@@ -38,6 +38,10 @@ public final class LiveSession {
   /// Protocol errors and requests the engine could not serve.
   public private(set) var issues: [String] = []
   public private(set) var exit: ProcessExit?
+  /// Set once `close` has closed the process's input; the process may still be finishing a turn or a background task.
+  @ObservationIgnored public private(set) var isClosing = false
+  /// When the process last went idle, or started.
+  @ObservationIgnored public private(set) var idleSince = Date.now
   /// The panes mods open in this session. Made with the process, because the CLI sends the first roster before `initialize` returns.
   public let mods: ModSurface
 
@@ -203,6 +207,7 @@ public final class LiveSession {
   /// Closes the process's input and waits for it to exit, ending it after `timeout`. The CLI stays up past the end of its input
   /// while a turn or a background task runs.
   public func close(timeout: Duration = .seconds(10)) async {
+    isClosing = true
     await engine.close(timeout: timeout)
 
     // A launch attempt finishes the stream even if the process fails to start.
@@ -364,6 +369,8 @@ public final class LiveSession {
         break
       }
     case .stateChanged(let state):
+      if state == .idle, self.state != .idle { idleSince = .now }
+
       self.state = state
       if state == .running { promptSuggestion = nil }
     case .requestWithdrawn(let requestId):

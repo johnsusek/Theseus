@@ -246,8 +246,19 @@ public final class Workspace {
   /// Changes the settings a conversation's next launch passes, for one with no process running.
   public func changeSettings(of session: Session, _ change: (inout SessionSettings) -> Void) throws { try records.changeSettings(of: session, change) }
 
-  /// Archiving also marks the session read.
-  public func setArchived(_ session: Session, _ isArchived: Bool) throws { try records.setArchived(session, isArchived) }
+  /// Archiving also marks the session read, and closes its process once it is idle.
+  public func setArchived(_ session: Session, _ isArchived: Bool) throws {
+    try records.setArchived(session, isArchived)
+
+    if isArchived { launcher.closeIdle(idleFor: Self.idleProcessLifetime) }
+  }
+
+  /// How long a process may sit idle before `closeIdleProcesses` closes it: the account's prompt cache lifetime, after which a resume
+  /// costs no more than keeping the process would.
+  public static let idleProcessLifetime: TimeInterval = 60 * 60
+
+  /// Closes the processes left idle for `idleProcessLifetime`, and those of archived sessions. Call it every minute or so.
+  public func closeIdleProcesses() { launcher.closeIdle(idleFor: Self.idleProcessLifetime) }
 
   public func setPinned(_ session: Session, _ isPinned: Bool) throws { try records.setPinned(session, isPinned) }
 
