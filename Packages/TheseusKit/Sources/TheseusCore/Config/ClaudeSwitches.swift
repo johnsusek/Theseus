@@ -30,7 +30,7 @@ extension ClaudeConfig {
     var states: [String: SwitchState] = [:]
 
     for plugin in plugins {
-      let own = [Scope.local, .project].compactMap { scope in files.first { $0.scope == scope && $0.project != nil && $0.project == plugin.project } }
+      let own = [Scope.local, .project].compactMap { scope in files.first { $0.scope == scope && $0.project == plugin.project } }
       let key = pluginKey(plugin)
       let decider = (managed + own + user).first { entries[$0.url]?[key] is Bool }
       let isOn = decider.flatMap { entries[$0.url]?[key] as? Bool } ?? (plugin.scope == .claudeAI || plugin.scope == .managed)

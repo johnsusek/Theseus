@@ -8,7 +8,7 @@ public enum ClaudePaths {
   public static let configDirectory = configOverride ?? URL.homeDirectory.appending(path: ".claude")
   /// The CLI's global config: `.claude.json` in `$CLAUDE_CONFIG_DIR`, or in the home folder.
   public static let globalConfig = (configOverride ?? URL.homeDirectory).appending(path: ".claude.json")
-  /// The Mac's managed folder, which holds `managed-settings.json` and the managed CLAUDE.md.
+  /// The Mac's managed folder, which holds `managed-settings.json`, its `managed-settings.d` drop-ins and the managed CLAUDE.md.
   public static let managedDirectory = URL(filePath: "/Library/Application Support/ClaudeCode", directoryHint: .isDirectory)
 
   /// The worktree `name` in `repository`: `<repository>/.claude/worktrees/<name>`.
