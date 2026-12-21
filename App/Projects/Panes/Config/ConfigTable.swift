@@ -55,10 +55,11 @@ extension PaneTable where Row == ConfigRow {
     let levels = [ClaudeConfig.Scope.user, .project, .local, .managed].map { scope in
       PaneColumn<ConfigRow>.text("level.\(scope.rawValue)", section.scopeTitle(scope), width: 70, minimum: 50, sortsAscending: true) { $0.permission?.levels[scope]?.title ?? "" }
     }
-    let resolved = PaneColumn<ConfigRow>.text("resolved", String(localized: .projectsPermissionsColumnResolved), width: 80, minimum: 60, sortsAscending: true, style: { label in
+    var resolved = PaneColumn<ConfigRow>.text("resolved", String(localized: .projectsPermissionsColumnResolved), width: 80, minimum: 60, sortsAscending: true, style: { label in
       label.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
       label.textColor = .labelColor
     }) { $0.kind }
+    resolved.headerTip = String(localized: .projectsPermissionsColumnResolvedTip)
     let source = PaneColumn<ConfigRow>.text("detail", section.detailTitle, width: 140, minimum: 80, sortsAscending: true) { $0.detail }
 
     return [rule, project] + levels + [resolved, behavior, source]

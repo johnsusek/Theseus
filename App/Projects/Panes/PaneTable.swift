@@ -13,6 +13,8 @@ struct PaneColumn<Row> {
   var fills = false
   /// The order a first click on the header sorts in; nil for a column that doesn't sort.
   var sortsAscending: Bool?
+  /// The header's tip, for a column whose values need a word on what they mean.
+  var headerTip: String?
   let makeCell: @MainActor () -> NSTableCellView
   let show: @MainActor (NSTableCellView, Row) -> Void
 }
@@ -130,6 +132,7 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     for column in columns {
       let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(column.id))
       tableColumn.title = column.title
+      tableColumn.headerToolTip = column.headerTip
       tableColumn.minWidth = column.minimum ?? column.width
       tableColumn.width = column.width
       tableColumn.resizingMask = column.fills ? [.autoresizingMask, .userResizingMask] : .userResizingMask
