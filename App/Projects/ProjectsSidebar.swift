@@ -112,6 +112,7 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
       count = badge(section) ?? 0
     }
 
+    cell.iconWidth = 22
     cell.show(title: title)
     cell.show(icon: NSImage(systemSymbolName: symbol, accessibilityDescription: nil))
     (cell.trailing as? NSTextField)?.stringValue = count.formatted()
