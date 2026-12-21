@@ -8,7 +8,7 @@ import TheseusCore
 /// whenever the window's project, conversations or shown conversation change.
 @_spi(Host)
 @MainActor @Observable
-public final class ExtensionWindow {
+public final class ArtifactWindow {
   public private(set) var snapshot: WindowSnapshot?
   @ObservationIgnored private var listeners: [UUID: AsyncStream<TheseusEvent>.Continuation] = [:]
 

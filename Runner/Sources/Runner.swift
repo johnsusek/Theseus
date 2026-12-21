@@ -14,9 +14,9 @@ final class Runner {
   /// Each extension's context in each window, by artifact id then window id. Contexts last across builds.
   @ObservationIgnored private var contexts: [String: [String: TheseusContext]] = [:]
   /// Each extension's data files, by artifact id, which arrive before its first build loads.
-  @ObservationIgnored private var files: [String: ExtensionData] = [:]
+  @ObservationIgnored private var files: [String: ArtifactData] = [:]
   /// The windows Theseus has sent, by id.
-  @ObservationIgnored private var windows: [String: ExtensionWindow] = [:]
+  @ObservationIgnored private var windows: [String: ArtifactWindow] = [:]
   /// The capabilities Theseus granted each artifact with its newest build, by artifact id.
   @ObservationIgnored private var grants: [String: Set<ArtifactCapability>] = [:]
   /// The connection from Theseus, which takes what extensions log and ask for.
@@ -85,19 +85,19 @@ final class Runner {
     return context
   }
 
-  func data(for artifact: String) -> ExtensionData {
+  func data(for artifact: String) -> ArtifactData {
     if let data = files[artifact] { return data }
 
-    let data = ExtensionData(host: ContextHost(artifact: artifact, window: nil))
+    let data = ArtifactData(host: ContextHost(artifact: artifact, window: nil))
 
     files[artifact] = data
     return data
   }
 
-  private func window(_ id: String) -> ExtensionWindow {
+  private func window(_ id: String) -> ArtifactWindow {
     if let window = windows[id] { return window }
 
-    let window = ExtensionWindow()
+    let window = ArtifactWindow()
 
     windows[id] = window
     return window
@@ -186,7 +186,7 @@ struct RunnerFailure: LocalizedError, CustomStringConvertible {
 
 /// Sends what an extension logs, writes and asks for to Theseus. Data files have no window, so their host has none.
 @MainActor
-final class ContextHost: ExtensionHost {
+final class ContextHost: ArtifactHost {
   private let artifact: String
   private let window: String?
 

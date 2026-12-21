@@ -81,7 +81,7 @@ public enum TheseusEvent: Equatable, Sendable {
   case conversationsChanged
 }
 
-/// A window as Theseus sends it to the runner, which keeps it in an `ExtensionWindow`.
+/// A window as Theseus sends it to the runner, which keeps it in an `ArtifactWindow`.
 #if !SWIFT_PACKAGE
 @_spi(Host)
 #endif

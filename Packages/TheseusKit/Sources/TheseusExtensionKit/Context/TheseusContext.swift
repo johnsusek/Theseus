@@ -8,7 +8,7 @@ import TheseusCore
 /// What Theseus does for an artifact's context, implemented by the runner for each artifact and window it shows in.
 @_spi(Host)
 @MainActor
-public protocol ExtensionHost: AnyObject, Sendable {
+public protocol ArtifactHost: AnyObject, Sendable {
   func log(_ line: String)
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws
   /// Removes a record that still holds `expected`.
@@ -23,16 +23,16 @@ public protocol ExtensionHost: AnyObject, Sendable {
 /// conversation shown are those of the window the view is in; data files and the console are the artifact's, shared by every window.
 @MainActor @Observable
 public final class TheseusContext {
-  @ObservationIgnored nonisolated let host: (any ExtensionHost)?
-  @ObservationIgnored nonisolated let data: ExtensionData
-  @ObservationIgnored nonisolated private let window: ExtensionWindow
+  @ObservationIgnored nonisolated let host: (any ArtifactHost)?
+  @ObservationIgnored nonisolated let data: ArtifactData
+  @ObservationIgnored nonisolated private let window: ArtifactWindow
   @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
   /// Observed, so views reading the project draw again when an approval changes the capabilities.
   private var granted: Set<ArtifactCapability> = []
   /// The members read without their capability, each logged once.
   @ObservationIgnored private var refused: Set<String> = []
 
-  @_spi(Host) public init(host: any ExtensionHost, data: ExtensionData, window: ExtensionWindow) {
+  @_spi(Host) public init(host: any ArtifactHost, data: ArtifactData, window: ArtifactWindow) {
     self.host = host
     self.data = data
     self.window = window
@@ -41,8 +41,8 @@ public final class TheseusContext {
   /// The context of a view that the runner did not load, such as a preview, which does nothing.
   nonisolated init() {
     host = nil
-    data = ExtensionData()
-    window = ExtensionWindow()
+    data = ArtifactData()
+    window = ArtifactWindow()
   }
 
   nonisolated static let unloaded = TheseusContext()

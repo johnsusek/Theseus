@@ -19,7 +19,7 @@ extension TheseusContext {
 }
 
 @_spi(Host)
-extension ExtensionData {
+extension ArtifactData {
   /// Takes the attachments Theseus sent; an unchanged list leaves the views alone.
   public func setAttachments(_ list: [TheseusAttachment]) {
     guard list != attachments else { return }

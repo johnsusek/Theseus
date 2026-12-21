@@ -84,7 +84,7 @@ enum HostCall: RunnerMessage {
 /// What the runner tells Theseus without waiting.
 enum HostPost: RunnerMessage {
   case log(String)
-  /// The artifact's unsaved edits, an encoded `[String: ExtensionData.Draft]`, or empty data once none are left. Theseus keeps them
+  /// The artifact's unsaved edits, an encoded `[String: ArtifactData.Draft]`, or empty data once none are left. Theseus keeps them
   /// for the artifact's next process.
   case keepDrafts(Data)
 }

@@ -18,10 +18,10 @@ private struct Item: ArtifactRecord, Equatable {
 
 /// Theseus as the kit sees it: the folder's files, with each save written and sent back as a change.
 @MainActor
-private final class Host: ExtensionHost {
+private final class Host: ArtifactHost {
   var disk: [String: Data] = [:]
   var lines: [String] = []
-  weak var data: ExtensionData?
+  weak var data: ArtifactData?
   private var revision = 0
 
   func log(_ line: String) { lines.append(line) }
@@ -61,9 +61,9 @@ private final class Host: ExtensionHost {
 
 @MainActor
 @Suite struct ArtifactCollectionTests {
-  private func make(_ files: [String: String]) -> (ExtensionData, Host) {
+  private func make(_ files: [String: String]) -> (ArtifactData, Host) {
     let host = Host()
-    let data = ExtensionData(host: host)
+    let data = ArtifactData(host: host)
 
     host.data = data
     host.disk = files.mapValues { Data($0.utf8) }
@@ -71,7 +71,7 @@ private final class Host: ExtensionHost {
     return (data, host)
   }
 
-  private func settle(_ data: ExtensionData) async {
+  private func settle(_ data: ArtifactData) async {
     for _ in 0..<200 where !data.unsaved.isEmpty { await Task.yield() }
   }
 

@@ -41,10 +41,10 @@ public struct ArtifactCollection<Record: ArtifactRecord>: DynamicProperty {
   /// Changes to a collection, each written to its record's own file. Keys in a record's file that `Record` does not have are kept.
   @MainActor
   public struct Records {
-    let data: ExtensionData
+    let data: ArtifactData
     let collection: String
 
-    @_spi(Host) public init(data: ExtensionData, collection: String) {
+    @_spi(Host) public init(data: ArtifactData, collection: String) {
       self.data = data
       self.collection = collection
     }

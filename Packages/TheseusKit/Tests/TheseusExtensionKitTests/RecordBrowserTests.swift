@@ -13,7 +13,7 @@ private struct Item: ArtifactRecord, Equatable {
 
 /// Records what the kit asks Theseus for.
 @MainActor
-private final class Host: ExtensionHost {
+private final class Host: ArtifactHost {
   var requests: [ContextRequest] = []
 
   func log(_ line: String) {}
@@ -83,8 +83,8 @@ private final class Host: ExtensionHost {
 
   @Test func attachmentsTheseusSendsReachTheContextAndUnusedOnesAreNewFiles() throws {
     let host = Host()
-    let data = ExtensionData(host: host)
-    let context = TheseusContext(host: host, data: data, window: ExtensionWindow())
+    let data = ArtifactData(host: host)
+    let context = TheseusContext(host: host, data: data, window: ArtifactWindow())
     let sent = [
       TheseusAttachment(path: "attachments/IMG_2032.heic", name: "IMG_2032.heic", added: Date(timeIntervalSince1970: 2), bytes: 10, isImage: true, isUnused: true),
       TheseusAttachment(path: "attachments/IMG_2031.heic", name: "IMG_2031.heic", added: Date(timeIntervalSince1970: 1), bytes: 12, isImage: true, isUnused: false)
@@ -100,7 +100,7 @@ private final class Host: ExtensionHost {
 
   @Test func trashAsksTheseusForThePath() async {
     let host = Host()
-    let context = TheseusContext(host: host, data: ExtensionData(host: host), window: ExtensionWindow())
+    let context = TheseusContext(host: host, data: ArtifactData(host: host), window: ArtifactWindow())
 
     context.trash(attachment: "attachments/IMG_2031.heic")
 

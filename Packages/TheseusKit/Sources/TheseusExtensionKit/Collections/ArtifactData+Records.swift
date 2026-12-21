@@ -10,13 +10,13 @@ struct RecordCollection {
   let defaults: [String: Any]
   /// The keys the type has, which a write replaces.
   let keys: Set<String>
-  let report: @MainActor (ExtensionData) -> ArtifactLoadReport.Collection
+  let report: @MainActor (ArtifactData) -> ArtifactLoadReport.Collection
   /// The records sorted by id, and the count of changes they were made at.
   var sorted: (changes: Int, records: Any)?
 }
 
 @_spi(Host)
-extension ExtensionData {
+extension ArtifactData {
   /// The collection's records that decode, sorted by id.
   public func records<Record: ArtifactRecord>(_ collection: String, as type: Record.Type) -> [Record] {
     // The cached array reads neither, so views would otherwise stop following the files.

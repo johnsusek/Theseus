@@ -9,7 +9,7 @@ import TheseusCore
 /// collections. One per artifact, shared by its contexts in every window. Edits go to Theseus, which checks and writes them.
 @_spi(Host)
 @MainActor @Observable
-public final class ExtensionData {
+public final class ArtifactData {
   struct Edit {
     /// Nil for a record being removed.
     var data: Data?
@@ -31,7 +31,7 @@ public final class ExtensionData {
     fileprivate var discarded = false
   }
 
-  @ObservationIgnored nonisolated let host: (any ExtensionHost)?
+  @ObservationIgnored nonisolated let host: (any ArtifactHost)?
   private(set) var files: [String: Data] = [:] {
     didSet { changes += 1 }
   }
@@ -64,7 +64,7 @@ public final class ExtensionData {
   @ObservationIgnored var loggedReports: [String: ArtifactLoadReport.Collection] = [:]
   @ObservationIgnored var reportCheck: Task<Void, Never>?
 
-  public init(host: any ExtensionHost) { self.host = host }
+  public init(host: any ArtifactHost) { self.host = host }
 
   nonisolated init() { host = nil }
 
@@ -250,7 +250,7 @@ public final class ExtensionData {
   }
 
   /// Keeps `data` as the file's unsaved value, nil to remove a record, and saves it unless a save is already running.
-  func stage(_ data: Data?, _ name: String, validate: @escaping (Data) throws -> Void, host: any ExtensionHost) {
+  func stage(_ data: Data?, _ name: String, validate: @escaping (Data) throws -> Void, host: any ArtifactHost) {
     pendingDecoded[name] = nil
 
     if edits[name] != nil {
@@ -327,7 +327,7 @@ public final class ExtensionData {
     }
   }
 
-  private func save(_ name: String, host: any ExtensionHost) async {
+  private func save(_ name: String, host: any ArtifactHost) async {
     while let edit = edits[name] {
       do {
         if let data = edit.data {
