@@ -1,10 +1,11 @@
 import TabKit
+import TheseusCore
 
 /// A Viewer's tabs: TabKit's group, plus the start page and the tabs closed most recently. There is at most one start page, it fills a
 /// Viewer that has nothing else open, and an item opened while it is selected takes its place.
 @MainActor
 package struct ViewerTabs {
-  package static let homeId = "home"
+  package static let homeId = ViewerSession.homeId
   package static let homeItem = TabItem(id: homeId, title: String(localized: .Components.viewerHome), icon: .symbol("square.grid.2x2"))
 
   package var group = TabGroup()

@@ -117,7 +117,7 @@ extension Viewer: NSMenuItemValidation {
 
     guard let selectedId, tabs.fromHome.contains(selectedId) else { return }
 
-    if isPinned(selectedId) {
+    if session.isPinned(selectedId) {
       tabs.openHome()
       return refresh()
     }
