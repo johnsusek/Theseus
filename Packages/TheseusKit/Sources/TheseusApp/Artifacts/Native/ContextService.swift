@@ -6,7 +6,7 @@ import TheseusUI
 
 /// A project window as the runners know it: an id that scenes in the window carry, and the state last sent to each runner.
 @MainActor
-final class ExtensionWindowMirror {
+final class ArtifactWindowMirror {
   let id = UUID().uuidString
   weak var window: ProjectWindowController?
   /// The snapshot each runner slot last got.
@@ -16,7 +16,7 @@ final class ExtensionWindowMirror {
 }
 
 @MainActor
-final class ExtensionConversationBudget {
+final class ArtifactConversationBudget {
   private var turns: [ContinuousClock.Instant] = []
   private var inserts: [ContinuousClock.Instant] = []
   private weak var lastConversation: ConversationController?
@@ -74,8 +74,8 @@ final class ContextService {
 
   private unowned let runtime: ArtifactRuntime
   /// The windows whose state the runners mirror for artifacts' contexts.
-  private var mirrors: [ExtensionWindowMirror] = []
-  private var conversationBudgets: [String: ExtensionConversationBudget] = [:]
+  private var mirrors: [ArtifactWindowMirror] = []
+  private var conversationBudgets: [String: ArtifactConversationBudget] = [:]
   /// Each app's fetches, by folder, made again when its approved hosts change.
   private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
   private let asks = AppAsk()
@@ -92,7 +92,7 @@ final class ContextService {
   func windowId(for window: ProjectWindowController) -> String {
     if let mirror = mirrors.first(where: { $0.window === window }) { return mirror.id }
 
-    let mirror = ExtensionWindowMirror(window: window)
+    let mirror = ArtifactWindowMirror(window: window)
 
     mirrors.append(mirror)
     keepCurrent(mirror) { [weak self] mirror in self?.sync(mirror) }
@@ -101,7 +101,7 @@ final class ContextService {
 
   /// Sends the window's state where it changed, to each runner whose artifact declared `conversations` and belongs to the window. Other
   /// runners never get the project or its conversations. Reading the state here is what keeps the mirror current.
-  private func sync(_ mirror: ExtensionWindowMirror, only slot: Int? = nil) {
+  private func sync(_ mirror: ArtifactWindowMirror, only slot: Int? = nil) {
     guard mirrors.contains(where: { $0 === mirror }), let window = mirror.window else { return }
 
     let snapshot = window.extensionSnapshot
@@ -190,7 +190,7 @@ final class ContextService {
     case .send(let prompt, let id):
       let window = try projectWindow()
       let windows = services.windows
-      try ExtensionConversationBudget.checkText(prompt)
+      try ArtifactConversationBudget.checkText(prompt)
       guard !id.isEmpty, id.utf8.count <= 128 else { throw ToolFailure("The app sent an invalid conversation id.") }
 
       let session = try window.extensionSession(id)
@@ -209,7 +209,7 @@ final class ContextService {
       budget.recordTurn(in: conversation)
     case .startConversation(let prompt):
       let window = try projectWindow()
-      try ExtensionConversationBudget.checkText(prompt)
+      try ArtifactConversationBudget.checkText(prompt)
       let budget = conversationBudget(for: loaded.folder)
       try budget.admitTurn()
 
@@ -220,7 +220,7 @@ final class ContextService {
       budget.recordTurn(in: conversation)
     case .insertIntoPrompt(let text):
       let window = try projectWindow()
-      try ExtensionConversationBudget.checkText(text)
+      try ArtifactConversationBudget.checkText(text)
       guard let conversation = window.current else { throw ToolFailure("The window shows no conversation.") }
       guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
       guard conversation.content.prompt.draft.utf8.count + text.utf8.count <= 64 << 10 else {
@@ -309,10 +309,10 @@ final class ContextService {
     return await ConsentSheet.ask(String(localized: .artifactLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .artifactApprovalOpen), in: sheetWindow)
   }
 
-  private func conversationBudget(for folder: URL) -> ExtensionConversationBudget {
+  private func conversationBudget(for folder: URL) -> ArtifactConversationBudget {
     if let budget = conversationBudgets[folder.path] { return budget }
 
-    let budget = ExtensionConversationBudget()
+    let budget = ArtifactConversationBudget()
     conversationBudgets[folder.path] = budget
     return budget
   }

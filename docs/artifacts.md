@@ -274,7 +274,7 @@ The source for each layer:
 - Link download and import: [AppDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppDownload.swift) and [AppImport.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppImport.swift)
 - Approval: [ExtensionRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ExtensionRegistry.swift)
 - Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerPool.swift) and [ExtensionRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ExtensionRunner.swift)
-- Capability checks: [ExtensionContext.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ExtensionContext.swift)
+- Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ContextService.swift)
 - Network rules: [AppFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
 - Confined Claude sessions: [AppAsk.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/AppAsk.swift)
 
