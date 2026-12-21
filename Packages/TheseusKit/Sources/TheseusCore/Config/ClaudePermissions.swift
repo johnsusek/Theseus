@@ -37,47 +37,57 @@ extension ClaudeConfig {
     public var sources: [Scope] { [Scope.managed, .local, .project, .user].filter { levels[$0] != nil && levels[$0] == resolved } }
   }
 
-  /// Every rule in `files`. A rule in a project's shared or local file lists for that project; one only the user's or the managed file
+  /// One rule's behavior in each scope and the file it comes from. The managed scope can span several files, whose lists combine, so
+  /// it takes the strongest behavior among them.
+  private struct Levels {
+    var behaviors: [Scope: Behavior] = [:]
+    var files: [Scope: URL] = [:]
+
+    mutating func add(_ behavior: Behavior, from file: SettingsFile) {
+      guard behaviors[file.scope].map({ behavior > $0 }) ?? true else { return }
+
+      behaviors[file.scope] = behavior
+      files[file.scope] = file.url
+    }
+
+    func merging(_ other: Levels) -> Levels {
+      Levels(behaviors: behaviors.merging(other.behaviors) { first, _ in first }, files: files.merging(other.files) { first, _ in first })
+    }
+  }
+
+  /// Every rule in `files`. A rule in a project's shared or local file lists for that project; one only the user's or a managed file
   /// sets lists once for every project. A rule a file lists under more than one behavior takes the strongest there.
   public static func permissions(in files: [SettingsFile]) -> [Permission] {
-    let managedOnly = files.first { $0.scope == .managed }?.contents["allowManagedPermissionRulesOnly"] as? Bool == true
-    var global: [String: [Scope: Behavior]] = [:]
-    var globalFiles: [Scope: URL] = [:]
+    // The managed files merge in order, so the last one to set the key decides.
+    let managedOnly = files.filter { $0.scope == .managed }.compactMap { $0.contents["allowManagedPermissionRulesOnly"] as? Bool }.last == true
+    var global: [String: Levels] = [:]
     var projects: [URL] = []
-    var local: [URL: [String: [Scope: Behavior]]] = [:]
-    var localFiles: [URL: [Scope: URL]] = [:]
+    var local: [URL: [String: Levels]] = [:]
 
     for file in files {
       let rules = self.rules(in: file)
 
       guard let project = file.project else {
-        for (rule, behavior) in rules { global[rule, default: [:]][file.scope] = behavior }
-
-        if !rules.isEmpty { globalFiles[file.scope] = file.url }
+        for (rule, behavior) in rules { global[rule, default: Levels()].add(behavior, from: file) }
 
         continue
       }
 
       if !projects.contains(project) { projects.append(project) }
 
-      for (rule, behavior) in rules { local[project, default: [:]][rule, default: [:]][file.scope] = behavior }
-
-      if !rules.isEmpty { localFiles[project, default: [:]][file.scope] = file.url }
+      for (rule, behavior) in rules { local[project, default: [:]][rule, default: Levels()].add(behavior, from: file) }
     }
 
-    func permission(_ rule: String, project: URL?, levels: [Scope: Behavior], files: [Scope: URL]) -> Permission {
-      let applying = managedOnly ? levels.filter { $0.key == .managed } : levels
-      return Permission(rule: rule, project: project, levels: levels, files: files.filter { levels[$0.key] != nil }, resolved: applying.values.max())
+    func permission(_ rule: String, project: URL?, levels: Levels) -> Permission {
+      let applying = managedOnly ? levels.behaviors.filter { $0.key == .managed } : levels.behaviors
+      return Permission(rule: rule, project: project, levels: levels.behaviors, files: levels.files, resolved: applying.values.max())
     }
 
-    let shared = global.keys.sorted().map { permission($0, project: nil, levels: global[$0] ?? [:], files: globalFiles) }
+    let shared = global.keys.sorted().map { permission($0, project: nil, levels: global[$0] ?? Levels()) }
     let own = projects.flatMap { project in
       let rules = local[project] ?? [:]
 
-      return rules.keys.sorted().map { rule in
-        let levels = (global[rule] ?? [:]).merging(rules[rule] ?? [:]) { first, _ in first }
-        return permission(rule, project: project, levels: levels, files: globalFiles.merging(localFiles[project] ?? [:]) { first, _ in first })
-      }
+      return rules.keys.sorted().map { rule in permission(rule, project: project, levels: (global[rule] ?? Levels()).merging(rules[rule] ?? Levels())) }
     }
 
     return shared + own

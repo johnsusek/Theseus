@@ -75,7 +75,7 @@ extension ProjectsSection {
     case (_, .user): return "\(config)/settings.json"
     case (_, .project): return ".claude/settings.json"
     case (_, .local): return ".claude/settings.local.json"
-    case (_, .managed): return "\(managed)/managed-settings.json"
+    case (_, .managed): return "\(managed)/managed-settings.json\n\(managed)/managed-settings.d"
     }
   }
 

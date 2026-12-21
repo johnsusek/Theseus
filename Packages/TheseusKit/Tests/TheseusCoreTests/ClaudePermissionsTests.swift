@@ -64,4 +64,22 @@ struct ClaudePermissionsTests {
     #expect(rules.map(\.rule) == ["Bash(ls)", "Bash(rm:*)"])
     #expect(rules.map(\.resolved) == [nil, .ask])
   }
+
+  @Test func readsManagedDropInsInAlphabeticalOrder() throws {
+    defer { cleanUp() }
+    try write(#"{"allowManagedPermissionRulesOnly": true, "permissions": {"allow": ["Bash(ls)"]}}"#, "managed/managed-settings.json")
+    try write(#"{"permissions": {"deny": ["Bash(ls)"]}}"#, "managed/managed-settings.d/20-security.json")
+    try write(#"{"allowManagedPermissionRulesOnly": false}"#, "managed/managed-settings.d/10-base.json")
+    try write(#"{"permissions": {"deny": ["WebFetch"]}}"#, "managed/managed-settings.d/.hidden.json")
+    try write(#"{"permissions": {"deny": ["WebFetch"]}}"#, "managed/managed-settings.d/notes.txt")
+    try write(#"{"permissions": {"allow": ["WebFetch"]}}"#, "App/.claude/settings.json")
+
+    #expect(files.filter { $0.scope == .managed }.map(\.url.lastPathComponent) == ["managed-settings.json", "10-base.json", "20-security.json"])
+
+    let rules = ClaudeConfig.permissions(in: files)
+    let list = try #require(rules.first { $0.rule == "Bash(ls)" })
+    #expect(list.levels == [.managed: .deny])
+    #expect(list.files[.managed] == base.appending(path: "managed/managed-settings.d/20-security.json"))
+    #expect(rules.first { $0.rule == "WebFetch" }?.resolved == .allow)
+  }
 }
