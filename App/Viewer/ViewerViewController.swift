@@ -283,7 +283,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     guard let viewer else { return }
 
     let conversation = viewer.conversation
-    conversation.host.show(conversation)
+    conversation.host.navigator.show(conversation)
     conversation.host.window?.makeKeyAndOrderFront(nil)
     NSApp.activate()
     viewer.show(.file(url))

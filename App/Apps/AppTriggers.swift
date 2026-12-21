@@ -224,7 +224,7 @@ final class AppTriggers {
     let panel = app.appPanels.panel(for: folder)
     guard panel.window?.isVisible != true, app.conversation(for: session) == nil else { return }
 
-    panel.show(ConversationController(app: app, host: panel, session: session))
+    panel.navigator.show(ConversationController(app: app, host: panel, session: session))
   }
 
   private func finish(_ run: Run) {

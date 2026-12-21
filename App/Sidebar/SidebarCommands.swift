@@ -583,8 +583,6 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(renameFolder(_:)), #selector(deleteFolder(_:)): return commandFolder(menuItem) != nil
     case #selector(newFolderWithSelection(_:)): return !fileable(commandSessions(menuItem)).isEmpty
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
-    case #selector(goBack(_:)): return canGoBack
-    case #selector(goForward(_:)): return canGoForward
     case #selector(showNextNeedingAttention(_:)): return nextNeedingAttention != nil
     default: break
     }
@@ -596,8 +594,6 @@ extension ProjectWindowController: NSMenuItemValidation {
 extension ProjectWindowController: NSToolbarItemValidation {
   func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
     switch item.action {
-    case #selector(goBack(_:)): return canGoBack
-    case #selector(goForward(_:)): return canGoForward
     case #selector(showNextNeedingAttention(_:)): return app.attention.counts.needingAttention > 0
     default: return true
     }

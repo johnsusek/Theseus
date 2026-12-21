@@ -371,7 +371,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     UserDefaults.standard.set(opened, forKey: Self.projectOpenedKey)
 
     windows.append(host)
-    host.show(ConversationController(app: self, host: host, session: session))
+    host.navigator.show(ConversationController(app: self, host: host, session: session))
     host.open()
     return host
   }
@@ -505,7 +505,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if let restored = session, conversation(for: restored) != nil { session = nil }
 
-        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
+        if host.current == nil || session != nil { host.navigator.show(ConversationController(app: self, host: host, session: session)) }
 
         host.panelShowsActivity = entry.showsActivity
         var frame = entry.frame
@@ -526,7 +526,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
-      open.host.show(open)
+      open.host.navigator.show(open)
 
       if case .appPanel = open.host.style { return appPanels.show(open.host.project) }
 
@@ -540,7 +540,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if AppBundle.isApp(project) {
       let panel = appPanels.panel(for: project)
 
-      panel.show(ConversationController(app: self, host: panel, session: session))
+      panel.navigator.show(ConversationController(app: self, host: panel, session: session))
       appPanels.show(project)
       return
     }
@@ -550,7 +550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    host.show(ConversationController(app: self, host: host, session: session))
+    host.navigator.show(ConversationController(app: self, host: host, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
 
@@ -567,8 +567,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let host = ProjectWindowController(app: self, project: old.project)
 
     windows.append(host)
-    old.remove(open)
-    host.show(open)
+    old.navigator.remove(open)
+    host.navigator.show(open)
     host.open()
   }
 
@@ -596,7 +596,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     let host = ProjectWindowController(app: self, project: workspace.scratchDirectory, style: .quick)
     quick = host
-    host.show(ConversationController(app: self, host: host, session: nil))
+    host.navigator.show(ConversationController(app: self, host: host, session: nil))
     host.open()
   }
 

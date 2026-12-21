@@ -316,8 +316,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
     .separator(),
     item(.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
-    item(.menuConversationBack, #selector(ProjectWindowController.goBack(_:)), "["),
-    item(.menuConversationForward, #selector(ProjectWindowController.goForward(_:)), "]"),
+    item(.menuConversationBack, #selector(ConversationNavigator.goBack(_:)), "["),
+    item(.menuConversationForward, #selector(ConversationNavigator.goForward(_:)), "]"),
     .separator(),
     item(.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
     item(.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),
