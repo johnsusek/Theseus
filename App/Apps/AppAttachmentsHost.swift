@@ -5,9 +5,6 @@ import TheseusCore
 /// Theseus's side of an app's attachments: files dropped on its windows or handed to it otherwise are copied in, the list goes to the
 /// app's process at load and after every change to the folder, and the kit's thumbnails and trash are answered here.
 extension ExtensionLoader {
-  /// The largest thumbnail an app gets back.
-  private static let thumbnailLimit = 1 << 20
-
   /// Copies the file at `url` into the app in `folder`, such as a file attached to the app panel's prompt, and returns the copy's
   /// attachment. Claude reads its preview and writes its path into records.
   func importAttachment(at url: URL, into folder: URL) async throws -> AppAttachments.Attachment {
@@ -51,25 +48,6 @@ extension ExtensionLoader {
     } catch is CancellationError {
     } catch {
       log.error("Attachments of \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  /// `AttachmentImage`'s thumbnails and `trash(attachment:)`.
-  func answerAttachment(_ request: ContextRequest, _ loaded: LoadedExtension) async throws -> Data {
-    let attachments = AppAttachments(folder: loaded.folder)
-
-    switch request {
-    case .thumbnail(let path, let size):
-      let data = try await Task.detached { try attachments.thumbnail(of: path, size: size) }.value
-      guard data.count <= Self.thumbnailLimit else { throw ToolFailure("The thumbnail of \(path) is larger than 1 MB.") }
-
-      return try JSONEncoder().encode(data)
-    case .trashAttachment(let path):
-      try attachments.trash(path)
-      await sendAttachments(loaded.folder)
-      return Data("null".utf8)
-    default:
-      throw ToolFailure("\(loaded.name) asked for something that is not an attachment.")
     }
   }
 

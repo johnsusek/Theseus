@@ -165,7 +165,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(artifact: loaded.id, surface: surface, item: mount.id, window: loader.windowId(for: window), page: scenePage))
+    show(RunnerScene(artifact: loaded.id, surface: surface, item: mount.id, window: loader.context.windowId(for: window), page: scenePage))
   }
 
   /// What the manifest declares, or why it cannot open.

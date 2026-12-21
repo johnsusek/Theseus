@@ -10,6 +10,7 @@ final class ExtensionLoader {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let localArtifacts: LocalArtifacts
   @ObservationIgnored private(set) lazy var trust = ArtifactTrust(runtime: self, localArtifacts: localArtifacts)
+  @ObservationIgnored private(set) lazy var context = ContextService(runtime: self)
   /// What runners and app processes send, filed by their slot.
   @ObservationIgnored private(set) lazy var hostCalls = RunnerHostCalls(
     log: { [weak self] slot, line in self?.logged(slot, line) },
@@ -20,7 +21,7 @@ final class ExtensionLoader {
 
       return try await answer(slot: slot, windowId: window, request: request)
     },
-    connected: { [weak self] slot in self?.resendWindows(slot: slot) },
+    connected: { [weak self] slot in self?.context.resendWindows(slot: slot) },
     exited: { [weak self] slot in self?.runnerExited(slot) }
   )
   @ObservationIgnored private(set) lazy var pool = RunnerPool(calls: hostCalls)
@@ -28,8 +29,6 @@ final class ExtensionLoader {
   @ObservationIgnored private var apps: [String: ProcessRunner] = [:]
   @ObservationIgnored private var stores: [String: ArtifactDataStore] = [:]
   @ObservationIgnored private var watches: [String: Task<Void, Never>] = [:]
-  /// The windows whose state the runners mirror for artifacts' contexts.
-  @ObservationIgnored var mirrors: [ExtensionWindowMirror] = []
   /// Every artifact met in this launch, by folder path; only those that are on build.
   @ObservationIgnored private var extensions: [String: LoadedExtension] = [:]
   /// The open project windows.
@@ -38,15 +37,11 @@ final class ExtensionLoader {
   @ObservationIgnored private let launchedExecutable = ExtensionLoader.executableStamp()
   /// The executable each artifact was last restarted for, by folder, so a runner that keeps exiting after a replacement counts as a crash.
   @ObservationIgnored private var restartedAfterReplacement: [String: String] = [:]
-  /// Each app's fetches, by folder, made again when its approved hosts change.
-  @ObservationIgnored private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
-  @ObservationIgnored let asks = AppAsk()
   /// Each app's last `send_to_app`, by folder: the data files it replaced (nil for one it created) and what it wrote, for one undo.
   @ObservationIgnored var sends: [String: (old: [String: Data?], new: [String: Data?])] = [:]
   /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process. The runner reports at
   /// most every 200 ms, so parking, eviction or a crash loses only the edits of that last moment.
   @ObservationIgnored private var drafts: [String: Data] = [:]
-  @ObservationIgnored var conversationBudgets: [String: ExtensionConversationBudget] = [:]
   /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored private var unnoticed: [String] = []
   /// Changes with any artifact's state, build or windows, so the lists that show artifacts follow.
@@ -471,7 +466,7 @@ final class ExtensionLoader {
   private func answer(slot: Int, windowId: String, request: Data) async throws -> Data {
     guard let folder = folder(in: slot) else { throw ToolFailure("The artifact is not running.") }
 
-    return try await answer(folder: folder.path, windowId: windowId, request: request)
+    return try await context.answer(folder: folder.path, windowId: windowId, request: request)
   }
 
   // MARK: Artifact data
@@ -557,7 +552,7 @@ final class ExtensionLoader {
 
   func closeWindow(_ window: ProjectWindowController) {
     windows.removeAll { $0 === window }
-    forgetWindow(window)
+    context.forgetWindow(window)
     revision += 1
   }
 
@@ -656,18 +651,6 @@ final class ExtensionLoader {
     revision += 1
   }
 
-  /// The app's fetcher, with the hosts its approved manifest lists.
-  func fetcher(for folder: URL) -> AppFetcher {
-    let path = ExtensionRegistry.key(for: folder)
-    let hosts = trust.grants(of: folder).hosts
-
-    if let held = fetchers[path], held.hosts == hosts { return held.fetcher }
-
-    let fetcher = AppFetcher(hosts: hosts)
-    fetchers[path] = (hosts, fetcher)
-    return fetcher
-  }
-
   func installLinkedApp(_ folder: URL, requiresApproval: Bool, install: () throws -> Void) throws {
     let path = ExtensionRegistry.key(for: folder)
 
@@ -700,7 +683,7 @@ final class ExtensionLoader {
 
     stop(path)
     extensions[path] = nil
-    fetchers[path] = nil
+    context.forget(path)
     sends[path] = nil
     drafts[path] = nil
     localArtifacts.forget(folder)

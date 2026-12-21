@@ -167,7 +167,7 @@ final class ArtifactTrust {
 
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
 
-    if let slot = runtime.pool.runner(of: folder)?.slot { runtime.resendWindows(slot: slot) }
+    if let slot = runtime.pool.runner(of: folder)?.slot { runtime.context.resendWindows(slot: slot) }
 
     runtime.start(folder)
   }
