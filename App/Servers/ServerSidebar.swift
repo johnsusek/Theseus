@@ -5,7 +5,7 @@ import TheseusUI
 /// The sidebar's Run list: the pinned servers and tasks, then the launch.json servers and the tasks.json tasks, under their own headers,
 /// a line saying there are none, or a button that says why a file can't be read. A double-click or Return opens a running server's page
 /// and starts anything else; the context menu has the rest.
-final class ServerSidebar: SidebarListController<ServerListRow>, LinkSource {
+final class ServerSidebar: SidebarListController<ServerListRow>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("ServerSidebarCell")
   unowned let servers: WindowServers
   private let pins: LinkStore
@@ -41,6 +41,9 @@ final class ServerSidebar: SidebarListController<ServerListRow>, LinkSource {
       problem.centerXAnchor.constraint(equalTo: view.centerXAnchor)
     ])
   }
+
+  /// Green while the project has servers or tasks.
+  var tint: NSColor? { servers.entries.isEmpty ? nil : .systemGreen }
 
   func activate(_ activation: SidebarActivation) {
     keepCurrent(activation) { [weak self] _ in

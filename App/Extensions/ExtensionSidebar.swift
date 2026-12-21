@@ -78,3 +78,20 @@ final class ExtensionSidebar: NSViewController {
     return page
   }
 }
+
+/// An artifact's list draws its own field if it wants one, so it has no filter text.
+extension ExtensionSidebar: SidebarList {
+  var query: String {
+    get { "" }
+    set {}
+  }
+
+  func focus() { view.window?.makeFirstResponder(shown?.view.remote) }
+
+  func activate(_ activation: SidebarActivation) {
+    guard case .extensionList(let address) = activation.kind else { return }
+
+    show(address)
+    activation.onEnd { [weak self] in self?.hide() }
+  }
+}

@@ -38,7 +38,7 @@ final class PinnedFileRow {
 /// git-ignored and hidden items are dimmed. With pins, the tree goes under a Files group below a Pinned group holding a row per pinned
 /// file or folder, which the filters narrow as they do the tree. The project's notes folder, which is outside the project, is a folder
 /// row named Notes above all of it, set off by a gap; it stays where it is and has no git marks.
-final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate, LinkSource {
+final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate, LinkSource {
   let root: URL
   let rootPath: String
   /// The notes folder's row; nil for a project without one.
@@ -160,8 +160,22 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     view = scroll
   }
 
-  /// Starts listing the first time the files show.
-  func activate() {
+  /// New File, and a filter menu with Changed Files Only.
+  var barContent: FilterBarContent? {
+    FilterBarContent(new: (String(localized: .filesNewFile), #selector(newFile(_:)), self)) { [unowned self] in
+      let menu = NSMenu(title: String(localized: .sidebarFilter))
+      menu.addItem(withTitle: String(localized: .filesChangedOnly), action: #selector(ProjectSplitController.toggleChangedFiles(_:)), keyEquivalent: "")
+      return (menu, viewSettings.changedFilesOnly)
+    }
+  }
+
+  /// Teal while git has any change in the project.
+  var tint: NSColor? { git.paths.isEmpty ? nil : .systemTeal }
+
+  func focus() { view.window?.makeFirstResponder(outline) }
+
+  /// Starts listing the first time the files show; they follow the disk from then on.
+  func activate(_ activation: SidebarActivation) {
     guard !isActive else { return }
 
     isActive = true

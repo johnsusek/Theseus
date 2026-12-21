@@ -2,14 +2,6 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Owns observations for as long as a sidebar list is shown.
-@MainActor
-final class SidebarActivation {
-  let kind: SidebarKind
-
-  init(_ kind: SidebarKind) { self.kind = kind }
-}
-
 /// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an extension's list, as
 /// Xcode picks its navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the
 /// Run, Search and extension lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
@@ -25,15 +17,12 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let servers: ServerSidebar
   let search = SearchSidebar()
   let extensionLists = ExtensionSidebar()
-  let commands: SessionListCommands
+  /// The built-in lists; every extension list shows in `extensionLists`.
+  private lazy var builtIns: [SidebarKind: SidebarList] = [.sessions: sessions, .files: files, .run: servers, .triggers: triggers, .artifacts: artifacts, .search: search, .memories: memories, .skills: skills]
   private(set) var kind: SidebarKind = .sessions
   private var savedExtensionList: SidebarKind?
-  var refreshTriggers: () -> Void = {}
-  /// Setting it after the view loads starts following, since the placeholder read nothing to observe.
-  var triggerItems: () -> [TriggerItem] = { [] } {
-    didSet { if isViewLoaded { keepCurrent(self) { $0.followTriggers() } } }
-  }
-  /// The extension lists in the window's scope. Setting it after the view loads starts following, as `triggerItems` does.
+  /// The extension lists in the window's scope. Setting it after the view loads starts following, since the placeholder read nothing
+  /// to observe.
   var listEntries: () -> [ExtensionListEntry] = { [] } {
     didSet { if isViewLoaded { keepCurrent(self) { $0.followLists() } } }
   }
@@ -53,7 +42,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar) {
     self.sessions = sessions
     self.files = files
     self.triggers = triggers
@@ -61,7 +50,6 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     self.skills = skills
     self.artifacts = artifacts
     self.servers = servers
-    self.commands = commands
     super.init(nibName: nil, bundle: nil)
 
     guard let saved = UserDefaults.standard.string(forKey: Self.kindKey).flatMap(SidebarKind.init(key:)) else { return }
@@ -95,17 +83,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     rebuildPicker()
 
     filterBar.translatesAutoresizingMaskIntoConstraints = false
-    filterBar.onQuery = { [unowned self] query in
-      switch kind {
-      case .sessions: commands.query = query
-      case .files: files.query = query
-      case .triggers: triggers.query = query
-      case .memories: memories.query = query
-      case .skills: skills.query = query
-      case .artifacts: artifacts.query = query
-      case .run, .search, .extensionList: break
-      }
-    }
+    filterBar.onQuery = { [unowned self] query in list(kind).query = query }
     view.addSubview(picker)
     view.addSubview(filterBar)
     view.addLayoutGuide(lists)
@@ -123,17 +101,15 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     ])
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
-    keepCurrent(self) { $0.followServers() }
-    keepCurrent(self) { $0.followFiles() }
-    keepCurrent(self) { $0.followTriggers() }
-    keepCurrent(self) { $0.followArtifacts() }
-    keepCurrent(self) { $0.followLists() }
-  }
 
-  /// Tints `kind`'s segment symbol; no color keeps the plain template look.
-  private func mark(_ kind: SidebarKind, color: NSColor?) {
-    tints[kind] = color
-    drawSegment(kind)
+    for kind in SidebarKind.builtIns {
+      keepCurrent(self) { container in
+        container.tints[kind] = container.list(kind).tint
+        container.drawSegment(kind)
+      }
+    }
+
+    keepCurrent(self) { $0.followLists() }
   }
 
   private func title(of kind: SidebarKind) -> String {
@@ -265,39 +241,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     if SidebarSettings.shared.hiddenLists.remove(key) == nil { SidebarSettings.shared.hiddenLists.insert(key) }
   }
 
-  /// Run is green while the project has servers or tasks.
-  private func followServers() {
-    mark(.run, color: servers.servers.entries.isEmpty ? nil : .systemGreen)
-  }
-
-  /// Files is teal while git has any change in the project.
-  private func followFiles() {
-    mark(.files, color: files.git.paths.isEmpty ? nil : .systemTeal)
-  }
-
-  /// Triggers is yellow while the project has any.
-  private func followTriggers() {
-    mark(.triggers, color: triggerItems().isEmpty ? nil : .systemYellow)
-  }
-
-  /// Artifacts is brown while the project has any.
-  private func followArtifacts() {
-    mark(.artifacts, color: (artifacts.discovery.artifacts ?? []).isEmpty ? nil : .systemBrown)
-  }
-
-  private func list(for kind: SidebarKind) -> NSViewController {
-    switch kind {
-    case .sessions: sessions
-    case .files: files
-    case .triggers: triggers
-    case .memories: memories
-    case .skills: skills
-    case .artifacts: artifacts
-    case .run: servers
-    case .search: search
-    case .extensionList: extensionLists
-    }
-  }
+  private func list(_ kind: SidebarKind) -> SidebarList { builtIns[kind] ?? extensionLists }
 
   private func place(_ child: NSViewController) {
     addChild(child)
@@ -362,17 +306,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   func focus() {
     guard let kind = visibleKind else { return }
 
-    switch kind {
-    case .sessions: view.window?.makeFirstResponder((sessions.view as? NSScrollView)?.documentView)
-    case .files: view.window?.makeFirstResponder(files.outline)
-    case .triggers: view.window?.makeFirstResponder(triggers.outline)
-    case .memories: view.window?.makeFirstResponder(memories.outline)
-    case .skills: view.window?.makeFirstResponder(skills.outline)
-    case .artifacts: view.window?.makeFirstResponder(artifacts.outline)
-    case .run: view.window?.makeFirstResponder(servers.outline)
-    case .search: search.focus()
-    case .extensionList: view.window?.makeFirstResponder(extensionLists.shown?.view.remote)
-    }
+    list(kind).focus()
   }
 
   private func showKind() {
@@ -384,79 +318,51 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     if let previous = visibleKind {
       activation = nil
-      list(for: previous).view.isHidden = true
-
-      if previous == .memories { memories.deactivate() }
-      if case .extensionList = previous { extensionLists.hide() }
+      list(previous).view.isHidden = true
     }
 
     guard let next else { return }
 
-    let child = list(for: next)
+    let child = list(next)
 
     if child.parent == nil { place(child) }
 
     child.view.isHidden = false
     let activation = SidebarActivation(next)
     self.activation = activation
-    showFilterBar(kind.hasFilterBar && SidebarSettings.shared.showsFilterBar)
+    let content = child.barContent
+    showFilterBar(content != nil && SidebarSettings.shared.showsFilterBar)
+    child.activate(activation)
+    guard let content else { return }
 
-    switch kind {
-    case .sessions:
-      filterBar.setNew(title: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)), target: nil)
-      filterBar.show(query: commands.query, sortMenu: SidebarMenu.order.menu(commands)) { nil }
-    case .files:
-      files.activate()
-      filterBar.setNew(title: String(localized: .filesNewFile), action: #selector(FileSidebar.newFile(_:)), target: files)
-      filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in
-        let menu = NSMenu(title: String(localized: .sidebarFilter))
-        menu.addItem(withTitle: String(localized: .filesChangedOnly), action: #selector(ProjectSplitController.toggleChangedFiles(_:)), keyEquivalent: "")
-        return (menu, files.viewSettings.changedFilesOnly)
-      }
-    case .triggers:
-      keepCurrent(activation) { [weak self] _ in self?.refreshTriggers() }
-      filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)
-      filterBar.show(query: triggers.query, sortMenu: nil) { nil }
-    case .memories:
-      memories.activate()
-      keepCurrent(activation) { [weak self] _ in self?.memories.refreshInstructions() }
+    if let new = content.new {
+      filterBar.setNew(title: new.title, action: new.action, target: new.target)
+    } else {
       filterBar.hideNew()
-      filterBar.show(query: memories.query, sortMenu: memories.sortMenu) { nil }
-    case .skills:
-      skills.reload()
-      filterBar.hideNew()
-      filterBar.show(query: skills.query, sortMenu: skills.sortMenu) { nil }
-    case .artifacts:
-      artifacts.activate(activation)
-      filterBar.hideNew()
-      filterBar.show(query: artifacts.query, sortMenu: nil) { nil }
-    case .run: servers.activate(activation)
-    case .search: search.activate(activation)
-    case .extensionList(let address): extensionLists.show(address)
     }
+
+    filterBar.show(query: child.query, sortMenu: content.sortMenu, filterState: content.filterState)
   }
 
   /// Clears the conversations filter, which hides empty folders, so a folder just made has a row to edit.
   func clearConversationFilter() {
-    guard !commands.query.isEmpty else { return }
+    guard !sessions.query.isEmpty else { return }
 
-    commands.query = ""
+    sessions.query = ""
     if kind == .sessions { filterBar.field.stringValue = "" }
   }
 
   /// Hiding the bar also clears every query, so no hidden search narrows a list.
   private func followFilterBar() {
     let shows = SidebarSettings.shared.showsFilterBar
-    showFilterBar(shows && kind.hasFilterBar)
+    showFilterBar(shows && list(kind).barContent != nil)
+    guard !shows else { return }
 
-    guard !shows, !(commands.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty && memories.query.isEmpty && skills.query.isEmpty && artifacts.query.isEmpty) else { return }
+    let filtered = builtIns.values.filter { !$0.query.isEmpty }
+    guard !filtered.isEmpty else { return }
 
     filterBar.field.stringValue = ""
-    commands.query = ""
-    files.query = ""
-    triggers.query = ""
-    memories.query = ""
-    skills.query = ""
-    artifacts.query = ""
+
+    for narrowed in filtered { narrowed.query = "" }
   }
 }

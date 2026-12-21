@@ -6,15 +6,11 @@ import TheseusUI
 
 /// A project window's skills list: every skill a conversation in the project can use, as the CLI last reported them, grouped by where they come
 /// from and narrowed by the filter text. A click shows the skill's file.
-final class SkillsSidebar: SidebarListController<Skill>, NSMenuItemValidation {
+final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItemValidation {
   enum Grouping: Int, CaseIterable { case none, source }
 
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("SkillCell")
   var onSelect: (URL) -> Void = { _ in }
-  /// Text from the filter field; only skills whose name or description contains it list.
-  var query = "" {
-    didSet { if query != oldValue { relist() } }
-  }
   private let project: URL
   private var snapshot: SkillSnapshot?
   private var all: [Skill] = []
@@ -52,8 +48,13 @@ final class SkillsSidebar: SidebarListController<Skill>, NSMenuItemValidation {
     reload()
   }
 
+  var barContent: FilterBarContent? { FilterBarContent(sortMenu: sortMenu) }
+
+  /// Showing the list reads the catalog again.
+  func activate(_ activation: SidebarActivation) { reload() }
+
   /// Reads the catalog again, frontmatter included, since the CLI may not report an edit inside a skill's file.
-  func reload() {
+  private func reload() {
     reading?.cancel()
     guard let snapshot else { return show([]) }
 
@@ -75,7 +76,7 @@ final class SkillsSidebar: SidebarListController<Skill>, NSMenuItemValidation {
   }
 
   /// Group By, for the filter bar.
-  var sortMenu: NSMenu {
+  private var sortMenu: NSMenu {
     let item = { (title: String, tag: Int) in
       let item = NSMenuItem(title: title, action: #selector(self.groupBy(_:)), keyEquivalent: "")
       item.tag = tag

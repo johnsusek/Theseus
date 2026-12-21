@@ -78,6 +78,10 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   var showsEmpty = false {
     didSet { empty.isHidden = !showsEmpty }
   }
+  /// Text from the filter bar, which `sections()` narrows the rows by; a list without the bar leaves it empty.
+  var query = "" {
+    didSet { if query != oldValue { relist() } }
+  }
 
   /// `label` names the list for VoiceOver, `empty` is the line shown while `showsEmpty`, and `id` tells rows apart across reloads.
   /// `reopens` opens every header and every row with children again on each relist, as a list of results does. `rowSize` is the
@@ -181,6 +185,9 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   func row(forItem item: Any?) -> Row? { (item as? Item)?.row }
 
   var selectedRows: [Row] { outline.selectedRowIndexes.compactMap { row(at: $0) } }
+
+  /// Moves the keyboard into the rows.
+  func focus() { view.window?.makeFirstResponder(outline) }
 
   /// Selects and shows the row with `id` without opening it, in place of any row an earlier call waits for. A row not shown yet is
   /// selected once it shows when `waits`, else left.

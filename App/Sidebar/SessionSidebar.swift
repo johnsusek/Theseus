@@ -13,9 +13,11 @@ final class SidebarFolderItem {
 /// A conversation window's sidebar, with folders after Pinned and subsessions under their parent. A plain click or Return opens a
 /// single selection. Conversations drag onto another conversation to nest under it, onto a folder to file them, or anywhere outside
 /// the folders to take them out of folders and parents.
-final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
+final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private static let sessionType = NSPasteboard.PasteboardType("net.johnsolo.theseus.session")
   private let links: LinkStore
+  /// The sort, grouping and filter text the window's conversations list with.
+  let commands: SessionListCommands
   var onOpen: (Session) -> Void = { _ in }
   /// A title typed in a row; empty goes back to the CLI's own.
   var onRename: (Session, String) -> Void = { _, _ in }
@@ -84,13 +86,27 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     return (outline.item(atRow: outline.selectedRow) as? SidebarFolderItem)?.folder
   }
 
-  init(links: LinkStore) {
+  init(links: LinkStore, commands: SessionListCommands) {
     self.links = links
+    self.commands = commands
     super.init(nibName: nil, bundle: nil)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SessionSidebar is built in code") }
+
+  /// The window lays the rows out again when the text changes.
+  var query: String {
+    get { commands.query }
+    set { commands.query = newValue }
+  }
+
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:)), nil), sortMenu: SidebarMenu.order.menu(commands)) }
+
+  func focus() { view.window?.makeFirstResponder(outline) }
+
+  /// The window lays the rows out while the list shows, so showing it starts nothing here.
+  func activate(_ activation: SidebarActivation) {}
 
   override func loadView() {
     outline.configureSidebar(column: "session", for: self, label: String(localized: SidebarSection.sessionsTitle))

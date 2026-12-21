@@ -4,16 +4,12 @@ import TheseusUI
 
 /// A project window's artifacts list: the folders in the project with an `artifact.json`, then the library's, narrowed by the filter
 /// text, the pinned artifacts first under their own header. Picking a row shows it in the Viewer.
-final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
+final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("artifact")
   var onSelect: (LocalArtifact) -> Void = { _ in }
   /// The artifacts in the library, which every project lists; reading them follows the artifacts' changes.
   var library: () -> [LocalArtifact] = { [] }
-  /// Text from the filter field; only artifacts whose name or folder contains it list.
-  var query = "" {
-    didSet { if query != oldValue { relist() } }
-  }
-  let discovery: ProjectFiles
+  private let discovery: ProjectFiles
   private let pins: LinkStore
   private var project: URL { discovery.project }
   /// Nil until the first search finishes.
@@ -54,6 +50,11 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, LinkSource {
       NSWorkspace.shared.activateFileViewerSelecting([folder])
     }
   }
+
+  var barContent: FilterBarContent? { FilterBarContent() }
+
+  /// Brown while the project has artifacts.
+  var tint: NSColor? { (discovery.artifacts ?? []).isEmpty ? nil : .systemBrown }
 
   func activate(_ activation: SidebarActivation) {
     keepCurrent(activation) { [weak self] _ in

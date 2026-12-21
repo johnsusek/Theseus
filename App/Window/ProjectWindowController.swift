@@ -96,7 +96,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     showsViewer = isProject && UserDefaults.standard.bool(forKey: Self.showsViewerKey)
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
-    let state = ProjectWindowState(project: project, notes: isProject ? app.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? app.files(in: project) : nil, pins: app.linkStore)
+    let state = ProjectWindowState(project: project, notes: isProject ? app.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? app.files(in: project) : nil, triggers: app.triggers, pins: app.linkStore)
     split = ProjectSplitController(state: state, servers: servers)
     let window: NSWindow
 
@@ -199,16 +199,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       app.showConversation(session, in: self)
     }
     container.triggers.commandTarget = self
-    container.triggerItems = { [weak self] in
-      guard let self else { return [] }
-
-      return app.triggers.items(in: app.files(in: project))
-    }
-    container.refreshTriggers = { [weak self, weak container] in
-      guard let self, let container else { return }
-
-      container.triggers.show(container.triggerItems(), agentOn: app.triggers.agentStatus == .enabled)
-    }
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.files.actions.pinProject = project
@@ -707,8 +697,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func refreshSidebar() {
     guard !isClosed, let container = split.container else { return }
 
-    let style = container.commands.style
-    let query = container.commands.query
+    let style = projectState.commands.style
+    let query = projectState.commands.query
     let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, now: .now)
     listed.sessions = layout.orderedSessions
 

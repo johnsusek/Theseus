@@ -171,7 +171,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: title)
       // Follows the project on screen, whose list the menu sorts.
       keepCurrent(item) { [weak split] item in
-        guard let commands = split?.container?.commands else { return }
+        guard let commands = split?.container?.sessions.commands else { return }
 
         item.menu = SidebarMenu.order.menu(commands)
       }

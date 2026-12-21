@@ -45,14 +45,6 @@ enum SidebarKind: Hashable {
     }
   }
 
-  /// Run and Search have handfuls of rows or take the toolbar's query; an extension's list draws its own field if it wants one.
-  var hasFilterBar: Bool {
-    switch self {
-    case .run, .search, .extensionList: false
-    default: true
-    }
-  }
-
   var title: String {
     switch self {
     case .sessions: String(localized: SidebarSection.sessionsTitle)

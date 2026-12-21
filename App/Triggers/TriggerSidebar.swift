@@ -5,28 +5,25 @@ import Triggers
 
 /// A project window's triggers list: each trigger file with its state and its latest runs under it, or a line saying there are none.
 /// Pinned triggers list first under their own header. A click on a trigger shows its file; a click on a run opens the run's session.
-final class TriggerSidebar: SidebarListController<TriggerListRow>, LinkSource {
+final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, LinkSource {
   private static let triggerCell = NSUserInterfaceItemIdentifier("TriggerCell")
   private static let runCell = NSUserInterfaceItemIdentifier("TriggerRunCell")
-  let project: URL
+  private let project: URL
+  private let files: ProjectFiles
+  private let triggers: Triggers
   private let pins: LinkStore
   var onTrigger: (TriggerItem) -> Void = { _ in }
   var onRun: (TriggerRun) -> Void = { _ in }
   weak var commandTarget: AnyObject?
-  /// Text from the filter field; only triggers whose name contains it list.
-  var query = "" {
-    didSet { if query != oldValue, isViewLoaded, !view.isHidden { show(all, agentOn: agentOn) } }
-  }
   private var all: [TriggerItem] = []
-  private var listed: [TriggerItem] = []
   private var agentOn = true
   /// The pinned triggers' paths, in pin order.
   private var pinnedPaths: [String] = []
-  /// The filter text the rows were last built for.
-  private var builtQuery = ""
 
-  init(project: URL, pins: LinkStore) {
-    self.project = project
+  init(files: ProjectFiles, triggers: Triggers, pins: LinkStore) {
+    project = files.project
+    self.files = files
+    self.triggers = triggers
     self.pins = pins
     super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .click, id: \.id)
   }
@@ -42,32 +39,41 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, LinkSource {
     }
   }
 
-  /// Lists the `items` the filter text matches. The rows are rebuilt only when a trigger or the agent changes; otherwise the visible
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .triggerNew), #selector(ProjectWindowController.newTrigger(_:)), nil)) }
+
+  /// Yellow while the project has triggers.
+  var tint: NSColor? { triggers.items(in: files).isEmpty ? nil : .systemYellow }
+
+  func activate(_ activation: SidebarActivation) {
+    keepCurrent(activation) { [weak self] _ in self?.refresh() }
+  }
+
+  /// Lists the project's triggers. The rows are rebuilt only when a trigger, a pin or the agent changes; otherwise the visible
   /// triggers refresh in place, so their next run times follow the clock.
-  func show(_ items: [TriggerItem], agentOn: Bool) {
-    all = items
-    let listed = query.isEmpty ? items : items.filter { $0.name.localizedStandardContains(query) }
+  private func refresh() {
+    let items = triggers.items(in: files)
+    let agentOn = triggers.agentStatus == .enabled
     let pinned = pins.pins(in: project).filter { $0.kind == .trigger }.map(\.key)
     // Cells read their bookmark as the outline makes them; reading the bookmarks here refreshes the cells made already when one changes.
     _ = pins.bookmarks
     showsEmpty = items.isEmpty
 
-    guard listed != self.listed || agentOn != self.agentOn || pinned != pinnedPaths else { return refreshCells() }
+    guard items != all || agentOn != self.agentOn || pinned != pinnedPaths else { return refreshCells() }
 
-    // A trigger added, removed, run or pinned animates; a new filter or the agent turning on or off rebuilds the rows at once.
-    let animates = agentOn == self.agentOn && query == builtQuery
-    self.listed = listed
+    // A trigger added, removed, run or pinned animates; the agent turning on or off rebuilds the rows at once.
+    let animates = agentOn == self.agentOn
+    all = items
     self.agentOn = agentOn
     pinnedPaths = pinned
-    builtQuery = query
     relist(animated: animates)
   }
 
   /// Selects the trigger at `path` when it lists.
   func select(_ path: String) { select(TriggerListRow.ID.trigger(path), waits: false) }
 
-  /// The triggers, pinned ones first under their own header with the rest under another.
+  /// The triggers the filter text matches, pinned ones first under their own header with the rest under another.
   override func sections() -> [Section] {
+    let listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) }
     let split = pinnedFirst(listed, pinned: pinnedPaths) { URL(filePath: $0.path).standardizedFileURL.path }
 
     guard !split.pinned.isEmpty else { return [Section(rows: split.rest.map(TriggerListRow.trigger))] }

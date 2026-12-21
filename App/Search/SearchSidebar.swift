@@ -21,7 +21,7 @@ enum SearchListRow {
 
 /// The sidebar's Search list: every result of its field's query, which the toolbar field shares, a conversation's matching turns under it with their snippets,
 /// in this project or all projects. Option-clicking a disclosure triangle opens or closes every conversation.
-final class SearchSidebar: SidebarListController<SearchListRow>, NSSearchFieldDelegate {
+final class SearchSidebar: SidebarListController<SearchListRow>, SidebarList, NSSearchFieldDelegate {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("searchListRow")
   var run: SearchRun?
   private var presented: (found: SearchRun.Found, scope: SearchRun.Scope, project: String)?
@@ -192,7 +192,7 @@ final class SearchSidebar: SidebarListController<SearchListRow>, NSSearchFieldDe
   }
 
   /// Puts the keyboard in the list with a result selected, or in the field while nothing is typed.
-  func focus() {
+  override func focus() {
     guard run?.typed.isEmpty == false else { return focusField() }
 
     focusList()
