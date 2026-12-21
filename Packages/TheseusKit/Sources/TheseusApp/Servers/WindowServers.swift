@@ -236,7 +236,8 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
     return items + [.separator(), item(String(localized: .serverStopAll), #selector(stopAllServers(_:))), log]
   }
 
-  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = menuItems() }
+  /// The Run pulldown's menu, whose first item the pull-down takes for its title, so a blank one keeps the first header.
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = [NSMenuItem()] + menuItems() }
 
   func menuWillOpen(_ menu: NSMenu) { seeFailures() }
 
