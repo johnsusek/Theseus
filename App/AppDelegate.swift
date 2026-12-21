@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private let workspace: Workspace
   private let services: AppServices
   private let notifications: AppNotifications
+  private let quit: QuitCoordinator
   #if DEBUG
   /// Stopped in Debug, so a dev copy in /Applications never offers to replace itself with a release.
   private let updater = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
@@ -26,12 +27,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private lazy var appMenus = OpenAppMenuDelegate(services: services)
   private lazy var settings = SettingsWindowController(services: services)
   private lazy var projectsWindow = ProjectsWindowController(services: services)
-  /// Sessions that were mid-turn at quit.
-  private static let resumeKey = "ResumeAtLaunch"
-  /// Sessions that were waiting on a permission, question or plan approval at quit.
-  private static let resumeWaitingKey = "ResumeWaitingAtLaunch"
-  private static let resumeWorkingPrompt = "The app was quit while you were working. Please continue from where you left off."
-  private static let resumeWaitingPrompt = "The app was quit while your last request to the user (a permission, question or plan approval) was waiting. It was never answered, so nothing was approved. Make the same request again and wait for the answer."
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records, folders and launches elsewhere. The Viewer
   /// state, links, attached paths, server records and search index stay in `AppPaths.support`.
@@ -39,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     self.workspace = workspace
     services = AppServices(workspace: workspace)
     notifications = AppNotifications(services: services)
+    quit = QuitCoordinator(services: services)
     super.init()
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
@@ -63,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     services.previewServers.onFailure = { [unowned notifications] server in notifications.announce(server) }
     services.previewServers.stopLeftovers()
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
-    workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
+    workspace.onLeftoverStopped = { [unowned quit] session in quit.resumeCutOffTurn(session) }
     // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
     workspace.onFileWritten = { [unowned services] file in services.extensionLoader.trust.sessionWrote(file) }
     services.triggers.start()
@@ -110,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     _ = firstScan
     services.viewerStore.reloadUnreadableFiles()
     services.windows.restoreWindows(after: firstScan)
-    resumeQuitTurns()
+    quit.resumeQuitTurns(after: firstScan)
     Task { await reportUnreadableWorkspaceFiles() }
 
     // A test run hosts its tests in the app, which must not write the real index.
@@ -166,109 +162,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     services.windows.open(folders, after: Task { await firstScan.value })
   }
 
-  /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn asks first,
-  /// then saves those sessions for the next launch to resume, as the desktop app does.
-  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    // A turn waiting on a permission, question or plan approval is in progress too.
-    let busy = runningLive().filter { $0.state != .idle }.compactMap(\.session)
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { quit.shouldTerminate(sender) }
 
-    if let first = busy.first {
-      let alert = NSAlert()
-      alert.messageText = busy.count == 1 ? String(localized: .quitRunningOne) : String(localized: .quitRunningMany(count: busy.count))
-      alert.informativeText = String(localized: busy.count == 1 ? .quitRunningDetailOne : .quitRunningDetailMany)
-      alert.addButton(withTitle: String(localized: .quitConfirm))
-      alert.addButton(withTitle: String(localized: .commonCancel))
-      alert.addButton(withTitle: String(localized: .quitShowConversation))
-
-      switch alert.runModal() {
-      case .alertFirstButtonReturn: break
-      case .alertThirdButtonReturn:
-        services.windows.showConversation(first)
-        return .terminateCancel
-      default: return .terminateCancel
-      }
-    }
-
-    Task {
-      for conversation in services.windows.conversations {
-        guard await conversation.viewer.drafts.confirmClosing(in: nil) else {
-          sender.reply(toApplicationShouldTerminate: false)
-          return
-        }
-      }
-
-      // Read only now: a turn may have finished, or started, while the alerts were open.
-      let running = runningLive()
-      let working = running.filter { $0.state == .running && $0.pendingPermissions.isEmpty }.compactMap(\.session).map(\.id)
-      let waiting = running.compactMap(\.session).filter { $0.activityState == .waiting }.map(\.id)
-      let sheet = showQuitSheet()
-      async let servers: Void = services.previewServers.stopForQuit(grace: .seconds(1.5))
-
-      await withTaskGroup(of: Void.self) { group in
-        for engine in running.map(\.engine) {
-          group.addTask { await engine.close(timeout: .seconds(2)) }
-        }
-      }
-
-      await servers
-      await services.viewerStore.flush()
-      // Apps run only while Theseus does, and quit before it so none asks the agent to start it again.
-      let apps = services.appHost.connectedFolders
-      await services.appHost.quitAll()
-      await services.appHistory.commitAll(apps)
-      UserDefaults.standard.set(working, forKey: Self.resumeKey)
-      UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
-      sender.reply(toApplicationShouldTerminate: true)
-      // Kept until the reply, which exits the app.
-      withExtendedLifetime(sheet) {}
-    }
-
-    return .terminateLater
-  }
-
-  private func runningLive() -> [LiveSession] { workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning) }
-
-  func applicationWillTerminate(_ notification: Notification) {
-    for window in services.windows.all { window.closeTerminals() }
-
-    services.windows.quick?.closeTerminals()
-    services.extensionLoader.quit()
-  }
-
-  /// Continues the turns that quitting cut off, with the prompt and origin the desktop app sends, so the transcript shows it as a notice.
-  /// A turn that was waiting on the user is told its request went unanswered, so Claude asks again rather than take a relaunch as consent.
-  private func resumeQuitTurns() {
-    let working = UserDefaults.standard.stringArray(forKey: Self.resumeKey) ?? []
-    let waiting = UserDefaults.standard.stringArray(forKey: Self.resumeWaitingKey) ?? []
-    UserDefaults.standard.removeObject(forKey: Self.resumeKey)
-    UserDefaults.standard.removeObject(forKey: Self.resumeWaitingKey)
-    guard !working.isEmpty || !waiting.isEmpty else { return }
-
-    Task {
-      await firstScan.value
-
-      for session in working.compactMap(workspace.session) { resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
-
-      for session in waiting.compactMap(workspace.session) { resumeCutOffTurn(session, prompt: Self.resumeWaitingPrompt) }
-    }
-  }
-
-  private func resumeCutOffTurn(_ session: Session, prompt: String) {
-    Task {
-      do {
-        let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
-        try await live.send(prompt, initiator: .quitAutoResume)
-      } catch {
-        log.error("Could not resume \(session.id): \(error.localizedDescription)")
-        let content = UNMutableNotificationContent()
-        content.title = String(localized: .notificationResumeFailed)
-        content.subtitle = session.title ?? session.lastPrompt ?? ""
-        content.body = error.localizedDescription
-        content.userInfo = ["session": session.id]
-        await AppNotifications.post(content, what: "Resume failure notification")
-      }
-    }
-  }
+  func applicationWillTerminate(_ notification: Notification) { quit.willTerminate() }
 
   /// The scan restored windows wait for, so they can find their sessions.
   private lazy var firstScan = Task { [workspace] in
