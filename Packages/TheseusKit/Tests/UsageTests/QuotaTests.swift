@@ -1,7 +1,7 @@
 import Foundation
 import StatsSnapshot
 import Testing
-@testable import ClaudeWorkspace
+@testable import Usage
 
 @Suite struct QuotaTests {
   func weeklyBurn(_ lines: [UsageHistory.Line], now: Date) -> BurnCurve { QuotaBuilder.burn(QuotaBuilder.group(lines), limit: .weekly, now: now) }

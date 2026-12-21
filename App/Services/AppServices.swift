@@ -3,6 +3,7 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusStorage
 import TheseusUI
+import Usage
 
 /// The app's shared stores and runtimes, made once by the app delegate and handed at init to the windows, panes and commands that use
 /// them. Most are made at first use, as they were on the delegate. `windows` reaches the project windows, which the delegate keeps.
@@ -14,6 +15,7 @@ final class AppServices {
   let localArtifacts = LocalArtifacts()
   let shownArtifacts = ShownArtifacts()
   let triggers = Triggers()
+  let accountUsage = AccountUsage()
   /// Every project's conversations, subagents and archived ones left out, for the status menu and the Dock badge.
   private(set) lazy var workspaceAttention = AttentionSummary { [unowned self] in
     workspace.projects.flatMap(\.sessions).filter { !$0.isArchived && $0.agent == nil }

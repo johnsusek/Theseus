@@ -81,7 +81,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
   }
   var projectName: String { project.lastPathComponent }
-  var planMeter: PlanMeter { PlanMeter(services.workspace.planUsage, balance: services.workspace.creditBalance, model: shownModel.id) }
+  var planMeter: PlanMeter { PlanMeter(services.accountUsage.planUsage, balance: services.accountUsage.creditBalance, model: shownModel.id) }
 
   /// The window the menu bar acts on: the main window's, as NSDocumentController picks it, so a popover's or sheet's key window passes
   /// to the window under it. An inactive app has no main window, and accessibility clients still open its menus, so the frontmost

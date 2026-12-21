@@ -83,6 +83,8 @@ targets:
         product: TheseusStorage
       - package: TheseusKit
         product: Triggers
+      - package: TheseusKit
+        product: Usage
       - package: TabKit
       - package: MarkdownEngine
         product: MarkdownEngine
@@ -218,6 +220,8 @@ targets:
         product: StatsSnapshot
       - package: TheseusKit
         product: TheseusStorage
+      - package: TheseusKit
+        product: Usage
       - package: ClaudeEngine
         product: ClaudeEngine
     # It writes the widgets' snapshot into the group container the widget extension reads.

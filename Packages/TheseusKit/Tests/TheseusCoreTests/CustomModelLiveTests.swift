@@ -22,6 +22,7 @@ struct CustomModelLiveTests {
     let store = ModelServerStore.inside(root)
     try store.save([server])
     let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), customModels: store)
+    workspace.onPlanUsage = { _ in Issue.record("A custom model's session reported plan usage.") }
 
     let session = try await workspace.start(in: repo, customModel: CustomModelRef(serverId: server.id, modelId: modelId))
     let live = try #require(session.live)
@@ -40,7 +41,6 @@ struct CustomModelLiveTests {
     print("Custom model replied in \(clock.now - started): \(result.result ?? "nil"), issues \(live.issues)")
     #expect(!result.isError)
     #expect(result.result?.lowercased().contains("pong") == true)
-    #expect(workspace.planUsage == nil)
     try await workspace.close(session)
   }
 }

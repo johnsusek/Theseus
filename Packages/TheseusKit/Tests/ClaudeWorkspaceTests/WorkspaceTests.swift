@@ -1416,12 +1416,18 @@ struct WorkspaceTests {
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
 
     let workspace = try makeWorkspace(customModels: withServer)
+    workspace.onPlanUsage = { _ in Issue.record("A custom model's session reported plan usage.") }
     let session = try await workspace.start(in: repo, customModel: customModel)
     let live = try #require(session.live)
     await live.readPlanUsage()
-
-    #expect(workspace.planUsage == nil)
     await live.close()
+
+    var reported: [PlanUsage] = []
+    workspace.onPlanUsage = { reported.append($0) }
+    let claude = try await workspace.start(in: repo)
+    await claude.live?.readPlanUsage()
+    #expect(reported.first?.limits.first?.percent == 30)
+    await claude.live?.close()
   }
 
   @Test func forkKeepsTheCustomModel() async throws {

@@ -1,7 +1,7 @@
 import ClaudeEngine
 import Foundation
 import Testing
-@testable import ClaudeWorkspace
+@testable import Usage
 
 @Suite struct UsageHistoryTests {
   @Test func writesCreditsOnlyWhenSpentCapOrBalanceChange() throws {

@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWin
     workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
     workspace.appendSystemPrompt = HostTools.prompt(notes:)
     workspace.confinement = AppConfinement.hook(guide: AppTools.guide)
+    workspace.onPlanUsage = services.accountUsage.take
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
 

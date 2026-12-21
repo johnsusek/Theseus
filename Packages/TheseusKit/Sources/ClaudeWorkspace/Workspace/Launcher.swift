@@ -11,6 +11,7 @@ final class Launcher {
   var promptSuggestions = false
   var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   var onFileWritten: @MainActor (URL) -> Void = { _ in }
+  var onPlanUsage: @MainActor (PlanUsage) -> Void = { _ in }
   /// Files the sessions under their projects again, after a session came or went.
   var rebuild: @MainActor () -> Void = {}
 
@@ -18,18 +19,16 @@ final class Launcher {
   private let history: HistoryStore
   private let records: RecordStore
   private let customModels: any CustomModelSource
-  private let usage: AccountUsage
   private let installation: ClaudeInstallation?
   private let notes: ProjectNotes?
   private let scratchDirectory: URL
   private let sessionsDirectory: URL
 
-  init(index: SessionIndex, history: HistoryStore, records: RecordStore, customModels: any CustomModelSource, usage: AccountUsage, installation: ClaudeInstallation?, notes: ProjectNotes?, scratchDirectory: URL, sessionsDirectory: URL) {
+  init(index: SessionIndex, history: HistoryStore, records: RecordStore, customModels: any CustomModelSource, installation: ClaudeInstallation?, notes: ProjectNotes?, scratchDirectory: URL, sessionsDirectory: URL) {
     self.index = index
     self.history = history
     self.records = records
     self.customModels = customModels
-    self.usage = usage
     self.installation = installation
     self.notes = notes
     self.scratchDirectory = scratchDirectory
@@ -348,7 +347,7 @@ final class Launcher {
       // A custom model's CLI reports no plan limits, and its totals are not Claude usage.
       guard let self, !isCustom else { return }
 
-      self.usage.take(usage)
+      self.onPlanUsage(usage)
     }) { [weak self] session in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, index.sessions[session.id] != nil else { return }

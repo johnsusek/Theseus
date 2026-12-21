@@ -15,10 +15,6 @@ public final class Workspace {
   /// user to repair.
   public var recordsError: (any Error)? { records.recordsError }
   public var foldersError: (any Error)? { records.foldersError }
-  /// The account's plan limits, as the live session that read them last reported.
-  public var planUsage: PlanUsage? { usage.planUsage }
-  /// The purchased usage credits left, read while credits are on; nil until read or when the read failed.
-  public var creditBalance: Double? { usage.creditBalance }
 
   @ObservationIgnored public let projectsDirectory: URL
   /// Where every running CLI registers itself as `<pid>.json`.
@@ -38,7 +34,6 @@ public final class Workspace {
   @ObservationIgnored public let notes: ProjectNotes?
   @ObservationIgnored private let records: RecordStore
   @ObservationIgnored private let index: SessionIndex
-  @ObservationIgnored private let usage: AccountUsage
   @ObservationIgnored private let history: HistoryStore
   @ObservationIgnored private let launcher: Launcher
 
@@ -85,6 +80,12 @@ public final class Workspace {
     set { launcher.onFileWritten = newValue }
   }
 
+  /// Called with the account's plan limits each time a live session reads them. A custom model's session reports none.
+  public var onPlanUsage: @MainActor (PlanUsage) -> Void {
+    get { launcher.onPlanUsage }
+    set { launcher.onPlanUsage = newValue }
+  }
+
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   /// `customModels` holds the servers custom-model conversations run on, read on every launch.
   public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil, customModels: any CustomModelSource) {
@@ -95,7 +96,6 @@ public final class Workspace {
     let records = RecordStore(directory: recordsDirectory)
     let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
     let history = HistoryStore(index: index)
-    let usage = AccountUsage()
     self.projectsDirectory = projectsDirectory
     self.sessionsDirectory = sessionsDirectory
     self.launchesURL = recordsDirectory.appending(path: "launches.json")
@@ -106,8 +106,7 @@ public final class Workspace {
     self.records = records
     self.index = index
     self.history = history
-    self.usage = usage
-    self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, usage: usage, installation: installation, notes: notes, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
+    self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, installation: installation, notes: notes, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
     launcher.rebuild = { [weak self] in self?.rebuild() }
   }
 
@@ -129,6 +128,15 @@ public final class Workspace {
   /// The titles set through `rename`, by session id, from `records.json` in `recordsDirectory`; empty before the first record is saved.
   nonisolated public static func titles(in recordsDirectory: URL) throws -> [String: String] {
     try RecordStore.recordsFile(in: recordsDirectory).read()?.compactMapValues(\.title) ?? [:]
+  }
+
+  /// The title a transcript gives itself, its custom title else its last prompt, and the name of the project it files under. Nil for
+  /// a transcript with no message yet.
+  nonisolated public static func label(ofTranscript file: URL) throws -> (title: String?, project: String)? {
+    guard let summary = try TranscriptSummary.read(file) else { return nil }
+
+    let directory = ClaudePaths.worktree(of: summary.workingDirectory)?.project ?? summary.workingDirectory
+    return (summary.customTitle ?? summary.lastPrompt, directory.lastPathComponent)
   }
 
   /// Rescans the transcripts and reloads `records.json` and `folders.json`. Session objects keep their identity across reloads.

@@ -2,7 +2,7 @@ import ClaudeEngine
 import Foundation
 import Synchronization
 import Testing
-@testable import ClaudeWorkspace
+@testable import Usage
 
 @MainActor
 struct AccountUsageTests {
