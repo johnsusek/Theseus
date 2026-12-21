@@ -39,9 +39,11 @@ extension ConversationController {
       if ref != current { switchProvider(to: ref) }
     } else if current != nil || session == nil {
       content.prompt.consumePrefix(match.length)
-      SessionSettings.lastChosen.model = code.model
+      ConversationPickState.remember { settings in
+        settings.model = code.model
 
-      if let effort = code.effort { SessionSettings.lastChosen.effort = effort }
+        if let effort = code.effort { settings.effort = effort }
+      }
 
       switchProvider(to: nil)
     } else {
@@ -121,8 +123,8 @@ extension ConversationController {
     let models = conversation.models
     let root = session.agentRoot
     let call = root?.transcript.toolCall(agent.toolUseId)
-    let modelId = session.transcript.lastReply()?.reply.message.model ?? call?.input["model"]?.string ?? root?.live?.model ?? root?.settings.model
-    let effort = call?.input["effort"]?.string ?? root?.live?.effort ?? root?.settings.effort
+    let modelId = session.transcript.lastReply()?.reply.message.model ?? call?.input["model"]?.string ?? root?.live?.applied.model ?? root?.settings.model
+    let effort = call?.input["effort"]?.string ?? root?.live?.applied.effort ?? root?.settings.effort
     let model = modelId.flatMap { models.model(matching: $0) }
 
     return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName), isFable: modelId?.localizedCaseInsensitiveContains("fable") == true)
@@ -215,7 +217,7 @@ extension ConversationController {
     if session == nil || session?.customModel != nil {
       guard conversation.canSwitchProvider else { return }
 
-      SessionSettings.lastChosen.model = value
+      ConversationPickState.remember { $0.model = value }
       return switchProvider(to: nil)
     }
 

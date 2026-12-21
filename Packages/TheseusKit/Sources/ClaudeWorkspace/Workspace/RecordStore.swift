@@ -94,12 +94,9 @@ final class RecordStore {
     try records.save(kept)
   }
 
-  /// Saves the settings and turn end a live process set on the session.
+  /// Saves the turn end a live process set on the session.
   func saveLive(_ session: Session) throws {
-    try update(session.id) { record in
-      record.settings = session.settings
-      record.turnEndedAt = session.turnEndedAt
-    }
+    try update(session.id) { $0.turnEndedAt = session.turnEndedAt }
   }
 
   func rename(_ session: Session, to title: String?) throws {

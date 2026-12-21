@@ -279,6 +279,29 @@ struct ConversationTests {
     #expect(try attached([]).draftId == "existing")
   }
 
+  @Test func historyGivesAConversationWithoutPicksTheOnesItsTranscriptRecorded() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let reply: JSONValue = ["type": "assistant", "requestedModel": "opus", "effort": "high", "message": ["id": "m", "model": "claude-opus-5-5", "content": [["type": "text", "text": "Done."]], "usage": ["speed": "fast"]], "parent_tool_use_id": nil]
+    let conversation = try attached([prompt("Go"), reply, finished()])
+    let session = try #require(conversation.session)
+
+    try await conversation.loadHistory()
+
+    #expect(session.settings.model == "opus")
+    #expect(session.settings.effort == "high")
+    #expect(session.settings.fastMode == true)
+    let reloaded = Session(id: session.id, workingDirectory: project, updatedAt: .now)
+    RecordStore(directory: root.appending(path: "records")).apply(to: reloaded)
+    #expect(reloaded.settings == session.settings)
+
+    // Picks saved here win over the transcript's.
+    let picked = try attached([prompt("Go"), reply, finished()])
+    let pickedSession = try #require(picked.session)
+    pickedSession.settings = SessionSettings(model: "haiku")
+    try await picked.loadHistory()
+    #expect(pickedSession.settings == SessionSettings(model: "haiku"))
+  }
+
   @Test func echoedPromptsLeaveSent() throws {
     let conversation = try attached([])
     let first = conversation.queue("First", attachments: []).prompt

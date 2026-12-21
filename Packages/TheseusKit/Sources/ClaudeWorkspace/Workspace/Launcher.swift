@@ -364,12 +364,16 @@ final class Launcher {
       guard let self, !isCustom else { return }
 
       self.onPlanUsage(usage)
-    }) { [weak self] session in
+    }, saveSettings: { [weak self] session, change in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, index.sessions[session.id] != nil else { return }
 
+      try records.changeSettings(of: session, change)
+    }, saveTurnEnd: { [weak self] session in
+      guard let self, index.sessions[session.id] != nil else { return }
+
       try records.saveLive(session)
-    }
+    })
 
     live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
     live.onExit = { [weak self] session in

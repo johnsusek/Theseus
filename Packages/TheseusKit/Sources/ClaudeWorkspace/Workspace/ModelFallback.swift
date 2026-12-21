@@ -13,7 +13,7 @@ public struct ModelFallback: Equatable {
 extension Session {
   /// The CLI's last switch to another model, while the running session is still on that model and nobody picked it.
   public var modelFallback: ModelFallback? {
-    guard let live, live.isRunning, let model = live.model else { return nil }
+    guard let live, live.isRunning, let model = live.applied.model else { return nil }
 
     let picked = live.initializeInfo?.models.model(value: settings.model)?.resolvedID ?? settings.model
     guard picked != model else { return nil }

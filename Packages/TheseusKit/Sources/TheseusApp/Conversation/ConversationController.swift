@@ -280,7 +280,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
       services.workspace.retainHistory(session)
 
       if conversation.hasSent, session.live?.isRunning != true {
-        loadHistory(session)
+        loadHistory()
       } else {
         refresh()
       }
@@ -300,28 +300,19 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   }
 
   /// Until the history is in, the transcript shows a spinner and the prompt reads as a reply with its picks, not as a new conversation.
-  private func loadHistory(_ session: Session) {
+  private func loadHistory() {
     display.isLoadingHistory = true
     content.transcript.isLoading = true
     content.prompt.placeholder = String(localized: .conversationPlaceholderReply)
     showPicks(draftShortcode()?.shortcode)
-    historyLoading = Task { [weak self, workspace = services.workspace] in
+    historyLoading = Task { [weak self, conversation] in
       do {
-        try await workspace.loadHistory(session)
+        try await conversation.loadHistory()
       } catch {
         if !Task.isCancelled { self?.report(error, as: String(localized: .conversationLoadFailed)) }
       }
 
       guard let self, !Task.isCancelled else { return }
-
-      // A conversation started outside Theseus has no saved picks, so its next launch takes the ones its transcript recorded.
-      if session.settings == SessionSettings(), session.owner == nil, session.live?.isRunning != true, session.agent == nil {
-        do {
-          try workspace.changeSettings(of: session) { $0 = SessionSettings(transcript: session.transcript, fallback: .lastChosen, models: InitializeInfo.Model.lastReported) }
-        } catch {
-          log.error("Could not save recorded settings: \(error.localizedDescription)")
-        }
-      }
 
       display.isLoadingHistory = false
       content.transcript.isLoading = false

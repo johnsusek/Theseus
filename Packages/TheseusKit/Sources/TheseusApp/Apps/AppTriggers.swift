@@ -187,7 +187,7 @@ final class AppTriggers {
 
         return (path: path, preview: FileManager.default.fileExists(atPath: folder.appending(path: preview).path) ? preview : nil)
       }
-      var settings = SessionSettings.lastChosen
+      var settings = ConversationPickState.lastChosen
 
       if let model = file.model { settings.model = model }
 

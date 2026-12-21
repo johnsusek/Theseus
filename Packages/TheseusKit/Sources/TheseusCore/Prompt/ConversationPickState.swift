@@ -2,7 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-/// Keeps a conversation's pending picks visible until the process has answered them all.
+/// Keeps a conversation's pending picks visible until the process has answered them all, and the picks a new conversation starts with.
 @MainActor
 public final class ConversationPickState {
   public typealias Values = (settings: SessionSettings, model: InitializeInfo.Model?)
@@ -12,11 +12,33 @@ public final class ConversationPickState {
 
   public init() {}
 
+  /// What a new conversation starts with: the model, effort, permission mode and fast mode last picked in any conversation.
+  public private(set) static var lastChosen: SessionSettings {
+    get {
+      guard let data = UserDefaults.standard.data(forKey: "LastSessionSettings") else { return SessionSettings() }
+
+      do {
+        return try JSONDecoder().decode(SessionSettings.self, from: data)
+      } catch {
+        log.error("Last session settings not read: \(error.localizedDescription, privacy: .public)")
+        return SessionSettings()
+      }
+    }
+    set {
+      do {
+        UserDefaults.standard.set(try JSONEncoder().encode(newValue), forKey: "LastSessionSettings")
+      } catch {
+        log.error("Last session settings not saved: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+  }
+
+  /// Makes a pick part of what the next new conversation starts with.
+  public static func remember(_ edit: (inout SessionSettings) -> Void) { edit(&lastChosen) }
+
   /// The settings in force, or those the next launch will pass.
   public func applied(to session: Session?, among models: [InitializeInfo.Model]) -> Values {
-    if let live = session?.live, live.isRunning {
-      return (SessionSettings(model: live.model, effort: live.effort, permissionMode: live.permissionMode, fastMode: live.fastMode), live.modelInfo)
-    }
+    if let live = session?.live, live.isRunning { return (live.applied, live.modelInfo) }
 
     let settings = session?.settings ?? SessionSettings()
     return (settings, models.model(value: settings.model))
@@ -49,7 +71,7 @@ public final class ConversationPickState {
     func complete(_ result: Result<Void, any Error>) {
       switch result {
       case .success:
-        if remembers { edit(&SessionSettings.lastChosen) }
+        if remembers { Self.remember(edit) }
       case .failure(let error):
         report(error)
       }

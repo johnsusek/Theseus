@@ -76,6 +76,22 @@ public final class Conversation {
     starting = Task { session }
   }
 
+  /// Reads the session's history. A conversation started outside Theseus has no saved picks, so its next launch takes the ones its
+  /// transcript recorded, and the last chosen ones for any the transcript leaves out.
+  public func loadHistory() async throws {
+    guard let session else { return }
+
+    try await workspace.loadHistory(session)
+    // A conversation hidden while its history was read may have let it go again.
+    guard !Task.isCancelled, session.settings == SessionSettings(), session.owner == nil, session.live?.isRunning != true, session.agent == nil else { return }
+
+    do {
+      try workspace.changeSettings(of: session) { $0 = SessionSettings(transcript: session.transcript, fallback: ConversationPickState.lastChosen, models: InitializeInfo.Model.lastReported) }
+    } catch {
+      log.error("Could not save recorded settings: \(error.localizedDescription)")
+    }
+  }
+
   /// Starts the `claude` process, discarding the one before. `settled` hears how this start ended, with the start's generation: its
   /// session once that is the conversation's, which it no longer is after a later start or the close, or the error it failed with.
   public func start(settled: @escaping Settled) {
@@ -84,7 +100,7 @@ public final class Conversation {
     session = nil
     generation += 1
     let starting = Task { [workspace, project, worktree, folderId, customModel, configure, authorize] in
-      try await workspace.start(in: project, folderId: folderId, settings: .lastChosen, customModel: customModel, configure: { options in
+      try await workspace.start(in: project, folderId: folderId, settings: ConversationPickState.lastChosen, customModel: customModel, configure: { options in
         configure(&options)
         options.worktree = worktree.map { .named($0) }
       }, authorize: authorize)
@@ -194,8 +210,7 @@ public final class Conversation {
         if let code {
           do {
             try await live.apply(code)
-            SessionSettings.lastChosen.model = code.model
-            SessionSettings.lastChosen.effort = code.effort
+            ConversationPickState.remember { $0.model = code.model; $0.effort = code.effort }
           } catch {
             return giveBack(prompt, prefix: code.code + ": ", failure: .shortcode(error), steps: steps)
           }

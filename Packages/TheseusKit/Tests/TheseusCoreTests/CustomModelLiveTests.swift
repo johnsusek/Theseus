@@ -26,7 +26,7 @@ struct CustomModelLiveTests {
 
     let session = try await workspace.start(in: repo, customModel: CustomModelRef(serverId: server.id, modelId: modelId))
     let live = try #require(session.live)
-    #expect(live.model == modelId)
+    #expect(live.applied.model == modelId)
     #expect(live.initializeInfo != nil)
 
     let clock = ContinuousClock()

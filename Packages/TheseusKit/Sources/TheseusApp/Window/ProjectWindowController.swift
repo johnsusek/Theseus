@@ -327,7 +327,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       guard !controller.isClosed, controller.chromeGeneration == chromeGeneration, let conversation else { return }
 
       controller.servers.show(conversation.folder, for: conversation)
-      controller.shownModel.show(conversation.session?.live?.model)
+      controller.shownModel.show(conversation.session?.live?.applied.model)
       controller.sidebar?.current = conversation.session
       controller.retitle()
     }

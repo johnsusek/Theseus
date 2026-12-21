@@ -1,8 +1,8 @@
 import ClaudeEngine
 
-/// What was picked for a session. A nil field leaves the CLI's default in force.
+/// What was picked for a session, or what its process has in force. A nil pick leaves the CLI's default in force.
 public struct SessionSettings: Codable, Sendable, Hashable {
-  /// A `value` from `InitializeInfo.models`, such as `opus`.
+  /// A `value` from `InitializeInfo.models`, such as `opus`; in force, the id it resolves to, such as `claude-opus-5-5`.
   public var model: String?
   /// low, medium, high, xhigh or max.
   public var effort: String?
