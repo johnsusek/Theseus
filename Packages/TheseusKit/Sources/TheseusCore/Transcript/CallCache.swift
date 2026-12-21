@@ -1,7 +1,7 @@
 import ClaudeWorkspace
 
 /// A call's input is fixed once its frame arrives, so what it shows changes only with its result and how it is shown.
-final class CallCache {
+struct CallCache {
   struct CallState: Equatable {
     var hasResult: Bool
     var isError: Bool
@@ -28,6 +28,6 @@ final class CallCache {
     var isUnfolded: Bool
   }
 
-  var rows: [String: (key: RowKey, row: ToolRow)] = [:]
-  var details: [String: (key: DetailKey, detail: [DetailBlock])] = [:]
+  let rows = KeyedMemo<String, RowKey, ToolRow>()
+  let details = KeyedMemo<String, DetailKey, [DetailBlock]>()
 }

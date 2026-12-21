@@ -64,7 +64,8 @@ extension TurnBuilding {
 
 extension ConversationBuilder {
   /// A run of calls as one summary sentence, "Ran 4 commands, edited a file, 1 failed", or as the `live` activity while the turn runs.
-  func group(_ run: ArraySlice<Entry>, live: Activity?, into elements: inout [TranscriptElement], context: Context) {
+  func group(_ run: ArraySlice<Entry>, live: Activity?, context: Context) -> [TranscriptElement] {
+    var elements: [TranscriptElement] = []
     var rows: [(row: ToolRow, detail: [DetailBlock])] = []
     var calls: [(name: String, target: String)] = []
 
@@ -97,7 +98,7 @@ extension ConversationBuilder {
     let file = reads.count == 1 && summary.hasSuffix("read \(reads.first!)") ? reads.first! : ""
     let header = GroupRow(id: id, summary: summary, file: file, added: rows.reduce(0) { $0 + $1.row.added }, removed: rows.reduce(0) { $0 + $1.row.removed }, isExpanded: isExpanded, activity: live, thumbnails: rows.flatMap(\.row.thumbnails))
     elements.append(TranscriptElement(id: id, kind: .group(header)))
-    guard isExpanded else { return }
+    guard isExpanded else { return elements }
 
     // The header's activity already names a lone running call, so its row would say the same thing twice; only its detail follows.
     let isNamedByHeader = live != nil && rows.count == 1 && rows[0].row.state == .running
@@ -113,6 +114,8 @@ extension ConversationBuilder {
         elements.append(TranscriptElement(id: "\(entry.row.id)/detail", kind: .detail(entry.detail), spacing: isNamedByHeader ? 8 : 0, box: BoxSlot(isFirst: isNamedByHeader, isLast: isLast)))
       }
     }
+
+    return elements
   }
 
   /// The questions with the answers picked, or one row when the user answered in the chat instead.
@@ -185,12 +188,7 @@ extension TurnBuilding {
 
     let isPending = context.pending.contains { $0.toolUseId == id }
     let key = CallCache.RowKey(call: CallCache.CallState(call), level: level, isOpen: isOpen(id), isPending: isPending, isRunning: context.layout.isRunning, agent: AgentState(context.agents[id], isLive: context.isLive))
-
-    if let kept = calls.rows[id], kept.key == key { return kept.row }
-
-    let row = buildRow(id: id, name: name, input: input, kind: kind, call: call, context: context)
-    calls.rows[id] = (key, row)
-    return row
+    return calls.rows.value(id, key: key) { buildRow(id: id, name: name, input: input, kind: kind, call: call, context: context) }
   }
 
   private func buildRow(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?, context: Context) -> ToolRow {

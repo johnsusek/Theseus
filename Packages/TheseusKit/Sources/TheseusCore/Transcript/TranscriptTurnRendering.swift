@@ -335,13 +335,7 @@ extension ConversationBuilder {
         // Only streamed tools can extend a committed group, and they are always at its end.
         if case .tool(_, _, _, _, nil) = entries[end - 1] { reusable = nil }
 
-        if let cached = reusable?.entries[range], cached.activity == live {
-          built.elements += cached.elements
-        } else {
-          let groupStart = built.elements.count
-          group(run, live: live, into: &built.elements, context: context)
-          reusable?.entries[range] = (live, Array(built.elements[groupStart...]))
-        }
+        built.elements += reusable?.value(range, key: live) { group(run, live: live, context: context) } ?? group(run, live: live, context: context)
 
         built.showsActivity = live != nil
       } else {
@@ -443,10 +437,10 @@ extension ConversationBuilder {
     switch entry {
     case .reply(let id, let text):
       let build = { reply(text, id: id, runs: context.layout.runs) }
-      built.elements += context.layout.isRunning ? runningProse.elements(id: id, source: .reply(text), build: build) : build()
+      built.elements += context.layout.isRunning ? runningProse.elements.value(id, key: .reply(text), make: build) : build()
     case .thought(let id, let text):
       let build = { [TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines)))] }
-      built.elements += context.layout.isRunning ? runningProse.elements(id: id, source: .thought(text), build: build) : build()
+      built.elements += context.layout.isRunning ? runningProse.elements.value(id, key: .thought(text), make: build) : build()
 
     case .prompt(let id, let text, let promptKind, let images, let paths, let origin, let handback):
       let messages = messages(id: id, text: text, kind: promptKind, handback: handback, context: context)

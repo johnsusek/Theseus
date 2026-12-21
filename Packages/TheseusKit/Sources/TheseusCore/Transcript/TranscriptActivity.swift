@@ -17,6 +17,7 @@ public struct ActivityBuilder: TurnBuilding {
   /// Whether a file an entry names still exists, read when its turn is built.
   private let fileExists: (URL) -> Bool
   private var files = ActivityFileCache()
+  var memos: [any Forgetting] { [calls.rows, calls.details, files.turns] }
 
   public init(locale: Locale = .current, fileExists: @escaping (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) {
     self.locale = locale
@@ -26,12 +27,6 @@ public struct ActivityBuilder: TurnBuilding {
   mutating func toggle(_ id: String) { toggleRow(id) }
 
   mutating func fileIndex(of transcript: Transcript, folder: URL?) -> ActivityFileCache.Index { files.index(transcript, folder: folder) }
-
-  mutating func discardCache() {
-    files = ActivityFileCache()
-    calls.rows = [:]
-    calls.details = [:]
-  }
 
   func opening(of turn: Turn, context: Context) -> Opening? { nil }
 

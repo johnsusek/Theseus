@@ -1,6 +1,6 @@
 import ClaudeWorkspace
 
-/// Keeps the prose elements that a streaming update would otherwise build again.
+/// Keeps the prose elements that a streaming update would otherwise build again, while the running turn's layout holds.
 final class RunningProseCache {
   enum Source: Equatable {
     case reply(String)
@@ -14,20 +14,12 @@ final class RunningProseCache {
   }
 
   private var layout: Layout?
-  private var entries: [String: (source: Source, elements: [TranscriptElement])] = [:]
+  let elements = KeyedMemo<String, Source, [TranscriptElement]>()
 
   func prepare(_ next: Layout?) {
     guard next != layout else { return }
 
     layout = next
-    entries = [:]
-  }
-
-  func elements(id: String, source: Source, build: () -> [TranscriptElement]) -> [TranscriptElement] {
-    if let cached = entries[id], cached.source == source { return cached.elements }
-
-    let elements = build()
-    entries[id] = (source, elements)
-    return elements
+    elements.removeAll()
   }
 }

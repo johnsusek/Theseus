@@ -10,52 +10,44 @@ struct ActivityFileCache {
     var touched: Set<String> = []
   }
 
-  private struct Reply: Equatable {
+  struct Reply: Equatable {
     let index: Int
     let text: String
   }
 
-  private enum Touch: Equatable {
+  enum Touch: Equatable {
     case paths([String])
     case edit(path: String, output: JSONValue)
   }
 
-  private struct Inputs: Equatable {
+  /// What a turn's files are read from: its replies' text and the files its calls changed, sent or showed.
+  struct Inputs: Equatable {
     var replies: [Reply] = []
     var touches: [Touch] = []
   }
 
-  private struct TurnFiles {
-    let inputs: Inputs
+  struct TurnFiles {
     let links: [Int: [URL]]
     let touched: Set<String>
   }
 
   private var folder: URL?
-  private var cached: [Int: TurnFiles] = [:]
+  /// Each turn's files by its number, kept while its inputs hold.
+  let turns = KeyedMemo<Int, Inputs, TurnFiles>()
 
   mutating func index(_ transcript: Transcript, folder: URL?) -> Index {
     let base = folder ?? URL(filePath: "/")
 
     if self.folder != base {
       self.folder = base
-      cached = [:]
+      turns.removeAll()
     }
 
-    var next: [Int: TurnFiles] = [:]
     var index = Index()
 
     for turn in transcript.turns {
       let inputs = Self.inputs(for: turn, in: transcript)
-      let files: TurnFiles
-
-      if let previous = cached[turn.id], previous.inputs == inputs {
-        files = previous
-      } else {
-        files = Self.resolve(inputs, folder: base)
-      }
-
-      next[turn.id] = files
+      let files = turns.value(turn.id, key: inputs) { Self.resolve(inputs, folder: base) }
       index.touched.formUnion(files.touched)
 
       if !files.links.isEmpty { index.links[turn.id] = files.links }
@@ -67,7 +59,6 @@ struct ActivityFileCache {
       }
     }
 
-    cached = next
     return index
   }
 
@@ -113,6 +104,6 @@ struct ActivityFileCache {
       }
     }
 
-    return TurnFiles(inputs: inputs, links: links, touched: touched)
+    return TurnFiles(links: links, touched: touched)
   }
 }

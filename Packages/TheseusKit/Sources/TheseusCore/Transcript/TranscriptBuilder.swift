@@ -11,8 +11,7 @@ public struct TranscriptBuilder {
     set {
       turnBuilder.level = newValue
       turnBuilder.toggled = []
-      cache = [:]
-      tail?.groups = nil
+      forget()
     }
   }
 
@@ -21,7 +20,7 @@ public struct TranscriptBuilder {
 
   private var turnBuilder: any TurnBuilding
   private let calendar: Calendar
-  private var cache: [Int: CachedTurn] = [:]
+  private let turnCache = KeyedMemo<Int, TurnKey, CachedTurn>()
   private var tail: Tail?
 
   /// Builds the whole conversation.
@@ -36,10 +35,18 @@ public struct TranscriptBuilder {
     self.calendar = calendar
   }
 
-  public mutating func discardCache() {
-    cache = [:]
+  public mutating func discardCache() { forget(everything: true) }
+
+  /// Forgets the turns built, which a new level or a toggled row changes. `everything` also forgets the rows, details, prose and files
+  /// the turns were built from, which otherwise stay while their keys hold.
+  private mutating func forget(everything: Bool = false) {
+    turnCache.removeAll()
+    tail?.groups = nil
+    guard everything else { return }
+
     tail = nil
-    turnBuilder.discardCache()
+
+    for memo in turnBuilder.memos { memo.removeAll() }
   }
 
   struct AgentState: Equatable {
@@ -73,7 +80,6 @@ public struct TranscriptBuilder {
   }
 
   private struct CachedTurn {
-    var key: TurnKey
     var agents: [AgentState?]
     var built: BuiltTurn
   }
@@ -95,10 +101,9 @@ public struct TranscriptBuilder {
     var linked: [String] = []
   }
 
-  /// A group's entry range identifies it while the turn's committed frames stay fixed.
-  final class RunningGroups {
-    var entries: [Range<Int>: (activity: Activity?, elements: [TranscriptElement])] = [:]
-  }
+  /// The running turn's groups by their entry range, which identifies a group while the turn's committed frames stay fixed, kept while
+  /// the activity they show holds.
+  typealias RunningGroups = KeyedMemo<Range<Int>, Activity?, [TranscriptElement]>
 
   /// What a turn shows ahead of its items: an element of its own, or an entry that folds with the turn's first calls.
   enum Opening {
@@ -126,8 +131,7 @@ public struct TranscriptBuilder {
   /// Opens or closes a row or group, shows or hides the rest of a capped output or a long prompt, or closes a next-step card.
   public mutating func toggle(_ id: String) {
     turnBuilder.toggle(id)
-    cache = [:]
-    tail?.groups = nil
+    forget()
   }
 
   public var unloadedTurnCount: Int { tail?.firstTurn ?? 0 }
@@ -215,14 +219,10 @@ public struct TranscriptBuilder {
       let pending = input.pending.filter { request in request.toolUseId.map(turn.toolCallIds.contains) == true }
       let switchBack = context.switchBack.flatMap { back in turn.items.contains { $0.id == back.itemId } ? back.title : nil }
       let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, layout: context.layout, pending: pending, today: today, switchBack: switchBack)
-      let built: BuiltTurn
-
-      if let cached = cache[turn.id], cached.key == key, isCurrent(cached, context: context) {
-        built = cached.built
-      } else {
-        built = turnBuilder.buildTurn(turn, opening: turnBuilder.opening(of: turn, context: context), streaming: [], context: context, groups: nil)
-        cache[turn.id] = CachedTurn(key: key, agents: built.agentIds.map { AgentState(context.agents[$0], isLive: context.isLive) }, built: built)
-      }
+      let built = turnCache.value(turn.id, key: key, isCurrent: { isCurrent($0, context: context) }) {
+        let built = turnBuilder.buildTurn(turn, opening: turnBuilder.opening(of: turn, context: context), streaming: [], context: context, groups: nil)
+        return CachedTurn(agents: built.agentIds.map { AgentState(context.agents[$0], isLive: context.isLive) }, built: built)
+      }.built
 
       elements += built.elements
       placed.formUnion(built.placed)
@@ -272,10 +272,12 @@ protocol TurnBuilding {
   /// The unchanged lines a diff keeps around each change, or nil for all of them.
   var diffContext: Int? { get }
 
+  /// What `TranscriptBuilder.discardCache()` forgets besides the turns.
+  var memos: [any Forgetting] { get }
+
   mutating func toggle(_ id: String)
   /// The files the turns name, which only the Activity list reads.
   mutating func fileIndex(of transcript: Transcript, folder: URL?) -> ActivityFileCache.Index
-  mutating func discardCache()
   func opening(of turn: Turn, context: TranscriptBuilder.Context) -> TranscriptBuilder.Opening?
   func buildTurn(_ turn: Turn, opening: TranscriptBuilder.Opening?, streaming: [StreamingMessage.Block], context: TranscriptBuilder.Context, groups: TranscriptBuilder.RunningGroups?) -> TranscriptBuilder.BuiltTurn
   /// The running turn and what follows it.

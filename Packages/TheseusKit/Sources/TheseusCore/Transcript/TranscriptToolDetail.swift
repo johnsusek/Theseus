@@ -12,12 +12,7 @@ extension TurnBuilding {
     guard let call else { return buildDetail(id: id, name: name, input: input, kind: kind, call: nil) }
 
     let key = CallCache.DetailKey(call: CallCache.CallState(call), isUnfolded: unfolded.contains(id))
-
-    if let kept = calls.details[id], kept.key == key { return kept.detail }
-
-    let detail = buildDetail(id: id, name: name, input: input, kind: kind, call: call)
-    calls.details[id] = (key, detail)
-    return detail
+    return calls.details.value(id, key: key) { buildDetail(id: id, name: name, input: input, kind: kind, call: call) }
   }
 
   private func buildDetail(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?) -> [DetailBlock] {

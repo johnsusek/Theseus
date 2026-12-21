@@ -31,10 +31,7 @@ enum Markdown {
     var quoteBars: [CGFloat]
   }
 
-  private static var cache: [Chunk: [Paragraph]] = [:]
-  /// The cached chunks, oldest first.
-  private static var cached: [Chunk] = []
-  private static var cachedBytes = 0
+  private static var cache = ByteBudgetCache<Chunk, [Paragraph]>(budget: 4_000_000)
   /// The last chunk cached as the end of a reply, which grows while the reply streams.
   private static var tail: Chunk?
   private static let options = AttributedString.MarkdownParsingOptions(allowsExtendedAttributes: true, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
@@ -46,11 +43,7 @@ enum Markdown {
     var result: [Paragraph] = []
 
     // The older half goes, so the replies on screen keep theirs.
-    if cachedBytes > 4_000_000 {
-      for key in cached.prefix(cached.count / 2) where cache.removeValue(forKey: key) != nil { cachedBytes -= key.text.utf8.count }
-
-      cached.removeFirst(cached.count / 2)
-    }
+    cache.trim()
 
     // A reference link's definition can sit in another chunk, so each chunk that may use one is parsed with all of them. Few replies
     // have one, and matching every line on each streamed delta adds up.
@@ -62,22 +55,17 @@ enum Markdown {
       let usesDefinitions = !definitions.isEmpty && !chunkStyle.endsInOpenFence && chunk.contains("]")
       let text = usesDefinitions ? chunk + "\n\n" + definitions : chunk
       let key = Chunk(text: text, style: chunkStyle)
-      var parsed = cache[key] ?? parse(text, style: chunkStyle)
+      let kept = cache[key]
+      var parsed = kept ?? parse(text, style: chunkStyle)
 
-      if cache[key] == nil {
+      if kept == nil {
         if index == chunks.count - 1 {
-          if let tail, text.hasPrefix(tail.text), cache.removeValue(forKey: tail) != nil {
-            cachedBytes -= tail.text.utf8.count
-
-            if let stale = cached.lastIndex(of: tail) { cached.remove(at: stale) }
-          }
+          if let tail, text.hasPrefix(tail.text) { cache.remove(tail) }
 
           tail = key
         }
 
-        cache[key] = parsed
-        cached.append(key)
-        cachedBytes += text.utf8.count
+        cache.insert(parsed, for: key, bytes: text.utf8.count)
       }
 
       // The first block sits flush with what is above it; a code block keeps only its own padding.

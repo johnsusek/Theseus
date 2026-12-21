@@ -53,11 +53,7 @@ struct ConversationBuilder: TurnBuilding {
 
   func fileIndex(of transcript: Transcript, folder: URL?) -> ActivityFileCache.Index { ActivityFileCache.Index() }
 
-  func discardCache() {
-    calls.rows = [:]
-    calls.details = [:]
-    runningProse.prepare(nil)
-  }
+  var memos: [any Forgetting] { [calls.rows, calls.details, runningProse.elements] }
 
   func tailElements(for input: TranscriptInput, tail: TranscriptBuilder.Tail) -> [TranscriptElement] {
     guard tail.reachesEnd else { return [] }
