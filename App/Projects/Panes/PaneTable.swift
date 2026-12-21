@@ -87,7 +87,7 @@ protocol RowSelecting: AnyObject {
 /// row, and a context menu for the row clicked, selected or not. The pane orders the rows; a header click asks it to again.
 final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, RowSelecting {
   private let table = ListTableView()
-  /// The row Back or Forward asked for before it listed, selected once it does.
+  /// The row Back or Forward asked for before it listed, selected by the next listing if it holds it and dropped either way.
   private var wanted: AnyHashable?
   private let empty: NSTextField
   private let columns: [String: PaneColumn<Row>]
@@ -202,9 +202,11 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     view = container
   }
 
-  /// Lists `rows`, keeping the selected row selected while it lists. The same rows show their values again in place.
+  /// Lists `rows`, keeping the selected row selected while it lists. The same rows show their values again in place. A row Back or
+  /// Forward asked for is looked for in these rows only, so one that is gone is not selected later.
   func show(_ rows: [Row]) {
     let kept = wanted ?? selected.map(id)
+    wanted = nil
     let isSame = rows.map(id) == self.rows.map(id)
     self.rows = rows
     empty.isHidden = !rows.isEmpty
@@ -215,10 +217,7 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     let index = rows.firstIndex { id($0) == kept }
     table.selectRowIndexes(index.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
 
-    if let index {
-      table.scrollRowToVisible(index)
-      wanted = nil
-    }
+    if let index { table.scrollRowToVisible(index) }
 
     isReloading = false
 
