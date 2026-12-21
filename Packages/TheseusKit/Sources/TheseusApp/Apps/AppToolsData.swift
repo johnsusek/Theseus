@@ -28,8 +28,8 @@ extension AppTools {
       let batch = try AppDataTools.batch(result, in: collection, named: arguments.collection)
 
       if !batch.changes.isEmpty {
-        try await services.extensionLoader.saveBatch(batch.changes, replacing: batch.expected, in: folder)
-        await services.extensionLoader.resendData(folder)
+        try await services.artifacts.saveBatch(batch.changes, replacing: batch.expected, in: folder)
+        await services.artifacts.resendData(folder)
       }
 
       let counts = "\(arguments.collection): \(result.changed.count) changed, \(result.deleted.count) deleted, \(result.unchanged) unchanged."
@@ -55,7 +55,7 @@ extension AppTools {
 
   /// What the running app's collections hold, from its load report, once its newest build has settled.
   static func collectionsReport(_ folder: URL, services: AppServices) async throws -> String {
-    let loader = services.extensionLoader
+    let loader = services.artifacts
     guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ArtifactRegistry.key(for: folder)) else { return "The app is not running, so there is no report of its collections; call build to open it." }
 
     // Built even during a turn, so a record type changed with the records reports on the new type.

@@ -21,7 +21,7 @@ public final class AppSessions {
 
   init(services: AppServices) { self.services = services }
 
-  private var loader: ArtifactRuntime { services.extensionLoader }
+  private var loader: ArtifactRuntime { services.artifacts }
 
   public func start() {
     keepCurrent(self) { $0.follow() }

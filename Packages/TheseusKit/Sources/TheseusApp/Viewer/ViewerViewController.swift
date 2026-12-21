@@ -385,7 +385,7 @@ extension ViewerViewController: LinkSource {
     guard let viewer, let item = viewer.selected else { return [] }
 
     let host = viewer.conversation.host
-    let loader = services.extensionLoader
+    let loader = services.artifacts
     let folder: URL?
 
     switch item.kind {

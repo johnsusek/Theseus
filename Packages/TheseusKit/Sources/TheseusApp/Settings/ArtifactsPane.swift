@@ -5,7 +5,7 @@ import SwiftUI
 /// on the selected one, and Move to Trash on a selected app. One waiting for approval is opened from its tab or list, not switched on here.
 struct ArtifactsPane: View {
   let services: AppServices
-  private var loader: ArtifactRuntime { services.extensionLoader }
+  private var loader: ArtifactRuntime { services.artifacts }
   @State private var selection: NativeArtifactEntry.ID?
   @State private var trashFailure: (name: String, reason: String)?
 

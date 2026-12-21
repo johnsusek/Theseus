@@ -46,7 +46,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
       case .artifacts:
         if let folder = sidebar.artifacts.selectedFolder { return folder }
       case .extensionList(let address):
-        return services.extensionLoader.folder(for: address)
+        return services.artifacts.folder(for: address)
       default: break
       }
     }
@@ -65,7 +65,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   }
 
   private func canKeepAsApp(_ folder: URL) -> Bool {
-    KeepAsApp.isOffered(folder, project: viewer.conversation.host.project, isVouched: services.extensionLoader.trust.isVouched(folder))
+    KeepAsApp.isOffered(folder, project: viewer.conversation.host.project, isVouched: services.artifacts.trust.isVouched(folder))
   }
 
   @objc func keepAsApp(_ sender: Any?) {
@@ -90,7 +90,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
 
     Task {
       do {
-        try await services.extensionLoader.changes.undoSend(folder)
+        try await services.artifacts.changes.undoSend(folder)
       } catch {
         showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
       }
@@ -101,7 +101,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   @objc func vouchForApp(_ sender: Any?) {
     guard let folder = folder(sender) else { return }
 
-    services.extensionLoader.trust.vouch(for: folder, window: viewer.conversation.window)
+    services.artifacts.trust.vouch(for: folder, window: viewer.conversation.window)
   }
 
   private func linkedApp(_ folder: URL) -> AppSource? {
@@ -139,7 +139,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    let loader = services.extensionLoader
+    let loader = services.artifacts
 
     switch menuItem.action {
     case #selector(keepAsApp(_:)):

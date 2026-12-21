@@ -18,7 +18,7 @@ final class Viewer: NSObject {
   let session: ViewerSession
   private(set) lazy var pages = ViewerPageCache(viewer: self)
   private(set) lazy var livePages = ViewerLivePages(viewer: self, services: services)
-  private(set) lazy var extensionPages = ViewerNativePages(viewer: self, loader: services.extensionLoader)
+  private(set) lazy var extensionPages = ViewerNativePages(viewer: self, loader: services.artifacts)
   private(set) lazy var modPages = ViewerModPages(viewer: self)
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
@@ -460,12 +460,12 @@ final class Viewer: NSObject {
   }
 
   /// The folder of the native artifact a tab shows.
-  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(services.extensionLoader.folder(for:)) }
+  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(services.artifacts.folder(for:)) }
 
   func supportsReload(_ item: ViewerItem) -> Bool {
     guard item.kind == .native else { return true }
 
-    let loader = services.extensionLoader
+    let loader = services.artifacts
     return appFolder(item).map { loader.trust.approval(of: $0) == .on } ?? false
   }
 
@@ -558,7 +558,7 @@ final class Viewer: NSObject {
     case .native:
       guard let address = MountAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
 
-      let loader = services.extensionLoader
+      let loader = services.artifacts
       let title = item(id)?.title ?? (address.mount.isEmpty ? loader.folder(for: address).map(loader.name(of:)) : nil) ?? address.mount
 
       session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)

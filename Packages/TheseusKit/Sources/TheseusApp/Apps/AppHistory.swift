@@ -62,7 +62,7 @@ final class AppHistory {
   }
 
   private func restore(_ folder: URL, to id: String) async throws {
-    let loader = services.extensionLoader
+    let loader = services.artifacts
     let wasVouched = loader.trust.isVouched(folder)
 
     try await queued(folder) { try await AppVersions(folder: folder).restore(id) }
@@ -92,7 +92,7 @@ final class AppHistory {
       let entries = AppVersions.menuEntries(versions)
 
       listed[path] = Set(entries.map(\.id))
-      services.extensionLoader.appProcess(of: folder)?.runner.setVersions(entries.map { ShellMenuItem(id: $0.id, title: $0.title, subtitle: $0.subtitle) })
+      services.artifacts.appProcess(of: folder)?.runner.setVersions(entries.map { ShellMenuItem(id: $0.id, title: $0.title, subtitle: $0.subtitle) })
     } catch {
       log.error("Versions of \(path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
     }

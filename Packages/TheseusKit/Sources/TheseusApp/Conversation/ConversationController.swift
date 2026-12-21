@@ -666,7 +666,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   /// Loads a native artifact and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
   @discardableResult
   func showNative(_ folder: URL) async throws -> (loaded: NativeArtifact, errors: [CompilerDiagnostic]) {
-    let loader = services.extensionLoader
+    let loader = services.artifacts
 
     // Showing an artifact again after an edit restarts one that crashed.
     if loader.trust.approval(of: folder) == .crashed { loader.trust.setEnabled(true, folder, window: host.window) }

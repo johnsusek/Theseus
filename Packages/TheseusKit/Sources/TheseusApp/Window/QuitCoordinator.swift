@@ -87,7 +87,7 @@ public final class QuitCoordinator {
     for window in services.windows.all { window.closeTerminals() }
 
     services.windows.quick?.closeTerminals()
-    services.extensionLoader.quit()
+    services.artifacts.quit()
   }
 
   /// Continues the turns that quitting cut off once `firstScan` has found them, with the prompt and origin the desktop app sends, so the

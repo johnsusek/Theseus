@@ -97,7 +97,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let isProject = style == .project
     showsViewer = isProject && UserDefaults.standard.bool(forKey: Self.showsViewerKey)
     let servers = WindowServers(runner: services.previewServers)
-    let state = ProjectWindowState(project: project, notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, loader: services.extensionLoader)
+    let state = ProjectWindowState(project: project, notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, loader: services.artifacts)
     split = ProjectSplitController(state: state, servers: servers)
     let window: NSWindow
 
@@ -208,13 +208,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
-    container.artifacts.library = { [weak self] in self?.services.extensionLoader.libraryArtifacts ?? [] }
+    container.artifacts.library = { [weak self] in self?.services.artifacts.libraryArtifacts ?? [] }
     container.extensionLists.window = self
     container.extensionLists.onGone = { [weak container] address in container?.listGone(address) }
     container.listEntries = { [weak self] in
       guard let self else { return [] }
 
-      return services.extensionLoader.sidebarLists(in: self)
+      return services.artifacts.sidebarLists(in: self)
     }
     container.memories.session = { [unowned self] id in services.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in services.windows.showConversation(session, in: self) }
@@ -624,7 +624,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       let artifact = try services.localArtifacts.open(folder)
       guard artifact.isNative else { return current.showInViewer(.page(artifact.url.absoluteString)) }
 
-      let loader = services.extensionLoader
+      let loader = services.artifacts
 
       // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
       guard loader.trust.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(loader.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
@@ -682,7 +682,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     services.windows.saveWindows()
 
     if isProject {
-      services.extensionLoader.windowBecameMain(self)
+      services.artifacts.windowBecameMain(self)
       split.container?.restoreExtensionList()
     }
 
@@ -765,7 +765,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     for conversation in conversations { conversation.close() }
 
     services.windows.closed(self)
-    services.extensionLoader.closeWindow(self)
+    services.artifacts.closeWindow(self)
     servers.close()
     navigator.close()
   }

@@ -137,7 +137,7 @@ public final class WindowRegistry {
         do {
           try await services.appHost.open(project)
         } catch {
-          presentAppError(error, as: String(localized: .appOpenFailed(name: services.extensionLoader.name(of: project))))
+          presentAppError(error, as: String(localized: .appOpenFailed(name: services.artifacts.name(of: project))))
         }
       }
       return

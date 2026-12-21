@@ -47,7 +47,7 @@ final class AppTriggers {
     connected[folder.path] = folder
     menus[folder.path] = nil
     services.watchProjectFiles()
-    services.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(runs[folder.path] != nil)
+    services.artifacts.appProcess(of: folder)?.runner.setTriggerRunning(runs[folder.path] != nil)
   }
 
   /// The app quit. Its runs and queued files go on, since they work in Theseus.
@@ -66,7 +66,7 @@ final class AppTriggers {
 
       if menus[path] != menu {
         menus[path] = menu
-        services.extensionLoader.appProcess(of: folder)?.runner.setTriggers(menu)
+        services.artifacts.appProcess(of: folder)?.runner.setTriggers(menu)
       }
 
       let waiting = items.first { $0.state == .unapproved || $0.state == .edited }?.path ?? ""
@@ -199,7 +199,7 @@ final class AppTriggers {
       record.session = session.id
       runs[folder.path] = Run(folder: folder, trigger: queued.trigger, session: session, record: record)
       save(record, for: queued.trigger)
-      services.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(true)
+      services.artifacts.appProcess(of: folder)?.runner.setTriggerRunning(true)
       showInPanel(session, of: folder)
 
       guard let live = session.live else { throw ToolFailure("The run's conversation did not start.") }
@@ -242,7 +242,7 @@ final class AppTriggers {
   /// The working run ended: the next one starts.
   private func done(_ folder: URL) {
     queues[folder.path]?.finish()
-    services.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(false)
+    services.artifacts.appProcess(of: folder)?.runner.setTriggerRunning(false)
     next(folder)
   }
 

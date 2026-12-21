@@ -63,7 +63,7 @@ public enum AppTools {
 
   /// The windows the running build declares, or one window for its first tab when it declares none, as the app's shell shows them.
   private static func windows(of folder: URL, services: AppServices) throws -> [Window] {
-    guard let loaded = services.extensionLoader.loadedExtension(at: ArtifactRegistry.key(for: folder)), let contents = loaded.contents else { return [] }
+    guard let loaded = services.artifacts.loadedExtension(at: ArtifactRegistry.key(for: folder)), let contents = loaded.contents else { return [] }
 
     let surface: RunnerScene.Surface = contents.windows.isEmpty ? .tab : .window
     let items = contents.windows.isEmpty ? Array(contents.tabs.prefix(1)) : contents.windows
@@ -74,7 +74,7 @@ public enum AppTools {
   }
 
   private static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, in folder: URL, services: AppServices) async throws -> HostToolResult {
-    let loader = services.extensionLoader
+    let loader = services.artifacts
     // Only an app the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
     guard loader.trust.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
     guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The app is not running; call build to open it.") }
@@ -97,7 +97,7 @@ public enum AppTools {
 
   /// Opens the app when it is not running, builds its newest sources even while the turn holds builds, and says what came of it.
   private static func build(_ folder: URL, services: AppServices) async throws -> String {
-    let loader = services.extensionLoader
+    let loader = services.artifacts
     var notes = try await services.appHost.updateIcon(of: folder).map { "artifact.json: \($0)" }
     let pending = loader.trust.pendingGrantLines(of: folder)
 

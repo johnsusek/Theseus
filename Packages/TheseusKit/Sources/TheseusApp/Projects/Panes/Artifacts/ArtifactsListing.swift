@@ -19,7 +19,7 @@ final class ArtifactsListing {
 
   private func collect() {
     let projects = services.workspace.projects.map { ProjectArtifacts(path: $0.path, name: $0.name, artifacts: services.files(in: $0.path).artifacts ?? []) }
-    let found = listedArtifacts(projects, library: services.extensionLoader.libraryArtifacts)
+    let found = listedArtifacts(projects, library: services.artifacts.libraryArtifacts)
     guard found != all else { return }
 
     all = found

@@ -18,7 +18,7 @@ enum ArtifactTools {
         let folder = try HostTools.existingFile(call, session)
         let conversation = try HostTools.conversation(for: session, services: services)
         let services = conversation.services
-        let loader = services.extensionLoader
+        let loader = services.artifacts
 
         if AppBundle.isApp(folder) {
           // As with any artifact, nothing of an app the user has not vouched for reaches the reply.
@@ -82,7 +82,7 @@ enum ArtifactTools {
         let files = (call.arguments["files"]?.array ?? []).compactMap(\.string).map { FilePaths.resolve($0, in: session.workingDirectory) }
 
         let folder = try appFolder(call, session, conversation)
-        let loader = conversation.services.extensionLoader
+        let loader = conversation.services.artifacts
 
         do {
           return HostToolResult(try await loader.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
@@ -96,7 +96,7 @@ enum ArtifactTools {
 
         let folder = try appFolder(call, session, conversation)
         let instruction = try call.string("instruction")
-        let loader = conversation.services.extensionLoader
+        let loader = conversation.services.artifacts
 
         do {
           return HostToolResult(try await loader.changes.edit(folder, instruction: instruction, in: conversation.host))

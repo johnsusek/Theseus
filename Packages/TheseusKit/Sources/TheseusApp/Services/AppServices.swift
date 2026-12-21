@@ -25,10 +25,10 @@ public final class AppServices {
   public private(set) lazy var viewerStore = ViewerStore(directory: AppPaths.support)
   private(set) lazy var linkStore = LinkStore(directory: AppPaths.support)
   private(set) lazy var attachedPaths = AttachedPaths(directory: AppPaths.support)
-  public private(set) lazy var extensionLoader = ArtifactRuntime(services: self)
-  private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: extensionLoader)
-  public private(set) lazy var appHost = AppHost(loader: extensionLoader)
-  public private(set) lazy var appInstaller = AppInstaller(runtime: extensionLoader) { [unowned self] in windows.all }
+  public private(set) lazy var artifacts = ArtifactRuntime(services: self)
+  private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: artifacts)
+  public private(set) lazy var appHost = AppHost(loader: artifacts)
+  public private(set) lazy var appInstaller = AppInstaller(runtime: artifacts) { [unowned self] in windows.all }
   public private(set) lazy var search = Search(services: self)
   private(set) lazy var appPanels = AppPanels(services: self)
   public private(set) lazy var appSessions = AppSessions(services: self)

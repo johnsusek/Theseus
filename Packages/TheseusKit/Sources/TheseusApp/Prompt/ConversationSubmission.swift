@@ -89,7 +89,7 @@ extension ConversationController {
         continue
       }
 
-      let copy = try await services.extensionLoader.importAttachment(at: url, into: folder)
+      let copy = try await services.artifacts.importAttachment(at: url, into: folder)
       let file = folder.appending(path: copy.path)
 
       imported.append(PromptAttachment(pathOf: file))

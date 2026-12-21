@@ -72,7 +72,7 @@ public final class OpenAppMenuDelegate: NSObject, NSMenuDelegate {
 
   public func menuNeedsUpdate(_ menu: NSMenu) {
     let items = AppHost.apps.map { folder in
-      let item = NSMenuItem(title: services.extensionLoader.name(of: folder), action: #selector(AppActions.openApp(_:)), keyEquivalent: "")
+      let item = NSMenuItem(title: services.artifacts.name(of: folder), action: #selector(AppActions.openApp(_:)), keyEquivalent: "")
       item.representedObject = folder
       return item
     }
