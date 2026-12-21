@@ -14,7 +14,7 @@ extension ExtensionLoader {
 
     let loaded = load(folder)
 
-    try requireActive(loaded)
+    try trust.requireActive(loaded)
     guard !files.isEmpty || !text.isEmpty else { throw ToolFailure("send_to_app needs files or text to send.") }
 
     let detail = (files.map(\.path) + (text.isEmpty ? [] : [String(localized: .appSendQuestionText)])).joined(separator: "\n")
@@ -53,8 +53,8 @@ extension ExtensionLoader {
 
     let reply = try await AppAsk.confined(try AppConvert.prompt(instruction: instruction, material: material, data: current), systemPrompt: AppConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
     guard loadedExtension(at: folder.path) === loaded else { throw ToolFailure("This app was removed.") }
-    try requireActive(loaded)
-    guard self.grants(of: folder) == grants else { throw ToolFailure("The app's grant changed while the send was running.") }
+    try trust.requireActive(loaded)
+    guard trust.grants(of: folder) == grants else { throw ToolFailure("The app's grant changed while the send was running.") }
 
     let limits = ArtifactDataLimits.artifact
     let changed = try AppConvert.changes(from: reply, current: current, fileLimit: limits.file, folderLimit: limits.folder ?? .max)
@@ -74,7 +74,7 @@ extension ExtensionLoader {
       throw error
     }
 
-    if !isVouched(folder) {
+    if !trust.isVouched(folder) {
       let files = changed.count == 1 ? "file" : "files"
       return "Updated \(changed.count) data \(files). The user can select the app and choose Edit > Undo Send."
     }
@@ -103,13 +103,13 @@ extension ExtensionLoader {
   /// hosts could pass on what it gets, so the user decides on every send or edit, whatever the permission mode. `question` makes the
   /// question from the app's name and hosts, and `work` names the work when the grant changed while the question waited.
   func askIfItCanFetch(_ loaded: LoadedExtension, work: String, detail: String, confirm: String, in window: ProjectWindowController, question: (_ name: String, _ hosts: String) -> String) async throws -> AppGrants? {
-    let grants = grants(of: loaded.folder)
-    guard !isVouched(loaded.folder), grants.allows(.fetch) else { return grants }
+    let grants = trust.grants(of: loaded.folder)
+    guard !trust.isVouched(loaded.folder), grants.allows(.fetch) else { return grants }
     guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
     guard await ConsentSheet.ask(question(loaded.name, grants.hosts.formatted(.list(type: .and))), detail: detail, confirm: confirm, in: sheetWindow) else { return nil }
 
-    try requireActive(loaded)
-    guard self.grants(of: loaded.folder) == grants else { throw ToolFailure("The app's grant changed while the \(work) was waiting.") }
+    try trust.requireActive(loaded)
+    guard trust.grants(of: loaded.folder) == grants else { throw ToolFailure("The app's grant changed while the \(work) was waiting.") }
 
     return grants
   }

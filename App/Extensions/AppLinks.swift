@@ -50,7 +50,7 @@ final class AppLinks {
 
       try validateInstalledSource(existing, for: link)
       let currentManifest = existing == nil ? nil : try LocalArtifact.manifestData(in: link.folder)
-      let requiresApproval = !sameRef || currentManifest != check.data || loader.approval(of: link.folder) == .unapproved
+      let requiresApproval = !sameRef || currentManifest != check.data || loader.trust.approval(of: link.folder) == .unapproved
 
       guard await confirm(source, manifest: check.manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: try currentConversation(in: origin)) else { return }
 
@@ -66,7 +66,7 @@ final class AppLinks {
       }
 
       if requiresApproval {
-        try loader.trust(link.folder, expectedHash: check.hash, vouch: false)
+        try loader.trust.approve(link.folder, expectedHash: check.hash, vouch: false)
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {
@@ -175,7 +175,7 @@ final class AppLinks {
 
     var lines = [source.approvalDescription]
     if updating { lines.append(String(localized: .appLinkUpdateDetail)) }
-    if requiresApproval { lines += app.extensionLoader.approvalLines(for: folder, grants: manifest.grants) + [app.extensionLoader.sidebarApprovalLine(for: folder)] }
+    if requiresApproval { lines += app.extensionLoader.trust.approvalLines(for: folder, grants: manifest.grants) + [app.extensionLoader.trust.sidebarApprovalLine(for: folder)] }
 
     let title = String(localized: updating ? .appLinkUpdateTitle(name: manifest.name) : .artifactApprovalTitle(name: manifest.name))
     return await ConsentSheet.ask(title, detail: lines.joined(separator: "\n\n"), confirm: String(localized: updating ? .appLinkUpdate : .artifactApprovalOpen), in: window)
@@ -185,7 +185,7 @@ final class AppLinks {
     let loader = app.extensionLoader
     conversation.window?.makeKeyAndOrderFront(nil)
 
-    if loader.approval(of: folder) == .on {
+    if loader.trust.approval(of: folder) == .on {
       try await conversation.showNative(folder)
       return
     }

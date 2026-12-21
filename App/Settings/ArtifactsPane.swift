@@ -14,11 +14,11 @@ struct ArtifactsPane: View {
     let selected = entries.first { $0.id == selection }
 
     VStack(spacing: 12) {
-      if let notice = loader.registryNotice { Text(notice).textSelection(.enabled) }
+      if let notice = loader.trust.registryNotice { Text(notice).textSelection(.enabled) }
 
       Table(entries, selection: $selection) {
         TableColumn(String(localized: .extensionColumnOn)) { entry in
-          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder, window: nil) }))
+          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.trust.setEnabled($0, entry.folder, window: nil) }))
             .toggleStyle(.checkbox)
             .labelsHidden()
             .disabled(entry.state == .unapproved)

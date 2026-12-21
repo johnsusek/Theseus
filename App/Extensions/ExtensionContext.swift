@@ -87,7 +87,7 @@ extension ExtensionLoader {
     let snapshot = window.extensionSnapshot
     let recipients = pool.busy.filter { runner, folder in
       (slot == nil || runner.slot == slot) && runner.isConnected && mirror.sent[runner.slot] != snapshot
-        && Self.isInScope(folder, project: window.project) && grants(of: folder).allows(.conversations)
+        && Self.isInScope(folder, project: window.project) && trust.grants(of: folder).allows(.conversations)
     }
     guard !recipients.isEmpty else { return }
 
@@ -128,12 +128,12 @@ extension ExtensionLoader {
   /// the request's runner holds, never one the runner names. An app in its own process has no project window.
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
-    guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
+    guard let loaded = loadedExtension(at: folder), trust.approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
 
     // Running means the manifest is the approved one, so what it declares now is what was granted. The kit's capability is the twin
     // of TheseusCore's by name.
     if let needed = request.capability {
-      guard grants(of: loaded.folder).capabilities.contains(where: { $0.rawValue == needed.rawValue }) else { throw ToolFailure("\(loaded.name) was not granted \(needed.rawValue).") }
+      guard trust.grants(of: loaded.folder).capabilities.contains(where: { $0.rawValue == needed.rawValue }) else { throw ToolFailure("\(loaded.name) was not granted \(needed.rawValue).") }
     }
 
     let window: ProjectWindowController?
@@ -280,7 +280,7 @@ extension ExtensionLoader {
   /// An app the user vouched for opens links without a question. Any other app's link shows its full address first, since the address
   /// can carry anything the app read.
   private func mayOpen(_ url: URL, for loaded: LoadedExtension, in window: ProjectWindowController) async throws -> Bool {
-    guard !isVouched(loaded.folder) else { return true }
+    guard !trust.isVouched(loaded.folder) else { return true }
     guard let sheetWindow = window.window else { throw ToolFailure("The artifact's window has closed.") }
     guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
 

@@ -77,7 +77,7 @@ enum AppTools {
   private static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, in folder: URL, app: AppDelegate) async throws -> HostToolResult {
     let loader = app.extensionLoader
     // Only an app the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
-    guard loader.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
+    guard loader.trust.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
     guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) else { throw ToolFailure("The app is not running; call build to open it.") }
 
     let id = input["tabId"]?.string ?? "window-1"
@@ -100,7 +100,7 @@ enum AppTools {
   private static func build(_ folder: URL, app: AppDelegate) async throws -> String {
     let loader = app.extensionLoader
     var notes = try await app.appHost.updateIcon(of: folder).map { "artifact.json: \($0)" }
-    let pending = loader.pendingGrantLines(of: folder)
+    let pending = loader.trust.pendingGrantLines(of: folder)
 
     app.appSessions.refreshCard(for: folder)
 

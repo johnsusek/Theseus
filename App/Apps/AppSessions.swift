@@ -170,14 +170,14 @@ final class AppSessions {
   func refreshCard(for folder: URL) {
     guard let panel = app.appPanels.open(for: folder) else { return }
 
-    let lines = loader.pendingGrantLines(of: folder)
+    let lines = loader.trust.pendingGrantLines(of: folder)
 
     app.appTriggers.refreshCard(for: folder)
     AppPanelCard.show(.grant, lines, button: String(localized: .appGrantAllow), in: panel) { [weak self] in
       guard let self else { return }
 
       do {
-        try loader.grantApp(folder)
+        try loader.trust.grantApp(folder)
       } catch {
         panel.presentError(error)
       }

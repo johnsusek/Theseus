@@ -8,7 +8,7 @@ extension ExtensionPage {
   /// which the user cannot see under the errors, and its reply starts with the compiler's errors and says so.
   func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
     // Only an app the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
-    guard loader.isVouched(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
+    guard loader.trust.isVouched(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
 
     let driver = SceneDriver(name: "Tab \(id)", heading: "\(title)  \(url.absoluteString)", loaded: loaded, clipboard: { [weak self] action in
       guard let self else { throw ToolFailure("The tab has closed.") }

@@ -864,7 +864,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let loader = host.app.extensionLoader
 
     // Showing an artifact again after an edit restarts one that crashed.
-    if loader.approval(of: folder) == .crashed { loader.setEnabled(true, folder, window: host.window) }
+    if loader.trust.approval(of: folder) == .crashed { loader.trust.setEnabled(true, folder, window: host.window) }
 
     let loaded = loader.load(folder)
 

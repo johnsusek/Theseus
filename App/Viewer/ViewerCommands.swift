@@ -261,7 +261,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func vouchForApp(_ sender: Any?) {
     guard let folder = commandAppFolder(sender) else { return }
 
-    conversation.host.app.extensionLoader.vouch(for: folder, window: conversation.window)
+    conversation.host.app.extensionLoader.trust.vouch(for: folder, window: conversation.window)
   }
 
   private func linkedApp(_ folder: URL) -> AppSource? {
@@ -387,7 +387,7 @@ extension Viewer: NSMenuItemValidation {
       return commandAppFolder(menuItem).map(conversation.host.app.extensionLoader.canUndoSend) == true
     case #selector(vouchForApp(_:)):
       let loader = conversation.host.app.extensionLoader
-      return commandAppFolder(menuItem).map { loader.approval(of: $0) == .on && loader.vouchIsStale($0) } == true
+      return commandAppFolder(menuItem).map { loader.trust.approval(of: $0) == .on && loader.trust.vouchIsStale($0) } == true
     case #selector(showAppSource(_:)), #selector(removeApp(_:)):
       return commandAppFolder(menuItem).flatMap(linkedApp) != nil
     default:

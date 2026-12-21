@@ -23,7 +23,7 @@ extension ExtensionLoader {
 
     let loaded = load(folder)
 
-    try requireActive(loaded)
+    try trust.requireActive(loaded)
 
     // The instruction can carry conversation text into code that runs with the fetch grant, so it is asked like a send.
     let asked = try await askIfItCanFetch(loaded, work: "edit", detail: instruction, confirm: String(localized: .appEditConfirm), in: window) { String(localized: .appEditQuestion(name: $0, hosts: $1)) }
@@ -42,13 +42,13 @@ extension ExtensionLoader {
     options.appendSystemPrompt = Self.editPrompt
     _ = try await AppAsk.run(instruction, options: options, for: folder.lastPathComponent, limit: .seconds(600))
 
-    guard approval(of: folder) == .on else { return "The edit is saved. It changed artifact.json, so the app waits for the user to approve it again." }
+    guard trust.approval(of: folder) == .on else { return "The edit is saved. It changed artifact.json, so the app waits for the user to approve it again." }
 
     do {
       return try await withSettled(loaded) { errors in
         errors.isEmpty ? "The edit is saved and the app builds and runs." : "The edit is saved, but the app's tab shows a build error."
       }
-    } catch where !isVouched(folder) {
+    } catch where !trust.isVouched(folder) {
       log.error("App \(loaded.id, privacy: .public) did not settle after the edit: \(error.localizedDescription, privacy: .private)")
       return "The edit is saved. Check the app's tab for its build status."
     }

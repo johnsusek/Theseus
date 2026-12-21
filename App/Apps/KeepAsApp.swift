@@ -17,7 +17,7 @@ extension Viewer {
   func canKeepAsApp(_ folder: URL) -> Bool {
     let host = conversation.host
 
-    return KeepAsApp.isOffered(folder, project: host.project, isVouched: host.app.extensionLoader.isVouched(folder))
+    return KeepAsApp.isOffered(folder, project: host.project, isVouched: host.app.extensionLoader.trust.isVouched(folder))
   }
 
   @objc func keepAsApp(_ sender: Any?) {

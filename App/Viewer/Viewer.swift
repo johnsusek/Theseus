@@ -554,7 +554,7 @@ final class Viewer: NSObject {
     guard item.kind == .native else { return true }
 
     let loader = conversation.app.extensionLoader
-    return appFolder(item).map { loader.approval(of: $0) == .on } ?? false
+    return appFolder(item).map { loader.trust.approval(of: $0) == .on } ?? false
   }
 
   /// Reloads the page, mod drawing or file, or recompiles the native artifact.

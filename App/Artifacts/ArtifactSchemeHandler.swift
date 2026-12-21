@@ -16,7 +16,7 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
   init(loader: ExtensionLoader) { self.loader = loader }
 
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-    guard let url = task.request.url, let host = url.host(), let access = loader.webArtifactAccess(id: host) else { return send(.status(404), to: task) }
+    guard let url = task.request.url, let host = url.host(), let access = loader.trust.webArtifactAccess(id: host) else { return send(.status(404), to: task) }
 
     let path = url.path(percentEncoded: false).isEmpty ? "/" : url.path(percentEncoded: false)
 
@@ -31,7 +31,7 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
       do {
         let folder = try await Self.fileIO { access.validatedFolder() }
         try Task.checkCancellation()
-        guard let folder, loader.webArtifactAccess(id: host)?.hasSameApproval(as: access, for: folder) == true else {
+        guard let folder, loader.trust.webArtifactAccess(id: host)?.hasSameApproval(as: access, for: folder) == true else {
           return send(.status(404), to: task)
         }
 
