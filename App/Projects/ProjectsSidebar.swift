@@ -70,6 +70,25 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
     select(ProjectsSidebarRow.ID.all, waits: false)
   }
 
+  /// The row picked: Conversations, a project or a section.
+  var place: ProjectsSidebarRow.ID { section.map(ProjectsSidebarRow.ID.section) ?? scopePath.map(ProjectsSidebarRow.ID.project) ?? .all }
+
+  /// Picks the row of `place`, as a click on it would, opening Conversations for a project under it. A project no longer listed picks
+  /// Conversations.
+  func go(to place: ProjectsSidebarRow.ID) {
+    var row = ProjectsSidebarRow.all
+
+    if case .section(let picked) = place { row = .section(picked) }
+
+    if case .project(let path) = place, let project = projects.first(where: { $0.project.path.path == path }) {
+      setOpen(true) { $0.id == .all }
+      row = .project(project)
+    }
+
+    select(row.id, waits: false)
+    open(row)
+  }
+
   /// Picks `section`'s row, as a click on it would.
   func pick(_ picked: ProjectsSection) {
     guard picked != section else { return }

@@ -51,6 +51,8 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
 
   var badge: Int? { rows.count }
 
+  var rowTable: RowSelecting { table }
+
   var subtitle: String { section.count(rows.count) }
 
   func find(_ text: String) {

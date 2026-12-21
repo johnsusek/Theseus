@@ -74,10 +74,19 @@ final class CheckCellView: NSTableCellView {
   }
 }
 
+/// A pane's table as Back and Forward see it: the selected row's id, and selecting a row by its id again.
+@MainActor
+protocol RowSelecting: AnyObject {
+  var selectedId: AnyHashable? { get }
+  func select(id: AnyHashable?)
+}
+
 /// A section pane's table: its rows under the pane's columns, a centered line when it lists none, Return or a double-click to open a
 /// row, and a context menu for the row clicked, selected or not. The pane orders the rows; a header click asks it to again.
-final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, RowSelecting {
   private let table = ListTableView()
+  /// The row Back or Forward asked for before it listed, selected once it does.
+  private var wanted: AnyHashable?
   private let empty: NSTextField
   private let columns: [String: PaneColumn<Row>]
   private let id: (Row) -> AnyHashable
@@ -192,7 +201,7 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
 
   /// Lists `rows`, keeping the selected row selected while it lists. The same rows show their values again in place.
   func show(_ rows: [Row]) {
-    let kept = selected.map(id)
+    let kept = wanted ?? selected.map(id)
     let isSame = rows.map(id) == self.rows.map(id)
     self.rows = rows
     empty.isHidden = !rows.isEmpty
@@ -203,11 +212,28 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     let index = rows.firstIndex { id($0) == kept }
     table.selectRowIndexes(index.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
 
-    if let index { table.scrollRowToVisible(index) }
+    if let index {
+      table.scrollRowToVisible(index)
+      wanted = nil
+    }
 
     isReloading = false
 
     if selected.map(id) != kept { onSelect() }
+  }
+
+  var selectedId: AnyHashable? { selected.map(id) }
+
+  /// Selects the row with `wantedId`, or none for nil; a row not listed yet is selected once it lists.
+  func select(id wantedId: AnyHashable?) {
+    wanted = nil
+    let index = wantedId.flatMap { wantedId in rows.firstIndex { id($0) == wantedId } }
+
+    if wantedId != nil, index == nil { wanted = wantedId }
+
+    table.selectRowIndexes(index.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
+
+    if let index { table.scrollRowToVisible(index) }
   }
 
   /// Shows only the columns whose ids `shown` holds, for a pane that lays out the same rows more than one way.
@@ -278,6 +304,8 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
 
   func tableViewSelectionDidChange(_ notification: Notification) {
     guard !isReloading else { return }
+
+    if selected != nil { wanted = nil }
 
     onSelect()
   }

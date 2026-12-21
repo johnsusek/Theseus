@@ -11,24 +11,28 @@ extension NSToolbarItem.Identifier {
   static let projectsPreview = NSToolbarItem.Identifier("projectsPreview")
 }
 
-/// The Projects window's toolbar. New Conversation sits over the sidebar. Over the conversations, Next Needing Attention leads the
-/// title, the filter, Group By, Sort By and Table or Tiles follow it, and Show Preview and the field sit at the trailing end. The items
+/// The Projects window's toolbar. New Conversation sits over the sidebar. Over the conversations, Back, Forward and Next Needing
+/// Attention lead the title, the filter, Group By, Sort By and Table or Tiles follow it, and Show Preview and the field sit at the trailing end. The items
 /// that act on the conversations disable while a section's pane shows in their place.
 @MainActor
 final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let defaultItems: [NSToolbarItem.Identifier] = [
-    .toggleSidebar, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .nextNeedingAttention, .projectsFilter, .projectsGroupBy, .projectsSortBy,
-    .projectsView, .flexibleSpace, .projectsPreview, .search
+    .toggleSidebar, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextNeedingAttention, .projectsFilter,
+    .projectsGroupBy, .projectsSortBy, .projectsView, .flexibleSpace, .projectsPreview, .search
   ]
   private static let conversationItems: [NSToolbarItem.Identifier] = [.projectsFilter, .projectsGroupBy, .projectsSortBy, .projectsView]
   private unowned let host: ProjectsWindowController
   private let toolbar = NSToolbar(identifier: "ProjectsWindowToolbar")
   /// The items in the toolbar, which `refresh()` keeps current.
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
+  private let backMenu = NSMenu()
+  private let forwardMenu = NSMenu()
 
   init(window: NSWindow, host: ProjectsWindowController) {
     self.host = host
     super.init()
+    backMenu.delegate = self
+    forwardMenu.delegate = self
     toolbar.delegate = self
     toolbar.displayMode = .iconOnly
     toolbar.allowsUserCustomization = true
@@ -68,6 +72,8 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       filter.toolTip = withShortcut(String(localized: style.filter.isOn ? .projectsToolbarFilterOff : .projectsToolbarFilterOn), #selector(ProjectsWindowController.toggleConversationFilter(_:)))
     }
 
+    items[.sessionBack]?.isEnabled = host.canGoBack
+    items[.sessionForward]?.isEnabled = host.canGoForward
     items[.projectsPreview]?.toolTip = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
     items[.newConversation]?.toolTip = withShortcut(host.newConversationProject.map { String(localized: .projectsToolbarNewConversationIn(project: $0.name)) } ?? String(localized: .menuFileNewConversation), #selector(ProjectsWindowController.newConversation(_:)))
     search?.searchField.placeholderString = String(localized: host.sidebar.section == .search ? .projectsToolbarSearchConversations : .projectsFilter)
@@ -116,6 +122,20 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let item = pullDown(identifier, String(localized: .menuFileNewConversation), "square.and.pencil", items: [NSMenuItem(), chooseFolderItem()])
       item.action = #selector(ProjectsWindowController.newConversation(_:))
       item.menu.delegate = self
+      return item
+    case .sessionBack, .sessionForward:
+      let isBack = identifier == .sessionBack
+      let title = String(localized: isBack ? .menuConversationBack : .menuConversationForward)
+      let action = isBack ? #selector(ProjectsWindowController.goBack(_:)) : #selector(ProjectsWindowController.goForward(_:))
+      let item = HistoryToolbarItem(itemIdentifier: identifier)
+      item.label = title
+      item.toolTip = withShortcut(title, action)
+      item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
+      item.showsIndicator = false
+      item.menu = isBack ? backMenu : forwardMenu
+      item.target = host
+      item.action = action
+      item.isNavigational = true
       return item
     case .nextNeedingAttention:
       let item = button(identifier, String(localized: .menuConversationNextNeedingAttention), "tray", #selector(ProjectsWindowController.showNextNeedingAttention(_:)))
@@ -206,6 +226,9 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   /// New Conversation's menu: the listed projects, then Choose Folder…. A pull-down takes the first item of a menu rebuilt as it opens
   /// as its title and leaves it out, so a blank one leads.
   func menuNeedsUpdate(_ menu: NSMenu) {
+    // A long press on Back or Forward lists the places in that direction.
+    guard menu !== backMenu, menu !== forwardMenu else { return menu.items = host.historyItems(forward: menu === forwardMenu) }
+
     let projects = host.layout.projects.map { entry in
       let item = NSMenuItem(title: entry.project.name, action: #selector(ProjectsWindowController.newConversationInProject(_:)), keyEquivalent: "")
       item.target = host

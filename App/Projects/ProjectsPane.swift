@@ -57,6 +57,8 @@ protocol ProjectsPane: NSViewController {
   func didShow()
   /// The filters over the pane's table, nil for a section without any.
   var filterBar: PaneFilterBar? { get }
+  /// The pane's list, whose selected row Back and Forward keep.
+  var rowTable: RowSelecting { get }
 }
 
 extension ProjectsPane {

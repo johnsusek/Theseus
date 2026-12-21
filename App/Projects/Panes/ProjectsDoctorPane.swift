@@ -41,6 +41,8 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
 
   var badge: Int? { findings.problems.isEmpty ? nil : findings.problems.count }
 
+  var rowTable: RowSelecting { table }
+
   var subtitle: String { doctorLine(findings.problems) }
 
   func find(_ text: String) {

@@ -55,6 +55,8 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
 
   var badge: Int? { listing.all.isEmpty ? nil : listing.all.count }
 
+  var rowTable: RowSelecting { table }
+
   var subtitle: String { listing.all.count == 1 ? String(localized: .projectsArtifactsCountOne) : String(localized: .projectsArtifactsCountMany(count: listing.all.count)) }
 
   func find(_ text: String) {

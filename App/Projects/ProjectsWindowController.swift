@@ -17,7 +17,13 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   private let lower = NSSplitViewController()
   /// The conversations, or the picked section's pane in their place.
   private let body = NSViewController()
-  private var panes: [ProjectsSection: ProjectsPane] = [:]
+  private(set) var panes: [ProjectsSection: ProjectsPane] = [:]
+  /// The sidebar rows picked, which Back and Forward move through.
+  var history = PlaceHistory<ProjectsSidebarRow.ID>()
+  /// Back or Forward is moving the sidebar, which records no new place.
+  var isTraveling = false
+  /// The conversation Back or Forward selects once the place's rows list.
+  var wantedSession: AnyHashable?
   private(set) var toolbar: ProjectsToolbar?
   /// The toolbar field's text, which a pane matches while it shows and the conversations match by title and project otherwise.
   private(set) var search = ""
@@ -123,6 +129,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       return count == 0 ? nil : count
     }
     sidebar.onPick = { [unowned self] in
+      recordPlace()
       showPick()
       watchRows()
 
@@ -149,6 +156,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     }
     tiles.onOpen = table.onOpen
     sidebar.projectMenu = { [unowned self] in projectMenuItems($0) }
+    history.visit(sidebar.place)
     showPick()
   }
 
@@ -301,6 +309,12 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     table.show(top, nested: nested, listing: "\(listed)|\(style.grouping)")
     table.show(style, spansProjects: scope == nil)
     tiles.show(top, nested: nested, showsProject: scope == nil && style.grouping != .project)
+
+    if let wanted = wantedSession {
+      wantedSession = nil
+      list.select(list.listedSessions.filter { AnyHashable($0.id) == wanted })
+    }
+
     showTitle()
     toolbar?.refresh()
   }

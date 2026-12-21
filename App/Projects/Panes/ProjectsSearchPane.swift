@@ -26,6 +26,8 @@ final class ProjectsSearchPane: NSSplitViewController, ProjectsPane {
 
   var badge: Int? { nil }
 
+  var rowTable: RowSelecting { list.table }
+
   var filterBar: PaneFilterBar? { list.bar }
 
   var subtitle: String {

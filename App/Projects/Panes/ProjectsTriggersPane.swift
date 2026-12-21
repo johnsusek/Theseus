@@ -52,6 +52,8 @@ final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
 
   var badge: Int? { count == 0 ? nil : count }
 
+  var rowTable: RowSelecting { table }
+
   var subtitle: String { count == 1 ? String(localized: .projectsTriggersOne) : String(localized: .projectsTriggersMany(count: count)) }
 
   /// Trigger files as the project's window or the search last found them.

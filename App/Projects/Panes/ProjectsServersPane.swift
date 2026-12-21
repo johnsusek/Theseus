@@ -39,6 +39,8 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
 
   var badge: Int? { runningCount == 0 ? nil : runningCount }
 
+  var rowTable: RowSelecting { table }
+
   var subtitle: String { String(localized: .projectsServersRunning(count: runningCount)) }
 
   private var runningCount: Int { runner.runs.filter { $0.isRunning && !$0.job.isTask }.count }
