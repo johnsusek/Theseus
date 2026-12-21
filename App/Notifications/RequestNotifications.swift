@@ -120,19 +120,12 @@ import UserNotifications
     Task { [weak self, categories = Set(categories.values)] in
       let center = UNUserNotificationCenter.current()
       center.setNotificationCategories(categories)
+      // Reading the categories back waits for the set to land, or the first notification of a new category shows no buttons.
+      _ = await center.notificationCategories()
+      // The request may have been answered meanwhile, and a banner withdrawn before it lands would stay.
+      guard self?.posted.contains(id) == true, await AppNotifications.post(content, id: id, what: "Request notification") else { return }
 
-      do {
-        // Reading the categories back waits for the set to land, or the first notification of a new category shows no buttons.
-        _ = await center.notificationCategories()
-        // The request may have been answered meanwhile, and a banner withdrawn before it lands would stay.
-        guard self?.posted.contains(id) == true else { return }
-
-        try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
-
-        if self?.posted.contains(id) != true { center.removeDeliveredNotifications(withIdentifiers: [id]) }
-      } catch {
-        log.error("Request notification not posted: \(error.localizedDescription, privacy: .public)")
-      }
+      if self?.posted.contains(id) != true { center.removeDeliveredNotifications(withIdentifiers: [id]) }
     }
   }
 
@@ -144,13 +137,7 @@ import UserNotifications
     content.sound = .default
     content.userInfo = ["session": session.id]
 
-    Task {
-      do {
-        try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
-      } catch {
-        log.error("Warning notification not posted: \(error.localizedDescription, privacy: .public)")
-      }
-    }
+    Task { await AppNotifications.post(content, id: id, what: "Warning notification") }
   }
 
   /// The category for a set of button titles, registered on first use.
@@ -200,12 +187,7 @@ import UserNotifications
         content.subtitle = session.title ?? ""
         content.body = error.localizedDescription
         content.userInfo = ["session": session.id]
-
-        do {
-          try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-        } catch {
-          log.error("Reply failure notification not posted: \(error.localizedDescription, privacy: .public)")
-        }
+        await AppNotifications.post(content, what: "Reply failure notification")
       } catch {
         log.error("Reply to \(session.id, privacy: .public) not sent: \(error.localizedDescription, privacy: .public)")
       }

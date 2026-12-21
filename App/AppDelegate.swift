@@ -12,7 +12,7 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppActions {
   private let workspace: Workspace
   private let services: AppServices
-  private lazy var requestNotifications = RequestNotifications(workspace: workspace)
+  private let notifications: AppNotifications
   #if DEBUG
   /// Stopped in Debug, so a dev copy in /Applications never offers to replace itself with a release.
   private let updater = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: ModelServerStore())) {
     self.workspace = workspace
     services = AppServices(workspace: workspace)
+    notifications = AppNotifications(services: services)
     super.init()
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
@@ -54,19 +55,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     NSApp.mainMenu = makeMainMenu(checkForUpdates: checkForUpdates, recentMenus: self, appMenus: appMenus, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
     // The delegate must be set before launch finishes, or a notification click that launched the app is dropped. Creating the
     // center checks the app's signature on the main thread, which Security flags, but a later set would lose that click.
-    UNUserNotificationCenter.current().delegate = self
+    UNUserNotificationCenter.current().delegate = notifications
   }
 
   /// Launch opens only the project windows that were open at quit.
   func applicationDidFinishLaunching(_ notification: Notification) {
-    Task.detached {
-      do {
-        _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-      } catch {
-        log.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
-      }
-    }
-    services.previewServers.onFailure = { [unowned self] server in announce(server) }
+    services.previewServers.onFailure = { [unowned notifications] server in notifications.announce(server) }
     services.previewServers.stopLeftovers()
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
@@ -75,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     services.triggers.start()
     services.appSessions.start()
     services.appHost.start()
-    requestNotifications.start()
+    notifications.start()
 
     keepCurrent(services) { $0.pruneProjectFiles() }
 
@@ -271,12 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
         content.subtitle = session.title ?? session.lastPrompt ?? ""
         content.body = error.localizedDescription
         content.userInfo = ["session": session.id]
-
-        do {
-          try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-        } catch {
-          log.error("Resume failure notification not posted: \(error.localizedDescription, privacy: .public)")
-        }
+        await AppNotifications.post(content, what: "Resume failure notification")
       }
     }
   }
@@ -399,76 +388,4 @@ extension AppDelegate: NSMenuItemValidation {
 
     return true
   }
-}
-
-/// Notifications the model posts with the notify tool, the ones for dev servers that quit unwatched, new trigger files, and requests a
-/// session waits on. Clicking one brings its conversation or its project's window forward, or asks to approve the trigger; a request's
-/// buttons and reply field answer it without bringing Theseus forward.
-extension AppDelegate: UNUserNotificationCenterDelegate {
-  /// Posts a notification for a server that quit on its own, unless a window showing that project is in front.
-  private func announce(_ server: PreviewServers.Run) {
-    let isWatched = NSApp.isActive && services.windows.all.contains { $0.window?.isMainWindow == true && $0.servers.project == server.project }
-    guard !isWatched else { return }
-
-    let content = UNMutableNotificationContent()
-    content.title = String(localized: .notificationServerQuit(server: server.name))
-    content.subtitle = server.project.lastPathComponent
-    content.body = server.menuStatus(now: .now) ?? ""
-    content.sound = .default
-    content.userInfo = ["project": server.project.path, "server": server.job.name, "isTask": server.job.isTask]
-
-    Task {
-      let center = UNUserNotificationCenter.current()
-
-      do {
-        guard try await center.requestAuthorization(options: [.alert, .sound]) else { return }
-        try await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-      } catch {
-        log.error("Server notification for \(server.name, privacy: .public) not posted: \(error.localizedDescription, privacy: .public)")
-      }
-    }
-  }
-
-  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-    let userInfo = response.notification.request.content.userInfo
-    let id = userInfo["session"] as? String
-    let project = userInfo["project"] as? String
-    let trigger = userInfo["trigger"] as? String
-    let server = userInfo["server"] as? String
-    let isTask = userInfo["isTask"] as? Bool ?? false
-    let action = response.actionIdentifier
-    let reply = (response as? UNTextInputNotificationResponse)?.userText
-
-    if action != UNNotificationDefaultActionIdentifier, action != UNNotificationDismissActionIdentifier, let id {
-      let request = userInfo["request"] as? String ?? ""
-      let turn = userInfo["turn"] as? String ?? ""
-      let choices = userInfo["choices"] as? [String] ?? []
-      return await MainActor.run { requestNotifications.answer(action: action, session: id, request: request, turn: turn, choices: choices, reply: reply) }
-    }
-
-    await MainActor.run {
-      if let trigger, let project {
-        NSApp.activate()
-        return services.windows.showProject(at: URL(filePath: project, directoryHint: .isDirectory)).triggerApproval.approveTrigger(at: trigger)
-      }
-
-      // A server's window may have closed since, so the project opens again on the run that failed.
-      if let project {
-        NSApp.activate()
-        let host = services.windows.showProject(at: URL(filePath: project, directoryHint: .isDirectory))
-
-        if let server { host.servers.panel?.showLog(isTask ? .task(server) : .server(server)) }
-
-        return
-      }
-
-      guard let id, let session = workspace.session(id) else { return }
-
-      NSApp.activate()
-      services.windows.showConversation(session)
-    }
-  }
-
-  /// Called only while Theseus is frontmost, where notifications stay hidden; they still reach Notification Center.
-  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.list] }
 }
