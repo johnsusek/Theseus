@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Builds the Theseus feature comparison page and the README's support chart."""
+"""Builds the Theseus feature comparison page."""
 
 import argparse
 import shutil
@@ -8,12 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from official_scan import report
 from parity_dashboard import data, exports
 
 GENERATED = data.DASHBOARD / ".generated"
 DIST = data.DASHBOARD / "dist"
-README_CHART = data.ROOT / "docs/parity.svg"
 
 
 def main():
@@ -21,23 +19,18 @@ def main():
   commands = parser.add_subparsers(dest="command", required=True)
   commands.add_parser("generate", help="write the page data and the comparison Markdown")
   commands.add_parser("package", help="add the Markdown download and standalone HTML to the Vite build")
-  commands.add_parser("sync-chart", help="regenerate the README's parity.svg from the snapshot and classification")
-  commands.add_parser("check-chart", help="fail if the README chart is stale")
   args = parser.parse_args()
-  payload, rows = data.model()
 
   if args.command == "generate":
+    payload = data.model()
     GENERATED.mkdir(exist_ok=True)
     data.write_json(GENERATED / "data.json", payload)
     (GENERATED / "comparison.md").write_text(exports.comparison(payload), encoding="utf-8")
-  elif args.command == "package":
-    shutil.copyfile(GENERATED / "comparison.md", DIST / "comparison.md")
-    shutil.copytree(data.DASHBOARD / "src/icons", DIST / "icons", dirs_exist_ok=True)
-    (DIST / "dashboard.html").write_text(exports.standalone(DIST), encoding="utf-8")
-  elif args.command == "sync-chart":
-    README_CHART.write_text(report.chart(rows), encoding="utf-8")
-  elif not README_CHART.is_file() or README_CHART.read_text(encoding="utf-8") != report.chart(rows):
-    parser.exit(1, "README parity.svg is stale. Run scripts/parity-dashboard sync-chart.\n")
+    return
+
+  shutil.copyfile(GENERATED / "comparison.md", DIST / "comparison.md")
+  shutil.copytree(data.DASHBOARD / "src/icons", DIST / "icons", dirs_exist_ok=True)
+  (DIST / "dashboard.html").write_text(exports.standalone(DIST), encoding="utf-8")
 
 
 if __name__ == "__main__":

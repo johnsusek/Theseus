@@ -8,10 +8,6 @@ on:
       - 'dashboard/**'
       - 'scripts/parity-dashboard'
       - 'scripts/parity_dashboard/**'
-      - 'scripts/official_scan/report.py'
-      - 'Tests/Fixtures/official-classification.json'
-      - 'Tests/Fixtures/official-snapshot.json'
-      - 'docs/parity.svg'
       - 'App/AppIcon.icon/Assets/labyrinth.svg'
   pull_request:
     paths: *dashboard-inputs
@@ -37,7 +33,6 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
-      - run: scripts/parity-dashboard check-chart
       - run: python3 -B -m unittest parity_dashboard.test_data
         working-directory: scripts
       - run: npm ci

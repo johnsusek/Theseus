@@ -22,7 +22,6 @@ CATEGORIES = {
   "hook": "Hook events",
 }
 STATUSES = {"handled": "#27815d", "pinned": "#4c86ab", "ignored": "#ba6575"}
-CHART_COLORS = {"handled": STATUSES["handled"], "pinned": STATUSES["pinned"], "ignored": "#dce3eb", "unclassified": "#d6a050"}
 LABELS = ("added", "removed", "sources changed")
 
 
@@ -185,51 +184,6 @@ def page(found):
 </body>
 </html>
 """
-
-
-def chart_rows(classification, snapshot):
-  rows = []
-
-  for prefix, title in (("tag", "XML tags"), ("tool", "Tools")):
-    entries = [
-      entry for item, entry in classification.items()
-      if item.startswith(prefix + ":") and item in snapshot["items"] and not entry.get("scanArtifact")
-    ]
-
-    rows.append((title, Counter(entry["status"] for entry in entries)))
-
-  return rows
-
-
-def chart(rows):
-  """The README chart: handled and ignored XML tags and tools."""
-  columns = [("Handled", "handled", 390), ("Ignored", "ignored", 470)]
-  elements = [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="96" viewBox="0 0 520 96" role="img" aria-labelledby="title description">',
-    '  <title id="title">Claude Code support in Theseus</title>',
-    "  <desc id=\"description\">" + " ".join(f"{title}: {counts['handled']} handled, {counts['ignored']} ignored." for title, counts in rows) + "</desc>",
-    "  <style>",
-    "    text { fill: #24292f }",
-    "    line { stroke: #d0d7de }",
-    "    @media (prefers-color-scheme: dark) { text { fill: #e6edf3 } line { stroke: #30363d } }",
-    "  </style>",
-    '  <g font-family="Helvetica, Arial, sans-serif" font-size="13">',
-    '    <text x="174" y="17" text-anchor="middle">Total</text>',
-  ]
-  elements += [f'    <text x="{center}" y="17" text-anchor="middle">{label}</text>\n    <circle cx="{center}" cy="27" r="3" fill="{CHART_COLORS[status]}"/>' for label, status, center in columns]
-  elements += [f'    <line x1="12" x2="508" y1="{divider}" y2="{divider}"/>' for divider in (36, 66)]
-
-  for (title, counts), baseline in zip(rows, (56, 86)):
-    total = counts["handled"] + counts["ignored"]
-    elements.append(f'    <text x="12" y="{baseline}" font-weight="bold">{title}</text>')
-    elements.append(f'    <text x="174" y="{baseline}" text-anchor="middle">{total}</text>')
-    elements.append(f'    <svg x="205" y="{baseline - 10}" width="132" height="12" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">')
-    elements.append(f'      <rect width="{counts["handled"]}" height="1" fill="{CHART_COLORS["handled"]}"/>')
-    elements.append(f'      <rect x="{counts["handled"]}" width="{counts["ignored"]}" height="1" fill="{CHART_COLORS["ignored"]}"/>')
-    elements.append("    </svg>")
-    elements += [f'    <text x="{center}" y="{baseline}" text-anchor="middle">{counts[status]}</text>' for _, status, center in columns]
-
-  return "\n".join(elements + ["  </g>", "</svg>"]) + "\n"
 
 
 def write(folder, snapshot, classification, archived, seen):
