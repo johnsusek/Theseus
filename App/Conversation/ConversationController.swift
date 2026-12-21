@@ -13,31 +13,28 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController
   let content = ConversationView()
-  var session: Session? { display.session }
-  private var starting: Task<Session, any Error>?
-  private(set) var startFailed = false
-  /// The worktree a new conversation's process starts in, under `<repo>/.claude/worktrees/`.
-  private var worktree: String?
-  /// The server and model a new conversation's process starts on; nil for Claude.
-  var customModel: CustomModelRef?
+  private(set) lazy var conversation = Conversation(workspace: app.workspace, project: project, configure: GeneralSettings.configureLaunch, authorize: { [weak self] folder in
+    guard let self else { throw ProjectTrust.Declined() }
+
+    try await confirmProjectTrust(folder)
+  }, worktreeKept: { [weak self] kept in await Self.showKept(kept, on: self?.window) })
+  var session: Session? { conversation.session }
   /// Whether the custom model's server needs Local Network access, read once for each process, which reads the server list as it launches.
   private var localNetwork: (session: String, process: ObjectIdentifier?, isLocal: Bool)?
   /// The project folder a new conversation's session is filed in when it starts.
-  var folderId: String?
-  /// Only a project in a git repository can start a conversation in a worktree.
-  private lazy var canUseWorktree = project.standardizedFileURL != app.workspace.scratchDirectory && WorkspaceTrust.gitRoot(of: project) != nil
+  var folderId: String? {
+    get { conversation.folderId }
+    set { conversation.folderId = newValue }
+  }
   /// The last send, so prompts reach the CLI in the order they were typed.
   var sending: Task<Void, Never>?
-  var hasSent = false
   /// Prompts sent and not yet echoed back by the CLI.
   var sent: [SentPrompt] = []
   /// The earlier prompt the draft holds to send again. Until it is sent, the conversation shows only what came before its turn.
   var edit: PromptEdit?
   /// The edit a send is taking the conversation back for, which keeps the later turns out of sight until the session has let them go.
   var rewinding: PromptEdit?
-  private var isClosed = false
-  /// Counts the sessions this conversation has started, so only the newest one's observation keeps running.
-  private var generation = 0
+  private var isClosed: Bool { conversation.isClosed }
   /// When the session last went from idle to busy, which the activity timer counts from until the turn has a date.
   private var busySince: Date?
   /// How many of the session's issues are already in the log.
@@ -58,7 +55,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
   @Observable fileprivate final class Display {
-    var session: Session?
     var isShown = false
     var isLoadingHistory = false
     var showsHistory = false
@@ -77,7 +73,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var window: NSWindow? { isClosed ? nil : host.window }
   var isShown: Bool { !isClosed && host.current === self }
   /// A conversation that has not sent a prompt, which New Conversation returns to.
-  var isBlank: Bool { !hasSent && session?.transcript.turns.isEmpty != false }
+  var isBlank: Bool { conversation.isBlank }
   /// A subagent's conversation has no prompt.
   var focusView: NSView { session?.agent == nil ? content.prompt.textView : content.transcript.textView }
   private var isBusy: Bool { session?.isBusyInConversation == true }
@@ -211,28 +207,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// Starts the `claude` process. A failed start is reported once, and the next send tries again.
   func start() {
-    if let session { discard(session) }
-
-    display.session = nil
-
     loggedIssues = 0
-    generation += 1
-    let starting = Task { [workspace = app.workspace, project, worktree, folderId, customModel] in
-      try await workspace.start(in: project, folderId: folderId, settings: .lastChosen, customModel: customModel, configure: { options in
-        GeneralSettings.configureLaunch(&options)
-        options.worktree = worktree.map { .named($0) }
-      }, authorize: confirmProjectTrust)
-    }
-    self.starting = starting
-    startFailed = false
-
-    Task { [generation] in
-      do {
-        let session = try await starting.value
-        guard !isClosed, self.generation == generation else { return }
-
-        display.session = session
-
+    conversation.start { [self] result, generation in
+      switch result {
+      case .success(let session):
         // New Conversation from a folder can pick the folder after the launch captured it.
         if session.folderId != folderId {
           do {
@@ -245,12 +223,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
 
         observeSession()
-      } catch {
-        startFailed = true
+      case .failure(let error):
         guard !(error is ProjectTrust.Declined) else { return }
 
         report(error, as: String(localized: .conversationStartFailed))
-        guard !isClosed, self.generation == generation else { return }
+        guard !isClosed, conversation.generation == generation else { return }
 
         showPicks(draftShortcode()?.shortcode)
       }
@@ -259,32 +236,36 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// The CLI makes the worktree as its process starts, so turning it on or off starts the blank conversation over.
   @objc private func toggleWorktree(_ sender: Any?) {
-    guard isBlank, sent.isEmpty, let session else { return }
+    guard isBlank, sent.isEmpty, session != nil else { return }
 
-    discard(session)
-    display.session = nil
-    worktree = worktree == nil ? Self.worktreeName() : nil
-    content.prompt.bar.usesWorktree = worktree != nil
+    conversation.toggleWorktree()
+    content.prompt.bar.usesWorktree = conversation.worktree != nil
     start()
   }
 
-  /// Starts the blank conversation's process over on `ref`, or on Claude when nil. Discarding the old process removes its worktree,
-  /// so the new one gets a worktree of its own.
+  /// Starts the blank conversation's process over on `ref`, or on Claude when nil.
   func switchProvider(to ref: CustomModelRef?) {
-    customModel = ref
-
-    if worktree != nil { worktree = Self.worktreeName() }
-
+    conversation.switchProvider(to: ref)
     start()
   }
 
-  private static func worktreeName() -> String { "theseus-" + UUID().uuidString.prefix(8).lowercased() }
-
-  /// A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.
   func prepareSessionForSend() -> Task<Session, any Error>? {
-    if startFailed || (!hasSent && session?.live?.isRunning == false) { start() }
+    if conversation.needsStart { start() }
 
-    return starting
+    return conversation.starting
+  }
+
+  private static func showKept(_ kept: ClaudeWorktree.Kept, on window: NSWindow?) async {
+    let alert = NSAlert()
+    alert.messageText = String(localized: .conversationWorktreeKept)
+    alert.informativeText = String(localized: .conversationWorktreeKeptDetail(path: kept.path.path))
+
+    guard let window else {
+      alert.runModal()
+      return
+    }
+
+    _ = await alert.beginSheetModal(for: window)
   }
 
   func confirmProjectTrust(_ folder: URL) async throws {
@@ -297,10 +278,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// Shows a conversation that already exists. Its history loads read-only, and the first send resumes it,
   /// unless its process is still running, as it is for a conversation whose window was closed.
   private func attach(_ session: Session) {
-    display.session = session
+    conversation.attach(session)
     content.transcript.canFork = session.agent == nil
-    hasSent = true
-    starting = Task { session }
     restorableSessionId = session.id
 
     observeSession()
@@ -330,7 +309,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
       app.workspace.retainHistory(session)
 
-      if hasSent, session.live?.isRunning != true {
+      if conversation.hasSent, session.live?.isRunning != true {
         loadHistory(session)
       } else {
         refresh()
@@ -386,8 +365,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   }
 
   private func observeSession() {
-    keepCurrent(self) { [generation] controller in
-      guard !controller.isClosed, controller.generation == generation else { return }
+    let generation = conversation.generation
+
+    keepCurrent(self) { controller in
+      guard !controller.isClosed, controller.conversation.generation == generation else { return }
 
       if controller.display.isShown {
         controller.refresh()
@@ -396,14 +377,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       }
     }
 
-    keepCurrent(self) { [generation] controller in
-      guard controller.generation == generation else { return }
+    keepCurrent(self) { controller in
+      guard controller.conversation.generation == generation else { return }
 
       controller.refreshContext()
     }
 
-    keepCurrent(self) { [generation] controller in
-      guard !controller.isClosed, controller.generation == generation, controller.display.isShown else { return }
+    keepCurrent(self) { controller in
+      guard !controller.isClosed, controller.conversation.generation == generation, controller.display.isShown else { return }
 
       _ = controller.session?.live?.streaming
       controller.scheduleStreamingRefresh()
@@ -525,7 +506,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.canStep = owner == nil && !isBusy && sent.isEmpty && rewinding == nil
 
     let isBlank = owner == nil && session.transcript.turns.isEmpty && sent.isEmpty
-    content.prompt.bar.usesWorktree = isBlank && !hasSent && session.agent == nil && canUseWorktree ? worktree != nil : nil
+    content.prompt.bar.usesWorktree = isBlank && !conversation.hasSent && session.agent == nil && conversation.canUseWorktree ? conversation.worktree != nil : nil
 
     if let agent = session.agent {
       content.prompt.placeholder = String(localized: .conversationPlaceholderAgent(type: agent.type ?? "general-purpose"))
@@ -556,31 +537,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if let list = contextPopover.popover?.contentViewController as? MeterListController {
       list.rows = context.rows(usage?.categories ?? [])
       list.isActionEnabled = compactEnabled
-    }
-  }
-
-  /// Also removes the worktree the blank session started in, with its branch, unless removing it would lose work.
-  private func discard(_ session: Session) {
-    Task { [worktree, project] in
-      do {
-        try await app.workspace.close(session)
-        guard let worktree, let made = try await ClaudeWorktree.list(in: project).first(where: { $0.name == worktree }) else { return }
-
-        try await made.removeIfUntouched(from: project)
-      } catch let kept as ClaudeWorktree.Kept {
-        let alert = NSAlert()
-        alert.messageText = String(localized: .conversationWorktreeKept)
-        alert.informativeText = String(localized: .conversationWorktreeKeptDetail(path: kept.path.path))
-
-        guard !isClosed, let window else {
-          alert.runModal()
-          return
-        }
-
-        _ = await alert.beginSheetModal(for: window)
-      } catch {
-        log.error("Could not discard a blank session: \(error.localizedDescription)")
-      }
     }
   }
 
@@ -911,21 +867,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
   func close() {
-    isClosed = true
+    conversation.close(after: sending)
     setShown(false)
     if let session { releaseHistory(session) }
 
-    viewer.close(discarding: !hasSent)
-
-    Task {
-      await sending?.value
-      guard !hasSent, let starting else { return }
-
-      // A failed start has already put up its own alert.
-      do {
-        let session = try await starting.value
-        discard(session)
-      } catch {}
-    }
+    viewer.close(discarding: !conversation.hasSent)
   }
 }

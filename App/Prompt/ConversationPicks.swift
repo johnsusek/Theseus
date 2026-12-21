@@ -17,9 +17,9 @@ extension ConversationController {
   var appliedPicks: ConversationPickState.Values { pickState.applied(to: session, among: models) }
   /// A conversation can move between Claude and a custom model until its first prompt, since its process starts over with nothing lost.
   /// One whose start failed has no session, and can move too.
-  var canSwitchProvider: Bool { (canPick || startFailed) && isBlank && sent.isEmpty }
+  var canSwitchProvider: Bool { (canPick || conversation.startFailed) && isBlank && sent.isEmpty }
   /// The custom model the session runs on, or the one a failed start was for.
-  private var pickedCustomModel: CustomModelRef? { session?.customModel ?? customModel }
+  private var pickedCustomModel: CustomModelRef? { session?.customModel ?? conversation.customModel }
 
   /// The CLI's switch to another model while it holds, the pick that undoes it (the session's own when it names the model switched
   /// from) and the title of the item that makes that pick.
@@ -109,7 +109,7 @@ extension ConversationController {
   func showPicks(_ code: Shortcode?) {
     guard let session else {
       // A failed start leaves no session, so the row keeps the custom model it failed on, for the next send to retry or a pick to change.
-      guard startFailed, let customModel else { return }
+      guard conversation.startFailed, let customModel = conversation.customModel else { return }
 
       return content.prompt.bar.picks = PromptPicks(model: customModel.modelId, canPick: true, hidesPlan: true)
     }

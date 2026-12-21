@@ -106,7 +106,7 @@ extension ConversationController {
         // Recorded ahead of the send, so the echo finds its files.
         app.attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
         try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
-        hasSent = true
+        conversation.hasSent = true
       } catch {
         // A conversation that was not taken back still has the turn to edit.
         restore(prompt, editing: rewinding == nil ? nil : edited)
