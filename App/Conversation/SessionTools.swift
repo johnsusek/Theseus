@@ -116,7 +116,7 @@ enum SessionTools {
         guard !others.isEmpty else { return "No other conversations." }
 
         return HostToolResult(others.map { other in
-          let marks = [other.isWorkingForTools ? "working" : "idle", other.isArchived ? "archived" : nil, other.isPinned ? "pinned" : nil].compactMap { $0 }
+          let marks = [other.activityState.isBusy ? "working" : "idle", other.isArchived ? "archived" : nil, other.isPinned ? "pinned" : nil].compactMap { $0 }
           return "- \(other.id): \(other.rowTitle) (\(marks.joined(separator: ", ")); last active \(other.lastActive.formatted(.iso8601)))"
         }.joined(separator: "\n"))
       },
@@ -125,7 +125,7 @@ enum SessionTools {
         guard let app else { throw ToolFailure("Theseus is quitting.") }
         guard !target.isArchived else { return "\(target.rowTitle) is already archived." }
         guard !target.isPinned else { throw ToolFailure("\(target.rowTitle) is pinned, so it stays until the user unpins it.") }
-        guard target === session || !target.isWorkingForTools else { throw ToolFailure("\(target.rowTitle) is still working; archive it once it is idle.") }
+        guard target === session || !target.activityState.isBusy else { throw ToolFailure("\(target.rowTitle) is still working; archive it once it is idle.") }
 
         try app.workspace.setArchived(target, true)
         return "Archived \(target.rowTitle)."

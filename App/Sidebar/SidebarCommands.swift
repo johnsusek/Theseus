@@ -172,7 +172,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     let listed = listedSessions
     let start = listed.firstIndex { $0 === current?.session }.map { $0 + 1 } ?? 0
 
-    let needsAttention = { (session: Session) in !session.isArchived && (session.activityState == .waiting || session.isUnread) }
+    let needsAttention = { (session: Session) in session.state.needsAttention }
 
     if let session = (listed[start...] + listed[..<start]).first(where: needsAttention) { return (session, self) }
 
@@ -563,7 +563,7 @@ extension ProjectWindowController: NSToolbarItemValidation {
     switch item.action {
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
-    case #selector(showNextNeedingAttention(_:)): return app.attention.status != .none
+    case #selector(showNextNeedingAttention(_:)): return app.attention.counts.needingAttention > 0
     default: return true
     }
   }

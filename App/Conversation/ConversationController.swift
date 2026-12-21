@@ -449,7 +449,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let owner = session.owner
     let requests = live?.pendingPermissions ?? []
     let busy = isBusy
-    let isWaiting = session.isWaitingInConversation
+    let isWaiting = session.activityState == .waiting
 
     markReadIfShown()
     viewer.follow(session, isBusy: busy)

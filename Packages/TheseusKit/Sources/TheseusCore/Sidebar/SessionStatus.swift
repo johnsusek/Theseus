@@ -2,74 +2,85 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
+public enum SessionActivityState {
+  case waiting, working, idle
+
+  /// The one busy rule: a turn is under way until it ends, waiting on you included.
+  public var isBusy: Bool { self != .idle }
+}
+
+/// A session's status in one value, read from its process here, the app that has it open or its subagent task. Every status a
+/// list shows is made from it: `RowStatus`, `StatusMark`, `SessionMark`, the sidebar's status and `AttentionCounts`.
+public struct SessionState: Equatable {
+  public let activity: SessionActivityState
+  /// The last turn failed, the process here died, or a subagent's task failed.
+  public let isFailed: Bool
+  /// A process, here or in another app, has the session open.
+  public let isOpen: Bool
+  /// A turn ended after the session was last shown.
+  public let isUnread: Bool
+  public let isArchived: Bool
+
+  /// Waiting on you or holding a reply not yet read, whatever else it does, unless archived.
+  public var needsAttention: Bool { !isArchived && (activity == .waiting || isUnread) }
+}
+
 /// A session's state, what needs you first and what is closed last.
 public enum RowStatus {
   case waiting, failed, running, finished, closed
-}
 
-public enum SessionActivityState {
-  case waiting, working, idle
-}
-
-extension LiveSession {
-  fileprivate var hasTurnActivity: Bool { state != .idle }
-  fileprivate var isWaitingForInput: Bool { !pendingPermissions.isEmpty || state == .requiresAction }
-}
-
-extension SessionOwner {
-  fileprivate var isWaitingForInput: Bool { status == "waiting" }
+  /// Closed without a process; finished once a process, here or in another app, is up and idle; failed when the last turn failed or the process died.
+  public init(_ state: SessionState) {
+    if state.activity == .waiting {
+      self = .waiting
+    } else if state.isFailed {
+      self = .failed
+    } else if state.activity == .working {
+      self = .running
+    } else {
+      self = state.isOpen ? .finished : .closed
+    }
+  }
 }
 
 extension Session {
-  /// An owner can remain busy with background agents after the displayed turn ends.
-  public var isBusyInConversation: Bool {
-    live?.hasTurnActivity == true || (owner?.isBusy == true && transcript.turns.last?.status == .running) || isAgentRunning
-  }
+  /// Busy as its own conversation shows it. Another app reports busy while background agents run after the turn it shows has
+  /// ended, so a session open there is busy only while that turn runs.
+  public var isBusyInConversation: Bool { activityState.isBusy && (owner == nil || transcript.turns.last?.status == .running) }
 
-  public var isWaitingInConversation: Bool { live?.isWaitingForInput == true || owner?.isWaitingForInput == true }
-
-  /// The session tools report busy owners and running local processes with an active turn.
-  public var isWorkingForTools: Bool { live.map { $0.isRunning && $0.hasTurnActivity } == true || owner?.isBusy == true || isAgentRunning }
-
-  public var shouldStayAwake: Bool { live?.hasTurnActivity == true || isAgentRunning }
+  /// The Mac stays awake while a process here has a turn under way and while a subagent runs, wherever its root session runs. A
+  /// session another app has open never keeps it awake.
+  public var shouldStayAwake: Bool { activityState.isBusy && owner == nil }
 
   public var activityState: SessionActivityState {
     if agent != nil { return isAgentRunning ? .working : .idle }
 
     if let owner {
-      if owner.isWaitingForInput { return .waiting }
+      if owner.status == "waiting" { return .waiting }
 
       return owner.isBusy ? .working : .idle
     }
 
     guard let live, live.isRunning else { return .idle }
 
-    if live.isWaitingForInput { return .waiting }
+    if !live.pendingPermissions.isEmpty || live.state == .requiresAction { return .waiting }
 
     return live.state == .running ? .working : .idle
   }
 
-  /// Closed without a process; finished once a process, here or in another app, is up and idle; failed when the last turn failed or the process died.
-  public var rowStatus: RowStatus {
-    let activity = activityState
-
-    if agent != nil {
-      if activity == .working { return .running }
-
-      return agentTask?.status == .failed ? .failed : .closed
+  /// Read once per use; a subagent is never open or waiting, and a session another app has open never fails here.
+  public var state: SessionState {
+    let (failed, open): (Bool, Bool) = if agent != nil {
+      (agentTask?.status == .failed, false)
+    } else if owner != nil {
+      (false, true)
+    } else if let live {
+      (live.exit.map { $0.failure != nil || ($0.code ?? 0) != 0 } == true || lastTurnStatus == .failed, live.isRunning)
+    } else {
+      (lastTurnStatus == .failed, false)
     }
 
-    if activity == .waiting { return .waiting }
-
-    if owner != nil { return activity == .working ? .running : .finished }
-
-    guard let live else { return lastTurnStatus == .failed ? .failed : .closed }
-
-    if live.exit.map({ $0.failure != nil || ($0.code ?? 0) != 0 }) == true || lastTurnStatus == .failed { return .failed }
-
-    if activity == .working { return .running }
-
-    return live.isRunning ? .finished : .closed
+    return SessionState(activity: activityState, isFailed: failed, isOpen: open, isUnread: isUnread, isArchived: isArchived)
   }
 
   /// The request a waiting session asks, what a running one is doing, why a failed one stopped.
@@ -81,7 +92,7 @@ extension Session {
       return requestSummary(request, projectName: project?.name ?? "")
     }
 
-    if owner?.isWaitingForInput == true { return String(localized: .sessionWaitingElsewhere) }
+    if owner?.status == "waiting" { return String(localized: .sessionWaitingElsewhere) }
 
     // A running subagent says what its running call does, and one that did not finish says why, while its parent's transcript is read.
     if agent != nil {
@@ -97,7 +108,7 @@ extension Session {
 
     guard let live else { return "" }
 
-    switch rowStatus {
+    switch RowStatus(state) {
     case .waiting:
       return String(localized: .activityWaitingForApproval)
     case .running:
@@ -124,10 +135,11 @@ public enum SessionMark: Equatable {
   /// Waiting on background agents, finished of those started since the first turn that started one still running.
   case agents(done: Int, total: Int)
 
-  /// Nil when the session is finished and read, or closed. Waiting on you comes first, then agents, then a task list.
+  /// Nil when the session is finished and read, or closed. Waiting on you comes first, then agents, then a task list. Made from the
+  /// session's `state`, with the counts of a working one.
   @MainActor
   public init?(_ session: Session) {
-    switch StatusMark(session) {
+    switch StatusMark(session.state) {
     case nil: return nil
     case .waiting: self = .waiting
     case .failed: self = .failed

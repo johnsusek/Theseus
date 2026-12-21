@@ -16,6 +16,8 @@ import UserNotifications
   private static let reply = UNTextInputNotificationAction(identifier: replyAction, title: String(localized: .notificationActionReply), options: [], textInputButtonTitle: String(localized: .promptSend), textInputPlaceholder: String(localized: .conversationPlaceholderReply))
 
   private let workspace: Workspace
+  /// The sessions whose process runs here, archived ones included, since they still ask.
+  private let running: AttentionSummary
   /// Identifiers of the notifications posted and not yet withdrawn.
   private var posted: Set<String> = []
   /// Last turns seen running, so a `wrap_up` question posts only for a turn that ends while Theseus watches it.
@@ -27,6 +29,7 @@ import UserNotifications
 
   init(workspace: Workspace) {
     self.workspace = workspace
+    running = AttentionSummary { workspace.projects.flatMap(\.sessions).filter { $0.live?.isRunning == true } }
     let allow = UNNotificationAction(identifier: Self.allowAction, title: String(localized: .requestAllow))
     let deny = UNNotificationAction(identifier: Self.denyAction, title: String(localized: .requestDeny))
     categories[Self.permissionCategory] = UNNotificationCategory(identifier: Self.permissionCategory, actions: [allow, deny, Self.reply], intentIdentifiers: [])
@@ -46,7 +49,8 @@ import UserNotifications
   private func update() {
     var current: Set<String> = []
 
-    for session in workspace.projects.flatMap(\.sessions) {
+    for session in running.sessions {
+      // The summary catches up with a process that just exited a pass later, and its turn's end must not post a question.
       guard let live = session.live, live.isRunning else { continue }
 
       for request in live.pendingPermissions where RequestKind(request) != .plan {

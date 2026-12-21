@@ -10,7 +10,10 @@ import UserNotifications
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
-  private(set) lazy var statusBadge = WorkspaceStatusBadge(workspace: workspace)
+  /// Every project's conversations, subagents and archived ones left out, for the status menu and the Dock badge.
+  private(set) lazy var workspaceAttention = AttentionSummary { [unowned self] in
+    workspace.projects.flatMap(\.sessions).filter { !$0.isArchived && $0.agent == nil }
+  }
   private(set) lazy var previewServers = PreviewServers(records: AppPaths.support.appending(path: "servers"))
   private(set) lazy var viewerStore = ViewerStore(directory: AppPaths.support)
   private(set) lazy var linkStore = LinkStore(directory: AppPaths.support)
@@ -31,7 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   #endif
   private(set) lazy var search = Search(app: self)
   private(set) lazy var attachedPaths = AttachedPaths(directory: AppPaths.support)
-  private(set) lazy var attention = WindowAttention(app: self)
+  /// The sessions the project windows' sidebars list, archived ones left out, for the attention symbol they share.
+  private(set) lazy var attention = AttentionSummary { [unowned self] in windows.flatMap(\.listedSessions).filter { !$0.isArchived } }
   private let projectWindows = ProjectWindows()
   /// The open project windows, observable through `keepCurrent`.
   private(set) var windows: [ProjectWindowController] {
@@ -140,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // The Dock badge counts the sessions that need input.
     keepCurrent(self) { app in
-      let waiting = app.statusBadge.waiting
+      let waiting = app.workspaceAttention.counts[.waiting]
       NSApp.dockTile.badgeLabel = waiting == 0 ? nil : "\(waiting)"
     }
 
@@ -276,7 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       // Read only now: a turn may have finished, or started, while the alerts were open.
       let running = runningLive()
       let working = running.filter { $0.state == .running && $0.pendingPermissions.isEmpty }.compactMap(\.session).map(\.id)
-      let waiting = running.compactMap(\.session).filter(\.isWaitingInConversation).map(\.id)
+      let waiting = running.compactMap(\.session).filter { $0.activityState == .waiting }.map(\.id)
       let sheet = showQuitSheet()
       async let servers: Void = previewServers.stopForQuit(grace: .seconds(1.5))
 

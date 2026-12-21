@@ -15,14 +15,13 @@ public enum StatusMark: Int, CaseIterable {
   }
 
   /// The mark a session shows, nil when it is finished and read, or closed.
-  @MainActor
-  public init?(_ session: Session) {
-    switch session.rowStatus {
+  public init?(_ state: SessionState) {
+    switch RowStatus(state) {
     case .waiting: self = .waiting
     case .failed: self = .failed
     case .running: self = .running
     case .finished, .closed:
-      guard session.isUnread else { return nil }
+      guard state.isUnread else { return nil }
 
       self = .unread
     }
@@ -57,8 +56,8 @@ public func projectTitle(of session: Session) -> String { (session.project?.path
 /// The marks a strip shows for `sessions`, archived ones left out, and how many of them need input.
 @MainActor
 public func projectMarks(_ sessions: [Session]) -> (marks: [StatusMark], waiting: Int) {
-  let marks = sessions.filter { !$0.isArchived }.compactMap(StatusMark.init)
-  return (Set(marks).sorted { $0.rawValue < $1.rawValue }, marks.count { $0 == .waiting })
+  let counts = AttentionCounts(sessions.filter { !$0.isArchived })
+  return (counts.marks.keys.sorted { $0.rawValue < $1.rawValue }, counts[.waiting])
 }
 
 @MainActor

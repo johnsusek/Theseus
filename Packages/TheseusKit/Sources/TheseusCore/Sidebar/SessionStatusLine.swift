@@ -21,13 +21,14 @@ extension Session {
     guard agent == nil else { return "" }
 
     var facts: [String] = []
-    let status = rowStatus
+    let state = state
+    let status = RowStatus(state)
 
     // A running turn says what it does, and a failed one here why it stopped, in the row's response line.
     if let stop = tail.stop, status == .finished || status == .closed { facts.append(String(localized: stop == .interrupted ? .statusStopped : .statusFailed)) }
 
     // Background work ends with its process, and a transcript read from disk can still list it as active.
-    if live?.isRunning == true || owner != nil {
+    if state.isOpen {
       if let count = backgroundWork[.agent] { facts.append(String(localized: .sessionBackgroundAgents(count: count))) }
 
       if let count = backgroundWork[.bash] { facts.append(String(localized: .sessionBackgroundShells(count: count))) }

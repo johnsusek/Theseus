@@ -16,13 +16,16 @@ package enum SidebarStatus: Int, CaseIterable, Codable {
     }
   }
 
+  /// Made from the session's `state`; a session read while on screen keeps its unread rank, as `readInView` says.
   @MainActor
   package init(_ session: Session) {
-    switch session.activityState {
+    let state = session.state
+
+    switch state.activity {
     case .waiting: self = .waiting
     case .working: self = .working
     case .idle:
-      let unread = !session.isArchived && (session.isUnread || SidebarSettings.shared.readInView.contains(session.id))
+      let unread = !state.isArchived && (state.isUnread || SidebarSettings.shared.readInView.contains(session.id))
       self = unread ? .unread : .idle
     }
   }
