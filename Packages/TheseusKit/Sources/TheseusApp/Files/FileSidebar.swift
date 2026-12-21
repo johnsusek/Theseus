@@ -162,7 +162,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
   /// New File, and a filter menu with Changed Files Only.
   var barContent: FilterBarContent? {
-    FilterBarContent(new: (String(localized: .filesNewFile), #selector(newFile(_:)), self)) { [unowned self] in
+    FilterBarContent(new: (String(localized: .filesNewFile), #selector(FileActions.newFile(_:)), actions)) { [unowned self] in
       let menu = NSMenu(title: String(localized: .sidebarFilter))
       menu.addItem(withTitle: String(localized: .filesChangedOnly), action: #selector(ProjectSplitController.toggleChangedFiles(_:)), keyEquivalent: "")
       return (menu, projectState.changedFilesOnly)
