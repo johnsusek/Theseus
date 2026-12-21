@@ -44,11 +44,7 @@ extension ClaudeConfig {
   public static func setPlugin(_ plugin: Plugin, on: Bool, config: URL, managed: URL) async throws {
     guard plugin.scope != .managed, let file = pluginFile(plugin, config: config, managed: managed) else { return }
 
-    try await ClaudeJSONFile.update(file) { contents in
-      var enabled = contents["enabledPlugins"] as? [String: Any] ?? [:]
-      enabled[pluginKey(plugin)] = on
-      contents["enabledPlugins"] = enabled
-    }
+    try await ClaudeJSONFile.update(file, [.set(["enabledPlugins", pluginKey(plugin)], to: on)])
   }
 
   // MARK: MCP servers
@@ -85,24 +81,10 @@ extension ClaudeConfig {
   /// Turns the server on or off in its project, or in every one of `projects` for a user server, under the CLI's lock on `state`.
   /// Turning on leaves alone a project the file has no entry for.
   public static func setServer(_ server: Server, on: Bool, state: URL, projects: [URL]) async throws {
-    let paths = switchProjects(of: server, projects: projects)
-
-    try await ClaudeJSONFile.update(state, locked: true) { contents in
-      var entries = contents["projects"] as? [String: Any] ?? [:]
-
-      for path in paths {
-        guard on == false || entries[path] != nil else { continue }
-
-        var entry = entries[path] as? [String: Any] ?? [:]
-        var disabled = (entry["disabledMcpServers"] as? [String] ?? []).filter { $0 != server.name }
-
-        if !on { disabled.append(server.name) }
-
-        entry["disabledMcpServers"] = disabled
-        entries[path] = entry
-      }
-
-      contents["projects"] = entries
+    let edits = switchProjects(of: server, projects: projects).map { path -> ClaudeJSONFile.Edit in
+      let list = ["projects", path, "disabledMcpServers"]
+      return on ? .remove(server.name, from: list) : .insert(server.name, into: list)
     }
+    try await ClaudeJSONFile.update(state, locked: true, edits)
   }
 }

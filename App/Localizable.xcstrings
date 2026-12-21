@@ -449,6 +449,18 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Disable %(name)@" } } }
     },
+    "claudeFile.locked": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Another process is holding %(file)@. Try again in a moment." } } }
+    },
+    "claudeFile.notObject": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(file)@ does not hold a JSON object." } } }
+    },
+    "claudeFile.mismatch": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "“%(key)@” in %(file)@ holds a value of another type." } } }
+    },
     "projects.section.permissions": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Permissions" } } }

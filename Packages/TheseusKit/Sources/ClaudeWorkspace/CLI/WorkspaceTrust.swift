@@ -27,15 +27,7 @@ public enum WorkspaceTrust {
 
   /// Marks the folder's trust root (see `trustRoot`) as trusted, keeping everything else in the config, under the CLI's own lock.
   public static func trust(_ folder: URL, config: URL = ClaudePaths.globalConfig) async throws {
-    let key = trustRoot(of: folder).path
-
-    try await ClaudeJSONFile.update(config, locked: true) { contents in
-      var projects = contents["projects"] as? [String: Any] ?? [:]
-      var entry = projects[key] as? [String: Any] ?? [:]
-      entry["hasTrustDialogAccepted"] = true
-      projects[key] = entry
-      contents["projects"] = projects
-    }
+    try await ClaudeJSONFile.update(config, locked: true, [.set(["projects", trustRoot(of: folder).path, "hasTrustDialogAccepted"], to: true)])
   }
 
   /// The folder whose entry `trust` sets: the main repository of a linked worktree, else the git root, else the folder itself.
