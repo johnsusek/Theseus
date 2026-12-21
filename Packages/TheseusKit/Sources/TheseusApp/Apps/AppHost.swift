@@ -75,7 +75,7 @@ public final class AppHost {
   private func source(for folder: URL, drawn: AppIcon.Drawn) throws -> AppBundle.Source {
     let resources = Bundle.main.resourceURL
     guard let stub = resources?.appending(path: "AppStub"), FileManager.default.fileExists(atPath: stub.path) else { throw ToolFailure("Theseus has no AppStub in its Resources.") }
-    guard let template = Bundle.main.url(forResource: "AppTemplate", withExtension: "icns") else { throw ToolFailure("Theseus has no AppTemplate.icns in its Resources.") }
+    guard let template = Bundle.module.url(forResource: "AppTemplate", withExtension: "icns") else { throw ToolFailure("Theseus has no AppTemplate.icns in its Resources.") }
 
     var icon = template
 

@@ -14,7 +14,7 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
     return cache
   }()
   private static let stylesheet: String? = {
-    guard let url = Bundle.main.url(forResource: "widget-host", withExtension: "css") else { return nil }
+    guard let url = Bundle.module.url(forResource: "widget-host", withExtension: "css") else { return nil }
 
     do {
       return try String(contentsOf: url, encoding: .utf8)

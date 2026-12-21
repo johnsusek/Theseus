@@ -10,7 +10,7 @@ enum WidgetTools {
   static let serverName = "visualize"
 
   private static let guide: WidgetGuide? = {
-    guard let url = Bundle.main.url(forResource: "widget-guide", withExtension: "md") else { return nil }
+    guard let url = Bundle.module.url(forResource: "widget-guide", withExtension: "md") else { return nil }
 
     do {
       return try WidgetGuide(String(contentsOf: url, encoding: .utf8))

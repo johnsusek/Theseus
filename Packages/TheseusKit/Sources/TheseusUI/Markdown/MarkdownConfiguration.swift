@@ -22,7 +22,7 @@ extension MarkdownEditorConfiguration {
   /// GitHub's emoji shortcodes, from gemoji.
   private static let emojiAliases: [String: String] = {
     do {
-      guard let url = Bundle.main.url(forResource: "GitHubEmoji", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+      guard let url = Bundle.module.url(forResource: "GitHubEmoji", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
 
       return try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
     } catch {

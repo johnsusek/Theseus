@@ -11,7 +11,7 @@ public enum AppTools {
 
   /// The system prompt of every conversation in the library, from AppGuide.md in Theseus's bundle.
   public static let guide: String = {
-    guard let url = Bundle.main.url(forResource: "AppGuide", withExtension: "md") else {
+    guard let url = Bundle.module.url(forResource: "AppGuide", withExtension: "md") else {
       log.error("AppGuide.md is missing from Theseus.app")
       return "AppGuide.md is missing from Theseus.app, so you have no guide to building this app. Tell the user so before anything else."
     }

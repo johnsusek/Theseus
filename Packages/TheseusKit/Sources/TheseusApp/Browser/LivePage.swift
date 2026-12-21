@@ -170,14 +170,14 @@ final class LivePage: NSObject, ViewerTabPage, WKNavigationDelegate, WKUIDelegat
   private static func blankItemId(_ id: String) -> String { "page:blank:\(id)" }
 
   private static func script(_ name: String) -> String {
-    guard let url = Bundle.main.url(forResource: name, withExtension: "js") else {
-      fatalError("\(name).js is missing from the app bundle; scripts/update-page-scripts.sh copies it in")
+    guard let url = Bundle.module.url(forResource: name, withExtension: "js") else {
+      fatalError("\(name).js is missing from TheseusApp's resources; scripts/update-page-scripts.sh copies it in")
     }
 
     do {
       return try String(contentsOf: url, encoding: .utf8)
     } catch {
-      fatalError("\(name).js could not be read from the app bundle: \(error.localizedDescription)")
+      fatalError("\(name).js could not be read from TheseusApp's resources: \(error.localizedDescription)")
     }
   }
 
