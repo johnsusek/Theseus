@@ -31,8 +31,8 @@ extension PaneColumn {
   }
 
   /// A column of names, each after its mark.
-  static func name(_ id: String, _ title: String, width: Double, minimum: Double? = nil, sortsAscending: Bool? = nil, _ name: @escaping @MainActor (Row) -> (title: String, mark: Mark?)) -> PaneColumn {
-    PaneColumn(id: id, title: title, width: width, minimum: minimum, fills: true, sortsAscending: sortsAscending, makeCell: { NameCellView() }, show: { cell, row in
+  static func name(_ id: String, _ title: String, width: Double, minimum: Double? = nil, fills: Bool = true, sortsAscending: Bool? = nil, _ name: @escaping @MainActor (Row) -> (title: String, mark: Mark?)) -> PaneColumn {
+    PaneColumn(id: id, title: title, width: width, minimum: minimum, fills: fills, sortsAscending: sortsAscending, makeCell: { NameCellView() }, show: { cell, row in
       let shown = name(row)
       (cell as? NameCellView)?.show(title: shown.title, mark: shown.mark)
     })

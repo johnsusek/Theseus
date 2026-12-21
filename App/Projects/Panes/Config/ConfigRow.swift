@@ -19,6 +19,8 @@ struct ConfigRow: Equatable, Sendable {
   let file: URL?
   /// Shown under the table in place of the file, for an MCP server, whose file holds much else.
   var text: String?
+  /// An MCP server a running conversation reports as connected.
+  var isConnected = false
 
   var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
 
@@ -52,7 +54,7 @@ struct ConfigRow: Equatable, Sendable {
 
         if let error = status?.error { text += "\n\n" + error }
 
-        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text)
+        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, isConnected: status?.status == "connected")
       }
     case .bookmarks, .search, .artifacts, .servers, .triggers, .doctor:
       return []

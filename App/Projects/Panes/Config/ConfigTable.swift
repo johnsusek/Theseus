@@ -5,9 +5,13 @@ extension PaneTable where Row == ConfigRow {
   /// A config pane's table: a row per item under the column titles its section gives. Updated sorts newest first; a version or a tool
   /// count sorts up.
   static func config(_ section: ProjectsSection) -> PaneTable {
+    // A connected MCP server shows a checkmark in place of its status.
+    let kind: PaneColumn<ConfigRow> = section == .mcpServers
+      ? .name("kind", section.kindTitle, width: 84, minimum: 70, fills: false, sortsAscending: true) { $0.isConnected ? ("", Mark(symbol: "checkmark", tint: .systemGreen, label: $0.kind)) : ($0.kind, nil) }
+      : .text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
     let columns: [PaneColumn<ConfigRow>] = [
       .name("name", String(localized: .projectsConfigColumnName), width: 200, minimum: 140, sortsAscending: true) { ($0.name, Mark(symbol: section.symbol)) },
-      .text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind },
+      kind,
       .text("project", String(localized: .projectsColumnProject), width: 160, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName },
       .text("detail", section.detailTitle, width: 340, minimum: 160, fills: true, sortsAscending: true, style: { label in
         // Paths and commands keep both ends when they truncate.
