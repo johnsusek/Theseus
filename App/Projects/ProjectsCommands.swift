@@ -78,7 +78,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     }.first
     let latest = layout.projects.max { first, second in (first.sessions.map(\.lastActive).max() ?? .distantPast) < (second.sessions.map(\.lastActive).max() ?? .distantPast) }
 
-    return sidebar.scope?.conversations.project ?? selected ?? latest?.project
+    return sidebar.scope?.project ?? selected ?? latest?.project
   }
 
   @objc func newConversationInProject(_ sender: NSMenuItem) {

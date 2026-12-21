@@ -4,15 +4,6 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A project in the Projects window's sidebar. One object per project, so the outline sees the same item across reloads.
-@MainActor
-final class ProjectRow {
-  var conversations: ProjectConversations
-  var path: URL { conversations.project.path }
-
-  init(_ conversations: ProjectConversations) { self.conversations = conversations }
-}
-
 /// A group row in the table. One object per group id, so the outline keeps its place and whether it is open across reloads.
 @MainActor
 final class GroupRow {
