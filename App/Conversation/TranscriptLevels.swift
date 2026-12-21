@@ -1,14 +1,14 @@
 import Foundation
 import Observation
 import TheseusCore
+import TheseusStorage
 
 /// Transcript levels picked for single conversations, by session id, over their project's level from View > Transcript.
 @MainActor @Observable
 final class TranscriptLevels {
   static let shared = TranscriptLevels()
-  private static let key = "TranscriptLevelOverrides"
-  private var levels = UserDefaults.standard.dictionary(forKey: TranscriptLevels.key) as? [String: Int] ?? [:] {
-    didSet { UserDefaults.standard.set(levels, forKey: Self.key) }
+  private var levels = AppSettings.shared.read(.transcriptLevelOverrides) ?? [String: Int]() {
+    didSet { AppSettings.shared.write(levels, .transcriptLevelOverrides) }
   }
 
   func level(of session: String) -> TranscriptLevel? { levels[session].flatMap(TranscriptLevel.init) }

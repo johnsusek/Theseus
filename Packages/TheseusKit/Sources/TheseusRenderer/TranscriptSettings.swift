@@ -1,4 +1,5 @@
 import AppKit
+import TheseusStorage
 
 /// The transcript's body text size and the Activity panel's image size every window draws, kept in UserDefaults and changed from the View menu.
 /// Views observe `size` and `imageSize`; the fonts made from them are not observed, so rendering text does not tie a caller to this object.
@@ -6,8 +7,6 @@ import AppKit
 public final class TranscriptSettings {
   public static let shared = TranscriptSettings()
   public static let defaultSize = 15.0
-  private static let key = "TranscriptFontSize"
-  private static let imageSizeKey = "ActivityImageSize"
   /// The longest side of an Activity panel image at each step of View > Image Size, each about 1.4 times the last. One more step
   /// past these fills the panel's width.
   static let tileSides: [CGFloat] = [64, 90, 128, 180, 256]
@@ -17,15 +16,15 @@ public final class TranscriptSettings {
   /// A line's height as a multiple of the font size, as CSS's line-height.
   private static let lineHeight = 1.4
 
-  public var size = UserDefaults.standard.object(forKey: key) as? Double ?? defaultSize {
+  public var size = AppSettings.shared.read(.transcriptFontSize) ?? defaultSize {
     didSet {
-      UserDefaults.standard.set(size, forKey: Self.key)
+      AppSettings.shared.write(size, .transcriptFontSize)
       derive()
     }
   }
 
-  public var imageSize = UserDefaults.standard.object(forKey: imageSizeKey) as? Int ?? defaultImageSize {
-    didSet { UserDefaults.standard.set(imageSize, forKey: Self.imageSizeKey) }
+  public var imageSize = AppSettings.shared.read(.activityImageSize) ?? defaultImageSize {
+    didSet { AppSettings.shared.write(imageSize, .activityImageSize) }
   }
 
   @ObservationIgnored private(set) var font = NSFont.systemFont(ofSize: defaultSize)

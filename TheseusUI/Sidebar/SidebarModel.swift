@@ -2,6 +2,7 @@ import AppKit
 import ClaudeWorkspace
 import Observation
 import TheseusCore
+import TheseusStorage
 
 package enum SidebarStatus: Int, CaseIterable, Codable {
   case waiting, working, unread, idle
@@ -86,43 +87,21 @@ package func sidebarMetrics(_ size: NSTableView.RowSizeStyle) -> (textPoints: Do
 package final class SidebarSettings {
   package static let shared = SidebarSettings()
 
-  package var style: SidebarStyle {
-    didSet { storeSetting(style, "SidebarStyle") }
+  package var style = AppSettings.shared.read(.sidebarStyle) ?? SidebarStyle() {
+    didSet { AppSettings.shared.write(style, .sidebarStyle) }
   }
-  package var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
-    didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
+  package var showsFilterBar = AppSettings.shared.read(.showsSidebarFilterBar) ?? true {
+    didSet { AppSettings.shared.write(showsFilterBar, .showsSidebarFilterBar) }
   }
   /// The sidebar lists left out of the picker and the View menu, by key, in every window.
-  package var hiddenLists = Set(UserDefaults.standard.stringArray(forKey: "SidebarHiddenLists") ?? []) {
-    didSet { UserDefaults.standard.set(hiddenLists.sorted(), forKey: "SidebarHiddenLists") }
+  package var hiddenLists = Set(AppSettings.shared.read(.sidebarHiddenLists) ?? [String]()) {
+    didSet { AppSettings.shared.write(hiddenLists.sorted(), .sidebarHiddenLists) }
   }
   /// Sessions marked read while on screen keep their unread rank until another session replaces them, or the sidebar loses focus if
   /// it opened them, or the app moves to the background.
   package var readInView: Set<String> = []
 
-  private init() {
-    style = storedSetting("SidebarStyle") ?? SidebarStyle()
-  }
-}
-
-/// A setting saved as JSON under `key`, nil when there is none or it cannot be read.
-package func storedSetting<Value: Decodable>(_ key: String) -> Value? {
-  guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-
-  do {
-    return try JSONDecoder().decode(Value.self, from: data)
-  } catch {
-    log.error("Saved setting \(key) unreadable, using the default: \(error)")
-    return nil
-  }
-}
-
-package func storeSetting(_ value: some Encodable, _ key: String) {
-  do {
-    UserDefaults.standard.set(try JSONEncoder().encode(value), forKey: key)
-  } catch {
-    log.error("Setting \(key, privacy: .public) not saved: \(error.localizedDescription, privacy: .public)")
-  }
+  private init() {}
 }
 
 /// A run of sidebar rows under an optional header, or a folder's sessions under the folder's row.

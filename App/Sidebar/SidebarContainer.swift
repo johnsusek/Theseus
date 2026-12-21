@@ -1,35 +1,6 @@
 import AppKit
-import Observation
 import TheseusCore
 import TheseusUI
-
-/// A project's sidebar filters and transcript level, shared by its windows and remembered across launches.
-@MainActor @Observable
-final class ProjectViewSettings {
-  var changedFilesOnly = false { didSet { save() } }
-  var transcriptLevel = TranscriptLevel.normal { didSet { save() } }
-  @ObservationIgnored private let key: String
-  private static var projects: [String: ProjectViewSettings] = [:]
-
-  static func of(_ project: URL) -> ProjectViewSettings {
-    if let settings = projects[project.path] { return settings }
-
-    let settings = ProjectViewSettings(project: project)
-    projects[project.path] = settings
-    return settings
-  }
-
-  private init(project: URL) {
-    key = "ProjectViewSettings \(project.path)"
-    let stored = UserDefaults.standard.dictionary(forKey: key) ?? [:]
-    changedFilesOnly = stored["changedFilesOnly"] as? Bool ?? false
-    transcriptLevel = (stored["transcriptLevel"] as? Int).flatMap(TranscriptLevel.init) ?? .normal
-  }
-
-  private func save() {
-    UserDefaults.standard.set(["changedFilesOnly": changedFilesOnly, "transcriptLevel": transcriptLevel.rawValue], forKey: key)
-  }
-}
 
 /// Owns observations for as long as a sidebar list is shown.
 @MainActor

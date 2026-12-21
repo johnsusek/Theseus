@@ -1,12 +1,12 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusStorage
 import TheseusUI
 
 /// The Projects window: every project's conversations in one table, which the sidebar narrows to one project. Window > Projects
 /// shows it. The title names what the table lists, and the subtitle counts the conversations that wait, work or are unread.
 final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
-  private static let styleKey = "ProjectsStyle"
   unowned let app: AppDelegate
   let sidebar = ProjectsSidebar()
   let table = ConversationTable()
@@ -29,11 +29,11 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   private var clock: Timer?
 
   /// How the table groups, orders and filters, from the View menu and the headers.
-  var style: ProjectsStyle = storedSetting(styleKey) ?? ProjectsStyle() {
+  var style: ProjectsStyle = AppSettings.shared.read(.projectsStyle) ?? ProjectsStyle() {
     didSet {
       guard style != oldValue else { return }
 
-      storeSetting(style, Self.styleKey)
+      AppSettings.shared.write(style, .projectsStyle)
       previewItem.isCollapsed = !style.showsPreview
       pane?.detailItem?.isCollapsed = !style.showsPreview
 
