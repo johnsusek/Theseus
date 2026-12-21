@@ -10,7 +10,6 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   let services: AppServices
   let sidebar = ProjectsSidebar()
   let table = ConversationTable()
-  private let tiles = ConversationTiles()
   private let preview: ConversationPreview
   private let previewItem: NSSplitViewItem
   /// The conversations over the preview.
@@ -45,23 +44,10 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
 
       previewItem.isCollapsed = !style.showsPreview
       pane?.detailItem?.isCollapsed = !style.showsPreview
-
-      // The selection carries over to the other view.
-      if style.showsTiles != oldValue.showsTiles {
-        let selected = (oldValue.showsTiles ? tiles as ConversationList : table).selectedItems
-        tiles.view.isHidden = !style.showsTiles
-        table.view.isHidden = style.showsTiles
-        list.select(selected)
-        window?.makeFirstResponder(style.showsTiles ? tiles.view : table.view)
-      }
-
       toolbar?.refresh()
       watchRows()
     }
   }
-
-  /// The conversations as the window shows them: in the table or as tiles.
-  var list: ConversationList { style.showsTiles ? tiles : table }
 
   public init(services: AppServices) {
     self.services = services
@@ -70,15 +56,8 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     super.init(window: window)
 
-    // The table or the tiles, over the selected conversation's transcript.
-    let lists = NSViewController()
-    lists.view = NSView()
-    embed(table, in: lists)
-    embed(tiles, in: lists)
-    tiles.view.isHidden = !style.showsTiles
-    table.view.isHidden = style.showsTiles
-
-    let listItem = NSSplitViewItem(viewController: lists)
+    // The table over the selected conversation's transcript.
+    let listItem = NSSplitViewItem(viewController: table)
     lower.splitView.isVertical = false
     lower.splitView.dividerStyle = .thin
     listItem.minimumThickness = 120
@@ -142,26 +121,22 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     }
     table.menuItems = { [unowned self] in menuItems($0, $1) }
     table.onRename = { [unowned self] in rename($0, to: $1) }
-    tiles.menuItems = { [unowned self] in menuItems($0, $1) }
-    table.onDelete = { [unowned self] in archive(list.selectedSessions.filter { !$0.isArchived }) }
-    tiles.onDelete = table.onDelete
+    table.onDelete = { [unowned self] in archive(table.selectedSessions.filter { !$0.isArchived }) }
     table.onSelect = { [unowned self] in
       showPreview()
       // New Conversation's tooltip names the selected row's project.
       toolbar?.refresh()
     }
-    tiles.onSelect = table.onSelect
     table.onOpen = { [services] sessions in
       for session in sessions { services.windows.showConversation(session) }
     }
-    tiles.onOpen = table.onOpen
     sidebar.projectMenu = { [unowned self] in projectMenuItems($0) }
     history.visit(sidebar.place)
     showPick()
   }
 
   private func showPreview() {
-    preview.show(list.selectedSessions, rows: list.selectedItems.count)
+    preview.show(table.selectedSessions, rows: table.selectedItems.count)
   }
 
   /// The pane of the section picked, nil while the conversations show.
@@ -276,7 +251,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     keepCurrent(self) { [generation = cellsWatch] controller in
       guard controller.cellsWatch == generation else { return }
 
-      controller.list.refreshCells()
+      controller.table.refreshCells()
       controller.sidebar.refreshCells()
       controller.showTitle()
       controller.toolbar?.showAttention()
@@ -309,11 +284,10 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     let listed = sidebar.section == .bookmarks ? ProjectsSection.bookmarks.rawValue : scope?.path ?? ""
     table.show(top, nested: nested, listing: "\(listed)|\(style.grouping)")
     table.show(style, spansProjects: scope == nil)
-    tiles.show(top, nested: nested, showsProject: scope == nil && style.grouping != .project)
 
     if let wanted = wantedSession {
       wantedSession = nil
-      list.select(list.listedSessions.filter { AnyHashable($0.id) == wanted })
+      table.select(table.listedSessions.filter { AnyHashable($0.id) == wanted })
     }
 
     showTitle()
@@ -335,20 +309,20 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   }
 
   func allowRow(_ sender: NSControl) {
-    guard let (session, request) = list.request(for: sender) else { return }
+    guard let (session, request) = table.request(for: sender) else { return }
 
     session.answerPermission(request, allow: true)
   }
 
   func denyRow(_ sender: NSControl) {
-    guard let (session, request) = list.request(for: sender) else { return }
+    guard let (session, request) = table.request(for: sender) else { return }
 
     session.answerPermission(request, allow: false)
   }
 
   /// A plan or several questions read in full in their own conversation, in its project's window.
   func reviewRow(_ sender: NSControl) {
-    guard let picked = list.session(for: sender) else { return }
+    guard let picked = table.session(for: sender) else { return }
 
     services.windows.showConversation(picked)
   }

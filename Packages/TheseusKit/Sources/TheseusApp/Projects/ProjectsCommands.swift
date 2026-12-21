@@ -8,7 +8,7 @@ import TheseusUI
 /// selection, and on nothing while a section's pane hides the table; a context menu item on the conversations or groups it opened for.
 extension ProjectsWindowController: NSMenuItemValidation {
   private func commandSessions(_ sender: Any?) -> [Session] {
-    guard let sessions = (sender as? NSMenuItem)?.representedObject as? [Session] else { return pane == nil ? list.selectedSessions : [] }
+    guard let sessions = (sender as? NSMenuItem)?.representedObject as? [Session] else { return pane == nil ? table.selectedSessions : [] }
 
     return sessions
   }
@@ -73,7 +73,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
   /// Where New Conversation starts, nil with no project listed.
   var newConversationProject: Project? {
-    let selected = list.selectedItems.lazy.compactMap { item in
+    let selected = table.selectedItems.lazy.compactMap { item in
       ((item as? Session).map { ($0.agentRoot ?? $0).project } ?? (item as? GroupRow)?.group.project)
     }.first
     let latest = layout.projects.max { first, second in (first.sessions.map(\.lastActive).max() ?? .distantPast) < (second.sessions.map(\.lastActive).max() ?? .distantPast) }
@@ -91,12 +91,12 @@ extension ProjectsWindowController: NSMenuItemValidation {
   @objc func showNextNeedingAttention(_ sender: Any?) {
     guard let next = nextNeedingAttention else { return }
 
-    list.select([next])
+    table.select([next])
   }
 
   private var nextNeedingAttention: Session? {
-    let listed = list.listedSessions
-    let current = list.selectedSessions.last
+    let listed = table.listedSessions
+    let current = table.selectedSessions.last
     let start = listed.firstIndex { $0 === current }.map { $0 + 1 } ?? 0
 
     return (listed[start...] + listed[..<start]).first { $0.state.needsAttention }
@@ -196,7 +196,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     undo.setActionName(String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive))
   }
 
-  /// Edits the conversation's title in its row. Tiles have no title to edit in place, so Rename waits for the table.
+  /// Edits the conversation's title in its row.
   @objc func renameSession(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
@@ -262,10 +262,6 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
   @objc func togglePreview(_ sender: Any?) { style.showsPreview.toggle() }
 
-  @objc func showAsTable(_ sender: Any?) { style.showsTiles = false }
-
-  @objc func showAsTiles(_ sender: Any?) { style.showsTiles = true }
-
   private func projectsGrouping(_ grouping: SidebarStyle.Grouping) -> ProjectsGrouping {
     switch grouping {
     case .none: .none
@@ -295,7 +291,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(toggleArchived(_:)):
       menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)
       return !sessions.isEmpty
-    case #selector(renameSession(_:)): return sessions.count == 1 && !style.showsTiles
+    case #selector(renameSession(_:)): return sessions.count == 1
     case #selector(showNextNeedingAttention(_:)): return pane == nil && nextNeedingAttention != nil
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
@@ -307,8 +303,6 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(filterByStatus(_:)): menuItem.state = SidebarStatus(rawValue: menuItem.tag).map(style.filter.statuses.contains) == true ? .on : .off
     case #selector(filterPinned(_:)): menuItem.state = style.filter.keepsPinned ? .on : .off
     case #selector(toggleShowArchived(_:)): menuItem.state = style.showsArchived ? .on : .off
-    case #selector(showAsTable(_:)): menuItem.state = style.showsTiles ? .off : .on
-    case #selector(showAsTiles(_:)): menuItem.state = style.showsTiles ? .on : .off
     case #selector(togglePreview(_:)):
       menuItem.title = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
       return true

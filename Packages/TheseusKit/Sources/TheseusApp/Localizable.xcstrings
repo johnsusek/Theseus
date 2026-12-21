@@ -105,14 +105,6 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Turn Off Filter" } } }
     },
-    "projects.toolbar.table": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Table" } } }
-    },
-    "projects.toolbar.tiles": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Tiles" } } }
-    },
     "projects.toolbar.preview": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Preview" } } }
@@ -882,17 +874,6 @@
         }
       }
     },
-    "projects.tileAgents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agents: %(names)@"
-          }
-        }
-      }
-    },
     "projects.grouping.project": {
       "extractionState": "manual",
       "localizations": {
@@ -977,28 +958,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide Preview"
-          }
-        }
-      }
-    },
-    "projects.asTable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "as Table"
-          }
-        }
-      }
-    },
-    "projects.asTiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "as Tiles"
           }
         }
       }

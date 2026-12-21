@@ -7,20 +7,19 @@ extension NSToolbarItem.Identifier {
   static let projectsFilter = NSToolbarItem.Identifier("projectsFilter")
   static let projectsGroupBy = NSToolbarItem.Identifier("projectsGroupBy")
   static let projectsSortBy = NSToolbarItem.Identifier("projectsSortBy")
-  static let projectsView = NSToolbarItem.Identifier("projectsView")
   static let projectsPreview = NSToolbarItem.Identifier("projectsPreview")
 }
 
 /// The Projects window's toolbar. New Conversation sits over the sidebar. Over the conversations, Back, Forward and Next Needing
-/// Attention lead the title, the filter, Group By, Sort By and Table or Tiles follow it, and Show Preview and the field sit at the trailing end. The items
+/// Attention lead the title, the filter, Group By and Sort By follow it, and Show Preview and the field sit at the trailing end. The items
 /// that act on the conversations disable while a section's pane shows in their place.
 @MainActor
 final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let defaultItems: [NSToolbarItem.Identifier] = [
     .toggleSidebar, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextNeedingAttention, .projectsFilter,
-    .projectsGroupBy, .projectsSortBy, .projectsView, .flexibleSpace, .projectsPreview, .search
+    .projectsGroupBy, .projectsSortBy, .flexibleSpace, .projectsPreview, .search
   ]
-  private static let conversationItems: [NSToolbarItem.Identifier] = [.projectsFilter, .projectsGroupBy, .projectsSortBy, .projectsView]
+  private static let conversationItems: [NSToolbarItem.Identifier] = [.projectsFilter, .projectsGroupBy, .projectsSortBy]
   private unowned let host: ProjectsWindowController
   private let toolbar = NSToolbar(identifier: "ProjectsWindowToolbar")
   /// The items in the toolbar, which `refresh()` keeps current.
@@ -51,20 +50,14 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     search?.beginSearchInteraction()
   }
 
-  /// Shows the window's state on the items: which are enabled, the filter's fill, the view picked, where New Conversation starts and
-  /// what the field searches.
+  /// Shows the window's state on the items: which are enabled, the filter's fill, where New Conversation starts and what the field
+  /// searches.
   func refresh() {
     let style = host.style
     let listsConversations = host.pane == nil
 
     for identifier in Self.conversationItems {
       items[identifier]?.isEnabled = listsConversations
-    }
-
-    if let view = items[.projectsView] as? NSToolbarItemGroup {
-      view.selectedIndex = style.showsTiles ? 1 : 0
-
-      for item in view.subitems { item.isEnabled = listsConversations }
     }
 
     if let filter = items[.projectsFilter] {
@@ -85,7 +78,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   func showAttention() {
     guard let item = items[.nextNeedingAttention] else { return }
 
-    let counts = AttentionCounts(host.pane == nil ? host.list.listedSessions.filter { !$0.isArchived } : [])
+    let counts = AttentionCounts(host.pane == nil ? host.table.listedSessions.filter { !$0.isArchived } : [])
     item.isEnabled = counts.needingAttention > 0
 
     guard item.isEnabled else {
@@ -141,18 +134,6 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       return pullDown(identifier, String(localized: .menuViewGroupBy), "rectangle.3.group", items: [project] + sidebarMenuItems(.grouping, nil))
     case .projectsSortBy:
       return pullDown(identifier, String(localized: .menuViewSortBy), "arrow.up.arrow.down", items: sidebarMenuItems(.order, nil))
-    case .projectsView:
-      let labels = [String(localized: .projectsToolbarTable), String(localized: .projectsToolbarTiles)]
-      let images = zip(["tablecells", "square.grid.2x2"], labels).compactMap { NSImage(systemSymbolName: $0, accessibilityDescription: $1) }
-      let group = NSToolbarItemGroup(itemIdentifier: identifier, images: images, selectionMode: .selectOne, labels: labels, target: self, action: #selector(pickView(_:)))
-      group.label = String(localized: .menuView)
-
-      for (item, label) in zip(group.subitems, labels) {
-        item.toolTip = label
-        item.autovalidates = false
-      }
-
-      return group
     case .projectsPreview:
       return button(identifier, String(localized: .projectsToolbarPreview), "rectangle.bottomthird.inset.filled", #selector(ProjectsWindowController.togglePreview(_:)))
     case .search:
@@ -229,12 +210,6 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   }
 
   // MARK: Actions
-
-  @objc private func pickView(_ sender: Any?) {
-    guard let view = items[.projectsView] as? NSToolbarItemGroup else { return }
-
-    host.style.showsTiles = view.selectedIndex == 1
-  }
 
   @objc private func searchChanged(_ sender: NSSearchField) { host.find(sender.stringValue) }
 }

@@ -52,13 +52,12 @@ struct ProjectsModelTests {
     #expect(rows(table([quiet, app])) == ["app: pinned waiting working idle", "quiet: q"])
   }
 
-  @Test func tilesPutWaitingAheadOfPinned() {
+  @Test func putsPinnedFirst() {
     let app = project("app", [("idle", 1), ("pinned", 5), ("waiting", 30)])
     app.sessions[1].isPinned = true
     app.sessions[2].owner = SessionOwner(pid: 2, status: "waiting", entrypoint: nil)
 
     #expect(rows(table([app], scope: app.path) { $0.order = .lastActive }) == ["pinned", "idle", "waiting"])
-    #expect(rows(table([app], scope: app.path) { $0.order = .lastActive; $0.showsTiles = true }) == ["waiting", "pinned", "idle"])
   }
 
   @Test func listsOneProjectFlat() {

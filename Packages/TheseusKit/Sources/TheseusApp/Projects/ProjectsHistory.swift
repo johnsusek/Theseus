@@ -17,7 +17,7 @@ extension ProjectsWindowController: NSToolbarItemValidation {
   private func selection(in place: ProjectsSidebarRow.ID) -> AnyHashable? {
     if case .section(let section) = place, let pane = panes[section] { return pane.rowTable.selectedId }
 
-    return list.selectedSessions.first.map { AnyHashable($0.id) }
+    return table.selectedSessions.first.map { AnyHashable($0.id) }
   }
 
   /// The sidebar picked another row: the place left keeps its selection, and the new one becomes the newest.
