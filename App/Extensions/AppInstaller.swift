@@ -5,13 +5,13 @@ import TheseusCore
 /// removes them again.
 @MainActor
 final class AppInstaller {
-  private unowned let runtime: ExtensionLoader
+  private unowned let runtime: ArtifactRuntime
   /// The open project windows.
   private let windows: () -> [ProjectWindowController]
   private let download = AppDownload()
   private var opening: [String: String] = [:]
 
-  init(runtime: ExtensionLoader, windows: @escaping () -> [ProjectWindowController]) {
+  init(runtime: ArtifactRuntime, windows: @escaping () -> [ProjectWindowController]) {
     self.runtime = runtime
     self.windows = windows
   }

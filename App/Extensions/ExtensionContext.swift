@@ -72,7 +72,7 @@ final class ContextService {
   /// The largest thumbnail an app gets back.
   private static let thumbnailLimit = 1 << 20
 
-  private unowned let runtime: ExtensionLoader
+  private unowned let runtime: ArtifactRuntime
   /// The windows whose state the runners mirror for artifacts' contexts.
   private var mirrors: [ExtensionWindowMirror] = []
   private var conversationBudgets: [String: ExtensionConversationBudget] = [:]
@@ -80,7 +80,7 @@ final class ContextService {
   private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
   private let asks = AppAsk()
 
-  init(runtime: ExtensionLoader) { self.runtime = runtime }
+  init(runtime: ArtifactRuntime) { self.runtime = runtime }
 
   /// The id the runners know the window by, which starts mirroring the window there on first use.
   func windowId(for window: ProjectWindowController) -> String {
@@ -101,7 +101,7 @@ final class ContextService {
     let snapshot = window.extensionSnapshot
     let recipients = runtime.pool.busy.filter { runner, folder in
       (slot == nil || runner.slot == slot) && runner.isConnected && mirror.sent[runner.slot] != snapshot
-        && ExtensionLoader.isInScope(folder, project: window.project) && runtime.trust.grants(of: folder).allows(.conversations)
+        && ArtifactRuntime.isInScope(folder, project: window.project) && runtime.trust.grants(of: folder).allows(.conversations)
     }
     guard !recipients.isEmpty else { return }
 
@@ -155,7 +155,7 @@ final class ContextService {
     if runtime.isAppConnected(loaded.folder) {
       window = nil
     } else {
-      guard let shown = mirrors.first(where: { $0.id == windowId })?.window, ExtensionLoader.isInScope(loaded.folder, project: shown.project) else { throw ToolFailure("The artifact's window has closed.") }
+      guard let shown = mirrors.first(where: { $0.id == windowId })?.window, ArtifactRuntime.isInScope(loaded.folder, project: shown.project) else { throw ToolFailure("The artifact's window has closed.") }
 
       switch request {
       case .copy, .open, .openConversation, .openTab, .showList:

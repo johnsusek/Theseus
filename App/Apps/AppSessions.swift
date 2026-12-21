@@ -21,7 +21,7 @@ final class AppSessions {
 
   init(app: AppDelegate) { self.app = app }
 
-  private var loader: ExtensionLoader { app.extensionLoader }
+  private var loader: ArtifactRuntime { app.extensionLoader }
 
   func start() {
     keepCurrent(self) { $0.follow() }

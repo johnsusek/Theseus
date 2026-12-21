@@ -6,7 +6,7 @@ import TheseusCore
 /// every bundle that a newer Theseus would write differently.
 @MainActor
 final class AppHost {
-  private let loader: ExtensionLoader
+  private let loader: ArtifactRuntime
   /// By library id.
   private var listeners: [String: AppListener] = [:]
   /// Listeners a re-signed bundle replaced, by library id. They stay open because invalidating a listener cancels the connections it
@@ -27,7 +27,7 @@ final class AppHost {
 
   var onEvent: (_ folder: URL, _ event: Event) -> Void = { _, _ in }
 
-  init(loader: ExtensionLoader) { self.loader = loader }
+  init(loader: ArtifactRuntime) { self.loader = loader }
 
   /// The library's apps, sorted by name.
   static var apps: [URL] { LocalArtifacts.libraryFolders().filter(AppBundle.isApp) }

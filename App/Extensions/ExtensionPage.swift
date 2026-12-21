@@ -18,7 +18,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   /// The tab's or list's `mount://` address.
   let url: URL
   let view: ExtensionPageView
-  let loader: ExtensionLoader
+  let loader: ArtifactRuntime
   private let host = EXHostViewController()
   private let scenePage = UUID().uuidString
   private var isStarted = false
@@ -36,7 +36,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   var focusView: NSView { view.remote }
   let layout = ViewerPageLayout.belowToolbar
 
-  init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ExtensionLoader, window: @escaping () -> ProjectWindowController?) {
+  init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ArtifactRuntime, window: @escaping () -> ProjectWindowController?) {
     self.id = id
     self.itemId = itemId
     self.loaded = loaded

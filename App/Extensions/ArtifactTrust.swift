@@ -9,11 +9,11 @@ import TheseusCore
 final class ArtifactTrust {
   struct ManifestChanged: Error {}
 
-  private unowned let runtime: ExtensionLoader
+  private unowned let runtime: ArtifactRuntime
   private let localArtifacts: LocalArtifacts
   private let decisions = ExtensionDecisions(store: ExtensionStore(folder: LocalArtifacts.library))
 
-  init(runtime: ExtensionLoader, localArtifacts: LocalArtifacts) {
+  init(runtime: ArtifactRuntime, localArtifacts: LocalArtifacts) {
     self.runtime = runtime
     self.localArtifacts = localArtifacts
 
@@ -81,7 +81,7 @@ final class ArtifactTrust {
   /// The recorded artifacts a project window shows whose folders are still there, sorted by path.
   func recorded(in project: URL) -> [URL] {
     decisions.registry.artifacts.keys.sorted().map { URL(filePath: $0, directoryHint: .isDirectory) }.filter { folder in
-      ExtensionLoader.isInScope(folder, project: project) && FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: folder).path)
+      ArtifactRuntime.isInScope(folder, project: project) && FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: folder).path)
     }
   }
 

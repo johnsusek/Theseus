@@ -4,9 +4,10 @@ import TheseusCore
 @_spi(Host) import TheseusExtensionKit
 
 /// Builds native artifact folders and loads each build into a runner of the pool, one sandboxed process per artifact. A runner that
-/// exits without Theseus asking crashed its artifact, which is turned off with a notice.
+/// exits without Theseus asking crashed its artifact, which is turned off with a notice. It holds what the user decided (`trust`), what
+/// artifacts ask of Theseus (`context`) and Claude's changes to apps (`changes`).
 @MainActor @Observable
-final class ExtensionLoader {
+final class ArtifactRuntime {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let localArtifacts: LocalArtifacts
   @ObservationIgnored private(set) lazy var trust = ArtifactTrust(runtime: self, localArtifacts: localArtifacts)
@@ -35,7 +36,7 @@ final class ExtensionLoader {
   /// The open project windows.
   @ObservationIgnored private var windows: [ProjectWindowController] = []
   @ObservationIgnored private var quitting = false
-  @ObservationIgnored private let launchedExecutable = ExtensionLoader.executableStamp()
+  @ObservationIgnored private let launchedExecutable = ArtifactRuntime.executableStamp()
   /// The executable each artifact was last restarted for, by folder, so a runner that keeps exiting after a replacement counts as a crash.
   @ObservationIgnored private var restartedAfterReplacement: [String: String] = [:]
   /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process. The runner reports at
@@ -411,6 +412,58 @@ final class ExtensionLoader {
     }
 
     await sendAttachments(folder)
+  }
+
+  // MARK: Attachments
+
+  /// Copies the file at `url` into the app in `folder`, such as a file attached to the app panel's prompt, and returns the copy's
+  /// attachment. Claude reads its preview and writes its path into records.
+  func importAttachment(at url: URL, into folder: URL) async throws -> AppAttachments.Attachment {
+    let handle = try FileHandle(forReadingFrom: url)
+    defer {
+      do {
+        try handle.close()
+      } catch {
+        log.error("Attachment source not closed: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    return try await importAttachment(handle, named: url.lastPathComponent, into: folder)
+  }
+
+  /// A file dropped on one of the app's windows, which its shell opened. Returns the encoded attachment and its path in the app.
+  func importAttachment(named name: String, from handle: FileHandle, into folder: URL) async throws -> (encoded: Data, path: String) {
+    let attachment = try await importAttachment(handle, named: name, into: folder)
+
+    return (try JSONEncoder().encode(Self.kitAttachment(attachment)), attachment.path)
+  }
+
+  private func importAttachment(_ handle: FileHandle, named name: String, into folder: URL) async throws -> AppAttachments.Attachment {
+    guard AppBundle.isApp(folder) else { throw ToolFailure("Only an app takes attachments.") }
+
+    let attachment = try await Task.detached { try AppAttachments(folder: folder).importFile(name: name, from: handle) }.value
+
+    await sendAttachments(folder)
+    return attachment
+  }
+
+  /// Sends the app's process its attachments with their unused flags, when the list changed since the last send.
+  func sendAttachments(_ folder: URL) async {
+    guard let (runner, store) = appProcess(of: folder) else { return }
+
+    do {
+      let encoded = try JSONEncoder().encode(try await store.attachments().map(Self.kitAttachment))
+      guard appProcess(of: folder)?.runner === runner else { return }
+
+      runner.setAttachments(encoded)
+    } catch is CancellationError {
+    } catch {
+      log.error("Attachments of \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  private static func kitAttachment(_ attachment: AppAttachments.Attachment) -> TheseusAttachment {
+    TheseusAttachment(path: attachment.path, name: attachment.name, added: attachment.added, bytes: attachment.bytes, isImage: attachment.isImage, isUnused: attachment.isUnused)
   }
 
   // MARK: What runners send
