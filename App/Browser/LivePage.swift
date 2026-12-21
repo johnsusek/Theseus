@@ -144,7 +144,7 @@ final class LivePage: NSObject, ViewerTabPage, WKNavigationDelegate, WKUIDelegat
   }
 
   /// Capture starts before the page's scripts run. The reader loads on the first request in the isolated world.
-  private static func configuration(artifacts: ArtifactSchemeHandler) -> WKWebViewConfiguration {
+  static func configuration(artifacts: ArtifactSchemeHandler) -> WKWebViewConfiguration {
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = safariName
