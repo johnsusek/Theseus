@@ -7,7 +7,7 @@ import TheseusCore
 @MainActor @Observable
 final class ProjectWindowState {
   let project: URL
-  let viewSettings: ProjectViewSettings
+  let projectState: ProjectState
   // The sidebar's choices, which the lists and their commands read and set. Each is its own property, so a change to one leaves the
   // observers of the others alone.
   /// The picked list's key; nil for the conversations.
@@ -28,9 +28,9 @@ final class ProjectWindowState {
   @ObservationIgnored var recent: [Session] = []
 
   /// `notes` is the project's notes folder, which the Files sidebar lists above the project.
-  init(project: URL, sidebar: SidebarChoices, notes: URL?, servers: WindowServers, discovery: ProjectFiles?, triggers: Triggers, pins: LinkStore, runtime: ArtifactRuntime) {
+  init(project: URL, projectState: ProjectState, sidebar: SidebarChoices, notes: URL?, servers: WindowServers, discovery: ProjectFiles?, triggers: Triggers, pins: LinkStore, runtime: ArtifactRuntime) {
     self.project = project
-    viewSettings = ProjectViewSettings.of(project)
+    self.projectState = projectState
     sidebarList = sidebar.list
     sessionStyle = sidebar.sessions
     showsFilterBar = sidebar.showsFilterBar
@@ -40,7 +40,7 @@ final class ProjectWindowState {
     guard let discovery else { return }
 
     let git = UncommittedFiles(root: project)
-    let files = FileSidebar(root: project, notes: notes, viewSettings: viewSettings, git: git, pins: pins)
+    let files = FileSidebar(root: project, notes: notes, projectState: projectState, git: git, pins: pins)
     container = SidebarContainer(window: self, sessions: SessionSidebar(links: pins, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, pins: pins), memories: MemorySidebar(project: project, projects: ClaudePaths.configDirectory.appending(path: "projects"), window: self), skills: SkillsSidebar(project: project, window: self), artifacts: ArtifactsSidebar(discovery: discovery, pins: pins), servers: ServerSidebar(servers: servers, pins: pins), nativeLists: NativeSidebar(runtime: runtime))
   }
 }

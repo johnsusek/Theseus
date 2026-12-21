@@ -8,9 +8,6 @@ import TheseusStorage
 /// works across windows, saves the list on every change and opens it again at launch. Made by `AppServices` at first use.
 @MainActor @Observable
 public final class WindowRegistry {
-  /// Standardized project paths to when a window last opened them, for Open Recent.
-  private static let projectOpenedKey = "ProjectOpenedAt"
-
   /// The services, which own the registry.
   unowned let services: AppServices
   /// The open project windows, observable through `keepCurrent`. Every change saves them and follows the open projects' files.
@@ -43,8 +40,7 @@ public final class WindowRegistry {
 
   /// The projects Open Recent lists, most recently opened first.
   public var recentProjects: [ProjectEntry] {
-    let opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) as? [String: Date] ?? [:]
-    return TheseusCore.recentProjects(services.workspace.projects, open: openProjects, opened: opened) { FileManager.default.fileExists(atPath: $0.path) }
+    TheseusCore.recentProjects(services.workspace.projects, open: openProjects, opened: services.projectStates.openedDates) { FileManager.default.fileExists(atPath: $0.path) }
   }
 
   func conversation(for session: Session) -> ConversationController? { conversations.first { $0.session === session } }
@@ -190,9 +186,7 @@ public final class WindowRegistry {
   func openWindow(for project: URL, session: Session? = nil) -> ProjectWindowController {
     let state = newWindowState(project)
     let host = ProjectWindowController(services: services, project: project.standardizedFileURL, state: state)
-    var opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) ?? [:]
-    opened[project.standardizedFileURL.path] = Date()
-    UserDefaults.standard.set(opened, forKey: Self.projectOpenedKey)
+    services.projectStates.state(of: project).openedAt = Date()
 
     all.append(host)
     host.navigator.show(ConversationController(services: services, host: host, session: session))

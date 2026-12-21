@@ -7,7 +7,6 @@ import TheseusUI
 final class ProjectSplitController: NSSplitViewController {
   private static let autosaveName = "ProjectPanels"
   let state: ProjectWindowState
-  var viewSettings: ProjectViewSettings { state.viewSettings }
   var container: SidebarContainer? { state.container }
   let slot: ConversationSlot
   private let sidebarItem: NSSplitViewItem?
@@ -80,7 +79,7 @@ final class ProjectSplitController: NSSplitViewController {
     guard let container else { return }
 
     if kind == .sessions, filteredByUncommitted {
-      viewSettings.changedFilesOnly = false
+      state.projectState.changedFilesOnly = false
       filteredByUncommitted = false
     }
 
@@ -105,10 +104,10 @@ final class ProjectSplitController: NSSplitViewController {
   @objc func showUncommitted(_ sender: Any?) {
     guard container != nil else { return }
 
-    if shows(.files), viewSettings.changedFilesOnly { return showSidebar(.sessions) }
+    if shows(.files), state.projectState.changedFilesOnly { return showSidebar(.sessions) }
 
-    if !viewSettings.changedFilesOnly {
-      viewSettings.changedFilesOnly = true
+    if !state.projectState.changedFilesOnly {
+      state.projectState.changedFilesOnly = true
       filteredByUncommitted = true
     }
 
@@ -119,7 +118,7 @@ final class ProjectSplitController: NSSplitViewController {
   @objc func showTranscriptLevel(_ sender: NSMenuItem) {
     guard let level = TranscriptLevel(rawValue: sender.tag) else { return }
 
-    viewSettings.transcriptLevel = level
+    state.projectState.transcriptLevel = level
   }
 
   /// Narrows the files sidebar to the files git has changes to, or shows every file again.
@@ -127,7 +126,7 @@ final class ProjectSplitController: NSSplitViewController {
     guard container != nil else { return }
 
     filteredByUncommitted = false
-    viewSettings.changedFilesOnly.toggle()
+    state.projectState.changedFilesOnly.toggle()
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
@@ -136,12 +135,12 @@ final class ProjectSplitController: NSSplitViewController {
     if sidebarItem == nil, let action = item.action, sidebarActions.contains(action) { return false }
 
     if item.action == #selector(showTranscriptLevel(_:)) {
-      (item as? NSMenuItem)?.state = item.tag == viewSettings.transcriptLevel.rawValue ? .on : .off
+      (item as? NSMenuItem)?.state = item.tag == state.projectState.transcriptLevel.rawValue ? .on : .off
       return true
     }
 
     if item.action == #selector(toggleChangedFiles(_:)) {
-      (item as? NSMenuItem)?.state = viewSettings.changedFilesOnly ? .on : .off
+      (item as? NSMenuItem)?.state = state.projectState.changedFilesOnly ? .on : .off
       return shows(.files)
     }
 

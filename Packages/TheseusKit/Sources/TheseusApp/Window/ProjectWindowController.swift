@@ -86,7 +86,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let isProject = style == .project
     showsViewer = saved?.showsViewer == true
     let servers = WindowServers(runner: services.previewServers)
-    let state = ProjectWindowState(project: project, sidebar: saved?.sidebar ?? SidebarChoices(), notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, runtime: services.artifacts)
+    let state = ProjectWindowState(project: project, projectState: services.projectStates.state(of: project), sidebar: saved?.sidebar ?? SidebarChoices(), notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, runtime: services.artifacts)
     split = ProjectSplitController(state: state, servers: servers, showsSidebar: saved?.showsSidebar ?? true)
     let window: NSWindow
 
@@ -490,7 +490,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case .activity: showsActivity
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
-    case .changedFiles: split.shows(.files) && split.viewSettings.changedFilesOnly
+    case .changedFiles: split.shows(.files) && split.state.projectState.changedFilesOnly
     case .sidebar: split.isSidebarShown
     }
   }

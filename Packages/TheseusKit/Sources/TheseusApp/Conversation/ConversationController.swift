@@ -137,7 +137,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     wirePicks()
     keepCurrent(self) { controller in
       let picked = controller.session?.transcriptLevel.flatMap(TranscriptLevel.init)
-      let level = picked ?? ProjectViewSettings.of(controller.project).transcriptLevel
+      let level = picked ?? controller.services.projectStates.state(of: controller.project).transcriptLevel
       controller.content.prompt.bar.picksTranscript = picked != nil
 
       if controller.content.transcript.level != level { controller.content.transcript.level = level }

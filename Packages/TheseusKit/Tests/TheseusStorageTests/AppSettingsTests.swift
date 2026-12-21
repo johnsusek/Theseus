@@ -27,8 +27,7 @@ struct AppSettingsTests {
     (.sidebarHiddenLists, "SidebarHiddenLists"),
     (.transcriptFontSize, "TranscriptFontSize"),
     (.activityImageSize, "ActivityImageSize"),
-    (.viewerHomeIconSize, "ViewerHomeIconSize"),
-    (.projectView(path: "/Users/someone/Code/Pantry"), "ProjectViewSettings /Users/someone/Code/Pantry")
+    (.viewerHomeIconSize, "ViewerHomeIconSize")
   ])
   func aPropertyListKeyKeepsItsNameAndValue(key: AppSettings.Key, name: String) {
     #expect(settings.read(key) as Int? == nil)
@@ -54,7 +53,6 @@ struct AppSettingsTests {
     settings.write(17.0, .transcriptFontSize)
     settings.write(3, .activityImageSize)
     settings.write(["files", "skills"], .sidebarHiddenLists)
-    settings.write(["changedFilesOnly": true, "transcriptLevel": 1], .projectView(path: "/tmp/Pantry"))
 
     #expect(defaults.object(forKey: "PromptSuggestions") as? Bool == true)
     #expect(defaults.object(forKey: "TranscriptFontSize") as? Double == 17)
@@ -64,11 +62,6 @@ struct AppSettingsTests {
     #expect(settings.read(.transcriptFontSize) == 17.0)
     #expect(settings.read(.activityImageSize) == 3)
     #expect(settings.read(.sidebarHiddenLists) == ["files", "skills"])
-
-    let project: [String: Any] = settings.read(.projectView(path: "/tmp/Pantry")) ?? [:]
-    #expect(project["changedFilesOnly"] as? Bool == true)
-    #expect(project["transcriptLevel"] as? Int == 1)
-    #expect(settings.read(.projectView(path: "/tmp/Other")) as [String: Any]? == nil)
   }
 
   @Test func aValueOfAnotherTypeReadsAsNil() {
