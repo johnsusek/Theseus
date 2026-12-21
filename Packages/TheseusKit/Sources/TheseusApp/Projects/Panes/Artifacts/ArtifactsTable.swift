@@ -11,7 +11,7 @@ extension PaneTable where Row == ListedArtifact {
   /// `order` until a header click picks another.
   static func artifacts(order: ArtifactOrder, updated: @escaping (ListedArtifact) -> Date?) -> PaneTable {
     let columns: [PaneColumn<ListedArtifact>] = [
-      .name(ArtifactColumn.name.rawValue, String(localized: .projectsArtifactsColumnName), width: 300, minimum: 200, sortsAscending: ArtifactColumn.name.startsAscending) { listed in
+      .name(ArtifactColumn.name.rawValue, String(localized: .projectsArtifactsColumnName), width: 220, minimum: 140, fills: false, sortsAscending: ArtifactColumn.name.startsAscending) { listed in
         (listed.name, Mark(symbol: listed.artifact.isNative ? "app.dashed" : "doc.richtext", label: listed.kindTitle))
       },
       .text(ArtifactColumn.project.rawValue, String(localized: .projectsColumnProject), width: 220, minimum: 100, fills: true, sortsAscending: ArtifactColumn.project.startsAscending, tip: { (($0.projectPath ?? $0.folder).path as NSString).abbreviatingWithTildeInPath }) { $0.projectName ?? String(localized: .projectsArtifactsLibrary) },

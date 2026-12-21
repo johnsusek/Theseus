@@ -19,7 +19,7 @@ extension PaneTable where Row == ProjectsTrigger {
   /// Triggers list says, and when it last ran.
   static func triggers() -> PaneTable {
     let columns: [PaneColumn<ProjectsTrigger>] = [
-      .name("name", String(localized: .projectsColumnName), width: 200) { ($0.item.name, $0.item.mark(agentOn: $0.agentOn)) },
+      .name("name", String(localized: .projectsColumnName), width: 200, fills: false) { ($0.item.name, $0.item.mark(agentOn: $0.agentOn)) },
       .text("project", String(localized: .projectsColumnProject), width: 100, tip: { ($0.project.path as NSString).abbreviatingWithTildeInPath }) { $0.projectName },
       .text("status", String(localized: .projectsColumnStatus), width: 120, fills: true, tip: { triggerStateText($0.item, agentOn: $0.agentOn) }) { triggerStateText($0.item, agentOn: $0.agentOn) },
       .text("lastRun", String(localized: .projectsColumnLastRun), width: 100, tip: { trigger in
