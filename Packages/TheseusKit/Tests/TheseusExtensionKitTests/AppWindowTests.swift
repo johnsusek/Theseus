@@ -1,6 +1,8 @@
 import Foundation
 import SwiftUI
 import Testing
+@testable import TheseusApp
+import TheseusCore
 @_spi(Host) import TheseusExtensionKit
 
 private struct Main: Artifact {

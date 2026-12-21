@@ -13,7 +13,8 @@ struct ViewerSourceViewTests {
     view.textView.setSelectedRange(selection)
     let storage = try #require(view.textView.textStorage)
     let defaultColor = storage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
-    let deadline = ContinuousClock.now + .seconds(4)
+    // Long enough to outlast other tests that run the main run loop for seconds.
+    let deadline = ContinuousClock.now + .seconds(10)
 
     while storage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor == defaultColor && ContinuousClock.now < deadline {
       try await Task.sleep(for: .milliseconds(20))

@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import Testing
+@testable import TheseusApp
 import TheseusCore
 
 @Suite struct AppIconTests {

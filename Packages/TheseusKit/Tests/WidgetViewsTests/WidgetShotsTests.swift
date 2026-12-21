@@ -2,15 +2,14 @@ import AppKit
 import StatsSnapshot
 import SwiftUI
 import Testing
-import TheseusCore
 import WidgetViews
 
-/// Renders each widget at each size it supports, light and dark, from the sample snapshot into `build/widget-shots`, with a
-/// numbered contact sheet. The system's own vibrant and accented looks only show on a real desktop. It runs only when asked:
-/// `TEST_RUNNER_WIDGET_SHOTS=1 xcodebuild test ... -only-testing:TheseusTests/WidgetShotsTests`.
+/// Renders each widget at each size it supports, light and dark, from the sample snapshot into the repository's `build/widget-shots`,
+/// with a numbered contact sheet. The system's own vibrant and accented looks only show on a real desktop. It runs only when asked:
+/// `WIDGET_SHOTS=1 swift test --package-path Packages/TheseusKit --filter WidgetShotsTests`.
 @MainActor @Suite(.enabled(if: ProcessInfo.processInfo.environment["WIDGET_SHOTS"] != nil)) struct WidgetShotsTests {
   @Test func renderWidgets() throws {
-    let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "build/widget-shots")
+    let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../build/widget-shots").standardizedFileURL
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let weekly = try #require(StatsSnapshot.sample.weekly)
     let fable = try #require(StatsSnapshot.sample.fable)

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TheseusCore
 @_spi(Host) import TheseusExtensionKit
 
 private struct Item: ArtifactRecord, Equatable {

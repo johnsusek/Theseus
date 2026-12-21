@@ -4,7 +4,8 @@ import Testing
 import TheseusCore
 @testable import TheseusUI
 
-struct PromptAttachmentTests {
+/// Serialized because the paste tests share one named pasteboard.
+@Suite(.serialized) struct PromptAttachmentTests {
   @Test func filesSendAsPathsRelativeToTheProject() {
     let inside = PromptAttachment(url: URL(filePath: "/work/app/Sources/A.swift"))
     let outside = PromptAttachment(url: URL(filePath: "/tmp/notes.txt"))

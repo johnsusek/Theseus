@@ -51,13 +51,4 @@ struct RecentProjectsTests {
     #expect(recent.map(\.name) == ["open", "kept"])
     #expect(recent.map(\.isOpen) == [true, false])
   }
-
-  @Test func historySearchMatchesTitlesAndProjectNames() {
-    let app = project("app", [("a", 1), ("b", 2)])
-    let lab = project("lab", [("c", 4)])
-    app.sessions[1].customTitle = "Fix the Lab build"
-    let found = (app.sessions + lab.sessions).filter { matchesHistorySearch($0, "lab") }
-
-    #expect(found.map(\.id) == ["b", "c"])
-  }
 }

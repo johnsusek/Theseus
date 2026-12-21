@@ -1,6 +1,7 @@
 import ClaudeEngine
 import Foundation
 import Testing
+import TestSupport
 import TheseusCore
 @testable import TheseusUI
 

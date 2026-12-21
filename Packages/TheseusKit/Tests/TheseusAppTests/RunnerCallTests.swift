@@ -1,7 +1,7 @@
 import Foundation
 import Testing
+@testable import TheseusApp
 import TheseusCore
-@_spi(Host) import TheseusExtensionKit
 
 @Suite struct RunnerCallTests {
   @Test func everyGrantedCapabilityReachesTheRunnerByName() throws {

@@ -2,6 +2,7 @@ import ClaudeEngine
 @testable import ClaudeWorkspace
 import Foundation
 import Testing
+import TestSupport
 import TheseusCore
 
 @MainActor

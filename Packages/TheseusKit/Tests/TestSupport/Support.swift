@@ -4,50 +4,50 @@ import Foundation
 import TheseusCore
 
 /// Builds a transcript from stream-json frames, as a live session would.
-func transcript(_ frames: [JSONValue]) throws -> Transcript {
+package func transcript(_ frames: [JSONValue]) throws -> Transcript {
   var transcript = Transcript()
   for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
   return transcript
 }
 
-func prompt(_ text: String, at time: String = "10:00:00", origin: String? = nil) -> JSONValue {
+package func prompt(_ text: String, at time: String = "10:00:00", origin: String? = nil) -> JSONValue {
   var frame: [String: JSONValue] = ["type": "user", "isReplay": true, "uuid": .string("u-" + time), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["content": .string(text)], "parent_tool_use_id": nil]
   frame["turnOrigin"] = origin.map(JSONValue.string)
   return .object(frame)
 }
 
 /// A subagent's hand-back of `report`, with the framing the CLI puts around it in the prompt's text.
-func handBack(_ agent: String, _ report: String, at time: String = "10:01:00") -> JSONValue {
+package func handBack(_ agent: String, _ report: String, at time: String = "10:01:00") -> JSONValue {
   let text = "Another Claude session sent a message:\n<agent-message from=\"\(agent)\">\n[Subagent hand-back] The report follows:\n  \(report)\n</agent-message>"
   return ["type": "user", "isReplay": true, "uuid": .string("h-" + time), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["content": .string(text)], "parent_tool_use_id": nil, "turnOrigin": "peer",
           "origin": ["kind": "peer", "from": .string(agent), "senderTaskId": .string(agent), "handback": true, "handbackReportText": .string(report)]]
 }
 
-func said(_ text: String, uuid: String = UUID().uuidString) -> JSONValue {
+package func said(_ text: String, uuid: String = UUID().uuidString) -> JSONValue {
   ["type": "assistant", "uuid": .string(uuid), "message": ["id": "m", "model": "x", "content": [["type": "text", "text": .string(text)]]], "parent_tool_use_id": nil]
 }
 
-func thought(_ text: String) -> JSONValue {
+package func thought(_ text: String) -> JSONValue {
   ["type": "assistant", "uuid": .string(UUID().uuidString), "message": ["id": "m", "model": "x", "content": [["type": "thinking", "thinking": .string(text), "signature": "s"]]], "parent_tool_use_id": nil]
 }
 
-func call(_ id: String, _ name: String, _ input: JSONValue = [:], at time: String = "10:00:01") -> JSONValue {
+package func call(_ id: String, _ name: String, _ input: JSONValue = [:], at time: String = "10:00:01") -> JSONValue {
   ["type": "assistant", "uuid": .string("a-" + id), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["id": "m", "model": "x", "content": [["type": "tool_use", "id": .string(id), "name": .string(name), "input": input]]], "parent_tool_use_id": nil]
 }
 
 /// `nonExecution` is the CLI's `non_execution_kind` for a call that did not run to its end, such as `user-rejected`.
-func returned(_ id: String, _ text: String, output: JSONValue = [:], isError: Bool = false, nonExecution: String? = nil, at time: String = "10:00:02") -> JSONValue {
+package func returned(_ id: String, _ text: String, output: JSONValue = [:], isError: Bool = false, nonExecution: String? = nil, at time: String = "10:00:02") -> JSONValue {
   var frame: [String: JSONValue] = ["type": "user", "uuid": .string("r-" + id), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["content": [["type": "tool_result", "tool_use_id": .string(id), "content": .string(text), "is_error": .bool(isError)]]], "parent_tool_use_id": nil, "tool_use_result": output]
   frame["tool_result_meta"] = nonExecution.map { [["id": .string(id), "non_execution_kind": .string($0)]] }
   return .object(frame)
 }
 
-func finished(milliseconds: Int = 112_000) -> JSONValue {
+package func finished(milliseconds: Int = 112_000) -> JSONValue {
   ["type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "duration_ms": .number(Double(milliseconds)), "duration_api_ms": 4]
 }
 
 /// A builder whose dates and numbers read the same on every machine.
-func makeBuilder() -> TranscriptBuilder {
+package func makeBuilder() -> TranscriptBuilder {
   var calendar = Calendar(identifier: .gregorian)
   calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
   return TranscriptBuilder(calendar: calendar, locale: Locale(identifier: "en_US"))
@@ -55,7 +55,7 @@ func makeBuilder() -> TranscriptBuilder {
 
 extension TranscriptElement {
   /// A short name for the element's kind, for comparing a transcript's shape.
-  var shape: String {
+  package var shape: String {
     switch kind {
     case .prompt(let text, let images, let files, _, _): "prompt(\(([text] + (images.isEmpty ? [] : ["+\(images.count) images"]) + files.map { "+" + $0.lastPathComponent }).joined(separator: " ")))"
     case .notice(let symbol, let text, _, let link, let action, let isWarning): "\(isWarning ? "warning" : "notice")(\(symbol), \(text)\(link.map { ", \($0)" } ?? "")\(action.map { ", \($0)" } ?? ""))"
