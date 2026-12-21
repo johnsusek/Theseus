@@ -245,7 +245,7 @@ struct HistoryTests {
     let transcript = try Transcript(contentsOf: file)
 
     #expect(transcript.turns.count == 1)
-    #expect(transcript.turns[0].items.map(\.content) == [.text("Which one?"), .prompt([.text("Make it violet")], origin: "human"), .prompt([.text("<task-notification>done</task-notification>")], origin: "task_notification"), .prompt([.text("Brighter")], origin: "human"), .prompt([.text("Bolder")], origin: "human"), .text("Violet it is.")])
+    #expect(transcript.turns[0].items.map(\.content) == [.text("Which one?"), .prompt([.text("Make it violet")], origin: "human", kind: PromptKind("Make it violet")), .prompt([.text("<task-notification>done</task-notification>")], origin: "task_notification", kind: PromptKind("<task-notification>done</task-notification>")), .prompt([.text("Brighter")], origin: "human", kind: PromptKind("Brighter")), .prompt([.text("Bolder")], origin: "human", kind: PromptKind("Bolder")), .text("Violet it is.")])
   }
 
   /// A subagent that hands back while a turn runs leaves only a queued attachment, which becomes a prompt item carrying the report.
@@ -265,7 +265,7 @@ struct HistoryTests {
     let transcript = try Transcript(contentsOf: file)
 
     #expect(transcript.turns.count == 1)
-    #expect(transcript.turns[0].items.map(\.content)[1] == .prompt([.text(text)], origin: "peer", handback: Handback(origin: origin)))
+    #expect(transcript.turns[0].items.map(\.content)[1] == .prompt([.text(text)], origin: "peer", handback: Handback(origin: origin), kind: PromptKind(text)))
     #expect(Handback(origin: origin)?.report == "No file written.")
   }
 

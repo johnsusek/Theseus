@@ -31,7 +31,7 @@ func transcriptPlan(_ transcript: Transcript) -> TranscriptPlan {
     if let prompt = turn.prompt?.text { read(prompt) }
 
     for item in turn.items {
-      if case .prompt(let blocks, _, _) = item.content { read(blocks.text) }
+      if case .prompt(let blocks, _, _, _) = item.content { read(blocks.text) }
 
       guard case .toolCall(let id) = item.content, let call = transcript.toolCall(id) else { continue }
 

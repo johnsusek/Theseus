@@ -135,8 +135,8 @@ public struct TurnItem: Sendable, Hashable, Identifiable {
     /// An id into `Transcript.toolCalls`.
     case toolCall(String)
     /// A prompt the CLI took while the turn was running, where it came from when the CLI says (`human`, `task_notification` and others),
-    /// and the report it hands back when a subagent sent it.
-    case prompt([ContentBlock], origin: String?, handback: Handback? = nil)
+    /// the report it hands back when a subagent sent it, and what its text is.
+    case prompt([ContentBlock], origin: String?, handback: Handback? = nil, kind: PromptKind)
     /// `system/compact_boundary`: the CLI summarized the conversation before this point. `trigger` is `manual` or `auto`.
     case compaction(trigger: String?)
     /// A line the CLI wrote for the user, not the model: its `system` subtype or record type, one of `Transcript.noticeTypes`, and the whole line.
@@ -145,6 +145,8 @@ public struct TurnItem: Sendable, Hashable, Identifiable {
 
   /// The tool_use id for a tool call; otherwise the message's uuid and the block's index, which a reload from disk keeps.
   public let id: String
+  /// The uuid of the message the item came from, or its place in `Transcript.messages` for a message without one.
+  public let messageId: String
   public let content: Content
 }
 
@@ -161,6 +163,8 @@ public struct Turn: Sendable, Identifiable {
   /// The prompt that opened the turn. Live sessions have it only with `replayUserMessages`,
   /// and not for turns a finished background task started.
   public internal(set) var prompt: [ContentBlock]?
+  /// What the prompt's text holds; nil for a turn without one.
+  public internal(set) var promptKind: PromptKind?
   /// The uuid the prompt is saved under in the transcript.
   public internal(set) var promptId: String?
   /// Where the prompt came from when the CLI records it: `human`, `task_notification`, `scheduled`, `peer` and others.
@@ -266,10 +270,13 @@ public struct Transcript: Sendable {
     }
   }
 
-  public mutating func apply(_ message: Message) {
-    if case .streamEvent = message.kind { return }
+  /// Returns what a user message's text holds, which a prompt it adds keeps; nil for any other message.
+  @discardableResult
+  public mutating func apply(_ message: Message) -> PromptKind? {
+    if case .streamEvent = message.kind { return nil }
 
     let parent = message.raw["parent_tool_use_id"]?.string
+    var read: PromptKind?
     latestDate = message.timestamp ?? latestDate
 
     // A saved prompt records the mode it was sent in; a live session reports it at launch and after every change.
@@ -311,10 +318,10 @@ public struct Transcript: Sendable {
           let blockId = "\(itemPrefix)#\(index)"
 
           switch block {
-          case .text(let text): turns[turns.count - 1].items.append(TurnItem(id: blockId, content: .text(text)))
-          case .thinking(let text, _): turns[turns.count - 1].items.append(TurnItem(id: blockId, content: .thinking(text)))
-          case .redactedThinking: turns[turns.count - 1].items.append(TurnItem(id: blockId, content: .thinking("")))
-          case .toolUse(let id, _, _): turns[turns.count - 1].items.append(TurnItem(id: id, content: .toolCall(id)))
+          case .text(let text): turns[turns.count - 1].items.append(TurnItem(id: blockId, messageId: itemPrefix, content: .text(text)))
+          case .thinking(let text, _): turns[turns.count - 1].items.append(TurnItem(id: blockId, messageId: itemPrefix, content: .thinking(text)))
+          case .redactedThinking: turns[turns.count - 1].items.append(TurnItem(id: blockId, messageId: itemPrefix, content: .thinking("")))
+          case .toolUse(let id, _, _): turns[turns.count - 1].items.append(TurnItem(id: id, messageId: itemPrefix, content: .toolCall(id)))
           default: break
           }
         }
@@ -331,11 +338,16 @@ public struct Transcript: Sendable {
         tasks.append(ClaudeTask(id: id, toolUseId: id, parentId: parent, kind: .agent, description: input["description"]?.string ?? "", prompt: input["prompt"]?.string, subagentType: input["subagent_type"]?.string, startedAt: message.timestamp))
       }
     case .user(let user):
+      let text = user.content.text
+      let kind = PromptKind(text)
+      read = kind
+
       if parent == nil, message.raw["isReplay"]?.bool == true, turnIsOpen {
         let handback = Handback(origin: message.raw["origin"])
 
         if turns[turns.count - 1].prompt == nil, turns[turns.count - 1].items.isEmpty {
           turns[turns.count - 1].prompt = user.content
+          turns[turns.count - 1].promptKind = kind
           turns[turns.count - 1].promptId = message.uuid
           turns[turns.count - 1].origin = message.raw["turnOrigin"]?.string
           turns[turns.count - 1].handback = handback
@@ -344,13 +356,13 @@ public struct Transcript: Sendable {
             promptVersions[uuid] = replacedPrompts + [uuid]
             self.replacedPrompts = nil
           }
-        } else if !user.content.text.isEmpty || user.content.contains(where: { if case .image = $0 { true } else { false } }) {
-          turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", content: .prompt(user.content, origin: message.raw["turnOrigin"]?.string, handback: handback)))
+        } else if !text.isEmpty || user.content.contains(where: { if case .image = $0 { true } else { false } }) {
+          turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .prompt(user.content, origin: message.raw["turnOrigin"]?.string, handback: handback, kind: kind)))
         }
       }
 
       // Stopping a turn at a permission prompt records the call as a refusal, then adds the interruption line right after it.
-      if parent == nil, EnglishMarkers.isInterruption(user.content.text), messages.count > 1, case .user(let previous) = messages[messages.count - 2].kind {
+      if parent == nil, EnglishMarkers.isInterruption(text), messages.count > 1, case .user(let previous) = messages[messages.count - 2].kind {
         for case .toolResult(let toolUseId, _, true) in previous.content {
           guard let index = toolCallIndex[toolUseId], toolCalls[index].nonExecution == "user-rejected" else { continue }
 
@@ -401,20 +413,22 @@ public struct Transcript: Sendable {
     case .system(let subtype):
       if subtype == "compact_boundary", parent == nil, turnIsOpen {
         let trigger = (message.raw["compact_metadata"] ?? message.raw["compactMetadata"])?["trigger"]?.string
-        turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", content: .compaction(trigger: trigger)))
+        turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .compaction(trigger: trigger)))
       }
 
       if subtype == "turn_duration", parent == nil, !turns.isEmpty, let milliseconds = message.raw["durationMs"]?.int { turns[turns.count - 1].loggedDuration = .milliseconds(milliseconds) }
 
       // A notice between turns, such as one the CLI writes as it exits, stays with the turn before it.
-      if Self.noticeTypes.contains(subtype), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", content: .notice(subtype, line: message.raw))) }
+      if Self.noticeTypes.contains(subtype), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .notice(subtype, line: message.raw))) }
 
       applyTaskFrame(subtype, message.raw)
     case .unknown(let type):
-      if Self.noticeTypes.contains(type), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", content: .notice(type, line: message.raw))) }
+      if Self.noticeTypes.contains(type), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .notice(type, line: message.raw))) }
     default:
       break
     }
+
+    return read
   }
 }
 

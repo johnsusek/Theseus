@@ -1065,6 +1065,31 @@ struct TranscriptBuilderTests {
     #expect(shapes(transcript, isLive: true) == ["prompt(Go)", "reply(Working.)", "shell(date | Tue)"])
   }
 
+  @Test func commandRunAfterNotesForClaudeStillShowsAsItsOutput() throws {
+    let run = "<bash-input>date</bash-input><bash-stdout>Tue</bash-stdout><bash-stderr></bash-stderr>"
+    let opening = try transcript([prompt("<session-context nonce=\"ab_1\">\nNotes.\n</session-context nonce=\"ab_1\">\n\n" + run), said("Ok."), finished()])
+    let midTurn = try transcript([prompt("Go"), said("Working."), prompt("<system-reminder>Note.</system-reminder>" + run, at: "10:02:00")])
+
+    #expect(shapes(opening).first == "shell(date | Tue)")
+    #expect(shapes(midTurn, isLive: true) == ["prompt(Go)", "reply(Working.)", "shell(date | Tue)"])
+  }
+
+  @Test func commandRunMidTurnShowsItsOutputWithoutNotesForClaude() throws {
+    let output = "a<system-reminder>Note.</system-reminder>b<pasted_content id=\"1\">c</pasted_content>"
+    let transcript = try transcript([prompt("Go"), said("Working."), prompt("<bash-input>cat n.txt</bash-input><bash-stdout>\(output)</bash-stdout>", at: "10:02:00")])
+
+    #expect(shapes(transcript, isLive: true) == ["prompt(Go)", "reply(Working.)", "shell(cat n.txt | abc)"])
+  }
+
+  @Test func commandRunMidTurnWhoseOutputHoldsATaskNoticeShowsTheNotice() throws {
+    let notice = "<task-notification>\n<task-id>x1</task-id>\n<status>completed</status>\n<summary>Agent \"Scan\" finished</summary>\n<result>Found two files.</result>\n</task-notification>"
+    let frames = [
+      prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]),
+      prompt("<bash-input>cat log</bash-input><bash-stdout>\(notice)</bash-stdout>", at: "10:02:00"), said("Ok.")
+    ]
+    #expect(shapes(try transcript(frames), isLive: true) == ["prompt(Go)", "group(Ran a subagent, finished a background subagent)", "reply(Ok.)"])
+  }
+
   @Test func sentCommandRunShowsAsItsOutputUntilEchoed() throws {
     let transcript = try transcript([prompt("Go"), said("Done."), finished()])
     var builder = makeBuilder()

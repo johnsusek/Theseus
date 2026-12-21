@@ -30,7 +30,7 @@ public func warnings(in turn: Turn, of transcript: Transcript) -> [(id: String, 
       guard let notice = TranscriptBuilder.notice(type, line), notice.isWarning else { return nil }
 
       return (item.id, notice.text)
-    case .text(let text) where failed.contains(String(item.id.prefix { $0 != "#" })):
+    case .text(let text) where failed.contains(item.messageId):
       return (item.id, text.trimmingCharacters(in: .whitespacesAndNewlines))
     default:
       return nil
@@ -56,7 +56,7 @@ extension TranscriptBuilder {
   enum Entry {
     case reply(id: String, text: String)
     case thought(id: String, text: String)
-    case prompt(id: String, text: String, images: [Thumbnail], paths: [String] = [], origin: String?, handback: Handback?)
+    case prompt(id: String, text: String, kind: PromptKind, images: [Thumbnail], paths: [String] = [], origin: String?, handback: Handback?)
     /// The CLI compacted the conversation here, on its own when `trigger` is `auto`.
     case compaction(id: String, trigger: String?)
     /// The CLI's own message that a usage limit stopped the turn.
@@ -89,23 +89,23 @@ extension TranscriptBuilder {
   func opening(of turn: Turn, context: Context) -> Opening? {
     guard scope == .conversation else { return nil }
 
-    if let run = ShellRun(prompt: turn.prompt?.text) {
+    guard let prompt = turn.prompt, let promptKind = turn.promptKind else { return nil }
+
+    if let run = promptKind.shell {
       guard !context.layout.isAttached else { return nil }
 
       return .element(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22))
     }
 
     let id = "\(turn.id)/prompt"
-    guard let prompt = turn.prompt else { return nil }
-
     let text = prompt.text
 
     // A subagent's message that opens the turn folds with the turn's first calls.
-    if !messages(id: id, text: text, handback: turn.handback, context: context).isEmpty {
-      return .entry(.prompt(id: id, text: text, images: [], origin: turn.origin, handback: turn.handback))
+    if !messages(id: id, text: text, kind: promptKind, handback: turn.handback, context: context).isEmpty {
+      return .entry(.prompt(id: id, text: text, kind: promptKind, images: [], origin: turn.origin, handback: turn.handback))
     }
 
-    guard let kind = promptKind(text, images: thumbnails(prompt, id: id), paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: id, folder: context.folder) else { return nil }
+    guard let kind = promptElement(text, kind: promptKind, images: thumbnails(prompt, id: id), paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: id, folder: context.folder) else { return nil }
 
     return .element(TranscriptElement(id: id, kind: kind, spacing: 22))
   }
@@ -174,12 +174,12 @@ extension TranscriptBuilder {
   /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
   /// command reads as typed, and what a local one printed as a notice. A prompt sent with attached files has their `paths` on its
   /// first line, and shows the files and the text after that line.
-  func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
+  func promptElement(_ prompt: String, kind: PromptKind, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
-    var prompt = prompt.unwrappedPrompt
+    if let run = kind.shownShell { return .shell(command: run.command, output: run.output) }
 
-    if let run = ShellRun(prompt: prompt) { return .shell(command: run.command, output: run.output) }
+    var prompt = prompt.unwrappedPrompt
 
     if let output = Self.commandOutput(prompt) {
       guard !output.isEmpty else { return nil }
@@ -286,7 +286,7 @@ extension TranscriptBuilder {
       case .text(let text):
         guard !text.allSatisfy(\.isWhitespace) else { break }
 
-        let uuid = String(item.id.prefix { $0 != "#" })
+        let uuid = item.messageId
 
         if blocked.contains(uuid), text.contains(/\((EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|FailedToOpenSocket)\)/) {
           entries.append(.notice(id: id, symbol: "network.slash", text: String(localized: .transcriptLocalNetworkDenied), source: text, link: URL(string: localNetworkSettingsLink)))
@@ -318,7 +318,8 @@ extension TranscriptBuilder {
           }
 
           entries.append(.question(id: callId, call: call))
-          entries.append(.prompt(id: "\(callId)/reply", text: String(words.dropFirst(ownWordsPrefix.count)), images: [], origin: nil, handback: nil))
+          let reply = String(words.dropFirst(ownWordsPrefix.count))
+          entries.append(.prompt(id: "\(callId)/reply", text: reply, kind: PromptKind(reply), images: [], origin: nil, handback: nil))
         case .sentFile where call.status == .completed:
           entries.append(.sentFile(id: callId, call: call))
         case .review where call.status == .completed:
@@ -328,12 +329,12 @@ extension TranscriptBuilder {
         default:
           entries.append(.tool(id: callId, name: call.name, input: call.input, kind: call.kind, call: call))
         }
-      case .prompt(let blocks, let origin, let handback):
+      case .prompt(let blocks, let origin, let handback, let kind):
         // Of the task notices only a subagent's finishing shows; the others would split the calls around them.
         let images = thumbnails(blocks, id: id)
-        guard !blocks.text.allSatisfy(\.isWhitespace) || !images.isEmpty, origin != "task_notification" || !messages(id: id, text: blocks.text, handback: handback, context: context).isEmpty else { break }
+        guard !blocks.text.allSatisfy(\.isWhitespace) || !images.isEmpty, origin != "task_notification" || !messages(id: id, text: blocks.text, kind: kind, handback: handback, context: context).isEmpty else { break }
 
-        entries.append(.prompt(id: id, text: blocks.text, images: images, paths: context.attachedPaths[String(item.id.prefix { $0 != "#" })] ?? [], origin: origin, handback: handback))
+        entries.append(.prompt(id: id, text: blocks.text, kind: kind, images: images, paths: context.attachedPaths[item.messageId] ?? [], origin: origin, handback: handback))
       case .compaction(let trigger):
         entries.append(.compaction(id: id, trigger: trigger))
       case .notice(let type, let line):
@@ -416,8 +417,8 @@ extension TranscriptBuilder {
         built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page), spacing: 10))
       }
 
-      for case .prompt(_, let text, _, _, _, _) in run {
-        for notice in text.matches(of: /<task-notification>[\s\S]*?<task-id>([^<]+)<\/task-id>/) { built.noticeHandbacks[String(notice.1)] = context.handedBack.contains(String(notice.1)) }
+      for case .prompt(_, _, let kind, _, _, _, _) in run {
+        for notice in kind.notices { built.noticeHandbacks[notice.taskId] = context.handedBack.contains(notice.taskId) }
       }
 
       if hasCall, run.count > 1 || live != nil {
@@ -457,7 +458,7 @@ extension TranscriptBuilder {
 
   /// A tool call folds into a group unless it waits on a permission card, which shows under its own row. So does a subagent's message.
   private func folds(_ entry: Entry, context: Context) -> Bool {
-    if case .prompt(let id, let text, _, _, _, let handback) = entry { return !messages(id: id, text: text, handback: handback, context: context).isEmpty }
+    if case .prompt(let id, let text, let kind, _, _, _, let handback) = entry { return !messages(id: id, text: text, kind: kind, handback: handback, context: context).isEmpty }
 
     guard case .tool(let id, _, _, _, _) = entry else { return false }
 
@@ -541,8 +542,8 @@ extension TranscriptBuilder {
       let build = { [TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines)))] }
       built.elements += context.layout.isRunning ? runningProse.elements(id: id, source: .thought(text), build: build) : build()
 
-    case .prompt(let id, let text, let images, let paths, let origin, let handback):
-      let messages = messages(id: id, text: text, handback: handback, context: context)
+    case .prompt(let id, let text, let promptKind, let images, let paths, let origin, let handback):
+      let messages = messages(id: id, text: text, kind: promptKind, handback: handback, context: context)
 
       for message in messages {
         built.elements.append(TranscriptElement(id: message.row.id, kind: .tool(message.row)))
@@ -552,7 +553,7 @@ extension TranscriptBuilder {
 
       guard messages.isEmpty else { return }
 
-      guard let kind = promptKind(text, images: images, paths: paths, origin: origin, id: id, folder: context.folder) else { break }
+      guard let kind = promptElement(text, kind: promptKind, images: images, paths: paths, origin: origin, id: id, folder: context.folder) else { break }
 
       var isBubble = false
 

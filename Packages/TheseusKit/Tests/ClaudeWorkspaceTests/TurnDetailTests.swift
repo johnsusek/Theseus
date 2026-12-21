@@ -173,11 +173,11 @@ struct TurnDetailTests {
     #expect(transcript.turns.count == 2)
     #expect(transcript.turns[0].prompt?.text == "Go")
     #expect(transcript.turns[0].items.map(\.id) == ["a1#0", "a1#1", "agent-1", "u2#0", "message-5#0", "message-5#1"])
-    #expect(transcript.turns[0].items.map(\.content) == [.thinking("Hmm"), .text("Looking."), .toolCall("agent-1"), .prompt([.text("Also check b")], origin: "task_notification"), .thinking(""), .text("Done.")])
+    #expect(transcript.turns[0].items.map(\.content) == [.thinking("Hmm"), .text("Looking."), .toolCall("agent-1"), .prompt([.text("Also check b")], origin: "task_notification", kind: PromptKind("Also check b")), .thinking(""), .text("Done.")])
     #expect(transcript.turns[0].toolCallIds == ["agent-1"])
     // A prompt that arrives after the turn has content stays in order instead of becoming the turn's prompt.
     #expect(transcript.turns[1].prompt == nil)
-    #expect(transcript.turns[1].items.map(\.content) == [.text("A task finished."), .prompt([.text("Thanks")], origin: nil)])
+    #expect(transcript.turns[1].items.map(\.content) == [.text("A task finished."), .prompt([.text("Thanks")], origin: nil, kind: PromptKind("Thanks"))])
   }
 
   @Test func loadedItemsHaveTheIdsTheyHadLive() throws {

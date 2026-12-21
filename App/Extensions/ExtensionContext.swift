@@ -315,7 +315,7 @@ extension ExtensionLoader {
           guard let call = transcript.toolCall(id) else { continue }
 
           reply.toolUses.append(TheseusToolUse(name: call.name, input: Self.json(call.input), result: call.result?.text))
-        case .prompt(let blocks, _, _):
+        case .prompt(let blocks, _, _, _):
           if !reply.text.isEmpty || !reply.toolUses.isEmpty { messages.append(reply) }
 
           reply = TheseusMessage(role: .assistant, text: "")

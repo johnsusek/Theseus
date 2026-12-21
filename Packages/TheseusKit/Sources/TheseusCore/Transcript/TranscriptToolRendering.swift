@@ -17,7 +17,7 @@ extension TranscriptBuilder {
   /// Its notice that it ended reads "Background subagent completed · Seed transcripts · took 4m 1s", with the branch of a worktree it worked in
   /// after that and its path as the tooltip, or says it failed or was stopped. It opens to the report the notice carries when no hand-back brought it; otherwise a click shows
   /// the subagent's conversation.
-  func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
+  func messages(id: String, text: String, kind: PromptKind, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
     if let handback {
       let task = context.agents.values.first { $0.taskId == handback.agentId }
       let row = ToolRow(id: id, verb: String(localized: .transcriptMessageFromSubagent), target: task?.description ?? "", isExpanded: isOpen(id))
@@ -28,21 +28,17 @@ extension TranscriptBuilder {
     let rowId = { rows.isEmpty ? id : "\(id)#\(rows.count)" }
 
     // One prompt can carry several notices, each in tags of its own.
-    for notice in text.matches(of: /<task-notification>([\s\S]*?)<\/task-notification>/) {
-      let body = notice.1
-      guard let fields = body.firstMatch(of: /<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>[\s\S]*?<summary>([^<]*)<\/summary>/),
-            let ending = agentEndings[String(fields.2)],
-            !EnglishMarkers.isWaitingOnBackgroundWork(String(fields.3)),
-            let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == String(fields.1) }) else { continue }
+    for notice in kind.notices {
+      guard let ending = notice.status.flatMap({ agentEndings[$0] }), let summary = notice.summary, !EnglishMarkers.isWaitingOnBackgroundWork(summary),
+            let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == notice.taskId }) else { continue }
 
-      let took = body.firstMatch(of: /<duration_ms>(\d+)<\/duration_ms>/).flatMap { Int($0.1) }.map { "took " + durationText(.milliseconds($0)) }
-      let branch = body.firstMatch(of: /<worktreeBranch>([^<]+)<\/worktreeBranch>/).map { "on " + $0.1 }
-      let report = body.firstMatch(of: /<result>([\s\S]*?)<\/result>/).map { String($0.1).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+      let took = notice.duration.map { "took " + durationText($0) }
+      let branch = notice.worktreeBranch.map { "on " + $0 }
       var row = ToolRow(id: rowId(), verb: [ending.verb, task.description, took, branch].compactMap { $0 }.joined(separator: " \u{B7} "), target: "", isExpanded: isOpen(rowId()))
-      row.tooltip = body.firstMatch(of: /<worktreePath>([^<]+)<\/worktreePath>/).map { String($0.1) } ?? ""
+      row.tooltip = notice.worktreePath ?? ""
 
-      guard report.isEmpty || context.handedBack.contains(String(fields.1)) else {
-        rows.append((row, [.report(report)], ending.name))
+      guard notice.report.isEmpty || context.handedBack.contains(notice.taskId) else {
+        rows.append((row, [.report(notice.report)], ending.name))
         continue
       }
 
@@ -71,8 +67,8 @@ extension TranscriptBuilder {
     var calls: [(name: String, target: String)] = []
 
     for entry in run {
-      if case .prompt(let id, let text, _, _, _, let handback) = entry {
-        for message in messages(id: id, text: text, handback: handback, context: context) {
+      if case .prompt(let id, let text, let kind, _, _, _, let handback) = entry {
+        for message in messages(id: id, text: text, kind: kind, handback: handback, context: context) {
           rows.append((message.row, message.row.isExpanded ? message.detail : []))
 
           if !message.name.isEmpty { calls.append((message.name, "")) }

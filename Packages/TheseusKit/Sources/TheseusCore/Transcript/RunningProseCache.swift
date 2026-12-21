@@ -1,3 +1,5 @@
+import ClaudeWorkspace
+
 /// Keeps the prose elements that a streaming update would otherwise build again.
 final class RunningProseCache {
   enum Source: Equatable {

@@ -77,7 +77,7 @@ extension TranscriptBuilder {
       }
     }
 
-    if let run = ShellRun(prompt: turn.prompt?.text) {
+    if let run = turn.promptKind?.shell {
       add { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output))) }
     } else if let prompt = turn.prompt, turn.handback == nil, turn.origin != "task_notification" {
       attachments(prompt, id: "\(turn.id)/prompt", paths: attachedPaths(of: turn, context: context))
@@ -96,10 +96,10 @@ extension TranscriptBuilder {
           let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: path, copy: CopySource(title: String(localized: .transcriptCopyPath), text: path), file: path)
           add { built.elements.append(TranscriptElement(id: row.id, kind: .tool(row))) }
         }
-      case .prompt(let blocks, let origin, let handback):
+      case .prompt(let blocks, let origin, let handback, _):
         guard handback == nil, origin != "task_notification" else { break }
 
-        attachments(blocks, id: "\(turn.id)/\(index)", paths: context.attachedPaths[String(item.id.prefix { $0 != "#" })] ?? [])
+        attachments(blocks, id: "\(turn.id)/\(index)", paths: context.attachedPaths[item.messageId] ?? [])
       case .toolCall(let id):
         toolCall(id, in: context.transcript)
       default:
@@ -145,17 +145,17 @@ extension TranscriptBuilder {
 
   /// The first line of the turn's prompt, the command a user ran, or how a turn something else started reads.
   private func heading(of turn: Turn, context: Context) -> String {
-    if let run = ShellRun(prompt: turn.prompt?.text) { return run.command ?? oneLine(run.output, limit: 120) }
+    guard let prompt = turn.prompt?.text, let promptKind = turn.promptKind else { return "" }
 
-    guard let prompt = turn.prompt?.text else { return "" }
+    if let run = promptKind.shell { return run.command ?? oneLine(run.output, limit: 120) }
 
-    switch promptKind(prompt, images: [], paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: "", folder: context.folder) {
+    switch promptElement(prompt, kind: promptKind, images: [], paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: "", folder: context.folder) {
     case .prompt(let text, _, _, _, _)?:
       return text.split(whereSeparator: \.isNewline).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
     case .notice(_, let text, _, _, _, _)?:
       return text
     default:
-      let row = messages(id: "", text: prompt, handback: turn.handback, context: context).first?.row
+      let row = messages(id: "", text: prompt, kind: promptKind, handback: turn.handback, context: context).first?.row
       return row.map { [$0.verb, $0.target].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
     }
   }
