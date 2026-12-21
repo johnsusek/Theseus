@@ -208,6 +208,15 @@ struct ContextFailure: LocalizedError {
   var errorDescription: String? { message }
 }
 
+#if !SWIFT_PACKAGE
+extension ContextRequest {
+  var name: String { member.name }
+
+  /// Theseus refuses the request unless it granted this capability.
+  @_spi(Host) public var capability: ArtifactCapability? { member.capability }
+}
+#endif
+
 extension EnvironmentValues {
   @Entry public var theseus = TheseusContext.unloaded
 }
