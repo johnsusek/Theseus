@@ -1,17 +1,10 @@
 import AppKit
 import TheseusCore
 
-/// What a card keeps while the text view rebuilds its view, which it does whenever the card scrolls far out of sight.
-@MainActor
-final class PermissionCardState {
-  var always = false
-}
-
 /// A permission request in the transcript: what the tool would do, a checkbox to stop asking, and the two answers.
 /// Its buttons have no key equivalents: Return belongs to the prompt field, and the Conversation menu carries the shortcuts.
-final class PermissionCardView: RoundedFrame, CardContent {
+final class PermissionCardView: CardView, CardContent {
   private static let padding = 12.0
-  private static let spacing = 10.0
   private static let titleHeight = 18.0
   private let icon = NSImageView()
   private let title: NSTextField
@@ -24,14 +17,12 @@ final class PermissionCardView: RoundedFrame, CardContent {
   /// Whether the body is taller than `bodyLimit`, as last measured.
   private var bodyOverflows = false
   private var flashedScroller = false
-  private let state: PermissionCardState
+  private let state: RequestCardState
   private let layoutDelegate: TranscriptLayoutDelegate
   private let answer: (Bool) -> Void
 
-  override var isFlipped: Bool { true }
-
   /// `body` scrolls inside the card once it is taller than `bodyLimit`.
-  init(prompt: PermissionPrompt, body: NSAttributedString, bodyLimit: CGFloat, layoutDelegate: TranscriptLayoutDelegate, state: PermissionCardState, answer: @escaping (Bool) -> Void) {
+  init(prompt: PermissionPrompt, body: NSAttributedString, bodyLimit: CGFloat, layoutDelegate: TranscriptLayoutDelegate, state: RequestCardState, answer: @escaping (Bool) -> Void) {
     title = NSTextField(labelWithString: prompt.title)
     checkbox = prompt.checkbox.map { NSButton(checkboxWithTitle: $0, target: nil, action: nil) }
     deny = NSButton(title: prompt.denyTitle, target: nil, action: nil)
@@ -40,7 +31,7 @@ final class PermissionCardView: RoundedFrame, CardContent {
     self.layoutDelegate = layoutDelegate
     self.state = state
     self.answer = answer
-    super.init(corner: .card, tint: .systemOrange)
+    super.init(label: String(localized: .cardPermissionLabel(title: prompt.title)), tint: .systemOrange)
 
     icon.image = NSImage(systemSymbolName: prompt.symbol, accessibilityDescription: nil)
     icon.contentTintColor = .labelColor
@@ -77,10 +68,6 @@ final class PermissionCardView: RoundedFrame, CardContent {
     allow.toolTip = String(localized: .cardPermissionAllowTip(title: prompt.allowTitle))
 
     for view in [icon, title, bodyScroll, deny, allow] + [checkbox].compactMap({ $0 }) { addSubview(view) }
-
-    setAccessibilityElement(true)
-    setAccessibilityRole(.group)
-    setAccessibilityLabel(String(localized: .cardPermissionLabel(title: prompt.title)))
   }
 
   @available(*, unavailable)

@@ -18,7 +18,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   /// The tab's or list's `mount://` address.
   let url: URL
   let view: ExtensionPageView
-  let loader: ExtensionLoader
+  let loader: ArtifactRuntime
   private let host = EXHostViewController()
   private let scenePage = UUID().uuidString
   private var isStarted = false
@@ -31,12 +31,12 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   /// The newest build no longer declares the tab or list.
   var onGone: () -> Void = {}
   var title: String { label().flatMap { $0.isEmpty ? nil : $0 } ?? loaded.name }
-  var toolLabel: String { loader.isVouched(loaded.folder) ? "\(title)  \(url.absoluteString)" : "App \(loaded.id)" }
+  var toolLabel: String { loader.trust.isVouched(loaded.folder) ? "\(title)  \(url.absoluteString)" : "App \(loaded.id)" }
   var pageView: NSView { view }
   var focusView: NSView { view.remote }
   let layout = ViewerPageLayout.belowToolbar
 
-  init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ExtensionLoader, window: @escaping () -> ProjectWindowController?) {
+  init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ArtifactRuntime, window: @escaping () -> ProjectWindowController?) {
     self.id = id
     self.itemId = itemId
     self.loaded = loaded
@@ -51,15 +51,15 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
     host.delegate = self
     host.placeholderView = NSView()
     view.onRestart = { [weak self, weak loaded, weak loader] in
-      guard let loaded, let loader, loader.approval(of: loaded.folder) == .crashed else { return }
+      guard let loaded, let loader, loader.trust.approval(of: loaded.folder) == .crashed else { return }
 
-      loader.setEnabled(true, loaded.folder, window: self?.window()?.window)
+      loader.trust.setEnabled(true, loaded.folder, window: self?.window()?.window)
     }
     view.onApprove = { [weak self] in self?.approve() }
     view.onVouch = { [weak self, weak loaded, weak loader] in
       guard let loaded, let loader else { return }
 
-      loader.vouch(for: loaded.folder, window: self?.window()?.window)
+      loader.trust.vouch(for: loaded.folder, window: self?.window()?.window)
     }
     view.onPresentationChange = { [weak self] in self?.presentationChanged() }
     view.onInput = { [weak self] in
@@ -110,9 +110,9 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
 
   /// Shows what the newest build makes of this tab or list, or why it cannot. A build that no longer declares it calls `onGone`.
   private func refresh() {
-    let approval = loader.approval(of: loaded.folder)
+    let approval = loader.trust.approval(of: loaded.folder)
 
-    view.vouchIsStale = surface == .tab && approval == .on && loader.vouchIsStale(loaded.folder)
+    view.vouchIsStale = surface == .tab && approval == .on && loader.trust.vouchIsStale(loaded.folder)
 
     // An artifact that is not on shows no scene, so none of its code runs for the tab. A crashed one offers Restart.
     switch approval {
@@ -122,7 +122,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
       return
     case .off:
       show(nil)
-      view.status = .stopped(title: ExtensionEntry.State.off.title, detail: loader.registryNotice ?? loaded.folder.path)
+      view.status = .stopped(title: ExtensionEntry.State.off.title, detail: loader.trust.registryNotice ?? loaded.folder.path)
       return
     case .crashed:
       show(nil)
@@ -165,7 +165,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(artifact: loaded.id, surface: surface, item: mount.id, window: loader.windowId(for: window), page: scenePage))
+    show(RunnerScene(artifact: loaded.id, surface: surface, item: mount.id, window: loader.context.windowId(for: window), page: scenePage))
   }
 
   /// What the manifest declares, or why it cannot open.
@@ -182,10 +182,10 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
 
     let name = check.manifest.name
     let from = source.map { [$0.approvalDescription] } ?? []
-    let reason = loader.approved(loaded.folder) == nil ? String(localized: .artifactApprovalReason) : String(localized: .artifactApprovalReasonChanged)
+    let reason = loader.trust.approved(loaded.folder) == nil ? String(localized: .artifactApprovalReason) : String(localized: .artifactApprovalReasonChanged)
 
     // An app from a link can never be vouched for, so its page has no checkbox. Another starts checked only while it is vouched for.
-    let vouch = source == nil ? loader.isVouched(loaded.folder) : nil
+    let vouch = source == nil ? loader.trust.isVouched(loaded.folder) : nil
 
     switch check.refusal(source: source) {
     case .linkedConversations:
@@ -193,7 +193,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
     case .unknown:
       return .approval(name: name, lines: from + [String(localized: .artifactApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
     case nil:
-      let lines = loader.approvalLines(for: loaded.folder, grants: check.grants) + [loader.sidebarApprovalLine(for: loaded.folder)]
+      let lines = loader.trust.approvalLines(for: loaded.folder, grants: check.grants) + [loader.trust.sidebarApprovalLine(for: loaded.folder)]
       return .approval(name: name, lines: from + lines, reason: reason, folder: loaded.folder.path, manifestHash: check.hash, vouch: vouch)
     }
   }
@@ -211,8 +211,8 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
     }
 
     do {
-      try loader.trust(loaded.folder, expectedHash: hash, vouch: vouch != nil && view.vouchChecked)
-    } catch is ExtensionLoader.ManifestChanged {
+      try loader.trust.approve(loaded.folder, expectedHash: hash, vouch: vouch != nil && view.vouchChecked)
+    } catch is ArtifactTrust.ManifestChanged {
       view.status = approvalStatus
       return
     } catch {
@@ -245,7 +245,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
   }
 
   func performClipboard(_ action: ExtensionPageView.ClipboardAction, computer: Bool = false) async throws {
-    guard let scene, loader.approval(of: loaded.folder) == .on, !computer || loader.isVouched(loaded.folder) else {
+    guard let scene, loader.trust.approval(of: loaded.folder) == .on, !computer || loader.trust.isVouched(loaded.folder) else {
       throw ToolFailure("The app cannot use the clipboard.")
     }
 
@@ -259,7 +259,7 @@ final class ExtensionPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate
         throw ToolFailure("Select up to 64 KB of text to copy.")
       }
 
-      guard self.scene == scene, loader.approval(of: loaded.folder) == .on, !computer || loader.isVouched(loaded.folder) else {
+      guard self.scene == scene, loader.trust.approval(of: loaded.folder) == .on, !computer || loader.trust.isVouched(loaded.folder) else {
         throw ToolFailure("The app cannot use the clipboard.")
       }
 
@@ -341,15 +341,5 @@ extension AppGrants {
     }
 
     return lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines
-  }
-}
-
-extension ExtensionLoader {
-  /// Each recorded list title is quoted and cut to 40 characters, so none reads as a sentence of the page.
-  func sidebarApprovalLine(for folder: URL) -> String {
-    let titles = knownSidebarTitles(of: folder).map { String(localized: .artifactApprovalSidebarTitle(title: String($0.prefix(40)))) }
-    guard !titles.isEmpty else { return String(localized: .artifactApprovalSidebarMayAdd) }
-
-    return String(localized: .artifactApprovalSidebarKnown(titles: titles.formatted(.list(type: .and))))
   }
 }

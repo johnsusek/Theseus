@@ -5,32 +5,6 @@ import TheseusCore
 
 /// A conversation's model, effort, permission mode and fast mode in the prompt row and menus.
 extension ConversationController {
-  /// No process runs this conversation, so its picks are the settings its next launch passes.
-  var awaitsLaunch: Bool { session?.live?.isRunning != true }
-  /// The Claude models to pick from: the running process's, else the list the last one reported. A custom-model process reports
-  /// its aliases resolved to the server's model, so its conversation lists the last Claude ones.
-  var models: [InitializeInfo.Model] {
-    guard session?.customModel == nil else { return InitializeInfo.Model.lastReported }
-
-    return session?.live?.initializeInfo?.models ?? InitializeInfo.Model.lastReported
-  }
-  var appliedPicks: ConversationPickState.Values { pickState.applied(to: session, among: models) }
-  /// A conversation can move between Claude and a custom model until its first prompt, since its process starts over with nothing lost.
-  /// One whose start failed has no session, and can move too.
-  var canSwitchProvider: Bool { (canPick || startFailed) && isBlank && sent.isEmpty }
-  /// The custom model the session runs on, or the one a failed start was for.
-  private var pickedCustomModel: CustomModelRef? { session?.customModel ?? customModel }
-
-  /// The CLI's switch to another model while it holds, the pick that undoes it (the session's own when it names the model switched
-  /// from) and the title of the item that makes that pick.
-  var modelFallback: (fallback: ModelFallback, value: String, title: String)? {
-    guard let session, session.customModel == nil, let fallback = session.modelFallback else { return nil }
-
-    let models = models
-    let model = models.model(applied: fallback.original, preferredValue: session.settings.model)
-    return (fallback, model?.value ?? fallback.original, switchBackTitle(modelName(model, id: fallback.original, among: models)))
-  }
-
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
     content.prompt.bar.modelMenuOpened = { [unowned self] in CustomModelMenu.opened($0, for: self) }
@@ -38,7 +12,7 @@ extension ConversationController {
 
   /// Whether the session menu has items, without building the Model menu's server sections.
   func hasMenuItems(_ kind: SessionMenu) -> Bool {
-    guard kind != .model else { return session != nil || canSwitchProvider }
+    guard kind != .model else { return session != nil || conversation.canSwitchProvider }
 
     return !menuItems(kind).isEmpty
   }
@@ -50,11 +24,13 @@ extension ConversationController {
   /// switch to one, and on `sending` in any blank conversation, so a send holds back a code it cannot take yet.
   @discardableResult
   func takeShortcode(sending: Bool = false) -> (shortcode: Shortcode, length: Int)? {
-    let current = pickedCustomModel
-    let switches = canSwitchProvider
+    let current = conversation.pickedCustomModel
+    let switches = conversation.canSwitchProvider
     guard let match = draftShortcode(custom: switches || (sending && isBlank && sent.isEmpty)) else { return nil }
-    guard canPick || switches, current == nil || switches, match.shortcode.customModel == nil || switches else { return match }
+    guard conversation.canPick || switches, current == nil || switches, match.shortcode.customModel == nil || switches else { return match }
 
+    let models = conversation.models
+    let pickState = conversation.pickState
     let code = match.shortcode.keeping(pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort), among: models)
 
     if let ref = code.customModel {
@@ -84,19 +60,7 @@ extension ConversationController {
     // Read on every keystroke, so codes are matched only once the draft starts with a word ending in a colon.
     guard draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return nil }
 
-    return Shortcode.prefix(of: draft, among: models, custom: custom ? cachedCustomModels : [])
-  }
-
-  /// Every server's last fetched models, in Settings order, which the model menu also lists.
-  private var cachedCustomModels: [CustomModelRef] {
-    let store = app.workspace.modelServers
-
-    do {
-      return try store.servers().flatMap { server in try (store.cachedModels(of: server.id) ?? []).map { CustomModelRef(serverId: server.id, modelId: $0.id) } }
-    } catch {
-      log.error("Custom models not read for shortcodes: \(error.localizedDescription, privacy: .public)")
-      return []
-    }
+    return Shortcode.prefix(of: draft, among: conversation.models, custom: custom ? conversation.cachedCustomModels : [])
   }
 
   /// Applies a shortcode's model and effort together.
@@ -109,7 +73,7 @@ extension ConversationController {
   func showPicks(_ code: Shortcode?) {
     guard let session else {
       // A failed start leaves no session, so the row keeps the custom model it failed on, for the next send to retry or a pick to change.
-      guard startFailed, let customModel else { return }
+      guard conversation.startFailed, let customModel = conversation.customModel else { return }
 
       return content.prompt.bar.picks = PromptPicks(model: customModel.modelId, canPick: true, hidesPlan: true)
     }
@@ -118,27 +82,27 @@ extension ConversationController {
 
     guard session.owner == nil else { return content.prompt.bar.picks = nil }
 
-    let models = models
-    let applied = pickState.applied(to: session, among: models)
-    let (settings, model) = pickState.displayed(applied, among: models, code: code)
+    let models = conversation.models
+    let applied = conversation.pickState.applied(to: session, among: models)
+    let (settings, model) = conversation.pickState.displayed(applied, among: models, code: code)
     let mode = settings.permissionMode
 
     let levels = model?.supportedEffortLevels ?? []
-    var picks = PromptPicks(isBypass: mode == .bypassPermissions, canPick: canPick)
+    var picks = PromptPicks(isBypass: mode == .bypassPermissions, canPick: conversation.canPick)
 
-    picks.mode = mode.map { $0 == .bypassPermissions ? String(localized: .modeBypass) : modeName($0) } ?? (awaitsLaunch ? nil : String(localized: .conversationUnknownMode))
+    picks.mode = mode.map { $0 == .bypassPermissions ? String(localized: .modeBypass) : modeName($0) } ?? (conversation.awaitsLaunch ? nil : String(localized: .conversationUnknownMode))
     picks.model = settings.model.map { modelName(model, id: $0, among: models) }
     picks.effort = levels.isEmpty ? nil : settings.effort.map(effortName)
     picks.isFast = settings.fastMode == true
     picks.isFable = settings.model?.localizedCaseInsensitiveContains("fable") == true
-    picks.fallback = modelFallback?.fallback.reason
+    picks.fallback = conversation.modelFallback?.fallback.reason
 
     if let custom = session.customModel {
       picks.model = custom.modelId
       picks.effort = nil
       picks.isFast = false
       picks.isFable = false
-      picks.locksModel = !canSwitchProvider
+      picks.locksModel = !conversation.canSwitchProvider
       picks.hidesPlan = true
 
       // Its launch swaps Auto for Default.
@@ -154,6 +118,7 @@ extension ConversationController {
   /// What a subagent runs with, which it cannot change: the model its replies came from, or the one its Agent call asked for, or its
   /// parent's; the effort its Agent call asked for, or its parent's.
   private func agentPicks(_ agent: SessionAgent, of session: Session) -> PromptPicks {
+    let models = conversation.models
     let root = session.agentRoot
     let call = root?.transcript.toolCall(agent.toolUseId)
     let modelId = session.transcript.lastReply()?.reply.message.model ?? call?.input["model"]?.string ?? root?.live?.model ?? root?.settings.model
@@ -173,7 +138,7 @@ extension ConversationController {
 
   /// The items of a session menu in the menu bar. `validateMenuItem` checks the current one.
   func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
-    guard session != nil || kind == .model && canSwitchProvider else { return [] }
+    guard session != nil || kind == .model && conversation.canSwitchProvider else { return [] }
 
     func modelItem(_ model: InitializeInfo.Model) -> NSMenuItem {
       let item = pickItem(model.displayName, #selector(pickModel(_:)), model.value)
@@ -183,8 +148,8 @@ extension ConversationController {
 
     switch kind {
     case .model:
-      let models = models
-      let back = modelFallback.map { [pickItem($0.title, #selector(switchBackModel(_:)), nil), .separator()] } ?? []
+      let models = conversation.models
+      let back = conversation.modelFallback.map { [pickItem($0.title, #selector(switchBackModel(_:)), nil), .separator()] } ?? []
       let current = back + models.current.map(modelItem)
       let older = models.older
       let custom = CustomModelMenu.items(for: self)
@@ -197,19 +162,19 @@ extension ConversationController {
     case .effort:
       guard session?.customModel == nil else { return [] }
 
-      return (appliedPicks.model?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
+      return (conversation.appliedPicks.model?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
     case .mode:
       var modes: [PermissionMode] = [.default, .acceptEdits, .plan]
 
       // Auto mode's safety check runs on Claude, which a custom model's launch points away from, so the CLI refuses its calls.
-      if session?.customModel == nil && appliedPicks.model?.supportsAutoMode == true { modes.append(.auto) }
+      if session?.customModel == nil && conversation.appliedPicks.model?.supportsAutoMode == true { modes.append(.auto) }
 
       // The CLI refuses bypassPermissions in a session launched without the flag Settings adds.
       if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
 
       return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .folder:
-      return host.folderMenuItems(nil)
+      return host.sessionCommands.folderMenuItems(nil)
     case .transcript:
       guard let id = session?.id else { return [] }
 
@@ -248,7 +213,7 @@ extension ConversationController {
     guard let value = sender.representedObject as? String else { return }
 
     if session == nil || session?.customModel != nil {
-      guard canSwitchProvider else { return }
+      guard conversation.canSwitchProvider else { return }
 
       SessionSettings.lastChosen.model = value
       return switchProvider(to: nil)
@@ -259,14 +224,14 @@ extension ConversationController {
 
   /// Undoes the CLI's switch to another model, from the Model menu or the link on the CLI's notice.
   @objc func switchBackModel(_ sender: Any?) {
-    guard let value = modelFallback?.value else { return }
+    guard let value = conversation.modelFallback?.value else { return }
 
     change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
   }
 
   /// The CLI takes a custom model's server through its launch settings, so the blank conversation's process starts over on it.
   @objc func pickCustomModel(_ sender: NSMenuItem) {
-    guard let picked = sender.representedObject as? CustomModelRef, canSwitchProvider, picked != session?.customModel || session == nil else { return }
+    guard let picked = sender.representedObject as? CustomModelRef, picked != session?.customModel || session == nil else { return }
 
     switchProvider(to: picked)
   }
@@ -285,61 +250,52 @@ extension ConversationController {
   }
 
   @objc func toggleFastMode(_ sender: Any?) {
-    let isOn = appliedPicks.settings.fastMode != true
+    let isOn = conversation.appliedPicks.settings.fastMode != true
     change(String(localized: .conversationFastModeFailed)) { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
   }
 
   func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
     guard let session else { return }
 
-    pickState.change(in: session, workspace: app.workspace, remembers: remembers, edit, apply: apply, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
+    conversation.pickState.change(in: session, workspace: app.workspace, remembers: remembers, edit, apply: apply, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
       self.report(error, as: failure)
     }
   }
 
   func validatePick(_ menuItem: NSMenuItem) -> Bool? {
     let pick = menuItem.representedObject as? String
-    let canPick = canPick
+    let canPick = conversation.canPick
 
     switch menuItem.action {
     case #selector(pickModel(_:)):
       guard session != nil, session?.customModel == nil else {
         menuItem.state = .off
-        return canSwitchProvider
+        return conversation.canSwitchProvider
       }
 
-      let models = models
-      let applied = pickState.applied(to: session, among: models)
+      let models = conversation.models
+      let applied = conversation.pickState.applied(to: session, among: models)
       menuItem.state = pick == applied.model.flatMap { models.shown(for: $0) }?.value ? .on : .off
       return canPick
     case #selector(switchBackModel(_:)):
-      return canPick && modelFallback != nil
+      return canPick && conversation.modelFallback != nil
     case #selector(pickCustomModel(_:)):
-      menuItem.state = menuItem.representedObject as? CustomModelRef == pickedCustomModel ? .on : .off
-      return canSwitchProvider
+      menuItem.state = menuItem.representedObject as? CustomModelRef == conversation.pickedCustomModel ? .on : .off
+      return conversation.canSwitchProvider
     case #selector(pickEffort(_:)):
-      menuItem.state = pick == appliedPicks.settings.effort ? .on : .off
+      menuItem.state = pick == conversation.appliedPicks.settings.effort ? .on : .off
       return canPick
     case #selector(pickPermissionMode(_:)):
-      menuItem.state = pick == appliedPicks.settings.permissionMode?.rawValue ? .on : .off
+      menuItem.state = pick == conversation.appliedPicks.settings.permissionMode?.rawValue ? .on : .off
       return canPick
     case #selector(toggleFastMode(_:)):
       // A model without fast mode can still turn off the flag an earlier model set.
-      let applied = appliedPicks
+      let applied = conversation.appliedPicks
       let pickedFast = applied.settings.fastMode == true
       menuItem.state = pickedFast ? .on : .off
       return canPick && session?.customModel == nil && (pickedFast || applied.model?.supportsFastMode == true)
     default:
       return nil
     }
-  }
-}
-
-extension LiveSession {
-  /// The model first, since a model change can reset the effort.
-  func apply(_ code: Shortcode) async throws {
-    try await setModel(code.model)
-
-    if let effort = code.effort { try await setEffort(effort) }
   }
 }

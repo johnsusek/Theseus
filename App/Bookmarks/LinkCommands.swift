@@ -38,8 +38,8 @@ extension AppDelegate {
       switch link.kind {
       case .conversation: return workspace.session(link.key) == nil
       case .file, .artifact, .trigger: return path == nil
-      case .server: return try !PreviewServers.configurations(in: project).contains { $0.name == link.key }
-      case .task: return try !PreviewServers.tasks(in: project).contains { $0.name == link.key }
+      case .server: return try !LaunchFiles(project).configurations().contains { $0.name == link.key }
+      case .task: return try !LaunchFiles(project).tasks().contains { $0.name == link.key }
       case .page: return false
       }
     } catch {

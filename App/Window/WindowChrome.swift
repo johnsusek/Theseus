@@ -72,7 +72,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   }
 
   /// A long press on Back or Forward lists the conversations in that direction.
-  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = host.historyItems(forward: menu === forwardMenu) }
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = host.navigator.historyItems(forward: menu === forwardMenu) }
 
   // MARK: Toolbar
 
@@ -119,12 +119,12 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let title = String(localized: isBack ? .menuConversationBack : .menuConversationForward)
       let item = HistoryToolbarItem(itemIdentifier: itemIdentifier)
       item.label = title
-      item.toolTip = withShortcut(title, isBack ? #selector(ProjectWindowController.goBack(_:)) : #selector(ProjectWindowController.goForward(_:)))
+      item.toolTip = withShortcut(title, isBack ? #selector(ConversationNavigator.goBack(_:)) : #selector(ConversationNavigator.goForward(_:)))
       item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
       item.showsIndicator = false
       item.menu = isBack ? backMenu : forwardMenu
-      item.target = host
-      item.action = isBack ? #selector(ProjectWindowController.goBack(_:)) : #selector(ProjectWindowController.goForward(_:))
+      item.target = host.navigator
+      item.action = isBack ? #selector(ConversationNavigator.goBack(_:)) : #selector(ConversationNavigator.goForward(_:))
       return item
     }
 
@@ -244,9 +244,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let item = NSToolbarItem(itemIdentifier: .nextNeedingAttention)
     let title = String(localized: .menuConversationNextNeedingAttention)
     item.label = title
-    item.toolTip = withShortcut(title, #selector(ProjectWindowController.showNextNeedingAttention(_:)))
-    item.target = host
-    item.action = #selector(ProjectWindowController.showNextNeedingAttention(_:))
+    item.toolTip = withShortcut(title, #selector(SessionCommands.showNextNeedingAttention(_:)))
+    item.target = host.sessionCommands
+    item.action = #selector(SessionCommands.showNextNeedingAttention(_:))
     let attention = host.app.attention
     keepCurrent(item) { item in
       let counts = attention.counts

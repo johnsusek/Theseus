@@ -67,7 +67,21 @@ final class ExtensionConversationBudget {
 }
 
 /// The Theseus side of every artifact's `TheseusContext`: the windows mirrored in the runners, and the answers to what contexts ask.
-extension ExtensionLoader {
+@MainActor
+final class ContextService {
+  /// The largest thumbnail an app gets back.
+  private static let thumbnailLimit = 1 << 20
+
+  private unowned let runtime: ArtifactRuntime
+  /// The windows whose state the runners mirror for artifacts' contexts.
+  private var mirrors: [ExtensionWindowMirror] = []
+  private var conversationBudgets: [String: ExtensionConversationBudget] = [:]
+  /// Each app's fetches, by folder, made again when its approved hosts change.
+  private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
+  private let asks = AppAsk()
+
+  init(runtime: ArtifactRuntime) { self.runtime = runtime }
+
   /// The id the runners know the window by, which starts mirroring the window there on first use.
   func windowId(for window: ProjectWindowController) -> String {
     if let mirror = mirrors.first(where: { $0.window === window }) { return mirror.id }
@@ -85,9 +99,9 @@ extension ExtensionLoader {
     guard mirrors.contains(where: { $0 === mirror }), let window = mirror.window else { return }
 
     let snapshot = window.extensionSnapshot
-    let recipients = pool.busy.filter { runner, folder in
+    let recipients = runtime.pool.busy.filter { runner, folder in
       (slot == nil || runner.slot == slot) && runner.isConnected && mirror.sent[runner.slot] != snapshot
-        && Self.isInScope(folder, project: window.project) && grants(of: folder).allows(.conversations)
+        && ArtifactRuntime.isInScope(folder, project: window.project) && runtime.trust.grants(of: folder).allows(.conversations)
     }
     guard !recipients.isEmpty else { return }
 
@@ -118,8 +132,8 @@ extension ExtensionLoader {
 
     mirrors.removeAll { $0 === mirror }
 
-    for (runner, folder) in pool.busy {
-      loadedExtension(at: folder.path)?.lastInput[mirror.id] = nil
+    for (runner, folder) in runtime.pool.busy {
+      runtime.loadedExtension(at: folder.path)?.lastInput[mirror.id] = nil
       runner.setWindow(id: mirror.id, snapshot: nil)
     }
   }
@@ -128,20 +142,20 @@ extension ExtensionLoader {
   /// the request's runner holds, never one the runner names. An app in its own process has no project window.
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
-    guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
+    guard let loaded = runtime.loadedExtension(at: folder), runtime.trust.approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
 
     // Running means the manifest is the approved one, so what it declares now is what was granted. The kit's capability is the twin
     // of TheseusCore's by name.
     if let needed = request.capability {
-      guard grants(of: loaded.folder).capabilities.contains(where: { $0.rawValue == needed.rawValue }) else { throw ToolFailure("\(loaded.name) was not granted \(needed.rawValue).") }
+      guard runtime.trust.grants(of: loaded.folder).capabilities.contains(where: { $0.rawValue == needed.rawValue }) else { throw ToolFailure("\(loaded.name) was not granted \(needed.rawValue).") }
     }
 
     let window: ProjectWindowController?
 
-    if isAppConnected(loaded.folder) {
+    if runtime.isAppConnected(loaded.folder) {
       window = nil
     } else {
-      guard let shown = mirrors.first(where: { $0.id == windowId })?.window, Self.isInScope(loaded.folder, project: shown.project) else { throw ToolFailure("The artifact's window has closed.") }
+      guard let shown = mirrors.first(where: { $0.id == windowId })?.window, ArtifactRuntime.isInScope(loaded.folder, project: shown.project) else { throw ToolFailure("The artifact's window has closed.") }
 
       switch request {
       case .copy, .open, .openConversation, .openTab, .showList:
@@ -232,12 +246,12 @@ extension ExtensionLoader {
       let window = try projectWindow()
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The artifact has no tab with the id \(id).") }
 
-      window.current?.viewer.show(address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
+      window.current?.viewer.show(runtime.address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
     case .showList(let id):
       let window = try projectWindow()
       guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The artifact has no sidebar list with the id \(id).") }
 
-      window.split.showSidebar(.extensionList(address(of: loaded.folder, list: id)))
+      window.split.showSidebar(.extensionList(runtime.address(of: loaded.folder, list: id)))
     case .openWindow:
       _ = try projectWindow()
       throw ToolFailure("An artifact shown in Theseus has no windows.")
@@ -280,7 +294,7 @@ extension ExtensionLoader {
   /// An app the user vouched for opens links without a question. Any other app's link shows its full address first, since the address
   /// can carry anything the app read.
   private func mayOpen(_ url: URL, for loaded: LoadedExtension, in window: ProjectWindowController) async throws -> Bool {
-    guard !isVouched(loaded.folder) else { return true }
+    guard !runtime.trust.isVouched(loaded.folder) else { return true }
     guard let sheetWindow = window.window else { throw ToolFailure("The artifact's window has closed.") }
     guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
 
@@ -296,6 +310,40 @@ extension ExtensionLoader {
     let budget = ExtensionConversationBudget()
     conversationBudgets[folder.path] = budget
     return budget
+  }
+
+  /// The app's fetcher, with the hosts its approved manifest lists.
+  private func fetcher(for folder: URL) -> AppFetcher {
+    let path = ExtensionRegistry.key(for: folder)
+    let hosts = runtime.trust.grants(of: folder).hosts
+
+    if let held = fetchers[path], held.hosts == hosts { return held.fetcher }
+
+    let fetcher = AppFetcher(hosts: hosts)
+    fetchers[path] = (hosts, fetcher)
+    return fetcher
+  }
+
+  /// Drops the fetcher of an app whose library entry was forgotten.
+  func forget(_ path: String) { fetchers[path] = nil }
+
+  /// `AttachmentImage`'s thumbnails and `trash(attachment:)`.
+  private func answerAttachment(_ request: ContextRequest, _ loaded: LoadedExtension) async throws -> Data {
+    let attachments = AppAttachments(folder: loaded.folder)
+
+    switch request {
+    case .thumbnail(let path, let size):
+      let data = try await Task.detached { try attachments.thumbnail(of: path, size: size) }.value
+      guard data.count <= Self.thumbnailLimit else { throw ToolFailure("The thumbnail of \(path) is larger than 1 MB.") }
+
+      return try JSONEncoder().encode(data)
+    case .trashAttachment(let path):
+      try attachments.trash(path)
+      await runtime.sendAttachments(loaded.folder)
+      return Data("null".utf8)
+    default:
+      throw ToolFailure("\(loaded.name) asked for something that is not an attachment.")
+    }
   }
 
   /// The transcript as messages: each prompt, then what Claude wrote and the tools it used until the next prompt.

@@ -6,7 +6,7 @@ import TheseusCore
 /// every bundle that a newer Theseus would write differently.
 @MainActor
 final class AppHost {
-  private let loader: ExtensionLoader
+  private let loader: ArtifactRuntime
   /// By library id.
   private var listeners: [String: AppListener] = [:]
   /// Listeners a re-signed bundle replaced, by library id. They stay open because invalidating a listener cancels the connections it
@@ -27,7 +27,7 @@ final class AppHost {
 
   var onEvent: (_ folder: URL, _ event: Event) -> Void = { _, _ in }
 
-  init(loader: ExtensionLoader) { self.loader = loader }
+  init(loader: ArtifactRuntime) { self.loader = loader }
 
   /// The library's apps, sorted by name.
   static var apps: [URL] { LocalArtifacts.libraryFolders().filter(AppBundle.isApp) }
@@ -100,7 +100,7 @@ final class AppHost {
     let folder = try AppBundle.createEntry(named: name)
 
     // The user made the app, so Claude may read and drive it while its sources change only through Claude's own saves.
-    try loader.vouchForApp(folder)
+    try loader.trust.vouchForApp(folder)
     try await open(folder)
   }
 
@@ -108,11 +108,11 @@ final class AppHost {
   /// entry, its builds and runner) and opens the new app, which keeps the user's vouch for the artifact. Returns the app's folder.
   func keep(_ folder: URL) async throws -> URL {
     let folder = LocalArtifact.canonicalFolder(folder)
-    let sources = loader.vouchedSources(of: folder)
+    let sources = loader.trust.vouchedSources(of: folder)
     let kept = try KeepAsApp.move(folder)
 
     loader.forgetApp(folder)
-    if let sources { try loader.vouchForApp(kept, sources: sources) }
+    if let sources { try loader.trust.vouchForApp(kept, sources: sources) }
 
     try await open(kept)
     return kept

@@ -7,7 +7,7 @@ import TheseusUI
 /// Picking a session in the list swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers,
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
-final class ProjectWindowController: NSWindowController, NSWindowDelegate {
+final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
   private static let showsViewerKey = "ShowsViewer"
   static let showsActivityKey = "ShowsActivity"
   private static let showsJumpBarKey = "ShowsJumpBar"
@@ -26,13 +26,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var isProject: Bool { style == .project }
   let servers: WindowServers
   let split: ProjectSplitController
+  let navigator: ConversationNavigator
   private var projectState: ProjectWindowState { split.state }
   /// The conversation on screen, which can trail `current` while a removal picks the next one.
   private weak var shown: ConversationController?
   private var chromeGeneration = 0
-  private var inputMonitor: Any?
-  var conversations: [ConversationController] { projectState.conversations }
-  var current: ConversationController? { projectState.history.current }
+  var conversations: [ConversationController] { navigator.conversations }
+  var current: ConversationController? { navigator.current }
   var sidebar: SessionSidebar? { split.container?.sessions }
   /// The Viewer shows in this window, whichever conversation is on screen. A new project window starts as the last one set it; the quick
   /// conversation keeps its own and starts closed.
@@ -56,7 +56,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var showsActivity: Bool { split.slot.viewerSplit.isActivityShown }
   var activity: ActivityPanel { split.slot.viewerSplit.panel.activity }
   var files: FileSidebar? { split.container?.files }
-  var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   /// The sessions the sidebar lists, in order, as its last layout found them; the Quick Conversation window has none.
   let listed = ListedSessions()
   var listedSessions: [Session] { listed.sessions }
@@ -65,6 +64,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var isConfirmingClose = false
   private var chrome: WindowChrome?
   private(set) lazy var searchRun = SearchRun(host: self)
+  private(set) lazy var sessionCommands = SessionCommands(app: app, project: project, split: split, navigator: navigator, listed: listed, workspaceProject: { [unowned self] in workspaceProject }, refreshSidebar: { [unowned self] in refreshSidebar() })
+  private(set) lazy var triggerApproval = TriggerApproval(project: project, triggers: app.triggers, split: split, navigator: navigator)
   private let planPopover = ControlPopover()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
@@ -109,7 +110,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       window = AppPanel()
     }
 
+    navigator = ConversationNavigator(window: window, slot: split.slot)
     super.init(window: window)
+    navigator.onPresent = { [unowned self] in present($0) }
+    navigator.onEmpty = { [unowned self] in newConversation(nil) }
 
     window.isReleasedWhenClosed = false
     // The app saves and reopens its project windows itself, so they come back whatever the system's setting for closing windows on quit.
@@ -137,7 +141,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let historyBar = split.slot.viewerSplit.historyBar
     historyBar.isHidden = !isProject || !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
     historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }
-    historyBar.menuItems = { [unowned self] session in conversationMenuItems([session]) }
+    historyBar.menuItems = { [unowned self] session in sessionCommands.conversationMenuItems([session]) }
 
     if let container = state.container {
       wireLists(container)
@@ -170,12 +174,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
     retitle()
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
-    inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
-      // Local monitors run on the main thread.
-      nonisolated(unsafe) let incoming = event
-      let handled = MainActor.assumeIsolated { self?.navigate(incoming) ?? false }
-      return handled ? nil : event
-    }
   }
 
   @available(*, unavailable)
@@ -187,21 +185,22 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.onBlur = { [unowned app] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
     sidebar.commandTarget = self
-    sidebar.onRename = { [unowned self] in commitRename($0, to: $1) }
-    sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
-    sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
-    sidebar.onNest = { [unowned self] in nestSessions($0, under: $1) }
+    sidebar.onRename = { [unowned self] in sessionCommands.commitRename($0, to: $1) }
+    sidebar.onRenameFolder = { [unowned self] in sessionCommands.commitFolderRename($0, to: $1) }
+    sidebar.onFile = { [unowned self] in sessionCommands.fileSessions($0, in: $1) }
+    sidebar.onNest = { [unowned self] in sessionCommands.nestSessions($0, under: $1) }
+    container.triggers.linkTarget = sessionCommands
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
 
       app.showConversation(session, in: self)
     }
-    container.triggers.commandTarget = self
+    container.triggers.commandTarget = triggerApproval
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.files.actions.pinProject = project
-    container.files.actions.pinTarget = self
+    container.files.actions.pinTarget = sessionCommands
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.skills.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     keepCurrent(self) { controller in controller.split.container?.skills.follow(controller.workspaceProject?.sessions.compactMap(\.live) ?? []) }
@@ -282,19 +281,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.makeKey()
   }
 
-  /// Shows `conversation` as the newest entry in the window's history, adding it to the window when it is new here.
-  /// A conversation dropped from the forward history stays open while it has unsaved Viewer edits.
-  func show(_ conversation: ConversationController) {
-    let before = projectState.history.unique
-    projectState.drafts.removeAll { $0 === conversation }
-    projectState.history.visit(conversation)
-    present(conversation)
-
-    for dropped in before where !projectState.history.entries.contains(where: { $0 === dropped }) {
-      if dropped.viewer.hasUnsavedFileDrafts { projectState.drafts.append(dropped) } else { dropped.close() }
-    }
-  }
-
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
   private func present(_ conversation: ConversationController) {
     let previous = shown
@@ -346,159 +332,22 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// Takes `conversation` out of the window and its history.
-  func remove(_ conversation: ConversationController) {
-    let wasCurrent = conversation === current
-
-    projectState.drafts.removeAll { $0 === conversation }
-    projectState.history.remove(conversation)
-
-    guard wasCurrent else { return }
-
-    // The entry before the removed one is now current but not yet on screen.
-    guard let current else { return leave() }
-
-    present(current)
-  }
-
-  /// Shows the nearest conversation behind the one on screen, else ahead of it, else the blank one.
-  func leave() {
-    guard let position = projectState.history.back.first ?? projectState.history.forward.first else { return newConversation(nil) }
-
-    go(to: position)
-  }
-
-  private func go(to position: Int) {
-    projectState.history.move(to: position)
-
-    if let current { present(current) }
-  }
-
-  var canGoBack: Bool { !projectState.history.back.isEmpty }
-  var canGoForward: Bool { !projectState.history.forward.isEmpty }
-
-  /// Conversation > Back and the toolbar's Back. Cmd-[ reaches a web page instead while it has focus.
-  @objc func goBack(_ sender: Any?) {
-    if let position = projectState.history.back.first { go(to: position) }
-  }
-
-  @objc func goForward(_ sender: Any?) {
-    if let position = projectState.history.forward.first { go(to: position) }
-  }
-
-  /// An item of the Back or Forward button's menu.
-  @objc func goToHistoryEntry(_ sender: NSMenuItem) { go(to: sender.tag) }
-
-  /// The conversations a press on Back or Forward lists, nearest first.
-  func historyItems(forward: Bool) -> [NSMenuItem] {
-    let positions = forward ? projectState.history.forward : projectState.history.back
-
-    return positions.map { position in
-      let item = NSMenuItem(title: projectState.history.entries[position].conversationTitle, action: #selector(goToHistoryEntry(_:)), keyEquivalent: "")
-      item.target = self
-      item.tag = position
-      return item
-    }
-  }
-
-  /// The mouse's back and forward buttons, and swipes over the conversation, which the window takes when this returns true. Over the
-  /// Viewer they take its Back and Forward, which go back and forward in a web page first.
-  private func navigate(_ event: NSEvent) -> Bool {
-    guard event.window === window, let content = window?.contentView, let hit = content.hitTest(event.locationInWindow) else { return false }
-
-    switch event.type {
-    case .otherMouseUp:
-      guard event.buttonNumber == 3 || event.buttonNumber == 4 else { return false }
-
-      let back = event.buttonNumber == 3
-
-      if let viewer = current?.viewer, hit.isDescendant(of: viewer.viewController.view) {
-        if back { viewer.viewerBack(nil) } else { viewer.viewerForward(nil) }
-
-        return true
-      }
-
-      if back { goBack(nil) } else { goForward(nil) }
-
-      return true
-    case .swipe:
-      if let viewer = current?.viewer, hit.isDescendant(of: viewer.viewController.view), event.deltaX != 0 {
-        if event.deltaX > 0 { viewer.viewerBack(nil) } else { viewer.viewerForward(nil) }
-
-        return true
-      }
-
-      guard let current, hit.isDescendant(of: current.content), event.deltaX != 0 else { return false }
-
-      if event.deltaX > 0 { goBack(nil) } else { goForward(nil) }
-
-      return true
-    case .scrollWheel:
-      return trackSwipe(event, over: hit)
-    default:
-      return false
-    }
-  }
-
-  /// Follows a horizontal two-finger swipe over the conversation, when the system setting allows it and nothing under the pointer
-  /// scrolls sideways, and goes back or forward once the swipe completes. The conversation slides with the swipe, off the one Back
-  /// goes to or under the one Forward brings in, unless the system reduces motion. Over the Viewer the swipe is the Viewer's.
-  private func trackSwipe(_ event: NSEvent, over hit: NSView) -> Bool {
-    guard event.phase == .began, NSEvent.isSwipeTrackingFromScrollEventsEnabled, abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return false }
-
-    let scrollsSideways = { (top: NSView) in
-      var view: NSView? = hit
-
-      while let candidate = view, candidate !== top {
-        if let scroll = candidate as? NSScrollView, let document = scroll.documentView, document.frame.width > scroll.contentView.bounds.width { return true }
-
-        view = candidate.superview
-      }
-
-      return false
-    }
-
-    if let viewer = current?.viewer, hit.isDescendant(of: viewer.viewController.view) {
-      return !scrollsSideways(viewer.viewController.view) && viewer.trackSwipe(event)
-    }
-
-    guard let current, hit.isDescendant(of: current.content), canGoBack || canGoForward, !scrollsSideways(current.content) else { return false }
-
-    let slides = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-
-    event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: canGoForward ? -1 : 0, max: canGoBack ? 1 : 0) { [weak self] amount, _, isComplete, _ in
-      MainActor.assumeIsolated {
-        guard let self else { return }
-
-        let history = self.projectState.history
-        let positions = amount > 0 ? history.back : history.forward
-
-        if slides, amount != 0, let position = positions.first { self.split.slot.beginSwipe(to: history.entries[position].content, isBack: amount > 0) }
-
-        self.split.slot.swipe(amount)
-        guard isComplete else { return }
-
-        self.split.slot.endSwipe(keepsPicture: abs(amount) >= 1)
-
-        if amount >= 1 { self.goBack(nil) } else if amount <= -1 { self.goForward(nil) }
-      }
-    }
-
-    return true
-  }
-
   /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. From a folder's context
   /// menu it is filed in that folder. The Viewer stays open or closed as it was.
   @objc func newConversation(_ sender: Any?) {
-    let conversation = projectState.conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
+    let conversation = conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
     let folderId = ((sender as? NSMenuItem)?.representedObject as? SessionFolder)?.id
     conversation.folderId = folderId
 
     if let session = conversation.session, session.folderId != folderId {
-      perform(String(localized: .sidebarFolderFailed)) { try app.workspace.setFolder(folderId, for: [session]) }
+      do {
+        try app.workspace.setFolder(folderId, for: [session])
+      } catch {
+        showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+      }
     }
 
-    show(conversation)
+    navigator.show(conversation)
     window?.makeFirstResponder(conversation.focusView)
   }
 
@@ -716,7 +565,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The workspace's record of this window's project, nil until the project has a session or a folder.
   var workspaceProject: Project? { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path } }
 
-  var folders: [SessionFolder] { workspaceProject?.folders ?? [] }
+  private var folders: [SessionFolder] { workspaceProject?.folders ?? [] }
 
   /// This window's conversations that have not sent a prompt, which the sidebar lists as New Conversation.
   private var draftSessions: [Session] { conversations.filter(\.isBlank).compactMap(\.session) }
@@ -734,8 +583,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.showSidebar(.search)
     split.container?.search.focusField()
   }
-
-  func showSessionsList() { split.showSidebar(.sessions) }
 
   var showsSearchList: Bool { split.shows(.search) }
 
@@ -779,7 +626,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       let loader = app.extensionLoader
 
       // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
-      guard loader.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(loader.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
+      guard loader.trust.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(loader.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
 
       Task {
         do {
@@ -793,13 +640,39 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus.
+  /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus, then the sidebar's list
+  /// commands, Back and Forward, the session commands and the trigger commands.
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
     if let current, let target = current.target(forAction: action) { return target }
 
     if projectState.commands.responds(to: action) { return projectState.commands }
 
+    if navigator.responds(to: action) { return navigator }
+
+    if sessionCommands.responds(to: action) { return sessionCommands }
+
+    if triggerApproval.responds(to: action) { return triggerApproval }
+
     return super.supplementalTarget(forAction: action, sender: sender)
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    switch menuItem.action {
+    case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
+    case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
+    case #selector(toggleActivity(_:)):
+      menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
+      return isProject
+    case #selector(toggleJumpBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
+      return isProject
+    case #selector(toggleHistoryBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
+      return isProject
+    default: break
+    }
+
+    return true
   }
 
   // MARK: Window
@@ -862,14 +735,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
 
     guard !isConfirmingClose else { return false }
-    guard conversations.contains(where: { $0.viewer.hasUnsavedFileDrafts }) else { return true }
+    guard conversations.contains(where: { $0.viewer.drafts.hasUnsaved }) else { return true }
 
     isConfirmingClose = true
     Task {
       defer { isConfirmingClose = false }
 
       for conversation in conversations {
-        guard await conversation.viewer.confirmClosingFileDrafts(in: sender) else { return }
+        guard await conversation.viewer.drafts.confirmClosing(in: sender) else { return }
       }
 
       sender.close()
@@ -893,12 +766,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     app.closed(self)
     app.extensionLoader.closeWindow(self)
     servers.close()
-    projectState.history = NavigationHistory()
-    projectState.drafts.removeAll()
-
-    if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
-
-    inputMonitor = nil
+    navigator.close()
   }
 }
 

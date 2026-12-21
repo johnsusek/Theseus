@@ -20,10 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
   let shownArtifacts = ShownArtifacts()
-  private(set) lazy var extensionLoader = ExtensionLoader(localArtifacts: localArtifacts)
+  private(set) lazy var extensionLoader = ArtifactRuntime(localArtifacts: localArtifacts)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: extensionLoader)
   private(set) lazy var appHost = AppHost(loader: extensionLoader)
-  private lazy var appLinks = AppLinks(app: self)
+  private(set) lazy var appInstaller = AppInstaller(runtime: extensionLoader) { [unowned self] in windows }
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
   #if DEBUG
@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
     // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
-    workspace.onFileWritten = { [unowned self] file in extensionLoader.sessionWrote(file) }
+    workspace.onFileWritten = { [unowned self] file in extensionLoader.trust.sessionWrote(file) }
     triggers.start()
     appSessions.start()
     appHost.start()
@@ -230,7 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       Task {
         await firstScan.value
 
-        for link in links { await appLinks.open(link) }
+        for link in links { await appInstaller.open(link) }
       }
     }
 
@@ -271,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     Task {
       for conversation in conversations {
-        guard await conversation.viewer.confirmClosingFileDrafts(in: nil) else {
+        guard await conversation.viewer.drafts.confirmClosing(in: nil) else {
           sender.reply(toApplicationShouldTerminate: false)
           return
         }
@@ -371,7 +371,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     UserDefaults.standard.set(opened, forKey: Self.projectOpenedKey)
 
     windows.append(host)
-    host.show(ConversationController(app: self, host: host, session: session))
+    host.navigator.show(ConversationController(app: self, host: host, session: session))
     host.open()
     return host
   }
@@ -505,7 +505,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if let restored = session, conversation(for: restored) != nil { session = nil }
 
-        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
+        if host.current == nil || session != nil { host.navigator.show(ConversationController(app: self, host: host, session: session)) }
 
         host.panelShowsActivity = entry.showsActivity
         var frame = entry.frame
@@ -526,7 +526,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
-      open.host.show(open)
+      open.host.navigator.show(open)
 
       if case .appPanel = open.host.style { return appPanels.show(open.host.project) }
 
@@ -540,7 +540,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if AppBundle.isApp(project) {
       let panel = appPanels.panel(for: project)
 
-      panel.show(ConversationController(app: self, host: panel, session: session))
+      panel.navigator.show(ConversationController(app: self, host: panel, session: session))
       appPanels.show(project)
       return
     }
@@ -550,7 +550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    host.show(ConversationController(app: self, host: host, session: session))
+    host.navigator.show(ConversationController(app: self, host: host, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
 
@@ -567,8 +567,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let host = ProjectWindowController(app: self, project: old.project)
 
     windows.append(host)
-    old.remove(open)
-    host.show(open)
+    old.navigator.remove(open)
+    host.navigator.show(open)
     host.open()
   }
 
@@ -596,7 +596,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     let host = ProjectWindowController(app: self, project: workspace.scratchDirectory, style: .quick)
     quick = host
-    host.show(ConversationController(app: self, host: host, session: nil))
+    host.navigator.show(ConversationController(app: self, host: host, session: nil))
     host.open()
   }
 
@@ -717,7 +717,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     await MainActor.run {
       if let trigger, let project {
         NSApp.activate()
-        return showProject(at: URL(filePath: project, directoryHint: .isDirectory)).approveTrigger(at: trigger)
+        return showProject(at: URL(filePath: project, directoryHint: .isDirectory)).triggerApproval.approveTrigger(at: trigger)
       }
 
       // A server's window may have closed since, so the project opens again on the run that failed.

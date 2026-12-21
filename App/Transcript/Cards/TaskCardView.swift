@@ -3,7 +3,7 @@ import TheseusCore
 
 /// The task list in a bordered card: done, in progress with a moving mark, waiting on agents or sessions, and not started.
 /// A waiting step says under it how many of its agents still run, and a step handed to a session names it: "engine-images · Done".
-final class TaskCardView: RoundedFrame, CardContent {
+final class TaskCardView: CardView, CardContent {
   private static let padding = 12.0
   private static let rowHeight = 17.0
   private static let noteHeight = 15.0
@@ -11,10 +11,8 @@ final class TaskCardView: RoundedFrame, CardContent {
   private static let sessionHeight = 22.0
   private var rows: [(icon: NSView, label: NSTextField, session: (dot: NSImageView, label: NSTextField)?, note: NSTextField?)] = []
 
-  override var isFlipped: Bool { true }
-
   init(steps: [PlanStep]) {
-    super.init(corner: .card)
+    super.init(label: String(localized: .tasksLabel))
 
     for step in steps {
       let label = NSTextField(labelWithString: step.title)
@@ -62,10 +60,6 @@ final class TaskCardView: RoundedFrame, CardContent {
       addSubview(label)
       rows.append((icon, label, session, note))
     }
-
-    setAccessibilityElement(true)
-    setAccessibilityRole(.group)
-    setAccessibilityLabel(String(localized: .tasksLabel))
   }
 
   @available(*, unavailable)

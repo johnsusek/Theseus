@@ -5,9 +5,8 @@ import TheseusCore
 /// The last turn's recap from the model's `wrap_up` call, with its question, where each button sends its title as the reply,
 /// and a close button that folds the card into a question row.
 /// The buttons have no key equivalents, since Return belongs to the prompt field, so none is drawn as the default.
-final class NextStepCardView: RoundedFrame, CardContent {
+final class NextStepCardView: CardView, CardContent {
   private static let padding = 14.0
-  private static let spacing = 10.0
   private let recap: NSTextField
   private let ask: NSTextField?
   /// The recommended answer first.
@@ -21,8 +20,6 @@ final class NextStepCardView: RoundedFrame, CardContent {
     didSet { updateButtons() }
   }
 
-  override var isFlipped: Bool { true }
-
   /// The text stops short of the close button.
   private var textWidth: CGFloat { bounds.width - Self.padding * 2 - 24 }
 
@@ -33,7 +30,7 @@ final class NextStepCardView: RoundedFrame, CardContent {
     self.reply = reply
     self.close = close
     self.canReply = canReply
-    super.init(corner: .card)
+    super.init(label: String(localized: .cardNextStep))
 
     recap.font = NSFont.systemFont(ofSize: 13)
     recap.textColor = .secondaryLabelColor
@@ -53,10 +50,6 @@ final class NextStepCardView: RoundedFrame, CardContent {
     updateButtons()
 
     for view in [recap, ask, closeButton].compactMap({ $0 }) + buttons { addSubview(view) }
-
-    setAccessibilityElement(true)
-    setAccessibilityRole(.group)
-    setAccessibilityLabel(String(localized: .cardNextStep))
   }
 
   @available(*, unavailable)

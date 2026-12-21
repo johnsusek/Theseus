@@ -2,22 +2,17 @@ import AppKit
 import ClaudeEngine
 
 /// An AskUserQuestion request in the transcript: the questions with their options, then Skip and Answer.
-final class QuestionCardView: RoundedFrame, CardContent {
+final class QuestionCardView: CardView, CardContent {
   private let form: QuestionForm
   private let formWidth: NSLayoutConstraint
 
-  override var isFlipped: Bool { true }
-
-  init(questions: [UserQuestion], state: QuestionFormState, leave: @escaping () -> Void, decide: @escaping ([String: String]?) -> Void) {
+  init(questions: [UserQuestion], state: RequestCardState, leave: @escaping () -> Void, decide: @escaping ([String: String]?) -> Void) {
     form = QuestionForm(questions, answersOnReturn: false, state: state, decide: decide)
     form.onLeave = leave
     formWidth = form.widthAnchor.constraint(equalToConstant: form.width)
-    super.init(corner: .card, tint: .controlAccentColor)
+    super.init(label: String(localized: .cardQuestion), tint: .controlAccentColor)
     addSubview(form)
     NSLayoutConstraint.activate([form.topAnchor.constraint(equalTo: topAnchor), form.leadingAnchor.constraint(equalTo: leadingAnchor), formWidth])
-    setAccessibilityElement(true)
-    setAccessibilityRole(.group)
-    setAccessibilityLabel(String(localized: .cardQuestion))
   }
 
   @available(*, unavailable)

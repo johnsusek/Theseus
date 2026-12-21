@@ -13,6 +13,8 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
   var onTrigger: (TriggerItem) -> Void = { _ in }
   var onRun: (TriggerRun) -> Void = { _ in }
   weak var commandTarget: AnyObject?
+  /// The window's session commands, which carry out a row's Pin and Add Bookmark.
+  weak var linkTarget: AnyObject?
   private var all: [TriggerItem] = []
   private var agentOn = true
 
@@ -27,7 +29,7 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
 
   override var linkProject: URL? { files.project }
 
-  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .triggerNew), #selector(ProjectWindowController.newTrigger(_:)), nil)) }
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .triggerNew), #selector(TriggerApproval.newTrigger(_:)), nil)) }
 
   /// Yellow while the project has triggers.
   var tint: NSColor? { triggers.items(in: files).isEmpty ? nil : .systemYellow }
@@ -122,14 +124,14 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
     guard case .trigger(let item) = row else { return [] }
 
     let isApproved = item.state.canRun
-    var entries: [(LocalizedStringResource, Selector)] = [(isApproved ? .triggerMenuRevoke : .triggerMenuApprove, isApproved ? #selector(ProjectWindowController.revokeTrigger(_:)) : #selector(ProjectWindowController.approveTrigger(_:)))]
+    var entries: [(LocalizedStringResource, Selector)] = [(isApproved ? .triggerMenuRevoke : .triggerMenuApprove, isApproved ? #selector(TriggerApproval.revokeTrigger(_:)) : #selector(TriggerApproval.approveTrigger(_:)))]
 
     if item.state.canRun {
-      entries.append((item.state == .paused ? .triggerMenuResume : .triggerMenuPause, #selector(ProjectWindowController.toggleTriggerPaused(_:))))
-      entries.append((.triggerMenuRunNow, #selector(ProjectWindowController.runTriggerNow(_:))))
+      entries.append((item.state == .paused ? .triggerMenuResume : .triggerMenuPause, #selector(TriggerApproval.toggleTriggerPaused(_:))))
+      entries.append((.triggerMenuRunNow, #selector(TriggerApproval.runTriggerNow(_:))))
     }
 
-    entries.append((.triggerMenuShowFile, #selector(ProjectWindowController.showTriggerFile(_:))))
+    entries.append((.triggerMenuShowFile, #selector(TriggerApproval.showTriggerFile(_:))))
 
     let items = entries.map { title, action in
       let menuItem = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
@@ -138,6 +140,6 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
       return menuItem
     }
     let pauseAll = NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")
-    return items + linkItems(for: row, target: commandTarget) + [.separator(), pauseAll]
+    return items + linkItems(for: row, target: linkTarget) + [.separator(), pauseAll]
   }
 }

@@ -11,7 +11,7 @@ final class ActivityPanel: NSViewController {
 
   override func loadView() {
     transcript.canFork = false
-    transcript.canReply = false
+    transcript.cards.canReply = false
     transcript.textView.setAccessibilityLabel(String(localized: .toolbarActivity))
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center

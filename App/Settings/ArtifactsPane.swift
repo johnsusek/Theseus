@@ -4,7 +4,7 @@ import SwiftUI
 /// The library's native artifacts and apps, and those every open project has loaded, each with whether it is on. Reveal in Finder acts
 /// on the selected one, and Move to Trash on a selected app. One waiting for approval is opened from its tab or list, not switched on here.
 struct ArtifactsPane: View {
-  let loader: ExtensionLoader
+  let loader: ArtifactRuntime
   let apps: AppHost
   @State private var selection: ExtensionEntry.ID?
   @State private var trashFailure: (name: String, reason: String)?
@@ -14,11 +14,11 @@ struct ArtifactsPane: View {
     let selected = entries.first { $0.id == selection }
 
     VStack(spacing: 12) {
-      if let notice = loader.registryNotice { Text(notice).textSelection(.enabled) }
+      if let notice = loader.trust.registryNotice { Text(notice).textSelection(.enabled) }
 
       Table(entries, selection: $selection) {
         TableColumn(String(localized: .extensionColumnOn)) { entry in
-          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder, window: nil) }))
+          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.trust.setEnabled($0, entry.folder, window: nil) }))
             .toggleStyle(.checkbox)
             .labelsHidden()
             .disabled(entry.state == .unapproved)

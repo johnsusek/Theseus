@@ -23,9 +23,9 @@ enum ArtifactTools {
 
         if AppBundle.isApp(folder) {
           // As with any artifact, nothing of an app the user has not vouched for reaches the reply.
-          guard loader.isVouched(folder) else { throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.") }
+          guard loader.trust.isVouched(folder) else { throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.") }
           guard let (loaded, errors) = try await app.appHost.show(folder) else { return HostToolResult("Opened the app at \(folder.path). It has no Swift files yet, so it shows no window.") }
-          guard loader.isVouched(loaded.folder) else { throw ToolFailure("App \(loaded.id) is opened by the user.") }
+          guard loader.trust.isVouched(loaded.folder) else { throw ToolFailure("App \(loaded.id) is opened by the user.") }
 
           let contents = loaded.contents
           let windows = contents?.windows ?? []
@@ -49,15 +49,15 @@ enum ArtifactTools {
         app.shownArtifacts.record(artifact.folder, session: session.id)
 
         // Nothing of a folder the user has not vouched for reaches the reply: no name, titles or compiler output.
-        if loader.approval(of: artifact.folder) == .unapproved {
+        if loader.trust.approval(of: artifact.folder) == .unapproved {
           conversation.viewer.show(MountAddress(artifact: artifact.id), title: artifact.manifest.name)
           return "App \(artifact.id) waits for the user on its approval page."
         }
 
-        guard loader.isVouched(artifact.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
+        guard loader.trust.isVouched(artifact.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
 
         let (loaded, errors) = try await conversation.showNative(artifact.folder)
-        guard loader.isVouched(loaded.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
+        guard loader.trust.isVouched(loaded.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
         guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 
         let tabLines = contents.tabs.map { tab in
@@ -86,8 +86,8 @@ enum ArtifactTools {
         let loader = conversation.app.extensionLoader
 
         do {
-          return HostToolResult(try await loader.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
-        } catch where !loader.isVouched(folder) {
+          return HostToolResult(try await loader.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
+        } catch where !loader.trust.isVouched(folder) {
           log.error("Send to app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not send data to app \(LocalArtifact.id(for: folder)).")
         }
@@ -100,8 +100,8 @@ enum ArtifactTools {
         let loader = conversation.app.extensionLoader
 
         do {
-          return HostToolResult(try await loader.edit(folder, instruction: instruction, in: conversation.host))
-        } catch where !loader.isVouched(folder) {
+          return HostToolResult(try await loader.changes.edit(folder, instruction: instruction, in: conversation.host))
+        } catch where !loader.trust.isVouched(folder) {
           log.error("Editing app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not edit app \(LocalArtifact.id(for: folder)).")
         }

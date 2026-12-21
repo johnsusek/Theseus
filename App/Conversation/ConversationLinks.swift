@@ -1,0 +1,98 @@
+import AppKit
+import ClaudeWorkspace
+import TheseusCore
+
+/// Where a link clicked in a conversation's transcript goes: a mentioned session, a turn, the CLI's model switch-back, Local Network
+/// settings, or a page or file in the Viewer.
+@MainActor
+struct ConversationLinks {
+  private let conversation: Conversation
+  private let workspace: Workspace
+  private let window: () -> NSWindow?
+  private let show: (ViewerTarget) -> Void
+  private let showTurn: (Int) -> Void
+  private let switchBack: () -> Void
+  private let showConversation: (Session) -> Void
+
+  /// `window` holds the sheet for a link whose file is missing, `show` shows a page or file in the Viewer, and `showConversation`
+  /// opens a mentioned session.
+  init(conversation: Conversation, workspace: Workspace, window: @escaping () -> NSWindow?, show: @escaping (ViewerTarget) -> Void, showTurn: @escaping (Int) -> Void, switchBack: @escaping () -> Void, showConversation: @escaping (Session) -> Void) {
+    self.conversation = conversation
+    self.workspace = workspace
+    self.window = window
+    self.show = show
+    self.showTurn = showTurn
+    self.switchBack = switchBack
+    self.showConversation = showConversation
+  }
+
+  /// The file a transcript link names, in `folder` or a subfolder of it; nil for a link that is no file.
+  static func file(ofLink link: Any, in folder: URL) -> URL? {
+    if let url = link as? URL, [sessionLinkScheme, toggleScheme, turnLinkScheme].contains(url.scheme) { return nil }
+
+    guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }
+
+    return FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
+  }
+
+  /// A web link shows its page in the Viewer and a path link its file; a folder opens in Finder. Command-click opens the link in its
+  /// default app instead.
+  func open(_ link: Any) -> Bool {
+    let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
+    let folder = conversation.folder
+
+    if let url = link as? URL, url.scheme == sessionLinkScheme {
+      openMentioned(url.absoluteString.dropFirst(sessionLinkScheme.count + 1).removingPercentEncoding ?? "")
+      return true
+    }
+
+    if let url = link as? URL, url.scheme == turnLinkScheme {
+      if let turn = Int(url.absoluteString.dropFirst(turnLinkScheme.count + 1)) { showTurn(turn) }
+
+      return true
+    }
+
+    if let url = link as? URL, url.absoluteString == switchBackLink {
+      switchBack()
+      return true
+    }
+
+    if let url = link as? URL, url.absoluteString == localNetworkSettingsLink {
+      NSWorkspace.shared.open(url)
+      return true
+    }
+
+    guard let target = FilePaths.target(ofLink: link, in: folder) else {
+      guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
+
+      ViewerLink.address(web).open(externally: isCommand, show: show, missing: showMissing)
+      return true
+    }
+
+    let url = Self.file(ofLink: link, in: folder) ?? target
+    ViewerLink.file(url, place: FilePaths.place(ofLink: link)).open(externally: isCommand, show: show, missing: showMissing)
+
+    return true
+  }
+
+  /// The session a prompt @-mentions, matched by title, in this project first.
+  private func openMentioned(_ title: String) {
+    let project = conversation.project
+    let projects = workspace.projects.filter { $0.path == project } + workspace.projects.filter { $0.path != project }
+    guard let mentioned = projects.lazy.flatMap(\.sessions).first(where: { $0.title == title || $0.rowTitle == title }) else {
+      log.error("No session titled \(title)")
+      return NSSound.beep()
+    }
+
+    showConversation(mentioned)
+  }
+
+  private func showMissing(_ url: URL) {
+    guard let window = window() else { return }
+
+    let alert = NSAlert()
+    alert.messageText = String(localized: .conversationMissingLink(name: url.lastPathComponent))
+    alert.informativeText = url.path
+    alert.beginSheetModal(for: window)
+  }
+}

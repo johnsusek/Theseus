@@ -30,6 +30,21 @@ extension Viewer: NSMenuItemValidation {
     if let selection = tabs.selection { closeTab(selection) }
   }
 
+  @objc func reopenClosedViewerTab(_ sender: Any?) {
+    guard let id = tabs.popClosed() else { return NSSound.beep() }
+
+    tabs.open(tabItem(id))
+    present(id)
+  }
+
+  /// Opens the start page with the keyboard in the address field, where an address typed loads in its place.
+  @objc func newViewerTab(_ sender: Any?) {
+    tabs.openHome()
+    reveal()
+    refresh()
+    viewController.focusAddress()
+  }
+
   /// File > Close: closes the selected unpinned tab, the start page included, or moves off a pinned one to the nearest unpinned tab.
   /// The last tab, with none pinned, closes and hides the Viewer. With only pinned tabs left, or the Viewer hidden, it closes the window.
   @objc func closeTabOrWindow(_ sender: Any?) {
@@ -106,8 +121,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func toggleMarkdownSource(_ sender: Any?) {
     guard isVisible, selected?.kind == .file else { return }
 
-    viewController.fileView.toggleSource()
-    viewController.refreshToolbar()
+    viewController.toggleMarkdownSource()
   }
 
   @objc func viewerBack(_ sender: Any?) {
@@ -117,7 +131,7 @@ extension Viewer: NSMenuItemValidation {
 
     guard let selectedId, tabs.fromHome.contains(selectedId) else { return }
 
-    if isPinned(selectedId) {
+    if session.isPinned(selectedId) {
       tabs.openHome()
       return refresh()
     }
@@ -142,15 +156,11 @@ extension Viewer: NSMenuItemValidation {
     reload(selected.id)
   }
 
-  private var canSaveViewerFile: Bool {
-    isVisible && viewController.fileView.dirtyDraftURL(at: selected?.fileURL) != nil
-  }
-
   @objc func saveViewerFile(_ sender: Any?) {
-    guard isVisible, let draft = viewController.fileView.dirtyDraftURL(at: selected?.fileURL) else { return }
+    guard isVisible, let draft = drafts.unsaved(at: selected?.fileURL) else { return }
 
     do {
-      try viewController.fileView.saveDraft(at: draft)
+      try drafts.save(draft)
     } catch {
       showError(error, as: String(localized: .viewerSaveFileFailed), on: conversation.window)
     }
@@ -182,7 +192,7 @@ extension Viewer: NSMenuItemValidation {
       return entry
     }
 
-    let commands = own + (appFolder(item).map { artifactMenuItems(folder: $0, tabId: id) } ?? [])
+    let commands = own + (appFolder(item).map { artifactCommands.menuItems(folder: $0, tabId: id) } ?? [])
     return item.kind == .file ? fileActions.menuItems(for: [URL(filePath: item.address)]) + [.separator()] + commands : commands
   }
 
@@ -203,102 +213,6 @@ extension Viewer: NSMenuItemValidation {
     if let turn = target(sender)?.turn { conversation.showTurn(turn) }
   }
 
-  /// The folder of the native artifact a tab shows.
-  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(conversation.host.app.extensionLoader.folder(for:)) }
-
-  private func commandAppFolder(_ sender: Any?) -> URL? {
-    let represented = (sender as? NSMenuItem)?.representedObject
-
-    if let folder = represented as? URL { return folder }
-    if let id = represented as? String { return item(id).flatMap(appFolder) }
-
-    let host = conversation.host
-
-    if let sidebar = host.split.container {
-      switch sidebar.visibleKind {
-      case .artifacts:
-        if let folder = sidebar.artifacts.selectedFolder { return folder }
-      case .extensionList(let address):
-        return host.app.extensionLoader.folder(for: address)
-      default: break
-      }
-    }
-
-    return isVisible ? selected.flatMap(appFolder) : nil
-  }
-
-  func artifactMenuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
-    let actions: [(LocalizedStringResource, Selector)] = [
-      (.appKeepMenu, #selector(keepAsApp(_:))),
-      (.artifactMenuUndoSend, #selector(undoSend(_:))),
-      (.artifactVouchAllow, #selector(vouchForApp(_:))),
-      (.artifactMenuShowSource, #selector(showAppSource(_:))),
-      (.artifactMenuRemove, #selector(removeApp(_:)))
-    ]
-
-    return actions.compactMap { title, action in
-      let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
-      item.target = self
-      item.representedObject = (tabId as Any?) ?? folder
-      return validateMenuItem(item) ? item : nil
-    }
-  }
-
-  /// Puts back the data the agent's last `send_to_app` replaced.
-  @objc func undoSend(_ sender: Any?) {
-    guard let folder = commandAppFolder(sender) else { return }
-
-    Task {
-      do {
-        try await conversation.host.app.extensionLoader.undoSend(folder)
-      } catch {
-        showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
-      }
-    }
-  }
-
-  /// Vouches again for an artifact whose sources changed outside Claude, so Claude can read and control it.
-  @objc func vouchForApp(_ sender: Any?) {
-    guard let folder = commandAppFolder(sender) else { return }
-
-    conversation.host.app.extensionLoader.vouch(for: folder, window: conversation.window)
-  }
-
-  private func linkedApp(_ folder: URL) -> AppSource? {
-    do {
-      return try AppSource.read(appFolder: folder)
-    } catch {
-      log.error("Source of \(folder.path, privacy: .public) unreadable: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
-  /// Opens the app's folder on GitHub at the commit it came from.
-  @objc func showAppSource(_ sender: Any?) {
-    guard let source = commandAppFolder(sender).flatMap(linkedApp), let link = URL(string: source.address).flatMap(AppLink.init) else { return }
-
-    let tree = link.path.isEmpty ? "" : "/" + link.path
-    conversation.showInViewer(.page("https://github.com/\(link.owner)/\(link.repo)/tree/\(source.commit)\(tree)"))
-  }
-
-  @objc func removeApp(_ sender: Any?) {
-    guard let folder = commandAppFolder(sender), linkedApp(folder) != nil else { return }
-
-    do {
-      let app = conversation.host.app
-      try app.extensionLoader.removeLinkedApp(folder)
-
-      let artifact = LocalArtifact.id(for: folder)
-      let conversations = app.conversations
-      let windows = Set(app.windows + conversations.map(\.host))
-
-      for conversation in conversations { conversation.viewer.closeArtifact(artifact) }
-      for window in windows { window.split.container?.removeArtifact(artifact) }
-    } catch {
-      showError(error, as: String(localized: .appLinkFailed), on: conversation.window)
-    }
-  }
-
   // MARK: Servers
 
   /// Opens a running server's page, or starts the server, which opens its page once it answers.
@@ -314,8 +228,8 @@ extension Viewer: NSMenuItemValidation {
   func pinMenuItems(_ link: ItemLink) -> [NSMenuItem] {
     switch link.kind {
     case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
-    case .server: return serverMenuItems(link.key) + [.separator()] + linkMenuItems([link], target: conversation.host)
-    default: return linkMenuItems([link], target: conversation.host)
+    case .server: return serverMenuItems(link.key) + [.separator()] + linkMenuItems([link], target: conversation.host.sessionCommands)
+    default: return linkMenuItems([link], target: conversation.host.sessionCommands)
     }
   }
 
@@ -358,9 +272,8 @@ extension Viewer: NSMenuItemValidation {
     case #selector(showNextUnsavedViewerTab(_:)):
       return nextUnsavedTab != nil
     case #selector(toggleMarkdownSource(_:)):
-      let file = viewController.fileView
-      menuItem.state = file.showsSource ? .on : .off
-      return isVisible && selected?.kind == .file && file.canShowSource
+      menuItem.state = viewController.showsMarkdownSource ? .on : .off
+      return isVisible && selected?.kind == .file && viewController.canShowMarkdownSource
     case #selector(viewerBack(_:)):
       return canGoBack
     case #selector(viewerForward(_:)):
@@ -374,22 +287,13 @@ extension Viewer: NSMenuItemValidation {
       menuItem.title = String(localized: shown?.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
       return isVisible && selected.map(supportsReload) == true
     case #selector(saveViewerFile(_:)):
-      return canSaveViewerFile
+      return isVisible && drafts.unsaved(at: selected?.fileURL) != nil
     case #selector(copyItemAddress(_:)):
       return target(menuItem).map { $0.kind != .file } == true && (isVisible || menuItem.representedObject != nil)
     case #selector(openItemInBrowser(_:)):
       return target(menuItem)?.kind.canOpenInBrowser == true && (isVisible || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
-    case #selector(keepAsApp(_:)):
-      return keepFolder(menuItem).map(canKeepAsApp) == true
-    case #selector(undoSend(_:)):
-      return commandAppFolder(menuItem).map(conversation.host.app.extensionLoader.canUndoSend) == true
-    case #selector(vouchForApp(_:)):
-      let loader = conversation.host.app.extensionLoader
-      return commandAppFolder(menuItem).map { loader.approval(of: $0) == .on && loader.vouchIsStale($0) } == true
-    case #selector(showAppSource(_:)), #selector(removeApp(_:)):
-      return commandAppFolder(menuItem).flatMap(linkedApp) != nil
     default:
       return true
     }

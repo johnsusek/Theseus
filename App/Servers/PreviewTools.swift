@@ -61,7 +61,7 @@ enum PreviewTools {
 
       // A missing or malformed launch.json says so in the reply, with how to write one.
       do {
-        let names = try PreviewServers.configurations(in: project).map(\.name)
+        let names = try LaunchFiles(project).configurations().map(\.name)
         offered = "launch.json offers: \(names.isEmpty ? "nothing" : names.joined(separator: ", "))"
       } catch {
         offered = error.localizedDescription
@@ -73,7 +73,7 @@ enum PreviewTools {
       // checkCounts has turned away a count below zero.
       guard let lines = (input["lines"] ?? 50).int else { throw ToolFailure("lines must be a nonnegative integer.") }
 
-      return HostToolResult(await servers.logText(server, lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
+      return HostToolResult(await ServerLog(server.log).tail(lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
     }
   }
 

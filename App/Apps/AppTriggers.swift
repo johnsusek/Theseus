@@ -115,7 +115,7 @@ final class AppTriggers {
 
   private func approve(_ path: String, in folder: URL) {
     app.appPanels.show(folder)
-    app.appPanels.panel(for: folder).approveTrigger(at: path)
+    app.appPanels.panel(for: folder).triggerApproval.approveTrigger(at: path)
   }
 
   /// The panel's card for the first trigger that waits for approval, or none.
@@ -224,7 +224,7 @@ final class AppTriggers {
     let panel = app.appPanels.panel(for: folder)
     guard panel.window?.isVisible != true, app.conversation(for: session) == nil else { return }
 
-    panel.show(ConversationController(app: app, host: panel, session: session))
+    panel.navigator.show(ConversationController(app: app, host: panel, session: session))
   }
 
   private func finish(_ run: Run) {

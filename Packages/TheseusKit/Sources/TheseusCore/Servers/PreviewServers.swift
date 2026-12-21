@@ -1,47 +1,11 @@
 import Foundation
 import Observation
 import Subprocess
-import TheseusStorage
 
 /// Runs a project's dev servers and VS Code tasks. Each command has its own process group and log.
 @MainActor
 @Observable
 public final class PreviewServers {
-  public struct Configuration: Decodable, Equatable {
-    public var name: String
-    public var runtimeExecutable: String?
-    public var runtimeArgs: [String]?
-    /// A script run with node, in place of `runtimeExecutable`.
-    public var program: String?
-    public var args: [String]?
-    public var port: Int?
-    /// Where the server answers, when that is not `http://localhost:<port>`. A configuration with only this attaches to a server someone else runs.
-    public var url: String?
-    /// Relative to the project; `${workspaceFolder}` is the project.
-    public var cwd: String?
-    public var env: [String: String]?
-    /// When `port` is taken: false fails, anything else takes a free port and follows the address the server prints. `PORT` tells the
-    /// server the port it gets either way.
-    public var autoPort: Bool?
-
-    public var command: [String]? {
-      if let runtimeExecutable { return [runtimeExecutable] + (runtimeArgs ?? []) }
-
-      return program.map { ["node", $0] + (args ?? []) }
-    }
-
-    /// The page it serves, `http://localhost:3000` when it names neither.
-    public var address: String { url ?? "http://localhost:\(port ?? 3000)" }
-
-    public func directory(in project: URL) -> URL { PreviewServers.commandDirectory(cwd, in: project) }
-  }
-
-  nonisolated static func commandDirectory(_ cwd: String?, in project: URL) -> URL {
-    let path = cwd?.replacing("${workspaceFolder}", with: project.path)
-    let directory = path.map { $0.hasPrefix("/") ? URL(filePath: $0) : project.appending(path: $0) } ?? project
-    return directory.resolvingSymlinksInPath().standardizedFileURL
-  }
-
   public enum JobID: Hashable, Sendable {
     case server(String)
     case task(String)
@@ -67,27 +31,17 @@ public final class PreviewServers {
   }
 
   private enum Launch {
-    case server(Configuration, URL)
+    case server(LaunchFiles.Configuration, URL)
     case task(VSCodeTask)
-  }
-
-  private struct LaunchFile: Decodable {
-    var configurations: [Configuration]
-  }
-
-  /// The process groups one run of Theseus started, in `records/<its pid>.json`.
-  private struct GroupRecord: Codable {
-    var owner: ProcessMark
-    var groups: [ProcessMark]
   }
 
   /// What a project's launch.json offers: its configurations, or why it cannot be read.
   public struct Offer: Equatable {
-    public var configurations: [Configuration] = []
+    public var configurations: [LaunchFiles.Configuration] = []
     public var tasks: [VSCodeTask] = []
     public var problem: String?
 
-    public init(configurations: [Configuration] = [], tasks: [VSCodeTask] = [], problem: String? = nil) {
+    public init(configurations: [LaunchFiles.Configuration] = [], tasks: [VSCodeTask] = [], problem: String? = nil) {
       self.configurations = configurations
       self.tasks = tasks
       self.problem = problem
@@ -151,40 +105,12 @@ public final class PreviewServers {
   @ObservationIgnored private var joiners: [StartKey: Int] = [:]
   /// Each watched project's file watches and how many windows show it.
   @ObservationIgnored private var watchers: [URL: (consumers: Int, tasks: [Task<Void, Never>])] = [:]
-  @ObservationIgnored private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
-  /// Where each run of Theseus records the process groups it started.
-  @ObservationIgnored private let records: URL
-  @ObservationIgnored private var groups: [ProcessMark] = []
+  @ObservationIgnored private let ledger: ProcessLedger
   /// Stopping what an earlier run left; starts wait for it, since a leftover may hold the port.
   @ObservationIgnored private var leftovers: Task<Void, Never>?
 
-  public init(records: URL) { self.records = records }
-
-  public static func file(in project: URL) -> URL { project.appending(path: ".claude/launch.json") }
-
-  public static func tasksFile(in project: URL) -> URL { project.appending(path: ".vscode/tasks.json") }
-
-  public static func configurations(in project: URL) throws -> [Configuration] {
-    let file = file(in: project)
-    let data: Data
-
-    do {
-      data = try Data(contentsOf: file)
-    } catch CocoaError.fileReadNoSuchFile {
-      throw ToolFailure("\(file.path) does not exist. Write it as {\"version\": \"0.0.1\", \"configurations\": [{\"name\": \"dev\", \"runtimeExecutable\": \"npm\", \"runtimeArgs\": [\"run\", \"dev\"], \"port\": 5173}]}, then call preview_start with the name.")
-    } catch {
-      throw ToolFailure("\(file.path) could not be read: \(error.localizedDescription)")
-    }
-
-    do {
-      let decoder = JSONDecoder()
-      // The desktop app takes comments in the file.
-      decoder.allowsJSON5 = true
-      return try decoder.decode(LaunchFile.self, from: data).configurations
-    } catch {
-      throw ToolFailure("\(file.path) could not be read: \(error.localizedDescription)")
-    }
-  }
+  /// `records` is where each run of Theseus records the process groups it started.
+  public init(records: URL) { ledger = ProcessLedger(records: records) }
 
   /// Keeps `offers` current for the project, picking up edits by hand, by pulls and by the agent, until each `watch` has its `unwatch`.
   public func watch(_ project: URL) {
@@ -196,7 +122,8 @@ public final class PreviewServers {
     }
 
     offers[key] = Self.offer(in: key)
-    let tasks = [Self.file(in: key), Self.tasksFile(in: key)].map { file in
+    let files = LaunchFiles(key)
+    let tasks = [files.launchFile, files.tasksFile].map { file in
       Task { [weak self] in
         for await _ in treeChanges(in: file.deletingLastPathComponent(), matching: file) {
           guard let self else { return }
@@ -227,10 +154,11 @@ public final class PreviewServers {
 
   /// A project with neither file offers nothing, and that is no problem.
   private static func offer(in project: URL) -> Offer {
+    let files = LaunchFiles(project)
     let has = { (file: URL) in FileManager.default.fileExists(atPath: file.path) }
 
     do {
-      return Offer(configurations: has(file(in: project)) ? try configurations(in: project) : [], tasks: has(tasksFile(in: project)) ? try tasks(in: project) : [])
+      return Offer(configurations: has(files.launchFile) ? try files.configurations() : [], tasks: has(files.tasksFile) ? try files.tasks() : [])
     } catch {
       return Offer(problem: error.localizedDescription)
     }
@@ -274,7 +202,7 @@ public final class PreviewServers {
 
     switch job {
     case .server(let name):
-      let configurations = try Self.configurations(in: project)
+      let configurations = try LaunchFiles(project).configurations()
       guard let configuration = configurations.first(where: { $0.name == name }) else {
         throw ToolFailure("launch.json has no configuration named \(name). It has: \(configurations.map(\.name).joined(separator: ", ")).")
       }
@@ -284,7 +212,7 @@ public final class PreviewServers {
 
       launch = .server(configuration, url)
     case .task(let name):
-      let tasks = try Self.tasks(in: project)
+      let tasks = try LaunchFiles(project).tasks()
       guard let task = tasks.first(where: { $0.name == name }) else {
         throw ToolFailure("tasks.json has no task named \(name). It has: \(tasks.map(\.name).joined(separator: ", ")).")
       }
@@ -311,7 +239,7 @@ public final class PreviewServers {
     try Task.checkCancellation()
 
     started += 1
-    try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+    let serverLog = try ServerLog(number: started)
 
     let url: URL?
     let runsCommand: Bool
@@ -326,7 +254,7 @@ public final class PreviewServers {
     }
 
     let prefix = job.isTask ? "task" : "server"
-    let server = Run(id: "\(prefix)-\(started)", job: job, project: project, url: url, log: logs.appending(path: "\(getpid())-\(started).log"), runsCommand: runsCommand)
+    let server = Run(id: "\(prefix)-\(started)", job: job, project: project, url: url, log: serverLog.file, runsCommand: runsCommand)
     runs.append(server)
 
     do {
@@ -394,18 +322,18 @@ public final class PreviewServers {
       let answered = await Self.answers(address)
       try Task.checkCancellation()
 
-      if let ending = server.ending { throw ToolFailure("\(server.name) \(ending) before \(address.absoluteString) answered.\n\(await logText(server, lines: 30, onlyErrors: false, search: nil))") }
+      if let ending = server.ending { throw ToolFailure("\(server.name) \(ending) before \(address.absoluteString) answered.\n\(await ServerLog(server.log).tail(lines: 30, onlyErrors: false, search: nil))") }
       if server.isStopping { throw ToolFailure("\(server.name) was stopped before \(address.absoluteString) answered.") }
       if answered { return }
 
-      if followsOutput, let printed = await printedAddress(server, at: address), printed.port != address.port {
+      if followsOutput, let printed = await ServerLog(server.log).printedAddress(at: address), printed.port != address.port {
         address = printed
         server.url = printed
         continue
       }
 
       guard ContinuousClock.now < deadline else {
-        let failure = ToolFailure("\(server.name) did not answer at \(address.absoluteString) within 60 s, so it was stopped.\n\(await logText(server, lines: 30, onlyErrors: false, search: nil))")
+        let failure = ToolFailure("\(server.name) did not answer at \(address.absoluteString) within 60 s, so it was stopped.\n\(await ServerLog(server.log).tail(lines: 30, onlyErrors: false, search: nil))")
         fail(server, failure)
         stop(server)
         throw failure
@@ -415,29 +343,6 @@ public final class PreviewServers {
     }
   }
 
-  /// The first local address the server printed to its log, on the port it printed and the configured path.
-  private func printedAddress(_ server: Run, at url: URL) async -> URL? {
-    let logFile = server.log
-    let text = await Task.detached {
-      do {
-        return try String(contentsOf: logFile, encoding: .utf8)
-      } catch CocoaError.fileReadNoSuchFile {
-        return ""
-      } catch {
-        log.error("Server log not read \(logFile.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        return ""
-      }
-    }.value
-    // Past the header Theseus writes, whose command line could hold an address of its own.
-    let output = text.range(of: "\n\n").map { text[$0.upperBound...] } ?? ""
-    let plain = output.replacing(/\u{1B}\[[0-9;]*m/, with: "")
-    guard let match = plain.firstMatch(of: /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)/), let port = Int(match.1) else { return nil }
-
-    var address = URLComponents(url: url, resolvingAgainstBaseURL: false)
-    address?.port = port
-    return address?.url
-  }
-
   /// Marks a start as failed and adds why to the end of its log, which is all the log holds when nothing ran.
   private func fail(_ server: Run, _ error: Error) {
     guard server.startFailure == nil else { return }
@@ -445,17 +350,7 @@ public final class PreviewServers {
     let reason = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? error.localizedDescription
 
     server.startFailure = reason
-
-    if !FileManager.default.fileExists(atPath: server.log.path) { FileManager.default.createFile(atPath: server.log.path, contents: nil) }
-
-    do {
-      let file = try FileHandle(forWritingTo: server.log)
-      _ = try file.seekToEnd()
-      try file.write(contentsOf: Data("\n# \(reason)\n".utf8))
-      try file.close()
-    } catch {
-      log.error("Start failure not written to \(server.log.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-    }
+    ServerLog(server.log).append(failure: reason)
 
     if server.processId == nil { end(server, "could not start") }
   }
@@ -464,9 +359,8 @@ public final class PreviewServers {
     let command = command.map { $0.replacing("${workspaceFolder}", with: server.project.path) }
     let commandLine = "$ \(command.joined(separator: " "))"
     server.commandLine = commandLine
-    let header = "\(commandLine)\n# \(server.name), started \(server.started.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n\n"
 
-    try Data(header.utf8).write(to: server.log)
+    try ServerLog(server.log).begin(commandLine, name: server.name, started: server.started, in: directory)
     return command
   }
 
@@ -486,11 +380,7 @@ public final class PreviewServers {
     guard server.isRunning else { return }
 
     server.processId = processId
-
-    if let group = ProcessMark(processId) {
-      groups.append(group)
-      saveGroups()
-    }
+    ledger.add(processId)
 
     if server.isStopping || Task.isCancelled {
       server.isStopping = true
@@ -505,7 +395,7 @@ public final class PreviewServers {
     server.exitCode = exitCode
     server.ended = .now
     server.processId = nil
-    saveGroups()
+    ledger.save()
 
     if server.failed { onFailure?(server) }
   }
@@ -526,97 +416,16 @@ public final class PreviewServers {
   public func stopForQuit(grace: Duration) async {
     for server in runs where server.isRunning { server.isStopping = true }
 
-    await stopProcessGroups(groups.filter(\.groupIsAlive).map(\.id), grace: grace)
-    groups = []
-    saveGroups()
+    await ledger.stopEveryGroup(grace: grace)
   }
 
   /// Stops the process groups that earlier runs of Theseus recorded and that still run, leaving those of a Theseus still running,
   /// and deletes the logs of runs that are gone.
   public func stopLeftovers() {
-    let records = records
-    let logs = logs
-
-    leftovers = Task {
-      let files: [URL]
-
-      do {
-        files = try FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)
-      } catch CocoaError.fileReadNoSuchFile {
-        files = []
-      } catch {
-        log.error("Could not list \(records.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        files = []
-      }
-
-      var stale: [pid_t] = []
-
-      for file in files where file.pathExtension == "json" {
-        do {
-          guard let record = try StoreFile<GroupRecord>(file).read() else { continue }
-
-          if record.owner.isAlive { continue }
-
-          stale += record.groups.filter(\.groupIsAlive).map(\.id)
-        } catch {
-          log.error("Unreadable server record \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-
-        do {
-          try FileManager.default.removeItem(at: file)
-        } catch {
-          log.error("Server record not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-      }
-
-      let logFiles: [URL]
-
-      do {
-        logFiles = try FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)
-      } catch CocoaError.fileReadNoSuchFile {
-        logFiles = []
-      } catch {
-        log.error("Could not list \(logs.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        logFiles = []
-      }
-
-      // A log is named for the pid of the Theseus that wrote it.
-      for file in logFiles {
-        guard let pid = file.lastPathComponent.split(separator: "-").first.flatMap({ pid_t($0) }), kill(pid, 0) != 0, errno == ESRCH else { continue }
-
-        do {
-          try FileManager.default.removeItem(at: file)
-        } catch {
-          log.error("Server log not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-      }
-
+    leftovers = Task { [ledger] in
+      let stale = ledger.takeLeftovers()
+      ServerLog.removeLeftovers()
       await stopProcessGroups(stale, grace: .seconds(2))
-    }
-  }
-
-  /// Writes the groups that still run to this run's record, or removes the record when none do.
-  private func saveGroups() {
-    groups = groups.filter(\.groupIsAlive)
-
-    let file = records.appending(path: "\(getpid()).json")
-
-    guard let owner = ProcessMark(getpid()), !groups.isEmpty else {
-      do {
-        try FileManager.default.removeItem(at: file)
-      } catch CocoaError.fileNoSuchFile {
-        return
-      } catch {
-        log.error("Server record not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      }
-
-      return
-    }
-
-    do {
-      try StoreFile(file).write(GroupRecord(owner: owner, groups: groups))
-    } catch {
-      log.error("Could not record server groups: \(error.localizedDescription, privacy: .public)")
     }
   }
 
@@ -647,46 +456,6 @@ public final class PreviewServers {
     }
 
     return server
-  }
-
-  /// The end of the server's output, optionally only the lines that look like errors or that contain `search`.
-  public func logText(_ server: Run, lines: Int, onlyErrors: Bool, search: String?) async -> String {
-    await Self.readLog(server.log, lines: lines, onlyErrors: onlyErrors, search: search)
-  }
-
-  @concurrent
-  public static func readLog(_ file: URL, lines: Int, onlyErrors: Bool, search: String?) async -> String {
-    let handle: FileHandle
-
-    do {
-      handle = try FileHandle(forReadingFrom: file)
-    } catch CocoaError.fileNoSuchFile {
-      return "(no output yet)"
-    } catch {
-      log.error("Server log not opened \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      return "(no output yet)"
-    }
-
-    defer { do { try handle.close() } catch { log.error("Server log not closed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)") } }
-
-    let limit = 512 * 1024
-    let data: Data
-
-    do {
-      let end = try handle.seekToEnd()
-      let start = end > limit ? end - UInt64(limit) : 0
-      try handle.seek(toOffset: start)
-      data = try handle.read(upToCount: Int(end - start)) ?? Data()
-    } catch {
-      return "(no output yet)"
-    }
-
-    let errorWords = ["error", "exception", "failed", "fatal"]
-    let kept = String(decoding: data, as: UTF8.self).replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").trimmingCharacters(in: .newlines).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init).filter { line in
-      (!onlyErrors || errorWords.contains { line.localizedCaseInsensitiveContains($0) }) && (search.map { line.localizedCaseInsensitiveContains($0) } ?? true)
-    }
-
-    return kept.isEmpty ? "(no matching output)" : kept.suffix(lines).joined(separator: "\n").trimmingCharacters(in: .newlines)
   }
 
   /// Whether something answers HTTP there. A refused connection is the one sure no; a slow first build times out and is asked again.

@@ -59,7 +59,7 @@ final class AppPanels {
 
     (host.window as? AppPanel)?.onHide = { [weak self] in self?.hide(id) }
     panels[id] = host
-    host.show(ConversationController(app: app, host: host, session: newest))
+    host.navigator.show(ConversationController(app: app, host: host, session: newest))
     return host
   }
 

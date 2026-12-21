@@ -61,30 +61,3 @@ public func stopProcessGroups(_ groups: [pid_t], grace: Duration) async {
 
   for group in left { kill(-group, SIGKILL) }
 }
-
-/// A process, told apart from a later one given the same id by when it started.
-public struct ProcessMark: Codable, Hashable {
-  public var id: pid_t
-  /// Microseconds since 1970.
-  public var started: Int64
-
-  /// The process running as `id` now; nil when there is none.
-  public init?(_ id: pid_t) {
-    var info = proc_bsdinfo()
-    let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-    guard proc_pidinfo(id, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
-
-    self.id = id
-    started = Int64(info.pbi_start_tvsec) * 1_000_000 + Int64(info.pbi_start_tvusec)
-  }
-
-  public var isAlive: Bool { ProcessMark(id) == self }
-
-  /// Whether the process group this process led still has members: the leader runs, or it is gone and others remain. The system
-  /// gives no new process the id of a group that still has members, so such a group is still this one.
-  public var groupIsAlive: Bool {
-    guard let current = ProcessMark(id) else { return kill(-id, 0) == 0 }
-
-    return current == self
-  }
-}

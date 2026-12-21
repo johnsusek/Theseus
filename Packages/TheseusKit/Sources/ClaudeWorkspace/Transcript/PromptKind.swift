@@ -62,6 +62,14 @@ public struct ShellRun: Sendable, Hashable {
     let failed = match.4.flatMap { Int($0) }.flatMap { $0 == 0 ? nil : "Exit code \($0)" }
     output = ([match.2, match.3].compactMap { $0 }.map { decode(String($0).unwrappingOutput) } + [failed].compactMap { $0 }).filter { !$0.isEmpty }.joined(separator: "\n")
   }
+
+  /// The prompt the desktop app sends for a command run in its terminal: the command and its output, escaped, and the exit status
+  /// when it is not 0.
+  public static func prompt(command: String, output: String, status: Int32?) -> String {
+    let escape = { (text: String) in text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;") }
+    let exit = status.flatMap { $0 == 0 ? nil : "<bash-exit-code>\($0)</bash-exit-code>" } ?? ""
+    return "<bash-input>\(escape(command))</bash-input><bash-stdout>\(escape(output))</bash-stdout><bash-stderr></bash-stderr>\(exit)"
+  }
 }
 
 extension String {

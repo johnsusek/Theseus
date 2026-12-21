@@ -44,7 +44,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
   var onPlace: (URL, URL?) -> Void = { _, _ in }
   /// The project whose pins and bookmarks the menu's Pin and Add Bookmark add to; nil leaves them out.
   var pinProject: URL?
-  /// The project window, which titles Pin and Add Bookmark and carries them out.
+  /// The project window's session commands, which title Pin and Add Bookmark and carry them out.
   weak var pinTarget: AnyObject?
   /// Whether the menu bar's shortcuts reach these commands from the view, so the context menu shows them.
   var showsShortcuts = false
@@ -52,7 +52,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// The context menu's items for `urls`, only the commands in `kept` when given, then Pin and Add Bookmark.
   func menuItems(for urls: [URL], keeping kept: Set<Selector>? = nil) -> [NSMenuItem] {
     let items = commandItems(for: urls, keeping: kept)
-    guard let pinProject, kept == nil || kept?.contains(#selector(ProjectWindowController.togglePinned(_:))) == true else { return items }
+    guard let pinProject, kept == nil || kept?.contains(#selector(SessionCommands.togglePinned(_:))) == true else { return items }
 
     return items + [.separator()] + linkMenuItems(urls.map { .file($0, project: pinProject) }, target: pinTarget)
   }

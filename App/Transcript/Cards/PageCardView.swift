@@ -3,11 +3,10 @@ import TheseusCore
 import TheseusRenderer
 
 /// A page `preview_start` opened: the picture of it its call returned, over its site, with a button that shows the page in the Viewer.
-final class PageCardView: NSView, CardContent {
+final class PageCardView: CardView, CardContent {
   private static let widest = 420.0
   private static let footer = 44.0
   private static let padding = 14.0
-  private let card = RoundedFrame(corner: .card)
   private let picture = NSView()
   private let divider = NSBox()
   private let place: NSTextField
@@ -19,7 +18,7 @@ final class PageCardView: NSView, CardContent {
   init(page: PageCard, open: @escaping () -> Void) {
     place = NSTextField(labelWithString: page.place)
     self.open = open
-    super.init(frame: .zero)
+    super.init(label: String(localized: .cardPageLabel(page: page.place)))
 
     place.font = NSFont.systemFont(ofSize: 13, weight: .medium)
     place.lineBreakMode = .byTruncatingMiddle
@@ -37,12 +36,7 @@ final class PageCardView: NSView, CardContent {
 
     divider.isHidden = shape == 0
 
-    for view in [picture, divider, place, button] { card.addSubview(view) }
-    addSubview(card)
-
-    setAccessibilityElement(true)
-    setAccessibilityRole(.group)
-    setAccessibilityLabel(String(localized: .cardPageLabel(page: page.place)))
+    for view in [picture, divider, place, button] { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -50,23 +44,21 @@ final class PageCardView: NSView, CardContent {
 
   @objc private func pressed() { open() }
 
-  private func cardWidth(in width: CGFloat) -> CGFloat { min(width, Self.widest) }
+  func width(in column: CGFloat) -> CGFloat { min(column, Self.widest) }
 
-  func height(for width: CGFloat) -> CGFloat { (cardWidth(in: width) * shape).rounded() + Self.footer }
+  func height(for width: CGFloat) -> CGFloat { (width * shape).rounded() + Self.footer }
 
   override func layout() {
     super.layout()
 
-    let width = cardWidth(in: bounds.width)
+    let width = bounds.width
     let top = (width * shape).rounded()
     let size = button.fittingSize
     let textWidth = width - Self.padding * 2 - size.width - 4
 
-    // The card's own coordinates run up from its footer.
-    card.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
-    picture.frame = NSRect(x: 0, y: Self.footer, width: width, height: top)
-    divider.frame = NSRect(x: 0, y: Self.footer - 1, width: width, height: 1)
-    place.frame = NSRect(x: Self.padding, y: (Self.footer - 17) / 2, width: textWidth, height: 17)
-    button.frame = NSRect(origin: NSPoint(x: width - Self.padding + 6 - size.width, y: (Self.footer - size.height) / 2), size: size)
+    picture.frame = NSRect(x: 0, y: 0, width: width, height: top)
+    divider.frame = NSRect(x: 0, y: top, width: width, height: 1)
+    place.frame = NSRect(x: Self.padding, y: top + (Self.footer - 17) / 2, width: textWidth, height: 17)
+    button.frame = NSRect(origin: NSPoint(x: width - Self.padding + 6 - size.width, y: top + (Self.footer - size.height) / 2), size: size)
   }
 }
