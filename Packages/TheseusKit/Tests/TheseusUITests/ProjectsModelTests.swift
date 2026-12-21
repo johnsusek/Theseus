@@ -114,6 +114,20 @@ struct ProjectsModelTests {
     #expect(rows(pinned) == ["app: pinned unread parent"])
   }
 
+  @Test func filteredStatusGroupsFileAParentUnderItsKeptSubagent() {
+    let app = project("app", [("unread", 3), ("parent", 4), ("child", 5)])
+    app.sessions[0].turnEndedAt = now
+    app.sessions[2].parent = app.sessions[1]
+    app.sessions[2].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
+    app.sessions[1].children = [app.sessions[2]]
+    let filtered = table([app]) {
+      $0.filter.isOn = true
+      $0.grouping = .status
+    }
+
+    #expect(rows(filtered) == ["Waiting: parent", "Unread: unread"])
+  }
+
   @Test func searchMatchesTitlesAndProjectNamesAndKeepsParentsOfMatchingSubagents() {
     let app = project("app", [("Fix login", 1), ("Write docs", 2), ("parent", 3), ("Login tests", 4)])
     let other = project("other", [("o", 5)])

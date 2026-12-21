@@ -132,6 +132,8 @@ func projectsOrder(_ sessions: [Session], _ style: ProjectsStyle) -> [Session] {
 @MainActor
 package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, search: String = "", only: (Session) -> Bool = { _ in true }, now: Date, calendar: Calendar = .current) -> ProjectsTable {
   var children: [ObjectIdentifier: [Session]] = [:]
+  // A conversation the filter keeps only for a subagent under it groups by that subagent's status, as the project sidebar does.
+  var statuses: [ObjectIdentifier: SidebarStatus] = [:]
   let text = search.trimmingCharacters(in: .whitespaces)
 
   func matches(_ session: Session) -> Bool {
@@ -141,9 +143,17 @@ package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: Project
   func kept(_ session: Session) -> Bool {
     let shown = (layout.children[ObjectIdentifier(session)] ?? []).filter(kept)
 
-    if !shown.isEmpty { children[ObjectIdentifier(session)] = shown }
+    let id = ObjectIdentifier(session)
 
-    return (style.filter.keeps(session) && only(session) && matches(session)) || !shown.isEmpty
+    if !shown.isEmpty { children[id] = shown }
+
+    if style.filter.keeps(session) && only(session) && matches(session) {
+      statuses[id] = SidebarStatus(session)
+      return true
+    }
+
+    statuses[id] = shown.compactMap { statuses[ObjectIdentifier($0)] }.min { $0.rawValue < $1.rawValue }
+    return !shown.isEmpty
   }
 
   let projects = layout.projects.filter { scope == nil || $0.project.path == scope }
@@ -162,7 +172,7 @@ package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: Project
     return ProjectsTable(rows: .flat(sessions), children: children)
   case .status:
     let groups = SidebarStatus.allCases.map { status in
-      ProjectsGroup(id: "status:\(status.rawValue)", title: status.title, kind: .status(status), sessions: sessions.filter { SidebarStatus($0) == status })
+      ProjectsGroup(id: "status:\(status.rawValue)", title: status.title, kind: .status(status), sessions: sessions.filter { statuses[ObjectIdentifier($0)] == status })
     }
     return ProjectsTable(rows: .grouped(groups.filter { !$0.sessions.isEmpty }), children: children)
   case .date:
