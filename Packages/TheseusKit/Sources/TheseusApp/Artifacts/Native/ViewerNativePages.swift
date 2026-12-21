@@ -6,11 +6,11 @@ import TheseusCore
 final class ViewerNativePages: ViewerPageFactory {
   let kinds: [ViewerItem.Kind] = [.native]
   private unowned let viewer: Viewer
-  private let loader: ArtifactRuntime
+  private let runtime: ArtifactRuntime
 
-  init(viewer: Viewer, loader: ArtifactRuntime) {
+  init(viewer: Viewer, runtime: ArtifactRuntime) {
     self.viewer = viewer
-    self.loader = loader
+    self.runtime = runtime
   }
 
   var loaded: [NativePage] { viewer.pages.loaded.compactMap { $0 as? NativePage } }
@@ -22,11 +22,11 @@ final class ViewerNativePages: ViewerPageFactory {
   func open(_ item: ViewerItem) {
     guard let address = MountAddress(item.address) else { return }
 
-    guard let folder = loader.folder(for: address) else { return log.error("No artifact has the id in \(address.url.absoluteString, privacy: .public)") }
+    guard let folder = runtime.folder(for: address) else { return log.error("No artifact has the id in \(address.url.absoluteString, privacy: .public)") }
 
     let conversation = viewer.conversation
     // Web tabs count from 1 too, and a tool names a tab of either kind by its id. An empty mount is the artifact's first tab.
-    let page = NativePage(id: "extension-\(viewer.pages.nextId(for: self))", itemId: item.id, loaded: loader.load(folder), item: address.mount, url: address.url, loader: loader) { [weak conversation] in conversation?.host }
+    let page = NativePage(id: "extension-\(viewer.pages.nextId(for: self))", itemId: item.id, loaded: runtime.load(folder), item: address.mount, url: address.url, runtime: runtime) { [weak conversation] in conversation?.host }
     let itemId = item.id
 
     page.label = { [weak viewer] in viewer?.item(itemId)?.label }

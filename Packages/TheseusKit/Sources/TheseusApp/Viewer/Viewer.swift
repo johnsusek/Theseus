@@ -18,7 +18,7 @@ final class Viewer: NSObject {
   let session: ViewerSession
   private(set) lazy var pages = ViewerPageCache(viewer: self)
   private(set) lazy var livePages = ViewerLivePages(viewer: self, services: services)
-  private(set) lazy var nativePages = ViewerNativePages(viewer: self, loader: services.artifacts)
+  private(set) lazy var nativePages = ViewerNativePages(viewer: self, runtime: services.artifacts)
   private(set) lazy var modPages = ViewerModPages(viewer: self)
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
@@ -465,8 +465,8 @@ final class Viewer: NSObject {
   func supportsReload(_ item: ViewerItem) -> Bool {
     guard item.kind == .native else { return true }
 
-    let loader = services.artifacts
-    return appFolder(item).map { loader.trust.approval(of: $0) == .on } ?? false
+    let runtime = services.artifacts
+    return appFolder(item).map { runtime.trust.approval(of: $0) == .on } ?? false
   }
 
   /// Reloads the page, mod drawing or file, or recompiles the native artifact.
@@ -558,8 +558,8 @@ final class Viewer: NSObject {
     case .native:
       guard let address = MountAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
 
-      let loader = services.artifacts
-      let title = item(id)?.title ?? (address.mount.isEmpty ? loader.folder(for: address).map(loader.name(of:)) : nil) ?? address.mount
+      let runtime = services.artifacts
+      let title = item(id)?.title ?? (address.mount.isEmpty ? runtime.folder(for: address).map(runtime.name(of:)) : nil) ?? address.mount
 
       session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)
       return present(id)

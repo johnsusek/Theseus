@@ -26,8 +26,8 @@ enum ViewerTools {
 
         if item.kind == .file { return "The Viewer is \(state), showing the file \(item.address)." }
 
-        if let mount = MountAddress(item.address), let loader = services?.artifacts,
-           let folder = loader.folder(for: mount), !loader.trust.isVouched(folder) {
+        if let mount = MountAddress(item.address), let runtime = services?.artifacts,
+           let folder = runtime.folder(for: mount), !runtime.trust.isVouched(folder) {
           return HostToolResult("The Viewer is \(state), showing app \(mount.artifact).")
         }
 

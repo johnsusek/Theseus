@@ -18,13 +18,13 @@ enum ArtifactTools {
         let folder = try HostTools.existingFile(call, session)
         let conversation = try HostTools.conversation(for: session, services: services)
         let services = conversation.services
-        let loader = services.artifacts
+        let runtime = services.artifacts
 
         if AppBundle.isApp(folder) {
           // As with any artifact, nothing of an app the user has not vouched for reaches the reply.
-          guard loader.trust.isVouched(folder) else { throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.") }
+          guard runtime.trust.isVouched(folder) else { throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.") }
           guard let (loaded, errors) = try await services.appHost.show(folder) else { return HostToolResult("Opened the app at \(folder.path). It has no Swift files yet, so it shows no window.") }
-          guard loader.trust.isVouched(loaded.folder) else { throw ToolFailure("App \(loaded.id) is opened by the user.") }
+          guard runtime.trust.isVouched(loaded.folder) else { throw ToolFailure("App \(loaded.id) is opened by the user.") }
 
           let contents = loaded.contents
           let windows = contents?.windows ?? []
@@ -48,25 +48,25 @@ enum ArtifactTools {
         services.shownArtifacts.record(artifact.folder, session: session.id)
 
         // Nothing of a folder the user has not vouched for reaches the reply: no name, titles or compiler output.
-        if loader.trust.approval(of: artifact.folder) == .unapproved {
+        if runtime.trust.approval(of: artifact.folder) == .unapproved {
           conversation.viewer.show(MountAddress(artifact: artifact.id), title: artifact.manifest.name)
           return "App \(artifact.id) waits for the user on its approval page."
         }
 
-        guard loader.trust.isVouched(artifact.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
+        guard runtime.trust.isVouched(artifact.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
 
         let (loaded, errors) = try await conversation.showNative(artifact.folder)
-        guard loader.trust.isVouched(loaded.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
+        guard runtime.trust.isVouched(loaded.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
         guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 
         let tabLines = contents.tabs.map { tab in
-          let address = loader.address(of: loaded.folder, mount: tab.id).url
+          let address = runtime.address(of: loaded.folder, mount: tab.id).url
           let page = ViewerItems.pageId(address).flatMap(conversation.viewer.nativePages.page(for:))
 
           return "- ViewerTab \"\(tab.title.isEmpty ? loaded.name : tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
         }
         let listLines = contents.lists.map { list in
-          let page = conversation.host.split.container?.nativeLists.page(for: loader.address(of: loaded.folder, list: list.id))
+          let page = conversation.host.split.container?.nativeLists.page(for: runtime.address(of: loaded.folder, list: list.id))
 
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
@@ -82,11 +82,11 @@ enum ArtifactTools {
         let files = (call.arguments["files"]?.array ?? []).compactMap(\.string).map { FilePaths.resolve($0, in: session.workingDirectory) }
 
         let folder = try appFolder(call, session, conversation)
-        let loader = conversation.services.artifacts
+        let runtime = conversation.services.artifacts
 
         do {
-          return HostToolResult(try await loader.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
-        } catch where !loader.trust.isVouched(folder) {
+          return HostToolResult(try await runtime.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
+        } catch where !runtime.trust.isVouched(folder) {
           log.error("Send to app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not send data to app \(LocalArtifact.id(for: folder)).")
         }
@@ -96,11 +96,11 @@ enum ArtifactTools {
 
         let folder = try appFolder(call, session, conversation)
         let instruction = try call.string("instruction")
-        let loader = conversation.services.artifacts
+        let runtime = conversation.services.artifacts
 
         do {
-          return HostToolResult(try await loader.changes.edit(folder, instruction: instruction, in: conversation.host))
-        } catch where !loader.trust.isVouched(folder) {
+          return HostToolResult(try await runtime.changes.edit(folder, instruction: instruction, in: conversation.host))
+        } catch where !runtime.trust.isVouched(folder) {
           log.error("Editing app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not edit app \(LocalArtifact.id(for: folder)).")
         }

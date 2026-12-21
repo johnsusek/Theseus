@@ -97,7 +97,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let isProject = style == .project
     showsViewer = isProject && UserDefaults.standard.bool(forKey: Self.showsViewerKey)
     let servers = WindowServers(runner: services.previewServers)
-    let state = ProjectWindowState(project: project, notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, loader: services.artifacts)
+    let state = ProjectWindowState(project: project, notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, runtime: services.artifacts)
     split = ProjectSplitController(state: state, servers: servers)
     let window: NSWindow
 
@@ -624,10 +624,10 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       let artifact = try services.localArtifacts.open(folder)
       guard artifact.isNative else { return current.showInViewer(.page(artifact.url.absoluteString)) }
 
-      let loader = services.artifacts
+      let runtime = services.artifacts
 
       // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
-      guard loader.trust.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(loader.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
+      guard runtime.trust.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(runtime.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
 
       Task {
         do {

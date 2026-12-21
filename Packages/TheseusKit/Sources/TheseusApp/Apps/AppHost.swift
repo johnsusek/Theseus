@@ -6,7 +6,7 @@ import TheseusCore
 /// every bundle that a newer Theseus would write differently.
 @MainActor
 public final class AppHost {
-  private let loader: ArtifactRuntime
+  private let runtime: ArtifactRuntime
   /// By library id.
   private var listeners: [String: AppListener] = [:]
   /// Listeners a re-signed bundle replaced, by library id. They stay open because invalidating a listener cancels the connections it
@@ -27,7 +27,7 @@ public final class AppHost {
 
   var onEvent: (_ folder: URL, _ event: Event) -> Void = { _, _ in }
 
-  init(loader: ArtifactRuntime) { self.loader = loader }
+  init(runtime: ArtifactRuntime) { self.runtime = runtime }
 
   /// The library's apps, sorted by name.
   static var apps: [URL] { LocalArtifacts.libraryFolders().filter(AppBundle.isApp) }
@@ -87,7 +87,7 @@ public final class AppHost {
     let theseus = Bundle.main.bundleURL
 
     return AppBundle.Source(
-      id: AppBundle.id(of: folder), name: loader.name(of: folder), theseus: theseus, stub: stub, icon: icon,
+      id: AppBundle.id(of: folder), name: runtime.name(of: folder), theseus: theseus, stub: stub, icon: icon,
       minimumSystemVersion: Bundle.main.infoDictionary?["LSMinimumSystemVersion"] as? String ?? "26.0",
       missingMessage: String(localized: .appBundleTheseusMissing(path: theseus.path))
     )
@@ -100,7 +100,7 @@ public final class AppHost {
     let folder = try AppBundle.createEntry(named: name)
 
     // The user made the app, so Claude may read and drive it while its sources change only through Claude's own saves.
-    try loader.trust.vouchForApp(folder)
+    try runtime.trust.vouchForApp(folder)
     try await open(folder)
   }
 
@@ -108,11 +108,11 @@ public final class AppHost {
   /// entry, its builds and runner) and opens the new app, which keeps the user's vouch for the artifact. Returns the app's folder.
   func keep(_ folder: URL) async throws -> URL {
     let folder = LocalArtifact.canonicalFolder(folder)
-    let sources = loader.trust.vouchedSources(of: folder)
+    let sources = runtime.trust.vouchedSources(of: folder)
     let kept = try KeepAsApp.move(folder)
 
-    loader.forgetApp(folder)
-    if let sources { try loader.trust.vouchForApp(kept, sources: sources) }
+    runtime.forgetApp(folder)
+    if let sources { try runtime.trust.vouchForApp(kept, sources: sources) }
 
     try await open(kept)
     return kept
@@ -177,7 +177,7 @@ public final class AppHost {
     if let record, FileManager.default.fileExists(atPath: record.bundle) { try FileManager.default.trashItem(at: record.bundleURL, resultingItemURL: nil) }
 
     try FileManager.default.trashItem(at: AppBundle.entry(of: folder), resultingItemURL: nil)
-    loader.forgetApp(folder)
+    runtime.forgetApp(folder)
 
     do {
       try FileManager.default.removeItem(at: AppBundle.buildFolder(for: id))
@@ -194,11 +194,11 @@ public final class AppHost {
 
     guard !ArtifactSources.files(in: folder).isEmpty else { return nil }
 
-    for _ in 0..<300 where !loader.isAppConnected(folder) {
+    for _ in 0..<300 where !runtime.isAppConnected(folder) {
       try await Task.sleep(for: .milliseconds(100))
     }
 
-    guard loader.isAppConnected(folder), let loaded = loader.nativeArtifact(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The app did not connect to Theseus.") }
+    guard runtime.isAppConnected(folder), let loaded = runtime.nativeArtifact(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The app did not connect to Theseus.") }
 
     let errors = try await loaded.settle {}
     return (loaded, errors)
@@ -219,7 +219,7 @@ public final class AppHost {
   private func listen(_ folder: URL, _ record: AppBundle.Record) {
     let id = AppBundle.id(of: folder)
     let events = AppListener.Events(
-      calls: loader.hostCalls,
+      calls: runtime.hostCalls,
       accepted: { [weak self] slot, connection in self?.accepted(slot, connection, folder: folder) },
       greeted: { [weak self] slot in self?.greeted(slot) },
       ended: { [weak self] slot in self?.ended(slot) },
@@ -232,7 +232,7 @@ public final class AppHost {
       imported: { [weak self] slot, name, handle in
         guard let self, let runner = runners[slot] else { throw ToolFailure("The app is not connected.") }
 
-        let imported = try await loader.importAttachment(named: name, from: handle, into: runner.folder)
+        let imported = try await runtime.importAttachment(named: name, from: handle, into: runner.folder)
 
         onEvent(runner.folder, .imported(imported.path))
         return imported.encoded
@@ -256,7 +256,7 @@ public final class AppHost {
   private func greeted(_ slot: Int) {
     guard let runner = runners[slot] else { return }
 
-    loader.appConnected(runner)
+    runtime.appConnected(runner)
     onEvent(runner.folder, .connected)
   }
 
@@ -264,7 +264,7 @@ public final class AppHost {
     guard let runner = runners.removeValue(forKey: slot) else { return }
 
     runner.stop()
-    loader.appDisconnected(runner)
+    runtime.appDisconnected(runner)
     onEvent(runner.folder, .ended)
   }
 

@@ -62,24 +62,24 @@ final class AppHistory {
   }
 
   private func restore(_ folder: URL, to id: String) async throws {
-    let loader = services.artifacts
-    let wasVouched = loader.trust.isVouched(folder)
+    let runtime = services.artifacts
+    let wasVouched = runtime.trust.isVouched(folder)
 
     try await queued(folder) { try await AppVersions(folder: folder).restore(id) }
 
     // The person chose the version, so an app they vouched for keeps the vouch with the sources it brings back.
-    if wasVouched { try loader.trust.vouchForApp(folder) }
+    if wasVouched { try runtime.trust.vouchForApp(folder) }
 
     // A restore during a turn rebuilds too, since the person asked for it.
-    if loader.isAppConnected(folder), let loaded = loader.nativeArtifact(at: ArtifactRegistry.key(for: folder)) {
+    if runtime.isAppConnected(folder), let loaded = runtime.nativeArtifact(at: ArtifactRegistry.key(for: folder)) {
       do {
-        try await loader.withSettled(loaded, evenIfHeld: true) { _ in }
+        try await runtime.withSettled(loaded, evenIfHeld: true) { _ in }
       } catch {
         log.error("App \(folder.path, privacy: .public) not rebuilt after a restore: \(error.localizedDescription, privacy: .public)")
       }
     }
 
-    await loader.resendData(folder)
+    await runtime.resendData(folder)
     await sendVersions(folder)
   }
 

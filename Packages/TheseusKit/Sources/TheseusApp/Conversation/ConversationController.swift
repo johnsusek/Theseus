@@ -666,20 +666,20 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   /// Loads a native artifact and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
   @discardableResult
   func showNative(_ folder: URL) async throws -> (loaded: NativeArtifact, errors: [CompilerDiagnostic]) {
-    let loader = services.artifacts
+    let runtime = services.artifacts
 
     // Showing an artifact again after an edit restarts one that crashed.
-    if loader.trust.approval(of: folder) == .crashed { loader.trust.setEnabled(true, folder, window: host.window) }
+    if runtime.trust.approval(of: folder) == .crashed { runtime.trust.setEnabled(true, folder, window: host.window) }
 
-    let loaded = loader.load(folder)
+    let loaded = runtime.load(folder)
 
     // The first tab shows the build's progress; an artifact with no tab closes it once it loads.
-    if loaded.contents?.tabs.isEmpty != true { viewer.show(loader.address(of: loaded.folder, mount: ""), title: loaded.name) }
+    if loaded.contents?.tabs.isEmpty != true { viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name) }
 
-    return try await loader.withSettled(loaded) { errors in
+    return try await runtime.withSettled(loaded) { errors in
       guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 
-      if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.nativeList(loader.address(of: loaded.folder, list: first.id))) }
+      if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.nativeList(runtime.address(of: loaded.folder, list: first.id))) }
 
       return (loaded, errors)
     }

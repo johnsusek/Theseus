@@ -26,8 +26,8 @@ public final class AppServices {
   private(set) lazy var linkStore = LinkStore(directory: AppPaths.support)
   private(set) lazy var attachedPaths = AttachedPaths(directory: AppPaths.support)
   public private(set) lazy var artifacts = ArtifactRuntime(services: self)
-  private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: artifacts)
-  public private(set) lazy var appHost = AppHost(loader: artifacts)
+  private(set) lazy var artifactScheme = ArtifactSchemeHandler(runtime: artifacts)
+  public private(set) lazy var appHost = AppHost(runtime: artifacts)
   public private(set) lazy var appInstaller = AppInstaller(runtime: artifacts) { [unowned self] in windows.all }
   public private(set) lazy var search = Search(services: self)
   private(set) lazy var appPanels = AppPanels(services: self)

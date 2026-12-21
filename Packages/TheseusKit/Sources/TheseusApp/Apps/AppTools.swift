@@ -74,19 +74,19 @@ public enum AppTools {
   }
 
   private static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, in folder: URL, services: AppServices) async throws -> HostToolResult {
-    let loader = services.artifacts
+    let runtime = services.artifacts
     // Only an app the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
-    guard loader.trust.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
-    guard loader.isAppConnected(folder), let loaded = loader.nativeArtifact(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The app is not running; call build to open it.") }
+    guard runtime.trust.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
+    guard runtime.isAppConnected(folder), let loaded = runtime.nativeArtifact(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The app is not running; call build to open it.") }
 
     let id = input["tabId"]?.string ?? "window-1"
     guard let window = try windows(of: folder, services: services).first(where: { $0.id == id }) else { throw ToolFailure("The app has no window \(id); tabs_context lists them.") }
 
     let driver = SceneDriver(name: "Window \(id)", heading: window.title, loaded: loaded, clipboard: nil) { action in
-      try await loader.runner(for: folder).act(action, on: window.scene)
+      try await runtime.runner(for: folder).act(action, on: window.scene)
     }
 
-    return try await loader.withSettled(loaded) { errors in
+    return try await runtime.withSettled(loaded) { errors in
       var result = try await driver.perform(tool, input)
 
       if !errors.isEmpty { result.text = "The newest build failed, and the build before it still runs in the app's windows:\n\(NativeArtifact.text(errors))\n\nThis is from the build before:\n\(result.text)" }
@@ -97,9 +97,9 @@ public enum AppTools {
 
   /// Opens the app when it is not running, builds its newest sources even while the turn holds builds, and says what came of it.
   private static func build(_ folder: URL, services: AppServices) async throws -> String {
-    let loader = services.artifacts
+    let runtime = services.artifacts
     var notes = try await services.appHost.updateIcon(of: folder).map { "artifact.json: \($0)" }
-    let pending = loader.trust.pendingGrantLines(of: folder)
+    let pending = runtime.trust.pendingGrantLines(of: folder)
 
     services.appSessions.refreshCard(for: folder)
 
@@ -107,17 +107,17 @@ public enum AppTools {
 
     guard !ArtifactSources.files(in: folder).isEmpty else { return (notes + ["The app has no Swift files yet, so there is nothing to build."]).joined(separator: "\n\n") }
 
-    if !loader.isAppConnected(folder) {
+    if !runtime.isAppConnected(folder) {
       try await services.appHost.open(folder)
 
-      for _ in 0..<300 where !loader.isAppConnected(folder) {
+      for _ in 0..<300 where !runtime.isAppConnected(folder) {
         try await Task.sleep(for: .milliseconds(100))
       }
     }
 
-    guard let loaded = loader.nativeArtifact(at: ArtifactRegistry.key(for: folder)), loader.isAppConnected(folder) else { throw ToolFailure("The app did not connect to Theseus.") }
+    guard let loaded = runtime.nativeArtifact(at: ArtifactRegistry.key(for: folder)), runtime.isAppConnected(folder) else { throw ToolFailure("The app did not connect to Theseus.") }
 
-    return try await loader.withSettled(loaded, evenIfHeld: true) { errors in
+    return try await runtime.withSettled(loaded, evenIfHeld: true) { errors in
       guard errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the app's windows:\n\(NativeArtifact.text(errors))"]).joined(separator: "\n\n") }
 
       let windows = try windows(of: folder, services: services)
@@ -125,7 +125,7 @@ public enum AppTools {
 
       lines.append(windows.isEmpty ? "It declares no window." : "Windows:\n" + windows.map { "- \($0.id): \($0.title)" }.joined(separator: "\n"))
 
-      if let report = describe(try await loader.loadReport(of: folder)) { lines.append(report) }
+      if let report = describe(try await runtime.loadReport(of: folder)) { lines.append(report) }
 
       return (notes + [lines.joined(separator: "\n")]).joined(separator: "\n\n")
     }

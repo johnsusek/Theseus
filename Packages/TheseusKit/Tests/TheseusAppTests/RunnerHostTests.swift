@@ -102,7 +102,7 @@ private final class Record: Sendable {
     #expect(record.callCount == 0)
   }
 
-  @Test func validCallsReachTheLoader() async throws {
+  @Test func validCallsReachTheRuntime() async throws {
     let record = Record()
     let runnerHost = host(record)
 

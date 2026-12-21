@@ -7,7 +7,7 @@ import TheseusCore
 @MainActor
 final class NativeSidebar: NSViewController {
   weak var window: ProjectWindowController?
-  private let loader: ArtifactRuntime
+  private let runtime: ArtifactRuntime
   private var pages: [MountAddress: NativePage] = [:]
   private(set) var shown: NativePage?
   /// The list's build no longer declares it.
@@ -16,8 +16,8 @@ final class NativeSidebar: NSViewController {
 
   var loaded: [NativePage] { pages.values.sorted { $0.id < $1.id } }
 
-  init(loader: ArtifactRuntime) {
-    self.loader = loader
+  init(runtime: ArtifactRuntime) {
+    self.runtime = runtime
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -70,12 +70,12 @@ final class NativeSidebar: NSViewController {
 
   private func make(_ address: MountAddress) -> NativePage? {
     guard let window else { return nil }
-    guard let folder = loader.folder(for: address) else { return nil }
+    guard let folder = runtime.folder(for: address) else { return nil }
 
-    let loaded = loader.load(folder)
+    let loaded = runtime.load(folder)
     let list = address.mount
     Self.made += 1
-    let page = NativePage(id: "sidebar-\(Self.made)", itemId: address.url.absoluteString, loaded: loaded, surface: .list, item: list, url: address.url.appending(queryItems: [URLQueryItem(name: "surface", value: "list")]), loader: loader) { [weak window] in window }
+    let page = NativePage(id: "sidebar-\(Self.made)", itemId: address.url.absoluteString, loaded: loaded, surface: .list, item: list, url: address.url.appending(queryItems: [URLQueryItem(name: "surface", value: "list")]), runtime: runtime) { [weak window] in window }
 
     page.label = { [weak loaded] in loaded?.lists.first { $0.id == list }?.title }
     page.onGone = { [weak self] in self?.onGone(address) }

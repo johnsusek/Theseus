@@ -21,7 +21,7 @@ public final class AppSessions {
 
   init(services: AppServices) { self.services = services }
 
-  private var loader: ArtifactRuntime { services.artifacts }
+  private var runtime: ArtifactRuntime { services.artifacts }
 
   public func start() {
     keepCurrent(self) { $0.follow() }
@@ -81,7 +81,7 @@ public final class AppSessions {
   func isRunning(_ folder: URL) -> Bool { running.values.contains { $0.folder == folder.standardizedFileURL.path } }
 
   private func turnStarted(_ folder: URL) {
-    let loaded = loader.load(folder)
+    let loaded = runtime.load(folder)
 
     loaded.build.isHeld = true
     watch(loaded)
@@ -89,7 +89,7 @@ public final class AppSessions {
   }
 
   private func turnEnded(_ folder: URL) {
-    let loaded = loader.load(folder)
+    let loaded = runtime.load(folder)
 
     loaded.build.isHeld = false
     refreshCard(for: folder)
@@ -103,7 +103,7 @@ public final class AppSessions {
   private func handle(_ event: AppHost.Event, of folder: URL) {
     switch event {
     case .connected:
-      let loaded = loader.load(folder)
+      let loaded = runtime.load(folder)
 
       loaded.build.isHeld = isRunning(folder)
       banners[folder.path] = nil
@@ -147,7 +147,7 @@ public final class AppSessions {
       problem = errors.isEmpty ? output : NativeArtifact.text(errors)
     }
 
-    guard banners[path] != problem, let process = loader.appProcess(of: loaded.folder)?.runner else { return }
+    guard banners[path] != problem, let process = runtime.appProcess(of: loaded.folder)?.runner else { return }
 
     banners[path] = problem
     process.setBuildProblem(problem)
@@ -170,14 +170,14 @@ public final class AppSessions {
   func refreshCard(for folder: URL) {
     guard let panel = services.appPanels.open(for: folder) else { return }
 
-    let lines = loader.trust.pendingGrantLines(of: folder)
+    let lines = runtime.trust.pendingGrantLines(of: folder)
 
     services.appTriggers.refreshCard(for: folder)
     AppPanelCard.show(.grant, lines, button: String(localized: .appGrantAllow), in: panel) { [weak self] in
       guard let self else { return }
 
       do {
-        try loader.trust.grantApp(folder)
+        try runtime.trust.grantApp(folder)
       } catch {
         panel.presentError(error)
       }

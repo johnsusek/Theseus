@@ -5,20 +5,20 @@ import SwiftUI
 /// on the selected one, and Move to Trash on a selected app. One waiting for approval is opened from its tab or list, not switched on here.
 struct ArtifactsPane: View {
   let services: AppServices
-  private var loader: ArtifactRuntime { services.artifacts }
+  private var runtime: ArtifactRuntime { services.artifacts }
   @State private var selection: NativeArtifactEntry.ID?
   @State private var trashFailure: (name: String, reason: String)?
 
   var body: some View {
-    let entries = loader.entries(in: loader.projects)
+    let entries = runtime.entries(in: runtime.projects)
     let selected = entries.first { $0.id == selection }
 
     VStack(spacing: 12) {
-      if let notice = loader.trust.registryNotice { Text(notice).textSelection(.enabled) }
+      if let notice = runtime.trust.registryNotice { Text(notice).textSelection(.enabled) }
 
       Table(entries, selection: $selection) {
         TableColumn(String(localized: .extensionColumnOn)) { entry in
-          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.trust.setEnabled($0, entry.folder, window: nil) }))
+          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { runtime.trust.setEnabled($0, entry.folder, window: nil) }))
             .toggleStyle(.checkbox)
             .labelsHidden()
             .disabled(entry.state == .unapproved)

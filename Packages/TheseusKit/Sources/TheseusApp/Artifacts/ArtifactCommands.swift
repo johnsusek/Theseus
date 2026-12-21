@@ -139,15 +139,15 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    let loader = services.artifacts
+    let runtime = services.artifacts
 
     switch menuItem.action {
     case #selector(keepAsApp(_:)):
       return keepFolder(menuItem).map(canKeepAsApp) == true
     case #selector(undoSend(_:)):
-      return folder(menuItem).map(loader.changes.canUndoSend) == true
+      return folder(menuItem).map(runtime.changes.canUndoSend) == true
     case #selector(vouchForApp(_:)):
-      return folder(menuItem).map { loader.trust.approval(of: $0) == .on && loader.trust.vouchIsStale($0) } == true
+      return folder(menuItem).map { runtime.trust.approval(of: $0) == .on && runtime.trust.vouchIsStale($0) } == true
     case #selector(showAppSource(_:)), #selector(removeApp(_:)):
       return folder(menuItem).flatMap(linkedApp) != nil
     default:

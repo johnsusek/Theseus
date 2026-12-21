@@ -55,11 +55,11 @@ extension AppTools {
 
   /// What the running app's collections hold, from its load report, once its newest build has settled.
   static func collectionsReport(_ folder: URL, services: AppServices) async throws -> String {
-    let loader = services.artifacts
-    guard loader.isAppConnected(folder), let loaded = loader.nativeArtifact(at: ArtifactRegistry.key(for: folder)) else { return "The app is not running, so there is no report of its collections; call build to open it." }
+    let runtime = services.artifacts
+    guard runtime.isAppConnected(folder), let loaded = runtime.nativeArtifact(at: ArtifactRegistry.key(for: folder)) else { return "The app is not running, so there is no report of its collections; call build to open it." }
 
     // Built even during a turn, so a record type changed with the records reports on the new type.
-    return try await loader.withSettled(loaded, evenIfHeld: true) { _ in describe(try await loader.loadReport(of: folder)) ?? "The app's windows have read no collection yet." }
+    return try await runtime.withSettled(loaded, evenIfHeld: true) { _ in describe(try await runtime.loadReport(of: folder)) ?? "The app's windows have read no collection yet." }
   }
 
   static func describe(_ report: ArtifactLoadReport) -> String? {
