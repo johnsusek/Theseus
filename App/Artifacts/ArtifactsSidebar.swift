@@ -33,7 +33,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     let show = NSMenuItem(title: title, action: #selector(showFolder(_:)), keyEquivalent: "")
     show.target = self
     show.representedObject = artifact.folder
-    let commands = host?.current?.viewer.artifactMenuItems(folder: artifact.folder) ?? []
+    let commands = host?.current?.viewer.artifactCommands.menuItems(folder: artifact.folder) ?? []
     return linkItems(for: artifact) + [.separator(), show] + commands
   }
 

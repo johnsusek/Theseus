@@ -710,9 +710,10 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     if let query { content.transcript.find(query, from: turn) }
   }
 
-  /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, or its Viewer.
+  /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, its Viewer,
+  /// the commands for the artifact it shows, or its history page.
   func target(forAction action: Selector) -> AnyObject? {
-    [self, viewer, history].first { $0.responds(to: action) }
+    [self, viewer, viewer.artifactCommands, history].first { $0.responds(to: action) }
   }
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.

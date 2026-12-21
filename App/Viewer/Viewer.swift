@@ -27,6 +27,8 @@ final class Viewer: NSObject {
   let viewController = ViewerViewController()
   /// The unsaved edits of the files in the tabs, and the alerts that ask about them.
   private(set) lazy var drafts = ViewerDrafts(files: viewController.fileView, viewer: self)
+  /// The commands for the native artifact a tab or the sidebar shows.
+  private(set) lazy var artifactCommands = ArtifactCommands(viewer: self)
   /// The off-screen window that holds the view while the conversation's window does not.
   var shelf: NSWindow?
   unowned let conversation: ConversationController
@@ -499,6 +501,9 @@ final class Viewer: NSObject {
 
     pages.close(for: id)
   }
+
+  /// The folder of the native artifact a tab shows.
+  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(conversation.host.app.extensionLoader.folder(for:)) }
 
   func supportsReload(_ item: ViewerItem) -> Bool {
     guard item.kind == .native else { return true }
