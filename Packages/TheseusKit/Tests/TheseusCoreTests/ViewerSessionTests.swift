@@ -75,19 +75,6 @@ struct ViewerSessionTests {
     }
   }
 
-  @Test func forgettingDropsBothSessions() async throws {
-    try await withStore { store, session, _ in
-      store["started"] = ViewerState(tabs: [blog])
-      _ = session.adopt("first", unpinned: [])
-      session.save(tabs: [ViewerSession.homeId], selection: nil) { _ in nil }
-
-      session.forget(also: "started")
-
-      #expect(store["first"] == nil)
-      #expect(store["started"] == nil)
-    }
-  }
-
   @Test func otherSessionsListTheirTabsOnce() async throws {
     try await withStore { store, session, _ in
       store["a"] = ViewerState(tabs: [ViewerEntry(id: ViewerSession.homeId, address: ""), docs, ViewerEntry(id: "blank", address: "")])

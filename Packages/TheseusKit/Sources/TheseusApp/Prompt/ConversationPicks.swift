@@ -178,9 +178,9 @@ extension ConversationController {
     case .folder:
       return host.sessionCommands.folderMenuItems(nil)
     case .transcript:
-      guard let id = session?.id else { return [] }
+      guard let session else { return [] }
 
-      let picked = TranscriptLevels.shared.level(of: id)
+      let picked = session.transcriptLevel
       let levels: [(LocalizedStringResource, TranscriptLevel)] = [(.menuViewTranscriptNormal, .normal), (.menuViewTranscriptVerbose, .verbose), (.menuViewTranscriptEverything, .everything)]
       let items = levels.map { name, level in
         let item = pickItem(String(localized: name), #selector(pickTranscriptLevel(_:)), "\(level.rawValue)")
@@ -197,9 +197,13 @@ extension ConversationController {
 
   /// The prompt row's transcript level, for this conversation alone. Use Default goes back to the project's level.
   @objc func pickTranscriptLevel(_ sender: NSMenuItem) {
-    guard let id = session?.id else { return }
+    guard let session else { return }
 
-    TranscriptLevels.shared.set((sender.representedObject as? String).flatMap(Int.init).flatMap(TranscriptLevel.init), for: id)
+    do {
+      try services.workspace.setTranscriptLevel((sender.representedObject as? String).flatMap(Int.init), of: session)
+    } catch {
+      report(error, as: String(localized: .conversationTranscriptLevelFailed))
+    }
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.

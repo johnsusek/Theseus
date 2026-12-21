@@ -60,13 +60,6 @@ public final class ViewerSession {
     store[id] = ViewerState(opened: history.opened, tabs: entries, places: places.isEmpty ? nil : places, selection: selection)
   }
 
-  /// Drops the saved state of a conversation discarded before it sent anything, under its session and `other`, one it started since.
-  public func forget(also other: String?) {
-    if let id { store[id] = nil }
-
-    if let other, other != id { store[other] = nil }
-  }
-
   /// The tabs saved for `sessions`, in their order, leaving out start pages, blank pages and the ids in `open`. Reading
   /// `tabsRevision` follows their changes.
   public func tabs(of sessions: [String], except open: Set<String>) -> [ViewerEntry] {

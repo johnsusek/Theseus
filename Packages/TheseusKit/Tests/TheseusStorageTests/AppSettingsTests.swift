@@ -28,7 +28,6 @@ struct AppSettingsTests {
     (.transcriptFontSize, "TranscriptFontSize"),
     (.activityImageSize, "ActivityImageSize"),
     (.viewerHomeIconSize, "ViewerHomeIconSize"),
-    (.transcriptLevelOverrides, "TranscriptLevelOverrides"),
     (.projectView(path: "/Users/someone/Code/Pantry"), "ProjectViewSettings /Users/someone/Code/Pantry")
   ])
   func aPropertyListKeyKeepsItsNameAndValue(key: AppSettings.Key, name: String) {
@@ -55,19 +54,16 @@ struct AppSettingsTests {
     settings.write(17.0, .transcriptFontSize)
     settings.write(3, .activityImageSize)
     settings.write(["files", "skills"], .sidebarHiddenLists)
-    settings.write(["session": 2], .transcriptLevelOverrides)
     settings.write(["changedFilesOnly": true, "transcriptLevel": 1], .projectView(path: "/tmp/Pantry"))
 
     #expect(defaults.object(forKey: "PromptSuggestions") as? Bool == true)
     #expect(defaults.object(forKey: "TranscriptFontSize") as? Double == 17)
     #expect(defaults.stringArray(forKey: "SidebarHiddenLists") == ["files", "skills"])
-    #expect(defaults.dictionary(forKey: "TranscriptLevelOverrides") as? [String: Int] == ["session": 2])
 
     #expect(settings.read(.promptSuggestions) == true)
     #expect(settings.read(.transcriptFontSize) == 17.0)
     #expect(settings.read(.activityImageSize) == 3)
     #expect(settings.read(.sidebarHiddenLists) == ["files", "skills"])
-    #expect(settings.read(.transcriptLevelOverrides) == ["session": 2])
 
     let project: [String: Any] = settings.read(.projectView(path: "/tmp/Pantry")) ?? [:]
     #expect(project["changedFilesOnly"] as? Bool == true)

@@ -16,8 +16,10 @@ struct RecordStoreTests {
     try first.setPinned(session, true)
     try first.changeSettings(of: session) { $0.model = "opus" }
     try first.setBranch("prompt", of: session)
+    try first.setTranscriptLevel(2, of: session)
     #expect(session.appTitle == "Mine")
     #expect(session.isPinned)
+    #expect(session.transcriptLevel == 2)
 
     let reloaded = self.session("a")
     RecordStore(directory: directory).apply(to: reloaded)
@@ -25,10 +27,11 @@ struct RecordStoreTests {
     #expect(reloaded.isPinned)
     #expect(reloaded.settings.model == "opus")
     #expect(reloaded.branch == "prompt")
+    #expect(reloaded.transcriptLevel == 2)
     #expect(try Workspace.titles(in: directory) == ["a": "Mine"])
   }
 
-  @Test func unreadableRecordsBlockChangesAndPruning() throws {
+  @Test func unreadableRecordsBlockChangesAndForgetting() throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let original = Data(#"{"a": {"isPinned": "yes"}}"#.utf8)
@@ -40,16 +43,17 @@ struct RecordStoreTests {
     #expect(store.recordsError != nil)
     #expect(throws: (any Error).self) { try store.rename(session, to: "Mine") }
     #expect(session.appTitle == nil)
-    store.prune { _ in false }
+    try store.forget(["a"])
     #expect(try Data(contentsOf: file) == original)
   }
 
-  @Test func pruningKeepsOnlyTheRecordsAsked() throws {
+  @Test func forgettingDropsOnlyTheRecordsAsked() throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
     let store = RecordStore(directory: directory)
     try store.setPinned(session("a"), true)
     try store.setPinned(session("b"), true)
-    store.prune { $0 == "b" }
+    try store.forget(["a", "missing"])
+    #expect(store.sessionIds == ["b"])
 
     let reloaded = RecordStore(directory: directory)
     let kept = session("b")

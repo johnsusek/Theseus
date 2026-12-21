@@ -63,10 +63,10 @@ public final class Conversation {
   public var folder: URL { session?.workingDirectory ?? project }
 
   /// A conversation keeps its draft under its session's id once it has sent a prompt; before that, under its project's.
-  public var draftId: String {
-    guard !isBlank || !sent.isEmpty, let id = session?.id else { return "new " + project.path }
+  public var draftKey: DraftKey {
+    guard !isBlank || !sent.isEmpty, let id = session?.id else { return .newConversation(project: project) }
 
-    return id
+    return .session(id)
   }
 
   /// Takes a session that already exists. Its first send resumes it, unless its process is still running.
@@ -219,7 +219,7 @@ public final class Conversation {
         let attachments = try await steps.importAttachments(prompt.attachments)
 
         // Recorded ahead of the send, so the echo finds its files.
-        attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
+        attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid, in: session.id)
         try await live.send(PromptAttachment.blocks(text: prompt.text, attachments: attachments, base: folder), uuid: prompt.uuid)
         hasSent = true
       } catch {
@@ -329,7 +329,7 @@ public final class Conversation {
     }
 
     sent.removeAll { $0 == prompt }
-    attachedPaths.record([], for: prompt.uuid)
+    attachedPaths.remove(prompt.uuid)
   }
 
   /// Also removes the worktree the blank session started in, with its branch, unless removing it would lose work.

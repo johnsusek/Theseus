@@ -10,8 +10,6 @@ public struct AppSettings {
     case sidebarHiddenLists
     case transcriptFontSize, activityImageSize
     case viewerHomeIconSize
-    /// Transcript level raw values by session id.
-    case transcriptLevelOverrides
     /// One project's sidebar filters and transcript level as a dictionary, by the project folder's path.
     case projectView(path: String)
     /// The Projects window's `ProjectsStyle`, as JSON.
@@ -30,7 +28,6 @@ public struct AppSettings {
       case .transcriptFontSize: "TranscriptFontSize"
       case .activityImageSize: "ActivityImageSize"
       case .viewerHomeIconSize: "ViewerHomeIconSize"
-      case .transcriptLevelOverrides: "TranscriptLevelOverrides"
       case .projectView(let path): "ProjectViewSettings \(path)"
       case .projectsStyle: "ProjectsStyle"
       case .projectsArtifactsOrder: "ProjectsArtifactsOrder"

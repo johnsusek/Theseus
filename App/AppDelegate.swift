@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     }
 
     _ = firstScan
-    services.viewerStore.reloadUnreadableFiles()
+    services.sessionStores.viewer.reloadUnreadableFiles()
     services.windows.restoreWindows(after: firstScan)
     quit.resumeQuitTurns(after: firstScan)
     Task { await reportUnreadableWorkspaceFiles() }
@@ -183,10 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
       try await workspace.reload()
     } catch {
       log.error("Could not scan the Claude projects: \(error.localizedDescription)")
-      return
     }
-
-    await MainActor.run { TranscriptLevels.shared.prune { workspace.session($0) != nil } }
   }
 
   /// Reports unreadable workspace files whose writes are blocked.
@@ -209,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
       if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
-    for (file, error) in services.viewerStore.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
+    for (file, error) in services.sessionStores.viewer.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
       let alert = NSAlert()
       alert.messageText = String(localized: .viewerStateUnreadable)
       alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: .viewerStateUnreadableReopen)

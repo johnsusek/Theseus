@@ -14,6 +14,10 @@ final class Launcher {
   var onPlanUsage: @MainActor (PlanUsage) -> Void = { _ in }
   /// Files the sessions under their projects again, after a session came or went.
   var rebuild: @MainActor () -> Void = {}
+  /// Drops what the app keeps for sessions that left the workspace.
+  var forgetSessions: @MainActor (Set<String>) throws -> Void = { _ in }
+  /// Hands the source and the new session of every fork to the stores beside the records; `forkLatest` forks through `fork`.
+  var forkedSession: @MainActor (String, String) -> Void = { _, _ in }
 
   private let index: SessionIndex
   private let history: HistoryStore
@@ -88,6 +92,7 @@ final class Launcher {
       $0.resumeSessionAt = messageId
     }, authorize: authorize)
     session.forkedFrom = source
+    forkedSession(source.id, session.id)
     history.seed(session, with: carried)
     session.live?.seedTasks()
     return session
@@ -386,6 +391,6 @@ final class Launcher {
   private func forget(_ session: Session) throws {
     index.remove(session.id)
     rebuild()
-    try records.forget(session.id)
+    try forgetSessions([session.id])
   }
 }

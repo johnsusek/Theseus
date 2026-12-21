@@ -64,7 +64,7 @@ final class Viewer: NSObject {
     self.conversation = conversation
     self.services = services
     viewController = ViewerViewController(services: services)
-    session = ViewerSession(store: services.viewerStore, project: conversation.project)
+    session = ViewerSession(store: services.sessionStores.viewer, project: conversation.project)
     super.init()
     viewController.viewer = self
     thumbnails.onChange = { [unowned self] in viewController.refreshHomeThumbnails() }
@@ -312,8 +312,13 @@ final class Viewer: NSObject {
     tabs.group.select(first.id)
   }
 
-  /// Saves the conversation's tabs and any local addresses for the project's pins.
-  private func save() { session.save(tabs: tabs.group.items.map(\.id), selection: tabs.selection) { item($0)?.entry } }
+  /// Saves the conversation's tabs and any local addresses for the project's pins. A closed Viewer saves nothing, so a late refresh
+  /// cannot bring back the tabs of a blank conversation the workspace has forgotten.
+  private func save() {
+    guard !isClosed else { return }
+
+    session.save(tabs: tabs.group.items.map(\.id), selection: tabs.selection) { item($0)?.entry }
+  }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
   func update() {
@@ -686,8 +691,8 @@ final class Viewer: NSObject {
     if wasShown, let next = livePages.mostRecent(for: page.itemId) { bring(next) } else { refresh() }
   }
 
-  /// The conversation is closing. A blank conversation that is discarded takes what was opened with it.
-  func close(discarding: Bool) {
+  /// The conversation is closing. A blank one's saved tabs go when the workspace forgets its session.
+  func close() {
     isClosed = true
     homeObservation = nil
     cooling?.cancel()
@@ -697,9 +702,6 @@ final class Viewer: NSObject {
 
     pages.close()
     viewController.stop()
-
-    if discarding { session.forget(also: conversation.session?.id) }
-
     shelf?.close()
   }
 }

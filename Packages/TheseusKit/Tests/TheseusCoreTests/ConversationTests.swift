@@ -267,16 +267,16 @@ struct ConversationTests {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let conversation = makeConversation(try await makeWorkspace())
-    #expect(conversation.draftId == "new " + project.path)
+    #expect(conversation.draftKey == .newConversation(project: project))
 
     let session = try await started(conversation).get()
-    #expect(conversation.draftId == "new " + project.path)
+    #expect(conversation.draftKey == .newConversation(project: project))
 
     _ = conversation.queue("Hello", attachments: [])
-    #expect(conversation.draftId == session.id)
+    #expect(conversation.draftKey == .session(session.id))
 
     await session.live?.close()
-    #expect(try attached([]).draftId == "existing")
+    #expect(try attached([]).draftKey == .session("existing"))
   }
 
   @Test func historyGivesAConversationWithoutPicksTheOnesItsTranscriptRecorded() async throws {

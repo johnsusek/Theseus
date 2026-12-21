@@ -1,43 +1,82 @@
 import Foundation
 import TheseusStorage
 
-/// Unsent prompts, kept across launches: one draft per session, and one per project for its new conversation.
-/// The text saves on every keystroke to defaults; attachments, which can hold images, save to their own file only when they change.
-public enum Drafts {
-  private static let key = "Drafts"
-  /// Every draft's attachments, by draft id.
-  nonisolated(unsafe) public static var attachmentsFile = AppPaths.support.appending(path: "Draft Attachments.plist")
-  private static var attachmentsStore: StoreFile<[String: [PromptAttachment]]> { StoreFile(attachmentsFile, format: .binaryPropertyList) }
+/// An unsent prompt: its text and the files, images and pasted text attached to it.
+public struct Draft: Equatable, Sendable {
+  public var text = ""
+  public var attachments: [PromptAttachment] = []
+}
 
-  public static func text(for id: String) -> String { (UserDefaults.standard.dictionary(forKey: key)?[id] as? String) ?? "" }
+/// Whose draft: a session's, or a project's new conversation's before it sends its first prompt.
+public enum DraftKey: Hashable, Sendable {
+  case session(String)
+  case newConversation(project: URL)
+}
 
-  public static func set(_ text: String, for id: String) {
-    var all = UserDefaults.standard.dictionary(forKey: key) ?? [:]
-    guard (all[id] as? String ?? "") != text else { return }
+/// One part of every draft, by session id and by the new conversation's project path.
+struct DraftParts<Value: Codable & Sendable>: Codable, Sendable {
+  var sessions: [String: Value] = [:]
+  var projects: [String: Value] = [:]
 
-    all[id] = text.allSatisfy(\.isWhitespace) ? nil : text
-    UserDefaults.standard.set(all, forKey: key)
-  }
-
-  public static func attachments(for id: String) -> [PromptAttachment] {
-    do {
-      return try attachmentsStore.read()?[id] ?? []
-    } catch {
-      log.error("Draft attachments not read: \(error.localizedDescription, privacy: .public)")
-      return []
+  subscript(key: DraftKey) -> Value? {
+    get {
+      switch key {
+      case .session(let id): sessions[id]
+      case .newConversation(let project): projects[project.path]
+      }
+    }
+    set {
+      switch key {
+      case .session(let id): sessions[id] = newValue
+      case .newConversation(let project): projects[project.path] = newValue
+      }
     }
   }
+}
 
-  /// Leaves an unreadable file alone rather than replace every other draft's attachments.
-  public static func setAttachments(_ attachments: [PromptAttachment], for id: String) {
-    do {
-      var all = try attachmentsStore.read() ?? [:]
-      guard all[id] ?? [] != attachments else { return }
+/// Unsent prompts, kept across launches beside the workspace's records. The text, which changes on every keystroke, is in
+/// `draft-text.json`, written one second after the first change not yet written. The attachments, which can hold whole images and
+/// PDFs, are in `draft-attachments.plist`, written only when a draft's attachments change. `flush()` writes both as the app quits.
+@MainActor
+public final class Drafts {
+  private let texts: DebouncedValue<DraftParts<String>>
+  private let attachments: DebouncedValue<DraftParts<[PromptAttachment]>>
 
-      all[id] = attachments.isEmpty ? nil : attachments
-      try attachmentsStore.write(all)
-    } catch {
-      log.error("Draft attachments not saved: \(error.localizedDescription, privacy: .public)")
-    }
+  /// Both files, each with its read error, which blocks its writes.
+  public var files: [(url: URL, readError: (any Error)?)] { [(texts.url, texts.readError), (attachments.url, attachments.readError)] }
+
+  public init(directory: URL) {
+    texts = DebouncedValue(StoreFile(directory.appending(path: "draft-text.json")), default: DraftParts(), delay: .seconds(1))
+    attachments = DebouncedValue(StoreFile(directory.appending(path: "draft-attachments.plist"), format: .binaryPropertyList), default: DraftParts(), delay: .zero)
+  }
+
+  public subscript(key: DraftKey) -> Draft { Draft(text: texts.value[key] ?? "", attachments: attachments.value[key] ?? []) }
+
+  /// Text that is only whitespace saves as none.
+  public func setText(_ text: String, for key: DraftKey) {
+    let text = text.allSatisfy(\.isWhitespace) ? "" : text
+    guard text != self[key].text else { return }
+
+    texts.change { $0[key] = text.isEmpty ? nil : text }
+  }
+
+  public func setAttachments(_ attachments: [PromptAttachment], for key: DraftKey) {
+    guard attachments != self[key].attachments else { return }
+
+    self.attachments.change { $0[key] = attachments.isEmpty ? nil : attachments }
+  }
+
+  /// The sessions that have a draft.
+  var sessionIds: Set<String> { Set(texts.value.sessions.keys).union(attachments.value.sessions.keys) }
+
+  func forget(_ sessions: Set<String>) {
+    if !sessions.isDisjoint(with: texts.value.sessions.keys) { texts.change { parts in parts.sessions = parts.sessions.filter { !sessions.contains($0.key) } } }
+
+    if !sessions.isDisjoint(with: attachments.value.sessions.keys) { attachments.change { parts in parts.sessions = parts.sessions.filter { !sessions.contains($0.key) } } }
+  }
+
+  func flush() async {
+    await texts.flush()
+    await attachments.flush()
   }
 }
