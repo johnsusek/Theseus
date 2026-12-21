@@ -8,10 +8,6 @@ import TheseusUI
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 public final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
-  private static let showsViewerKey = "ShowsViewer"
-  static let showsActivityKey = "ShowsActivity"
-  private static let showsJumpBarKey = "ShowsJumpBar"
-  private static let showsHistoryBarKey = "ShowsHistoryBar"
   var project: URL { projectState.project }
   /// A project window; the quick conversation, floating over every app; or an app's Claude panel, floating over that app. The last two
   /// show only the conversation.
@@ -36,14 +32,14 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   var conversations: [ConversationController] { navigator.conversations }
   var current: ConversationController? { navigator.current }
   var sidebar: SessionSidebar? { split.container?.sessions }
-  /// The Viewer shows in this window, whichever conversation is on screen. A new project window starts as the last one set it; the quick
-  /// conversation keeps its own and starts closed.
+  /// The Viewer shows in this window, whichever conversation is on screen. A project window starts as its state says; the quick
+  /// conversation and a panel start closed.
   var showsViewer: Bool {
     didSet {
-      if isProject { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
+      if isProject, showsViewer != oldValue { services.windows.saveWindows() }
     }
   }
-  /// The right panel shows the Activity list in place of the Viewer, picked per conversation.
+  /// The right panel shows the Activity list in place of the Viewer, picked per conversation. A new conversation starts as the panel shows.
   var panelShowsActivity: Bool {
     get { split.slot.viewerSplit.panel.showsActivity }
     set {
@@ -51,7 +47,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
       current?.panelShowsActivity = newValue
       split.slot.viewerSplit.setShowsActivity(newValue)
-      UserDefaults.standard.set(newValue, forKey: Self.showsActivityKey)
+      services.windows.saveWindows()
     }
   }
   /// The Activity list is on screen.
@@ -72,14 +68,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
-
-  private var frameName: String {
-    switch style {
-    case .project: "Project \(project.path)"
-    case .quick: "Quick Conversation"
-    case .appPanel(let id): "App Panel \(id)"
-    }
-  }
   var projectName: String { project.lastPathComponent }
   var planMeter: PlanMeter { PlanMeter(services.accountUsage.planUsage, balance: services.accountUsage.creditBalance, model: shownModel.id) }
 
@@ -92,13 +80,14 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     ([NSApp.mainWindow].compactMap(\.self) + NSApp.orderedWindows).lazy.compactMap { $0.windowController as? ProjectWindowController }.first { $0.isProject }
   }
 
-  init(services: AppServices, project: URL, style: Style = .project) {
+  /// A project window opens as `state` says, while the quick conversation and a panel have none.
+  init(services: AppServices, project: URL, style: Style = .project, state saved: WindowState? = nil) {
     self.style = style
     let isProject = style == .project
-    showsViewer = isProject && UserDefaults.standard.bool(forKey: Self.showsViewerKey)
+    showsViewer = saved?.showsViewer == true
     let servers = WindowServers(runner: services.previewServers)
     let state = ProjectWindowState(project: project, notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, runtime: services.artifacts)
-    split = ProjectSplitController(state: state, servers: servers)
+    split = ProjectSplitController(state: state, servers: servers, showsSidebar: saved?.showsSidebar ?? true)
     let window: NSWindow
 
     switch style {
@@ -131,16 +120,18 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       if shown { current?.feedActivity() } else { activity.suspend() }
     }
     split.slot.viewerSplit.panel.toolbar.onPick = { [weak self] activity in self?.panelShowsActivity = activity }
+    split.slot.viewerSplit.setShowsActivity(saved?.showsActivity == true)
+    split.onSidebarShownChange = { [services] in services.windows.saveWindows() }
 
     window.delegate = self
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     let jumpBar = split.slot.viewerSplit.jumpBar
     // The quick conversation and a panel have no toolbar for the bars to sit under, so they show neither.
-    jumpBar.isHidden = !isProject || !UserDefaults.standard.bool(forKey: Self.showsJumpBarKey)
+    jumpBar.isHidden = saved?.showsJumpBar != true
     jumpBar.fill = { [unowned self] index in index == 0 ? projectMenu() : sessionMenu() }
     let historyBar = split.slot.viewerSplit.historyBar
-    historyBar.isHidden = !isProject || !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
+    historyBar.isHidden = saved?.showsHistoryBar != true
     historyBar.onPick = { [unowned self] session in services.windows.showConversation(session, in: self) }
     historyBar.menuItems = { [unowned self] session in sessionCommands.conversationMenuItems([session]) }
 
@@ -172,9 +163,17 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
         MainActor.assumeIsolated { self?.refreshAges() }
       }
+
+      // Its rows are not saved, so a panel that was open comes back with a terminal.
+      if saved?.showsBottomPanel == true { panel.toggle(in: project) }
+
+      // The panel opens and closes from commands, terminals and server logs, so each change saves the window.
+      keepCurrent(panel) { [services] panel in
+        _ = panel.isShown
+        services.windows.saveWindows()
+      }
     }
     retitle()
-    NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
   }
 
   @available(*, unavailable)
@@ -220,50 +219,58 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.memories.onOpenSession = { [unowned self] session in services.windows.showConversation(session, in: self) }
   }
 
-  /// Puts the window on screen where the project's window last was. A second window of the project, or one whose place another window
-  /// holds, steps down and right from the front window, back to the screen's top left when that would leave the screen.
-  func open() {
+  /// Puts the window on screen in `saved`, the frame its state holds, or at its default size when that is empty or on no screen. A
+  /// window whose place another window holds, as a copy of the front window's does, or one with no frame while another window shows,
+  /// steps down and right from the front window, back to the screen's top left when that would leave the screen. The quick
+  /// conversation keeps its own frame.
+  func open(at saved: CGRect = .zero) {
     guard let window else { return }
 
     if style == .quick {
-      if !window.setFrameUsingName(frameName), let visible = NSScreen.main?.visibleFrame {
+      let name = "Quick Conversation"
+
+      if !window.setFrameUsingName(name), let visible = NSScreen.main?.visibleFrame {
         window.setFrameOrigin(NSPoint(x: visible.midX - window.frame.width / 2, y: visible.minY + (visible.height - window.frame.height) * 2 / 3))
       }
 
-      window.setFrameAutosaveName(frameName)
+      window.setFrameAutosaveName(name)
       return window.makeKeyAndOrderFront(nil)
     }
 
-    let restored = window.setFrameUsingName(frameName)
+    let frame = onScreen(saved, screens: NSScreen.screens.map(\.visibleFrame))
+    let restored = !frame.isEmpty
+
+    if restored { window.setFrame(frame, display: false) }
+
     // The frontmost project window, whether or not the app is active: a folder opened from Finder arrives while it is not.
     let front = NSApp.orderedWindows.first { $0 !== window && $0.windowController is ProjectWindowController && $0.isVisible }
     let covers = NSApp.windows.contains { $0 !== window && $0.windowController is ProjectWindowController && $0.isVisible && $0.frame.origin == window.frame.origin }
     let visible = (front?.screen ?? window.screen ?? NSScreen.main)?.visibleFrame
-    var frame = window.frame
+    var placed = window.frame
 
     // These set the frame outright: `center()` and `setFrameTopLeftPoint` leave a window this early where it is.
     if let front, !restored || covers {
-      frame.origin = NSPoint(x: front.frame.minX + 24, y: front.frame.maxY - 24 - frame.height)
+      placed.origin = NSPoint(x: front.frame.minX + 24, y: front.frame.maxY - 24 - placed.height)
 
-      if let visible, frame.maxX > visible.maxX || frame.minY < visible.minY { frame.origin = NSPoint(x: visible.minX + 24, y: visible.maxY - 24 - frame.height) }
+      if let visible, placed.maxX > visible.maxX || placed.minY < visible.minY { placed.origin = NSPoint(x: visible.minX + 24, y: visible.maxY - 24 - placed.height) }
 
-      window.setFrame(frame, display: false)
+      window.setFrame(placed, display: false)
     } else if !restored, let visible {
-      frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.minY + (visible.height - frame.height) * 2 / 3)
-      window.setFrame(frame, display: false)
+      placed.origin = NSPoint(x: visible.midX - placed.width / 2, y: visible.minY + (visible.height - placed.height) * 2 / 3)
+      window.setFrame(placed, display: false)
     }
 
-    // A second window of the project finds the name taken and goes unsaved.
-    window.setFrameAutosaveName(frameName)
     window.makeKeyAndOrderFront(nil)
   }
 
   /// Puts an app's panel on screen, at its saved frame, or the first time beside `appWindow`, the app's key window, or in the middle of
   /// the screen when the app shows none. The panel takes the keyboard while the app stays the active app.
   func openPanel(beside appWindow: NSRect) {
-    guard let window else { return }
+    guard let window, case .appPanel(let id) = style else { return }
 
-    if !window.isVisible, !window.setFrameUsingName(frameName), let visible = (NSScreen.screens.first { $0.frame.intersects(appWindow) } ?? NSScreen.main)?.visibleFrame {
+    let name = "App Panel \(id)"
+
+    if !window.isVisible, !window.setFrameUsingName(name), let visible = (NSScreen.screens.first { $0.frame.intersects(appWindow) } ?? NSScreen.main)?.visibleFrame {
       var frame = window.frame
 
       if appWindow.isEmpty {
@@ -277,7 +284,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       window.setFrame(frame, display: false)
     }
 
-    window.setFrameAutosaveName(frameName)
+    window.setFrameAutosaveName(name)
     window.orderFrontRegardless()
     window.makeKey()
   }
@@ -694,21 +701,29 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// The content runs under the toolbar, which draws the scroll edge effect over whatever scrolls beneath it.
   private static let styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
 
-  /// What a relaunch needs to open the window again as it is now.
-  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, showsActivity: panelShowsActivity) }
-
-  /// View > Show Jump Bar, above the conversation. New windows take the last choice.
-  @objc func toggleJumpBar(_ sender: Any?) {
-    let jumpBar = split.slot.viewerSplit.jumpBar
-    jumpBar.animator().isHidden.toggle()
-    UserDefaults.standard.set(!jumpBar.isHidden, forKey: Self.showsJumpBarKey)
+  /// What a relaunch, or the project opened again, needs to open the window as it is now.
+  var state: WindowState {
+    let bars = split.slot.viewerSplit
+    var state = WindowState(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero)
+    state.showsSidebar = split.isSidebarShown
+    state.showsViewer = showsViewer
+    state.showsActivity = panelShowsActivity
+    state.showsJumpBar = !bars.jumpBar.isHidden
+    state.showsHistoryBar = !bars.historyBar.isHidden
+    state.showsBottomPanel = panel.isShown
+    return state
   }
 
-  /// View > Show History Bar, under the jump bar. New windows take the last choice.
+  /// View > Show Jump Bar, above the conversation. New windows copy it.
+  @objc func toggleJumpBar(_ sender: Any?) {
+    split.slot.viewerSplit.jumpBar.animator().isHidden.toggle()
+    services.windows.saveWindows()
+  }
+
+  /// View > Show History Bar, under the jump bar. New windows copy it.
   @objc func toggleHistoryBar(_ sender: Any?) {
-    let historyBar = split.slot.viewerSplit.historyBar
-    historyBar.animator().isHidden.toggle()
-    UserDefaults.standard.set(!historyBar.isHidden, forKey: Self.showsHistoryBarKey)
+    split.slot.viewerSplit.historyBar.animator().isHidden.toggle()
+    services.windows.saveWindows()
   }
 
   public func windowDidChangeOcclusionState(_ notification: Notification) {
@@ -718,9 +733,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   public func windowDidMove(_ notification: Notification) { services.windows.saveWindows() }
 
   public func windowDidResize(_ notification: Notification) { services.windows.saveWindows() }
-
-  /// A drag of the Viewer's divider changes the width a relaunch brings back.
-  @objc private func viewerResized(_ notification: Notification) { services.windows.saveWindows() }
 
   public func windowShouldClose(_ sender: NSWindow) -> Bool {
     // The quick conversation and a panel hide, so they come back as they were left.
@@ -755,6 +767,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   public func windowWillClose(_ notification: Notification) {
     guard !isClosed else { return }
 
+    // Read before the conversations and terminals close and take their panes with them.
+    let closing = state
     isClosed = true
     sidebarTicker?.invalidate()
     sidebarTicker = nil
@@ -764,7 +778,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     for conversation in conversations { conversation.close() }
 
-    services.windows.closed(self)
+    services.windows.closed(self, state: closing)
     services.artifacts.closeWindow(self)
     servers.close()
     navigator.close()

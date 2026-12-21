@@ -2,12 +2,12 @@ import AppKit
 import ClaudeWorkspace
 import Observation
 import TheseusCore
+import TheseusStorage
 
 /// The open project windows and the quick conversation's window: finds, opens and lists them and their conversations for code that
 /// works across windows, saves the list on every change and opens it again at launch. Made by `AppServices` at first use.
 @MainActor @Observable
 public final class WindowRegistry {
-  private static let savedWindowsKey = "OpenWindows"
   /// Standardized project paths to when a window last opened them, for Open Recent.
   private static let projectOpenedKey = "ProjectOpenedAt"
 
@@ -26,10 +26,15 @@ public final class WindowRegistry {
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   @ObservationIgnored private var isRestoring = false
   @ObservationIgnored private var isSaveScheduled = false
+  /// The windows as last saved, with the closed windows each project opens again from.
+  @ObservationIgnored private var saved = AppSettings.shared.read(.windows) ?? SavedWindows()
 
   init(services: AppServices) {
     self.services = services
   }
+
+  /// The open project windows, front to back.
+  private var frontToBack: [ProjectWindowController] { all.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) } }
 
   /// Every conversation open in a project window, the quick conversation or an app's panel.
   var conversations: [ConversationController] { (all + (quick.map { [$0] } ?? []) + services.appPanels.controllers).flatMap(\.conversations) }
@@ -63,8 +68,8 @@ public final class WindowRegistry {
     return NSApp.orderedWindows.lazy.compactMap { window in shown.first { $0.window === window } }.first ?? shown.first
   }
 
-  /// Saves the open project windows, front to back, for the next launch to open again. It saves on every change rather than at quit,
-  /// so the windows come back after the app is killed or crashes. Changes in one pass save once.
+  /// Saves the open project windows, front to back, for the next launch to open again, with the closed ones. It saves on every change
+  /// rather than at quit, so the windows come back after the app is killed or crashes. Changes in one pass save once.
   func saveWindows() {
     guard !isRestoring, !isSaveScheduled else { return }
 
@@ -72,41 +77,34 @@ public final class WindowRegistry {
 
     Task {
       isSaveScheduled = false
-      let open = all.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) }.map(\.saved)
-
-      do {
-        UserDefaults.standard.set(try JSONEncoder().encode(open), forKey: Self.savedWindowsKey)
-      } catch {
-        log.error("Could not save the open windows: \(error.localizedDescription)")
-      }
+      saved.open = frontToBack.map(\.state)
+      AppSettings.shared.write(saved, .windows)
     }
   }
 
   /// Opens the project windows that were open at quit, in their frames and front to back, once `firstScan` has found their sessions.
-  /// A session that no longer exists comes back as a blank conversation, and a project folder that no longer exists does not come back.
+  /// A session that no longer exists comes back as a blank conversation. A project folder that is missing, as on a drive not mounted,
+  /// does not come back, and its window is kept as the project's closed one for when the folder is opened again.
   public func restoreWindows(after firstScan: Task<Void, Never>) {
-    var saved: [SavedWindow] = []
-
-    do {
-      if let data = UserDefaults.standard.data(forKey: Self.savedWindowsKey) { saved = try JSONDecoder().decode([SavedWindow].self, from: data) }
-    } catch {
-      log.error("Could not read the windows open at quit: \(error.localizedDescription)")
+    let missing = saved.open.filter { entry in
+      var isFolder: ObjCBool = false
+      return !FileManager.default.fileExists(atPath: entry.project, isDirectory: &isFolder) || !isFolder.boolValue
     }
 
+    for entry in missing.reversed() { saved.close(entry) }
+
+    saved.open.removeAll { missing.contains($0) }
     isRestoring = true
     // The windows count as open before the scan, so opening a folder from Finder meanwhile finds its window instead of making another.
-    let restoring = saved.reversed().compactMap { entry -> (ProjectWindowController, SavedWindow)? in
-      let project = URL(filePath: entry.project, directoryHint: .isDirectory).standardizedFileURL
-      var isFolder: ObjCBool = false
-      guard FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder), isFolder.boolValue else { return nil }
-
-      let host = ProjectWindowController(services: services, project: project)
+    let restoring = saved.open.reversed().map { entry -> (ProjectWindowController, WindowState) in
+      let host = ProjectWindowController(services: services, project: URL(filePath: entry.project, directoryHint: .isDirectory).standardizedFileURL, state: entry)
       all.append(host)
       return (host, entry)
     }
 
     guard !restoring.isEmpty else {
       isRestoring = false
+      saveWindows()
       return
     }
 
@@ -122,8 +120,13 @@ public final class WindowRegistry {
 
         if host.current == nil || session != nil { host.navigator.show(ConversationController(services: services, host: host, session: session)) }
 
-        host.panelShowsActivity = entry.showsActivity
-        var frame = entry.frame
+        var frame = onScreen(entry.frame, screens: NSScreen.screens.map(\.visibleFrame))
+
+        // A window saved on a display that has gone opens as a new window does.
+        if frame.isEmpty {
+          host.open()
+          continue
+        }
 
         // A window saved on top of another steps down and right, so neither hides the other.
         while placed.contains(frame.origin) { frame.origin = NSPoint(x: frame.minX + 24, y: frame.minY - 24) }
@@ -176,17 +179,24 @@ public final class WindowRegistry {
     }
   }
 
+  /// What a new window of `project` starts as: where the project's window is or last was, else as the most recent window is or was.
+  /// Windows still being restored wait off screen at their default frames, so meanwhile a new window copies their saved states.
+  private func newWindowState(_ project: URL) -> WindowState {
+    saved.start(for: project.standardizedFileURL.path, front: isRestoring ? saved.open : frontToBack.map(\.state))
+  }
+
   /// A new window of `project`, showing `session`'s conversation or a blank one.
   @discardableResult
   func openWindow(for project: URL, session: Session? = nil) -> ProjectWindowController {
-    let host = ProjectWindowController(services: services, project: project.standardizedFileURL)
+    let state = newWindowState(project)
+    let host = ProjectWindowController(services: services, project: project.standardizedFileURL, state: state)
     var opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) ?? [:]
     opened[project.standardizedFileURL.path] = Date()
     UserDefaults.standard.set(opened, forKey: Self.projectOpenedKey)
 
     all.append(host)
     host.navigator.show(ConversationController(services: services, host: host, session: session))
-    host.open()
+    host.open(at: state.frame)
     return host
   }
 
@@ -231,12 +241,13 @@ public final class WindowRegistry {
     }
 
     let old = open.host
-    let host = ProjectWindowController(services: services, project: old.project)
+    let state = newWindowState(old.project)
+    let host = ProjectWindowController(services: services, project: old.project, state: state)
 
     all.append(host)
     old.navigator.remove(open)
     host.navigator.show(open)
-    host.open()
+    host.open(at: state.frame)
   }
 
   /// Brings `preferred` forward when it shows the project, else the project's front window, or opens one.
@@ -301,8 +312,12 @@ public final class WindowRegistry {
     projectWindows.first(where: \.isMiniaturized)?.deminiaturize(nil)
   }
 
-  /// A project window closed, and its conversations with it.
-  func closed(_ host: ProjectWindowController) {
+  /// A project window closed, and its conversations with it. `state` is the window's as it was before they closed, which the project
+  /// opens again from.
+  func closed(_ host: ProjectWindowController, state: WindowState) {
+    guard all.contains(where: { $0 === host }) else { return }
+
+    saved.close(state)
     all.removeAll { $0 === host }
   }
 }

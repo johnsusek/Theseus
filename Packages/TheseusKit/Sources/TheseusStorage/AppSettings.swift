@@ -21,6 +21,8 @@ public struct AppSettings {
     case projectsStyle
     /// The Projects window Artifacts pane's `ArtifactOrder`, as JSON.
     case projectsArtifactsOrder
+    /// The project windows' `SavedWindows`, as JSON.
+    case windows
 
     var name: String {
       switch self {
@@ -37,10 +39,11 @@ public struct AppSettings {
       case .projectView(let path): "ProjectViewSettings \(path)"
       case .projectsStyle: "ProjectsStyle"
       case .projectsArtifactsOrder: "ProjectsArtifactsOrder"
+      case .windows: "Windows"
       }
     }
 
-    var isJSON: Bool { [.sidebarStyle, .projectsStyle, .projectsArtifactsOrder].contains(self) }
+    var isJSON: Bool { [.sidebarStyle, .projectsStyle, .projectsArtifactsOrder, .windows].contains(self) }
   }
 
   public static let shared = AppSettings(.standard)
