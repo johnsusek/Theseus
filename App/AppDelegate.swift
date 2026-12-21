@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     quit.resumeQuitTurns(after: firstScan)
     Task { await reportUnreadableWorkspaceFiles() }
 
-    Task { [workspace] in
+    Task { [services] in
       while !Task.isCancelled {
         do {
           try await Task.sleep(for: .seconds(60))
@@ -117,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
           return
         }
 
-        workspace.closeIdleProcesses()
+        services.windows.closeIdleProcesses()
       }
     }
 

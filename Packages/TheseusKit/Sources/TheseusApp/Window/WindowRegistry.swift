@@ -44,6 +44,17 @@ public final class WindowRegistry {
 
   func conversation(for session: Session) -> ConversationController? { conversations.first { $0.session === session } }
 
+  /// Closes idle `claude` processes, sooner for conversations no window shows. A conversation counts as shown while its project has a
+  /// window, where its sidebar row is, or while a window holds it.
+  public func closeIdleProcesses() {
+    let projects = Set(openProjects.map(\.standardizedFileURL.path))
+    let held = Set(conversations.compactMap(\.session?.id))
+
+    services.workspace.closeIdleProcesses { session in
+      held.contains(session.id) || session.project.map { projects.contains($0.path.standardizedFileURL.path) } == true
+    }
+  }
+
   /// The frontmost window showing the project.
   func window(for project: URL) -> ProjectWindowController? {
     let path = project.standardizedFileURL.path

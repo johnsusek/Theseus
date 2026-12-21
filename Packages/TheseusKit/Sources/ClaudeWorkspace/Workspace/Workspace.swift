@@ -250,15 +250,20 @@ public final class Workspace {
   public func setArchived(_ session: Session, _ isArchived: Bool) throws {
     try records.setArchived(session, isArchived)
 
-    if isArchived { launcher.closeIdle(idleFor: Self.idleProcessLifetime) }
+    if isArchived { launcher.closeIdle(idleFor: { _ in .infinity }) }
   }
 
-  /// How long a process may sit idle before `closeIdleProcesses` closes it: the account's prompt cache lifetime, after which a resume
-  /// costs no more than keeping the process would.
-  public static let idleProcessLifetime: TimeInterval = 60 * 60
+  /// How long a process of a session in an open window may sit idle before `closeIdleProcesses` closes it: the account's prompt cache
+  /// lifetime, after which a resume costs no more than keeping the process would.
+  public static let shownIdleLifetime: TimeInterval = 60 * 60
+  /// The same for a session no window shows.
+  public static let hiddenIdleLifetime: TimeInterval = 15 * 60
 
-  /// Closes the processes left idle for `idleProcessLifetime`, and those of archived sessions. Call it every minute or so.
-  public func closeIdleProcesses() { launcher.closeIdle(idleFor: Self.idleProcessLifetime) }
+  /// Closes the processes left idle for `shownIdleLifetime`, or `hiddenIdleLifetime` when `isShown` is false for their session, and those
+  /// of archived sessions. Call it every minute or so.
+  public func closeIdleProcesses(isShown: (Session) -> Bool) {
+    launcher.closeIdle(idleFor: { isShown($0) ? Self.shownIdleLifetime : Self.hiddenIdleLifetime })
+  }
 
   public func setPinned(_ session: Session, _ isPinned: Bool) throws { try records.setPinned(session, isPinned) }
 

@@ -178,15 +178,15 @@ final class Launcher {
     try forgotten.get()
   }
 
-  /// Closes the processes left idle for `idleFor` seconds, and an archived session's as soon as it is idle. A process with a turn, a
-  /// permission prompt, background work or a pending wakeup keeps running; a later sweep closes it once that is done.
-  func closeIdle(idleFor: TimeInterval, now: Date = .now) {
+  /// Closes the processes left idle for as many seconds as `idleFor` gives their session, and an archived session's as soon as it is idle.
+  /// A process with a turn, a permission prompt, background work or a pending wakeup keeps running; a later sweep closes it once that is done.
+  func closeIdle(idleFor: (Session) -> TimeInterval, now: Date = .now) {
     for session in index.sessions.values {
       guard let live = session.live, live.isRunning, !live.isClosing, live.state == .idle, live.pendingPermissions.isEmpty, session.backgroundWork.isEmpty else { continue }
 
       if let wakeup = session.tail.wakeup, wakeup > now { continue }
 
-      guard session.isArchived || now.timeIntervalSince(live.idleSince) >= idleFor else { continue }
+      guard session.isArchived || now.timeIntervalSince(live.idleSince) >= idleFor(session) else { continue }
 
       Task { await live.close() }
     }
