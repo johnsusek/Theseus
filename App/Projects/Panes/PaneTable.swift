@@ -171,6 +171,11 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     if selected.map(id) != kept { onSelect() }
   }
 
+  /// Shows only the columns whose ids `shown` holds, for a pane that lays out the same rows more than one way.
+  func showColumns(_ shown: Set<String>) {
+    for column in table.tableColumns { column.isHidden = !shown.contains(column.identifier.rawValue) }
+  }
+
   /// Shows the rows on screen as they read now, as when their times are relative to it.
   func refreshCells() {
     let visible = table.rows(in: table.visibleRect)

@@ -4,11 +4,12 @@ import TheseusCore
 
 /// How a config pane titles its columns, its empty list and its count.
 extension ProjectsSection {
-  /// Where the item applies, a memory's type, or a server's status.
+  /// Where the item applies, a memory's type, a server's status, or what a permission rule does.
   var kindTitle: String {
     switch self {
     case .memories: String(localized: .projectsConfigColumnType)
     case .mcpServers: String(localized: .projectsColumnStatus)
+    case .permissions: String(localized: .projectsPermissionsColumnBehavior)
     default: String(localized: .projectsConfigColumnScope)
     }
   }
@@ -26,6 +27,10 @@ extension ProjectsSection {
     case .mcpServers:
       let statuses = ConfigRow.statuses.map { PaneFilter.Option(value: $0, title: ConfigRow.statusTitle($0)) }
       return [PaneFilter(id: "category", label: kindTitle, options: [all] + statuses, isPopUp: true)] + scope
+    case .permissions:
+      let behaviors = ClaudeConfig.Behavior.allCases.map { PaneFilter.Option(value: $0.key, title: $0.title) }
+      let layouts = [PaneFilter.Option(value: "levels", title: String(localized: .projectsPermissionsLevels)), PaneFilter.Option(value: "combined", title: String(localized: .projectsPermissionsCombined))]
+      return [PaneFilter(id: "category", label: String(localized: .projectsPermissionsColumnResolved), options: [all] + behaviors), PaneFilter(id: "layout", label: String(localized: .projectsPermissionsLayout), options: layouts)] + scope
     default:
       return scope
     }
@@ -35,7 +40,7 @@ extension ProjectsSection {
   var scopes: [ClaudeConfig.Scope] {
     switch self {
     case .skills, .agents: [.user, .project]
-    case .instructions, .plugins, .mcpServers, .hooks: [.user, .project, .local]
+    case .instructions, .plugins, .mcpServers, .hooks, .permissions: [.user, .project, .local]
     default: []
     }
   }
@@ -78,6 +83,7 @@ extension ProjectsSection {
     switch self {
     case .instructions: String(localized: .projectsConfigColumnPath)
     case .mcpServers, .hooks: String(localized: .projectsConfigColumnCommand)
+    case .permissions: String(localized: .projectsPermissionsColumnSource)
     default: String(localized: .projectsConfigColumnDescription)
     }
   }
@@ -94,7 +100,7 @@ extension ProjectsSection {
   /// A scope's name. In Hooks and Permissions, which read settings files, the project's committed file is Shared, as the CLI's docs call
   /// it, so the scope does not read as the project a row belongs to.
   func scopeTitle(_ scope: ClaudeConfig.Scope) -> String {
-    guard scope == .project, self == .hooks else { return scope.title }
+    guard scope == .project, self == .hooks || self == .permissions else { return scope.title }
 
     return String(localized: .projectsConfigScopeShared)
   }
@@ -103,6 +109,7 @@ extension ProjectsSection {
     switch self {
     case .agents: String(localized: .projectsConfigEmptyAgents)
     case .hooks: String(localized: .projectsConfigEmptyHooks)
+    case .permissions: String(localized: .projectsPermissionsEmpty)
     case .memories: String(localized: .projectsConfigEmptyMemories)
     case .instructions: String(localized: .projectsConfigEmptyInstructions)
     case .plugins: String(localized: .projectsConfigEmptyPlugins)
@@ -116,6 +123,7 @@ extension ProjectsSection {
     switch self {
     case .agents: String(localized: .projectsConfigCountAgents(count: count))
     case .hooks: String(localized: .projectsConfigCountHooks(count: count))
+    case .permissions: String(localized: .projectsPermissionsCount(count: count))
     case .memories: String(localized: .projectsConfigCountMemories(count: count))
     case .instructions: String(localized: .projectsConfigCountInstructions(count: count))
     case .plugins: String(localized: .projectsConfigCountPlugins(count: count))

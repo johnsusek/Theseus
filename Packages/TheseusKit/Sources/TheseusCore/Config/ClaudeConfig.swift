@@ -12,9 +12,10 @@ public enum ClaudeConfig {
     return projects.appending(path: "\(slug)/memory", directoryHint: .isDirectory)
   }
 
-  /// Where an item applies. Project and local items belong to one project; local ones stay out of its repository.
+  /// Where an item applies. Project and local items belong to one project; local ones stay out of its repository. The cases run in the
+  /// order settings files rank, lowest first.
   public enum Scope: String, Sendable, Hashable, CaseIterable {
-    case user, claudeAI, managed, project, local
+    case user, claudeAI, project, local, managed
   }
 
   /// An instruction file or a skill.

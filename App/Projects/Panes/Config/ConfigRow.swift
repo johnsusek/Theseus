@@ -21,8 +21,13 @@ struct ConfigRow: Equatable, Sendable {
   var text: String?
   /// What the filter bar picks the row by: a memory's type or an MCP server's status as the CLI writes it.
   var category = ""
-  /// The file or folder the item comes from, which the settings-file pop-up picks; nil for a memory.
+  /// The file or folder the item comes from, which the settings-file pop-up picks; nil for a memory or a permission rule.
   var scope: ClaudeConfig.Scope?
+  /// A permission rule, which several settings files can set.
+  var permission: ClaudeConfig.Permission?
+
+  /// Whether the item comes from `scope`'s file, or a permission rule is set there.
+  func comes(from scope: ClaudeConfig.Scope) -> Bool { permission.map { $0.levels[scope] != nil } ?? (self.scope == scope) }
 
   var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
 
@@ -60,6 +65,18 @@ struct ConfigRow: Equatable, Sendable {
     case .hooks:
       let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
       return ClaudeConfig.hooks(in: files).map { ConfigRow(id: $0.id, name: $0.event, kind: section.scopeTitle($0.scope), project: $0.project, detail: $0.command, note: $0.matcher, file: $0.file, text: $0.definition, scope: $0.scope) }
+    case .permissions:
+      let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
+      return ClaudeConfig.permissions(in: files).map { rule in
+        // Where each entry lives, from the file that ranks highest.
+        let entries = [ClaudeConfig.Scope.managed, .local, .project, .user].compactMap { scope -> String? in
+          guard let behavior = rule.levels[scope], let file = rule.files[scope] else { return nil }
+
+          return String(localized: .projectsPermissionsEntry(behavior: behavior.title, file: (file.path as NSString).abbreviatingWithTildeInPath))
+        }
+
+        return ConfigRow(id: rule.id, name: rule.rule, kind: rule.resolved?.title ?? "", project: rule.project, detail: rule.sources.map(section.scopeTitle).formatted(.list(type: .and)), file: rule.sources.first.flatMap { rule.files[$0] }, text: entries.joined(separator: "\n"), category: rule.resolved?.key ?? "", permission: rule)
+      }
     case .bookmarks, .search, .artifacts, .servers, .triggers, .doctor:
       return []
     }
@@ -77,6 +94,16 @@ struct ConfigRow: Equatable, Sendable {
     case "pending": String(localized: .projectsConfigStatusPending)
     case "disabled": String(localized: .projectsConfigStatusDisabled)
     default: status
+    }
+  }
+}
+
+extension ClaudeConfig.Behavior {
+  var title: String {
+    switch self {
+    case .allow: String(localized: .projectsPermissionsAllow)
+    case .ask: String(localized: .projectsPermissionsAsk)
+    case .deny: String(localized: .projectsPermissionsDeny)
     }
   }
 }

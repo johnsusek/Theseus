@@ -2,7 +2,7 @@ import AppKit
 
 /// The sidebar rows under Conversations. Bookmarks narrows the conversations; every other row shows its own pane in their place.
 enum ProjectsSection: String, CaseIterable {
-  case bookmarks, search, artifacts, servers, triggers, skills, agents, memories, instructions, plugins, mcpServers, hooks, doctor
+  case bookmarks, search, artifacts, servers, triggers, skills, agents, memories, instructions, plugins, mcpServers, hooks, permissions, doctor
 
   var title: String {
     switch self {
@@ -18,6 +18,7 @@ enum ProjectsSection: String, CaseIterable {
     case .plugins: String(localized: .projectsSectionPlugins)
     case .mcpServers: String(localized: .projectsSectionMcpServers)
     case .hooks: String(localized: .projectsSectionHooks)
+    case .permissions: String(localized: .projectsSectionPermissions)
     case .doctor: String(localized: .projectsSectionDoctor)
     }
   }
@@ -36,6 +37,7 @@ enum ProjectsSection: String, CaseIterable {
     case .plugins: "puzzlepiece.extension"
     case .mcpServers: "point.3.connected.trianglepath.dotted"
     case .hooks: "terminal"
+    case .permissions: "hand.raised"
     case .doctor: "stethoscope"
     }
   }
@@ -75,7 +77,7 @@ extension ProjectsWindowController {
     case .artifacts: return ProjectsArtifactsPane(app: app)
     case .servers: return ProjectsServersPane(app: app)
     case .triggers: return ProjectsTriggersPane(app: app)
-    case .skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks: return ProjectsConfigPane(app: app, section: section)
+    case .skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions: return ProjectsConfigPane(app: app, section: section)
     case .doctor:
       let doctor = ProjectsDoctorPane(app: app)
       doctor.onShow = { [unowned self] in sidebar.pick($0) }

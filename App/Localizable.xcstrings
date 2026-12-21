@@ -421,6 +421,62 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hooks" } } }
     },
+    "projects.section.permissions": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Permissions" } } }
+    },
+    "projects.permissions.allow": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Allow" } } }
+    },
+    "projects.permissions.ask": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Ask" } } }
+    },
+    "projects.permissions.deny": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Deny" } } }
+    },
+    "projects.permissions.levels": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Levels" } } }
+    },
+    "projects.permissions.combined": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Combined" } } }
+    },
+    "projects.permissions.layout": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Layout" } } }
+    },
+    "projects.permissions.column.rule": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Rule" } } }
+    },
+    "projects.permissions.column.resolved": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Resolved" } } }
+    },
+    "projects.permissions.column.behavior": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Behavior" } } }
+    },
+    "projects.permissions.column.source": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Source" } } }
+    },
+    "projects.permissions.empty": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Permission Rules" } } }
+    },
+    "projects.permissions.count": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld rule" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld rules" } } } } } }
+    },
+    "projects.permissions.entry": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(behavior)@ in %(file)@" } } }
+    },
     "projects.config.status.connected": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Connected" } } }

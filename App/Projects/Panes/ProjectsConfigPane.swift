@@ -3,7 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 
-/// The pane of Skills, Agents, Memories, Instructions, Plugins, MCP Servers or Hooks: a table of the section's items at user scope and in every project,
+/// The pane of Skills, Agents, Memories, Instructions, Plugins, MCP Servers, Hooks or Permissions: a table of the section's items at user scope and in every project,
 /// over the selected item's file, read-only. It reads them again when it shows and when the window comes forward. An MCP server's status
 /// and tools come from a conversation running in its project.
 @Observable
@@ -100,8 +100,18 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   private func relist() {
     showScopes()
     let category = filterBar?.value("category") ?? ""
-    let scope = filterBar?.value("scope") ?? ""
-    let picked = rows.filter { (category.isEmpty || $0.category == category) && (scope.isEmpty || $0.scope?.rawValue == scope) }
+    var scope = ClaudeConfig.Scope(rawValue: filterBar?.value("scope") ?? "")
+
+    // Levels gives every settings file a column, so the settings-file pop-up rests there.
+    if section == .permissions, let filterBar {
+      let levels = filterBar.value("layout") == "levels"
+      table.showColumns(PaneTable.permissionColumnIds(levels: levels, showsManaged: rows.contains { $0.comes(from: .managed) }))
+      filterBar.setEnabled("scope", !levels)
+
+      if levels { scope = nil }
+    }
+
+    let picked = rows.filter { row in (category.isEmpty || row.category == category) && (scope.map { row.comes(from: $0) } ?? true) }
     let found = query.isEmpty ? picked : picked.filter { [$0.name, $0.detail, $0.note, $0.projectName].contains { $0.localizedStandardContains(query) } }
     table.show(ConfigRow.sorted(found, by: table.order))
 
@@ -112,7 +122,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   private func showScopes() {
     guard let filterBar, !section.scopes.isEmpty else { return }
 
-    filterBar.setOptions("scope", section.scopeOptions(adding: Set(rows.compactMap(\.scope))))
+    filterBar.setOptions("scope", section.scopeOptions(adding: Set(rows.flatMap { $0.permission.map { Array($0.levels.keys) } ?? $0.scope.map { [$0] } ?? [] })))
     filterBar.setTip("scope", section.scopeFile(ClaudeConfig.Scope(rawValue: filterBar.value("scope"))))
   }
 
