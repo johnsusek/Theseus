@@ -9,15 +9,15 @@ import UniformTypeIdentifiers
 @MainActor
 final class BrowserToolbox {
   private weak var session: Session?
-  private weak var app: AppDelegate?
+  private weak var services: AppServices?
 
-  init(session: Session, app: AppDelegate) {
+  init(session: Session, services: AppServices) {
     self.session = session
-    self.app = app
+    self.services = services
   }
 
   func run(_ name: String, _ input: JSONValue) async throws -> HostToolResult {
-    guard let session, let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed, and its Viewer with it.") }
+    guard let session, let services, let conversation = services.windows.conversation(for: session) else { throw ToolFailure("This conversation's window is closed, and its Viewer with it.") }
 
     let viewer = conversation.viewer
     let tabId = input["tabId"]?.string ?? input["tabId"]?.int.map(String.init)
@@ -31,7 +31,7 @@ final class BrowserToolbox {
 
     try PageTools.checkCounts(input)
 
-    if let preview = PreviewTools.Tool(rawValue: name) { return try await PreviewTools.run(preview, input, in: conversation) }
+    if let preview = PreviewTools.Tool(rawValue: name) { return try await PreviewTools.run(preview, input, in: conversation, servers: services.previewServers) }
 
     guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 

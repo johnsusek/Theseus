@@ -25,17 +25,18 @@ final class SearchRun {
   var scope = Scope(rawValue: UserDefaults.standard.integer(forKey: SearchRun.scopeKey)) ?? .project {
     didSet { UserDefaults.standard.set(scope.rawValue, forKey: Self.scopeKey) }
   }
-  /// Weak because the sidebar and popover can outlive the window controller while a window closes.
-  @ObservationIgnored private weak var host: ProjectWindowController?
+  /// Held weakly: the sidebar's observations keep the run registered on the app's search progress after its window closes, which must not
+  /// keep the window's navigator, panel and servers alive.
+  @ObservationIgnored private weak var context: WindowContext?
   @ObservationIgnored private var searching: Task<Void, Never>?
   @ObservationIgnored private unowned let search: Search
   var project: String
   var progress: SearchProgress { search.progress }
 
-  init(host: ProjectWindowController) {
-    self.host = host
-    search = host.app.search
-    project = host.project.path
+  init(context: WindowContext) {
+    self.context = context
+    search = context.services.search
+    project = context.project.path
   }
 
   /// Runs `typed` a moment after the last keystroke through Spotlight, for transcripts, artifacts and triggers.
@@ -98,7 +99,7 @@ final class SearchRun {
         }
       }
 
-      search.open(target, query: query, from: host)
+      search.open(target, query: query, from: context?.controller)
     }
   }
 

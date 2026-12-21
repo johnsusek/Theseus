@@ -6,21 +6,23 @@ import TheseusCore
 final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
   /// Add Bookmark, Pin, Edit Bookmarks and the separator below them, which stay as built.
   static let commandCount = 4
-  weak var app: AppDelegate?
+  private let services: AppServices
+
+  init(services: AppServices) { self.services = services }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     // AppKit also updates the menu while it looks for a shortcut, which only the commands have, so a key press skips the resolving.
-    guard NSApp.currentEvent?.type != .keyDown, let app else { return }
+    guard NSApp.currentEvent?.type != .keyDown else { return }
 
     let commands = Array(menu.items.prefix(Self.commandCount))
-    let located = app.linkStore.locatedBookmarks()
+    let located = services.linkStore.locatedBookmarks()
     let paths = Dictionary(located.map { ($0.link.id, $0.path) }) { first, _ in first }
     let sections = bookmarkSections(located.map(\.link), front: ProjectWindowController.frontProject?.project.path)
 
     commands.last?.isHidden = sections.isEmpty
     menu.items = commands + sections.flatMap { section in
       [.sectionHeader(title: URL(filePath: section.project).lastPathComponent)] + section.links.map { link in
-        let item = Self.item(link, path: paths[link.id] ?? nil, app: app)
+        let item = Self.item(link, path: paths[link.id] ?? nil, services: services)
         item.action = #selector(openBookmark(_:))
         item.target = self
         return item
@@ -29,9 +31,9 @@ final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
   }
 
   /// A bookmark's title, icon and tooltip, as the menu and Settings show it: a missing thing has a warning icon.
-  static func item(_ link: ItemLink, path: String?, app: AppDelegate) -> NSMenuItem {
-    let session = link.kind == .conversation ? app.workspace.session(link.key) : nil
-    let isMissing = app.isMissing(link, path: path)
+  static func item(_ link: ItemLink, path: String?, services: AppServices) -> NSMenuItem {
+    let session = link.kind == .conversation ? services.workspace.session(link.key) : nil
+    let isMissing = services.isMissing(link, path: path)
     let title = switch link.kind {
     case .conversation: session?.rowTitle ?? link.title
     case .file, .trigger: path.map { URL(filePath: $0).lastPathComponent } ?? link.title
@@ -63,7 +65,7 @@ final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
   @objc private func openBookmark(_ sender: NSMenuItem) {
     guard let choice = sender.representedObject as? BookmarkChoice else { return }
 
-    app?.open(choice.link, path: choice.path)
+    services.open(choice.link, path: choice.path)
   }
 }
 
@@ -71,8 +73,4 @@ final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
 private struct BookmarkChoice {
   let link: ItemLink
   let path: String?
-}
-
-extension AppDelegate {
-  @objc func editBookmarks(_ sender: Any?) { settings.show(.bookmarks) }
 }

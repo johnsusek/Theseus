@@ -44,15 +44,15 @@ enum SettingsTab: Int {
 final class SettingsWindowController: NSWindowController {
   private let tabs = NSTabViewController()
 
-  init(app: AppDelegate) {
+  init(services: AppServices) {
     tabs.tabStyle = .toolbar
     tabs.canPropagateSelectedChildViewControllerTitle = true
     tabs.tabViewItems = [
       Self.tab(Self.hosted(GeneralPane(settings: .shared)), .settingsGeneral, "gearshape"),
-      Self.tab(Self.hosted(AccountPane(app: app, settings: .shared)), .settingsAccount, "person.crop.circle"),
-      Self.tab(BookmarksPane(app: app), .menuBookmarks, "bookmark"),
-      Self.tab(Self.hosted(ArtifactsPane(loader: app.extensionLoader, apps: app.appHost)), .settingsArtifacts, "fossil.shell"),
-      Self.tab(Self.hosted(ModelsPane(store: app.workspace.modelServers)), .settingsModels, "cpu")
+      Self.tab(Self.hosted(AccountPane(services: services, settings: .shared)), .settingsAccount, "person.crop.circle"),
+      Self.tab(BookmarksPane(services: services), .menuBookmarks, "bookmark"),
+      Self.tab(Self.hosted(ArtifactsPane(services: services)), .settingsArtifacts, "fossil.shell"),
+      Self.tab(Self.hosted(ModelsPane(services: services)), .settingsModels, "cpu")
     ]
 
     let window = NSWindow(contentViewController: tabs)

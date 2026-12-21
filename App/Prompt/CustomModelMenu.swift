@@ -18,7 +18,7 @@ enum CustomModelMenu {
 
   /// Empty when Settings has no servers.
   static func items(for conversation: ConversationController) -> [NSMenuItem] {
-    let store = conversation.app.workspace.modelServers
+    let store = conversation.services.workspace.modelServers
     let servers: [ModelServer]
 
     do {
@@ -32,7 +32,7 @@ enum CustomModelMenu {
 
   /// A model menu holding the section opened, so every server's models are listed again for it.
   static func opened(_ menu: NSMenu, for conversation: ConversationController) {
-    let store = conversation.app.workspace.modelServers
+    let store = conversation.services.workspace.modelServers
     openMenu = menu
     self.conversation = conversation
 

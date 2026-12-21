@@ -7,26 +7,26 @@ import UniformTypeIdentifiers
 /// The host tools that show the user a file or page: in the Viewer, in Finder or in the file's own app.
 @MainActor
 enum ViewerTools {
-  static func tools(for session: Session, app: AppDelegate) -> [HostTool] {
+  static func tools(for session: Session, services: AppServices) -> [HostTool] {
     let path = HostTools.path
 
     return [
-      hostTool("show_file", "Shows a file to the user in Theseus's Viewer; call it whenever the user wants to see a file, instead of quoting the file in your reply.", path, for: session) { [weak app] call, session in
+      hostTool("show_file", "Shows a file to the user in Theseus's Viewer; call it whenever the user wants to see a file, instead of quoting the file in your reply.", path, for: session) { [weak services] call, session in
         let url = try HostTools.existingFile(call, session)
-        let conversation = try HostTools.conversation(for: session, app: app)
+        let conversation = try HostTools.conversation(for: session, services: services)
 
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
       },
-      hostTool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.", for: session) { [weak app] _, session in
-        let viewer = try HostTools.conversation(for: session, app: app).viewer
+      hostTool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.", for: session) { [weak services] _, session in
+        let viewer = try HostTools.conversation(for: session, services: services).viewer
 
         let state = viewer.isVisible ? "on screen" : "hidden"
         guard let item = viewer.selected else { return "The Viewer is \(state) and has nothing selected." }
 
         if item.kind == .file { return "The Viewer is \(state), showing the file \(item.address)." }
 
-        if let mount = MountAddress(item.address), let loader = app?.extensionLoader,
+        if let mount = MountAddress(item.address), let loader = services?.extensionLoader,
            let folder = loader.folder(for: mount), !loader.trust.isVouched(folder) {
           return HostToolResult("The Viewer is \(state), showing app \(mount.artifact).")
         }

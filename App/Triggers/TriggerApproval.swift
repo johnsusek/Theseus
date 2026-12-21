@@ -6,22 +6,20 @@ import Triggers
 /// whose items carries the trigger file's path. Approving shows what the file may do and its whole prompt in a sheet first.
 @MainActor
 final class TriggerApproval: NSObject {
-  private let project: URL
-  private unowned let triggers: Triggers
+  private let context: WindowContext
   private unowned let split: ProjectSplitController
-  private unowned let navigator: ConversationNavigator
+  private var triggers: Triggers { context.services.triggers }
+  private var navigator: ConversationNavigator { context.navigator }
   private var window: NSWindow? { split.view.window }
 
-  init(project: URL, triggers: Triggers, split: ProjectSplitController, navigator: ConversationNavigator) {
-    self.project = project
-    self.triggers = triggers
+  init(context: WindowContext, split: ProjectSplitController) {
+    self.context = context
     self.split = split
-    self.navigator = navigator
   }
 
   /// Writes a new trigger file into the project's trigger folder and opens it in the Viewer.
   @objc func newTrigger(_ sender: Any?) {
-    let folder = TriggerFile.folder(in: project)
+    let folder = TriggerFile.folder(in: context.project)
     let url = UniqueDestination.url(forFilename: String(localized: .triggerNewFile), in: folder)
 
     do {
@@ -132,8 +130,4 @@ final class TriggerApproval: NSObject {
     text?.string = prompt
     return scroll
   }
-}
-
-extension AppDelegate {
-  @objc func togglePauseAllTriggers(_ sender: Any?) { triggers.togglePausedAll() }
 }

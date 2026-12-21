@@ -66,9 +66,9 @@ extension ProjectsWindowController: NSMenuItemValidation {
   /// File > New Conversation starts one in a project's own window: the sidebar's project, else the selected row's, else the one with
   /// the latest activity.
   @objc func newConversation(_ sender: Any?) {
-    guard let project = newConversationProject else { return app.newConversation(sender) }
+    guard let project = newConversationProject else { return services.windows.newConversation() }
 
-    app.openConversation(in: project.path)
+    services.windows.openConversation(in: project.path)
   }
 
   /// Where New Conversation starts, nil with no project listed.
@@ -84,7 +84,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
   @objc func newConversationInProject(_ sender: NSMenuItem) {
     guard let project = sender.representedObject as? URL else { return }
 
-    app.openConversation(in: project)
+    services.windows.openConversation(in: project)
   }
 
   /// Selects the next conversation after the selected one that waits or is unread, wrapping around, so the preview shows it.
@@ -113,7 +113,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
   }
 
   @objc func openInNewWindow(_ sender: Any?) {
-    for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
+    for session in commandSessions(sender) { services.windows.showConversationInNewWindow(session) }
   }
 
   /// Conversation > Allow and Deny answer the oldest permission request of each conversation, as its row's buttons would.
@@ -143,7 +143,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     let sessions = commandSessions(sender)
 
     perform(String(localized: .sidebarMarkReadFailed)) {
-      for session in sessions where session.isUnread { try app.markRead(session) }
+      for session in sessions where session.isUnread { try services.markRead(session) }
     }
   }
 
@@ -153,14 +153,14 @@ extension ProjectsWindowController: NSMenuItemValidation {
     let pinning = sessions.contains { !$0.isPinned }
 
     perform(String(localized: .sidebarPinFailed)) {
-      for session in sessions where session.isPinned != pinning { try app.workspace.setPinned(session, pinning) }
+      for session in sessions where session.isPinned != pinning { try services.workspace.setPinned(session, pinning) }
     }
   }
 
   @objc func toggleBookmark(_ sender: Any?) {
     let links = commandSessions(sender).map(ItemLink.conversation)
 
-    perform(String(localized: .bookmarkFailed)) { try app.linkStore.toggleBookmark(links) }
+    perform(String(localized: .bookmarkFailed)) { try services.linkStore.toggleBookmark(links) }
   }
 
   /// Archives every conversation, or unarchives them when all are archived already.
@@ -181,7 +181,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
   /// Archives or unarchives `sessions`, with an undo step that flips them back.
   private func setArchived(_ sessions: [Session], _ archiving: Bool) {
     perform(String(localized: .sidebarArchiveFailed)) {
-      for session in sessions { try app.workspace.setArchived(session, archiving) }
+      for session in sessions { try services.workspace.setArchived(session, archiving) }
     }
 
     let changed = sessions.filter { $0.isArchived == archiving }
@@ -205,7 +205,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
   /// A title typed in a row; an empty one goes back to the CLI's own.
   func rename(_ session: Session, to title: String) {
-    perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
+    perform(String(localized: .sidebarRenameFailed)) { try services.workspace.rename(session, to: title.isEmpty ? nil : title) }
   }
 
   @objc func revealProjects(_ sender: NSMenuItem) {
@@ -290,7 +290,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
       return !sessions.isEmpty
     case #selector(toggleBookmark(_:)):
       let links = sessions.map(ItemLink.conversation)
-      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(app.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
+      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
       return !links.isEmpty
     case #selector(toggleArchived(_:)):
       menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)

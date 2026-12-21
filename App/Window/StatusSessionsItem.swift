@@ -9,10 +9,10 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
   typealias Group = (name: String, sessions: [(session: Session, mark: StatusMark?)])
 
   let item: NSMenuToolbarItem
-  private unowned let host: ProjectWindowController
+  private let context: WindowContext
 
-  init(identifier: NSToolbarItem.Identifier, host: ProjectWindowController) {
-    self.host = host
+  init(identifier: NSToolbarItem.Identifier, context: WindowContext) {
+    self.context = context
     item = NSMenuToolbarItem(itemIdentifier: identifier)
     super.init()
     let title = String(localized: .toolbarStatusSessions)
@@ -32,7 +32,7 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
   private var groups: [Group] {
     let recent = Date.now.addingTimeInterval(-15 * 60)
     let rank = { (mark: StatusMark?) in mark?.rawValue ?? StatusMark.allCases.count }
-    let shown = host.app.workspaceAttention.sessions.compactMap { session -> (session: Session, mark: StatusMark?)? in
+    let shown = context.services.workspaceAttention.sessions.compactMap { session -> (session: Session, mark: StatusMark?)? in
       let mark = StatusMark(session.state)
       // A blank conversation the app opened is not activity.
       let isRecent = session.lastActive > recent && (session.live == nil || session.lastTurnStartedAt != nil)
@@ -47,7 +47,7 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
   }
 
   private func showCount() {
-    let counts = host.app.workspaceAttention.counts
+    let counts = context.services.workspaceAttention.counts
     // The badge counts conversations that wait on you or failed.
     let count = counts[.waiting] + counts[.failed]
     let summary = String(localized: .toolbarStatusSessionsCount(count: count))
@@ -93,6 +93,6 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
   @objc private func showSession(_ sender: NSMenuItem) {
     guard let session = sender.representedObject as? Session else { return }
 
-    host.app.showConversation(session, in: host)
+    context.services.windows.showConversation(session, in: context.controller)
   }
 }

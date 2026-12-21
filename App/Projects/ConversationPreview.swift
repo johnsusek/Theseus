@@ -5,7 +5,7 @@ import TheseusCore
 /// Under the Projects window's conversations or search results: the selected one's transcript, read only, following it as it works.
 /// Its links, files and pages open in the conversation's own window, which comes forward.
 final class ConversationPreview: NSViewController {
-  unowned let app: AppDelegate
+  private let services: AppServices
   private let transcript = TranscriptView()
   private let note = NSTextField(labelWithString: "")
   /// The note while no row is selected.
@@ -20,8 +20,8 @@ final class ConversationPreview: NSViewController {
   private var streamingRefresh: Task<Void, Never>?
   private var renderedRevision: Int?
 
-  init(app: AppDelegate, placeholder: String = String(localized: .projectsPreviewNone)) {
-    self.app = app
+  init(services: AppServices, placeholder: String = String(localized: .projectsPreviewNone)) {
+    self.services = services
     self.placeholder = placeholder
     super.init(nibName: nil, bundle: nil)
   }
@@ -97,7 +97,7 @@ final class ConversationPreview: NSViewController {
     guard let next else { return }
 
     transcript.resume(nil)
-    app.workspace.retainHistory(next)
+    services.workspace.retainHistory(next)
     follow(next)
   }
 
@@ -113,8 +113,8 @@ final class ConversationPreview: NSViewController {
   private func conversation() -> ConversationController? {
     guard let session else { return nil }
 
-    app.showConversation(session)
-    return app.conversation(for: session)
+    services.windows.showConversation(session)
+    return services.windows.conversation(for: session)
   }
 
   /// Lets the history of the conversation shown go, unless its own window shows it too.
@@ -128,9 +128,9 @@ final class ConversationPreview: NSViewController {
     renderedRevision = nil
     transcript.isLoading = false
     _ = transcript.takePlace()
-    guard let session, app.conversation(for: session)?.isShown != true else { return }
+    guard let session, services.windows.conversation(for: session)?.isShown != true else { return }
 
-    app.workspace.deferHistoryRelease(session)
+    services.workspace.deferHistoryRelease(session)
   }
 
   /// Shows the transcript as it changes, and its streamed text between changes. A history released under it, as its own window
@@ -152,7 +152,7 @@ final class ConversationPreview: NSViewController {
       guard preview.loading == nil else { return }
 
       let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-      let input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, isLive: isRunning || session.owner != nil || session.isAgentRunning, folder: session.workingDirectory, attachedPaths: preview.app.attachedPaths.all)
+      let input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, isLive: isRunning || session.owner != nil || session.isAgentRunning, folder: session.workingDirectory, attachedPaths: preview.services.attachedPaths.all)
       preview.transcript.show(input, requests: [], projectName: session.project?.name ?? session.workingDirectory.lastPathComponent)
       preview.renderedRevision = session.transcriptRevision
       preview.revealTurn()
@@ -168,7 +168,7 @@ final class ConversationPreview: NSViewController {
 
   private func load(_ session: Session) {
     transcript.isLoading = true
-    loading = Task { [weak self, generation, workspace = app.workspace] in
+    loading = Task { [weak self, generation, workspace = services.workspace] in
       var failure: (any Error)?
 
       do {

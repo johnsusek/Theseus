@@ -9,7 +9,7 @@ import UserNotifications
 /// project's other conversations, and what it reports.
 @MainActor
 enum SessionTools {
-  static func tools(for session: Session, app: AppDelegate) -> [HostTool] {
+  static func tools(for session: Session, services: AppServices) -> [HostTool] {
     let path = HostTools.path
     let pane: [String: JSONValue] = ["pane": ["type": "string", "enum": .array(ProjectWindowController.Pane.allCases.map { .string($0.rawValue) })]]
 
@@ -63,17 +63,17 @@ enum SessionTools {
       hostTool("wrap_up", "Puts a recap of this turn's work under the turn, with one question and reply buttons when the user has a decision to make.", ["recap": ["type": "string", "description": "Two or three sentences to the user: what is now true or changed, and what is not done or not verified."], "ask": ["type": "string", "description": "One short question the user must answer, if any, about text already written in this turn's replies."], "actions": ["type": "array", "items": ["type": "string"], "maxItems": 2, "description": "With ask: one to three word answers the user can click, your recommendation first."]], optional: ["ask", "actions"], for: session) { _, _ in
         "Recorded. End the turn with a short closing message saying what changed."
       },
-      hostTool("set_title", "Renames this conversation in Theseus's window title and session lists.", ["title": ["type": "string"]], for: session) { [weak app] call, session in
+      hostTool("set_title", "Renames this conversation in Theseus's window title and session lists.", ["title": ["type": "string"]], for: session) { [weak services] call, session in
         let title = try call.string("title").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let app else { throw ToolFailure("Theseus is quitting.") }
+        guard let services else { throw ToolFailure("Theseus is quitting.") }
 
-        try app.workspace.rename(session, to: title.isEmpty ? nil : title)
+        try services.workspace.rename(session, to: title.isEmpty ? nil : title)
         return title.isEmpty ? "Title cleared." : "Title set to \(title)."
       },
-      hostTool("start_session", "Starts a conversation nested under this one in the sidebar and sends it a prompt; it sees nothing of this conversation, so the prompt must be a complete brief.", ["prompt": ["type": "string"], "title": ["type": "string", "description": "Its name in session lists."], "model": ["type": "string", "description": "A model id or alias, such as opus or sonnet; this session's model when left out."], "effort": ["type": "string", "description": "low, medium, high, xhigh or max; this session's effort when left out."]], optional: ["title", "model", "effort"], for: session) { [weak app] call, session in
+      hostTool("start_session", "Starts a conversation nested under this one in the sidebar and sends it a prompt; it sees nothing of this conversation, so the prompt must be a complete brief.", ["prompt": ["type": "string"], "title": ["type": "string", "description": "Its name in session lists."], "model": ["type": "string", "description": "A model id or alias, such as opus or sonnet; this session's model when left out."], "effort": ["type": "string", "description": "low, medium, high, xhigh or max; this session's effort when left out."]], optional: ["title", "model", "effort"], for: session) { [weak services] call, session in
         let caller = try live(session)
         let prompt = try call.string("prompt")
-        guard let app else { throw ToolFailure("Theseus is quitting.") }
+        guard let services else { throw ToolFailure("Theseus is quitting.") }
 
         let custom = session.customModel
         let settings: SessionSettings
@@ -102,10 +102,10 @@ enum SessionTools {
           modelName = model?.displayName ?? settings.model ?? "the default model"
         }
 
-        let child = try await app.workspace.start(in: session.workingDirectory, parent: session, settings: settings, customModel: custom, configure: GeneralSettings.configureLaunch)
+        let child = try await services.workspace.start(in: session.workingDirectory, parent: session, settings: settings, customModel: custom, configure: GeneralSettings.configureLaunch)
         let title = call.arguments["title"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if let title, !title.isEmpty { try app.workspace.rename(child, to: title) }
+        if let title, !title.isEmpty { try services.workspace.rename(child, to: title) }
 
         _ = try await child.live?.send(prompt)
         return "Started \(child.rowTitle) (\(child.id)) on \(modelName); it is working on the prompt."
@@ -120,29 +120,29 @@ enum SessionTools {
           return "- \(other.id): \(other.rowTitle) (\(marks.joined(separator: ", ")); last active \(other.lastActive.formatted(.iso8601)))"
         }.joined(separator: "\n"))
       },
-      hostTool("archive_session", "Archives a conversation, which hides it from session lists until unarchive_session restores it; call it only after the user asked to archive that conversation.", ["session_id": ["type": "string", "description": "An id from list_sessions, or \"self\" for this conversation."]], asksPermission: true, for: session) { [weak app] call, session in
-        let target = try targetSession(call, session, app: app)
-        guard let app else { throw ToolFailure("Theseus is quitting.") }
+      hostTool("archive_session", "Archives a conversation, which hides it from session lists until unarchive_session restores it; call it only after the user asked to archive that conversation.", ["session_id": ["type": "string", "description": "An id from list_sessions, or \"self\" for this conversation."]], asksPermission: true, for: session) { [weak services] call, session in
+        let target = try targetSession(call, session, services: services)
+        guard let services else { throw ToolFailure("Theseus is quitting.") }
         guard !target.isArchived else { return "\(target.rowTitle) is already archived." }
         guard !target.isPinned else { throw ToolFailure("\(target.rowTitle) is pinned, so it stays until the user unpins it.") }
         guard target === session || !target.activityState.isBusy else { throw ToolFailure("\(target.rowTitle) is still working; archive it once it is idle.") }
 
-        try app.workspace.setArchived(target, true)
+        try services.workspace.setArchived(target, true)
         return "Archived \(target.rowTitle)."
       },
-      hostTool("unarchive_session", "Restores an archived conversation to session lists.", ["session_id": ["type": "string", "description": "An id from list_sessions with include_archived."]], asksPermission: true, for: session) { [weak app] call, session in
-        let target = try targetSession(call, session, app: app)
-        guard let app else { throw ToolFailure("Theseus is quitting.") }
+      hostTool("unarchive_session", "Restores an archived conversation to session lists.", ["session_id": ["type": "string", "description": "An id from list_sessions with include_archived."]], asksPermission: true, for: session) { [weak services] call, session in
+        let target = try targetSession(call, session, services: services)
+        guard let services else { throw ToolFailure("Theseus is quitting.") }
         guard target.isArchived else { return "\(target.rowTitle) is not archived." }
 
-        try app.workspace.setArchived(target, false)
+        try services.workspace.setArchived(target, false)
         return "Restored \(target.rowTitle)."
       },
-      hostTool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the Activity panel listing what this conversation changed and ran, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane, for: session) { [weak app] call, session in
-        try setPane(call, session, shown: true, app: app)
+      hostTool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the Activity panel listing what this conversation changed and ran, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane, for: session) { [weak services] call, session in
+        try setPane(call, session, shown: true, services: services)
       },
-      hostTool("close_pane", "Closes a pane of this conversation's window.", pane, for: session) { [weak app] call, session in
-        try setPane(call, session, shown: false, app: app)
+      hostTool("close_pane", "Closes a pane of this conversation's window.", pane, for: session) { [weak services] call, session in
+        try setPane(call, session, shown: false, services: services)
       },
       hostTool("get_usage", "Reports how much of the plan's usage limits is used and this session's tokens per model.", for: session) { _, session in
         usageReport(try await live(session).engine.usage())
@@ -196,8 +196,8 @@ enum SessionTools {
     guard levels.contains(level) else { throw ToolFailure("This model does not take effort \(level). Choose one of: \(levels.joined(separator: ", ")).") }
   }
 
-  private static func setPane(_ call: HostToolCall, _ session: Session, shown: Bool, app: AppDelegate?) throws -> HostToolResult {
-    let conversation = try HostTools.conversation(for: session, app: app)
+  private static func setPane(_ call: HostToolCall, _ session: Session, shown: Bool, services: AppServices?) throws -> HostToolResult {
+    let conversation = try HostTools.conversation(for: session, services: services)
     guard let pane = ProjectWindowController.Pane(rawValue: try call.string("pane")) else { throw ToolFailure("No pane named \(try call.string("pane")).") }
 
     conversation.host.setPane(pane, shown: shown, for: conversation)
@@ -205,12 +205,12 @@ enum SessionTools {
     return "Open panes: \(open.isEmpty ? "none" : open.joined(separator: ", "))."
   }
 
-  private static func targetSession(_ call: HostToolCall, _ session: Session, app: AppDelegate?) throws -> Session {
+  private static func targetSession(_ call: HostToolCall, _ session: Session, services: AppServices?) throws -> Session {
     let id = try call.string("session_id")
 
     if id == "self" { return session }
 
-    guard let target = app?.workspace.session(id), target.agent == nil else { throw ToolFailure("No conversation has the id \(id); list_sessions gives the ids.") }
+    guard let target = services?.workspace.session(id), target.agent == nil else { throw ToolFailure("No conversation has the id \(id); list_sessions gives the ids.") }
     return target
   }
 

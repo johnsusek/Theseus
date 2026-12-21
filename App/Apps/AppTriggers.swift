@@ -20,7 +20,7 @@ final class AppTriggers {
     var sawWork = false
   }
 
-  private unowned let app: AppDelegate
+  private unowned let services: AppServices
   /// The apps whose processes are connected, by folder path, whose menus and cards follow their triggers.
   private var connected: [String: URL] = [:]
   /// The working runs, by folder path.
@@ -33,30 +33,30 @@ final class AppTriggers {
   @ObservationIgnored private var menus: [String: [ShellMenuItem]] = [:]
   @ObservationIgnored private var cards: [String: String] = [:]
 
-  init(app: AppDelegate) { self.app = app }
+  init(services: AppServices) { self.services = services }
 
   func start() { keepCurrent(self) { $0.follow() } }
 
   /// The app's process connected: its trigger files are followed and its menu and button are sent.
   func connected(_ folder: URL) {
     let folder = folder.standardizedFileURL
-    let files = app.files(in: folder)
+    let files = services.files(in: folder)
 
     // A first scan before the watch, which only reports changes.
     files.scan(stamp: .now)
     connected[folder.path] = folder
     menus[folder.path] = nil
-    app.watchProjectFiles()
-    app.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(runs[folder.path] != nil)
+    services.watchProjectFiles()
+    services.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(runs[folder.path] != nil)
   }
 
   /// The app quit. Its runs and queued files go on, since they work in Theseus.
   func ended(_ folder: URL) {
     connected[folder.standardizedFileURL.path] = nil
-    app.watchProjectFiles()
+    services.watchProjectFiles()
   }
 
-  private func items(in folder: URL) -> [TriggerItem] { app.triggers.items(in: app.files(in: folder)) }
+  private func items(in folder: URL) -> [TriggerItem] { services.triggers.items(in: services.files(in: folder)) }
 
   /// The menus and cards of connected apps, and the end of each working run.
   private func follow() {
@@ -66,12 +66,12 @@ final class AppTriggers {
 
       if menus[path] != menu {
         menus[path] = menu
-        app.extensionLoader.appProcess(of: folder)?.runner.setTriggers(menu)
+        services.extensionLoader.appProcess(of: folder)?.runner.setTriggers(menu)
       }
 
       let waiting = items.first { $0.state == .unapproved || $0.state == .edited }?.path ?? ""
 
-      if cards[path] != waiting, !app.appSessions.isRunning(folder) {
+      if cards[path] != waiting, !services.appSessions.isRunning(folder) {
         cards[path] = waiting
         refreshCard(for: folder)
       }
@@ -107,20 +107,20 @@ final class AppTriggers {
     guard let item = items(in: folder).first(where: { $0.path == path }) else { return }
 
     switch item.state {
-    case .approved, .paused, .pausedAll: app.triggers.togglePaused(path)
+    case .approved, .paused, .pausedAll: services.triggers.togglePaused(path)
     case .unapproved, .edited: approve(path, in: folder)
     case .problem: return
     }
   }
 
   private func approve(_ path: String, in folder: URL) {
-    app.appPanels.show(folder)
-    app.appPanels.panel(for: folder).triggerApproval.approveTrigger(at: path)
+    services.appPanels.show(folder)
+    services.appPanels.panel(for: folder).triggerApproval.approveTrigger(at: path)
   }
 
   /// The panel's card for the first trigger that waits for approval, or none.
   func refreshCard(for folder: URL) {
-    guard let panel = app.appPanels.open(for: folder) else { return }
+    guard let panel = services.appPanels.open(for: folder) else { return }
 
     let waiting = items(in: folder).first { $0.state == .unapproved || $0.state == .edited }
     let lines = waiting.map { [String(localized: .appTriggerWaiting(name: $0.name))] } ?? []
@@ -194,12 +194,12 @@ final class AppTriggers {
       if let effort = file.effort { settings.effort = effort }
 
       // A run never asks to trust the folder; a run in an app nobody has opened a conversation in fails instead.
-      let session = try await app.workspace.start(in: folder, settings: settings, configure: GeneralSettings.configureLaunch, authorize: { try ProjectTrust.require($0) })
+      let session = try await services.workspace.start(in: folder, settings: settings, configure: GeneralSettings.configureLaunch, authorize: { try ProjectTrust.require($0) })
 
       record.session = session.id
       runs[folder.path] = Run(folder: folder, trigger: queued.trigger, session: session, record: record)
       save(record, for: queued.trigger)
-      app.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(true)
+      services.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(true)
       showInPanel(session, of: folder)
 
       guard let live = session.live else { throw ToolFailure("The run's conversation did not start.") }
@@ -221,10 +221,10 @@ final class AppTriggers {
 
   /// A hidden panel shows the run when it next opens; a panel in use keeps its conversation, and the run comes forward if it asks.
   private func showInPanel(_ session: Session, of folder: URL) {
-    let panel = app.appPanels.panel(for: folder)
-    guard panel.window?.isVisible != true, app.conversation(for: session) == nil else { return }
+    let panel = services.appPanels.panel(for: folder)
+    guard panel.window?.isVisible != true, services.windows.conversation(for: session) == nil else { return }
 
-    panel.navigator.show(ConversationController(app: app, host: panel, session: session))
+    panel.navigator.show(ConversationController(services: services, host: panel, session: session))
   }
 
   private func finish(_ run: Run) {
@@ -242,13 +242,13 @@ final class AppTriggers {
   /// The working run ended: the next one starts.
   private func done(_ folder: URL) {
     queues[folder.path]?.finish()
-    app.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(false)
+    services.extensionLoader.appProcess(of: folder)?.runner.setTriggerRunning(false)
     next(folder)
   }
 
   private func save(_ run: TriggerRun, for path: String) {
     do {
-      try app.triggers.store.recordRun(run, for: path)
+      try services.triggers.store.recordRun(run, for: path)
     } catch {
       log.error("Run of \(path, privacy: .public) not recorded: \(error.localizedDescription, privacy: .public)")
     }

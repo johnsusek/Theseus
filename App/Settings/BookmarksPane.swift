@@ -6,13 +6,13 @@ import TheseusCore
 final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
   private static let rowType = NSPasteboard.PasteboardType("net.johnsolo.Theseus.bookmark-row")
   private static let nameColumn = NSUserInterfaceItemIdentifier("name")
-  private let app: AppDelegate
+  private let services: AppServices
   private let table = ListTableView()
   private let remove = NSButton(image: NSImage(named: NSImage.removeTemplateName)!, target: nil, action: nil)
   private var rows: [(link: ItemLink, path: String?)] = []
 
-  init(app: AppDelegate) {
-    self.app = app
+  init(services: AppServices) {
+    self.services = services
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -79,7 +79,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 
   private func reload() {
-    rows = app.linkStore.locatedBookmarks()
+    rows = services.linkStore.locatedBookmarks()
     table.reloadData()
     remove.isEnabled = !table.selectedRowIndexes.isEmpty
   }
@@ -89,7 +89,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
     guard !links.isEmpty else { return }
 
     do {
-      try app.linkStore.toggleBookmark(links)
+      try services.linkStore.toggleBookmark(links)
     } catch {
       showError(error, as: String(localized: .bookmarkFailed), on: view.window)
     }
@@ -114,7 +114,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
       return cell
     }
 
-    let menuItem = BookmarksMenuDelegate.item(link, path: path, app: app)
+    let menuItem = BookmarksMenuDelegate.item(link, path: path, services: services)
     let icon = NSImageView(image: menuItem.image ?? NSImage())
     icon.translatesAutoresizingMaskIntoConstraints = false
     cell.imageView = icon
@@ -157,7 +157,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
     guard !offsets.isEmpty else { return false }
 
     do {
-      try app.linkStore.moveBookmarks(fromOffsets: offsets, toOffset: row)
+      try services.linkStore.moveBookmarks(fromOffsets: offsets, toOffset: row)
     } catch {
       showError(error, as: String(localized: .bookmarkFailed), on: view.window)
     }

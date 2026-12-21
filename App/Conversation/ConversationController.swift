@@ -10,11 +10,11 @@ import TheseusUI
 @MainActor
 final class ConversationController: NSObject, NSMenuItemValidation {
   let project: URL
-  unowned let app: AppDelegate
+  let services: AppServices
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController
   let content = ConversationView()
-  private(set) lazy var conversation = Conversation(workspace: app.workspace, project: project, attachedPaths: app.attachedPaths, configure: GeneralSettings.configureLaunch, authorize: { [weak self] folder in
+  private(set) lazy var conversation = Conversation(workspace: services.workspace, project: project, attachedPaths: services.attachedPaths, configure: GeneralSettings.configureLaunch, authorize: { [weak self] folder in
     guard let self else { throw ProjectTrust.Declined() }
 
     try await confirmProjectTrust(folder)
@@ -37,7 +37,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   /// How many of the session's issues are already in the log.
   private var loggedIssues = 0
   private let contextPopover = ControlPopover()
-  private(set) lazy var viewer = Viewer(conversation: self, store: app.viewerStore)
+  private(set) lazy var viewer = Viewer(conversation: self, services: services)
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var historyLoading: Task<Void, Never>?
   /// The turn a search result asked for, shown once the history is on screen.
@@ -57,10 +57,10 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
   private let display = Display()
   private let history: HistoryPageController
-  private lazy var links = ConversationLinks(conversation: conversation, workspace: app.workspace, window: { [unowned self] in window }, show: { [unowned self] in showInViewer($0) }, showTurn: { [unowned self] in showTurn($0) }, switchBack: { [unowned self] in switchBackModel(nil) }, showConversation: { [unowned app] in app.showConversation($0) })
+  private lazy var links = ConversationLinks(conversation: conversation, workspace: services.workspace, window: { [unowned self] in window }, show: { [unowned self] in showInViewer($0) }, showTurn: { [unowned self] in showTurn($0) }, switchBack: { [unowned self] in switchBackModel(nil) }, showConversation: { [services] in services.windows.showConversation($0) })
   /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String? {
-    didSet { if restorableSessionId != oldValue { app.saveWindows() } }
+    didSet { if restorableSessionId != oldValue { services.windows.saveWindows() } }
   }
 
   var window: NSWindow? { isClosed ? nil : host.window }
@@ -91,11 +91,11 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   }
 
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
-  init(app: AppDelegate, host: ProjectWindowController, session existing: Session?) {
-    self.app = app
+  init(services: AppServices, host: ProjectWindowController, session existing: Session?) {
+    self.services = services
     self.host = host
     project = host.project
-    history = HistoryPageController(page: content.historyPage, workspace: app.workspace, showPage: { [content] in content.showsHistory = $0 }, showConversation: { [unowned app] in app.showConversation($0) })
+    history = HistoryPageController(page: content.historyPage, workspace: services.workspace, showPage: { [content] in content.showsHistory = $0 }, showConversation: { [services] in services.windows.showConversation($0) })
     super.init()
 
     content.prompt.placeholder = newPlaceholder
@@ -185,13 +185,13 @@ final class ConversationController: NSObject, NSMenuItemValidation {
         // New Conversation from a folder can pick the folder after the launch captured it.
         if session.folderId != folderId {
           do {
-            try app.workspace.setFolder(folderId, for: [session])
+            try services.workspace.setFolder(folderId, for: [session])
           } catch {
             showError(error, as: String(localized: .sidebarFolderFailed), on: window)
           }
         }
 
-        if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
+        if display.isShown { services.workspace.retainHistory(session) } else { releaseHistory(session) }
 
         observeSession()
       case .failure(let error):
@@ -262,7 +262,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     display.isShown = isShown
 
     // Suggestions for a conversation nobody sees are model requests for nothing.
-    if app.workspace.promptSuggestions, let live = session?.live, live.isRunning {
+    if services.workspace.promptSuggestions, let live = session?.live, live.isRunning {
       Task {
         do {
           try await live.engine.setPromptSuggestionsPaused(!isShown)
@@ -278,7 +278,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
       viewer.resume()
       guard let session else { return content.hidePicture() }
 
-      app.workspace.retainHistory(session)
+      services.workspace.retainHistory(session)
 
       if conversation.hasSent, session.live?.isRunning != true {
         loadHistory(session)
@@ -296,7 +296,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
       content.transcript.suspend()
       viewer.suspend()
 
-      if let session, !isClosed { app.workspace.deferHistoryRelease(session) }
+      if let session, !isClosed { services.workspace.deferHistoryRelease(session) }
     }
   }
 
@@ -306,7 +306,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     content.transcript.isLoading = true
     content.prompt.placeholder = String(localized: .conversationPlaceholderReply)
     showPicks(draftShortcode()?.shortcode)
-    historyLoading = Task { [weak self, workspace = app.workspace] in
+    historyLoading = Task { [weak self, workspace = services.workspace] in
       do {
         try await workspace.loadHistory(session)
       } catch {
@@ -332,7 +332,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
   private func releaseHistory(_ session: Session) {
     historyRelease?.cancel()
-    historyRelease = Task { [workspace = app.workspace] in await workspace.releaseHistory(session) }
+    historyRelease = Task { [workspace = services.workspace] in await workspace.releaseHistory(session) }
   }
 
   private func observeSession() {
@@ -390,7 +390,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     // The rows wait for the history, so the reader's place is found among all of them.
     guard session == nil || display.isShown && !display.isLoadingHistory else { return }
 
-    host.activity.show(TranscriptInput(transcript: session?.transcript ?? Transcript(), folder: folder, attachedPaths: app.attachedPaths.all), projectName: project.lastPathComponent)
+    host.activity.show(TranscriptInput(transcript: session?.transcript ?? Transcript(), folder: folder, attachedPaths: services.attachedPaths.all), projectName: project.lastPathComponent)
   }
 
   /// Updates the transcript and prompt after a change to the visible session.
@@ -413,12 +413,12 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
+    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: services.attachedPaths.all)
     input.switchBack = conversation.modelFallback.map { ($0.fallback.itemId, $0.title) }
     let cut = edit ?? rewinding
 
     // A prompt being edited hides its turn and the ones after it, which run on until the edit is sent.
-    if let cut { input = TranscriptInput(transcript: session.transcript.ending(beforeTurn: cut.turn), tasks: tasks, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all) }
+    if let cut { input = TranscriptInput(transcript: session.transcript.ending(beforeTurn: cut.turn), tasks: tasks, sent: sent, folder: folder, attachedPaths: services.attachedPaths.all) }
 
     busySince = busy ? busySince ?? .now : nil
 
@@ -427,7 +427,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
       if localNetwork?.session != session.id || localNetwork?.process != process {
         do {
-          localNetwork = (session.id, process, try app.workspace.modelServers.server(custom.serverId)?.isOnLocalNetwork == true)
+          localNetwork = (session.id, process, try services.workspace.modelServers.server(custom.serverId)?.isOnLocalNetwork == true)
         } catch {
           log.error("Reading model servers failed: \(error.localizedDescription)")
         }
@@ -514,12 +514,12 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
     Task {
       do {
-        let forked = try await app.workspace.fork(session, at: messageId, configure: GeneralSettings.configureLaunch, authorize: confirmProjectTrust)
+        let forked = try await services.workspace.fork(session, at: messageId, configure: GeneralSettings.configureLaunch, authorize: confirmProjectTrust)
 
         // The window may have closed during the fork, which leaves `host` unusable.
         guard !isClosed else { return }
 
-        app.showConversation(forked, in: host)
+        services.windows.showConversation(forked, in: host)
       } catch {
         guard !(error is ProjectTrust.Declined) else { return }
 
@@ -610,7 +610,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
       return NSSound.beep()
     }
 
-    app.showConversation(agent, in: host)
+    services.windows.showConversation(agent, in: host)
   }
 
   // MARK: Menus
@@ -646,7 +646,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     guard let session, isShown, window?.isMainWindow == true else { return }
 
     do {
-      try app.markRead(session)
+      try services.markRead(session)
     } catch {
       report(error, as: String(localized: .conversationMarkReadFailed))
     }
@@ -667,7 +667,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   /// Loads a native artifact and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
   @discardableResult
   func showNative(_ folder: URL) async throws -> (loaded: LoadedExtension, errors: [CompilerDiagnostic]) {
-    let loader = host.app.extensionLoader
+    let loader = services.extensionLoader
 
     // Showing an artifact again after an edit restarts one that crashed.
     if loader.trust.approval(of: folder) == .crashed { loader.trust.setEnabled(true, folder, window: host.window) }

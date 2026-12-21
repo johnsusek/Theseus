@@ -4,8 +4,8 @@ import SwiftUI
 /// The library's native artifacts and apps, and those every open project has loaded, each with whether it is on. Reveal in Finder acts
 /// on the selected one, and Move to Trash on a selected app. One waiting for approval is opened from its tab or list, not switched on here.
 struct ArtifactsPane: View {
-  let loader: ArtifactRuntime
-  let apps: AppHost
+  let services: AppServices
+  private var loader: ArtifactRuntime { services.extensionLoader }
   @State private var selection: ExtensionEntry.ID?
   @State private var trashFailure: (name: String, reason: String)?
 
@@ -69,7 +69,7 @@ struct ArtifactsPane: View {
   private func trash(_ entry: ExtensionEntry) {
     Task {
       do {
-        try await apps.trash(entry.folder)
+        try await services.appHost.trash(entry.folder)
         selection = nil
       } catch {
         trashFailure = (entry.name, error.localizedDescription)

@@ -30,18 +30,18 @@ enum HostTools {
 
   static let serverName = "theseus"
 
-  static func servers(for session: Session, app: AppDelegate) -> [HostServer] {
+  static func servers(for session: Session, services: AppServices) -> [HostServer] {
     // An app's conversation is confined to its folder and gets only the app's own tools.
-    if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppTools.server(for: session, app: app)] }
+    if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppTools.server(for: session, services: services)] }
 
-    let tools = ViewerTools.tools(for: session, app: app) + ArtifactTools.tools(for: session, app: app) + SessionTools.tools(for: session, app: app)
+    let tools = ViewerTools.tools(for: session, services: services) + ArtifactTools.tools(for: session, services: services) + SessionTools.tools(for: session, services: services)
 
-    return [HostServer(name: serverName, instructions: ArtifactTools.guide, tools: tools), BrowserTools.server(for: session, app: app), WidgetTools.server(for: session)]
+    return [HostServer(name: serverName, instructions: ArtifactTools.guide, tools: tools), BrowserTools.server(for: session, services: services), WidgetTools.server(for: session)]
   }
 
   /// The conversation `session` is open in.
-  static func conversation(for session: Session, app: AppDelegate?) throws -> ConversationController {
-    guard let conversation = app?.conversation(for: session) else { throw ToolFailure.windowClosed }
+  static func conversation(for session: Session, services: AppServices?) throws -> ConversationController {
+    guard let conversation = services?.windows.conversation(for: session) else { throw ToolFailure.windowClosed }
 
     return conversation
   }

@@ -104,12 +104,11 @@ final class LivePage: NSObject, ViewerTabPage, WKNavigationDelegate, WKUIDelegat
   /// The Viewer takes the web view out of its view; the page holds nothing else.
   func stop() {}
 
-  /// `configuration` is the one WebKit hands over for a window the page opens; nil makes the Viewer's own.
-  init(id: String, viewer: Viewer, itemId: String?, configuration: WKWebViewConfiguration? = nil) {
+  init(id: String, viewer: Viewer, itemId: String?, configuration: WKWebViewConfiguration) {
     self.id = id
     self.viewer = viewer
     self.itemId = itemId ?? Self.blankItemId(id)
-    webView = ViewerWebView(frame: .zero, configuration: configuration ?? Self.configuration(artifacts: viewer.conversation.app.artifactScheme))
+    webView = ViewerWebView(frame: .zero, configuration: configuration)
     super.init()
 
     webView.navigationDelegate = self

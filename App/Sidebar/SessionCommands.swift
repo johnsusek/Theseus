@@ -13,27 +13,21 @@ struct FolderMove {
 /// conversation on screen. The window's `supplementalTarget` routes the menu bar here; context menus name it as their target.
 @MainActor
 final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValidation {
-  private unowned let app: AppDelegate
-  private let project: URL
+  private let context: WindowContext
   private unowned let split: ProjectSplitController
-  private unowned let navigator: ConversationNavigator
   private let listed: ListedSessions
-  /// The window's record of its project, which the window controller looks up.
-  private let workspaceProject: () -> Project?
-  /// Lays the window's sidebar out again, so a new folder has its row before its name is edited.
-  private let refreshSidebar: () -> Void
+  private var services: AppServices { context.services }
+  private var project: URL { context.project }
+  private var navigator: ConversationNavigator { context.navigator }
+  private var workspaceProject: Project? { context.workspaceProject }
   private var window: NSWindow? { split.view.window }
   private var sidebar: SessionSidebar? { split.container?.sessions }
-  private var folders: [SessionFolder] { workspaceProject()?.folders ?? [] }
+  private var folders: [SessionFolder] { workspaceProject?.folders ?? [] }
 
-  init(app: AppDelegate, project: URL, split: ProjectSplitController, navigator: ConversationNavigator, listed: ListedSessions, workspaceProject: @escaping () -> Project?, refreshSidebar: @escaping () -> Void) {
-    self.app = app
-    self.project = project
+  init(context: WindowContext, split: ProjectSplitController, listed: ListedSessions) {
+    self.context = context
     self.split = split
-    self.navigator = navigator
     self.listed = listed
-    self.workspaceProject = workspaceProject
-    self.refreshSidebar = refreshSidebar
     super.init()
   }
 
@@ -48,7 +42,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   }
 
   @objc func openInNewWindow(_ sender: Any?) {
-    for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
+    for session in commandSessions(sender) { services.windows.showConversationInNewWindow(session) }
   }
 
   /// The first unarchived session waiting for input or unread after the one on screen in this window's sidebar, wrapping around, then the first
@@ -59,7 +53,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
     let needsAttention = { (session: Session) in session.state.needsAttention }
 
-    if let session = (listed[start...] + listed[..<start]).first(where: needsAttention), let host = window?.windowController as? ProjectWindowController { return (session, host) }
+    if let session = (listed[start...] + listed[..<start]).first(where: needsAttention), let host = context.controller { return (session, host) }
 
     let others = NSApp.orderedWindows.compactMap { $0.windowController as? ProjectWindowController }.filter { $0.window !== window }
 
@@ -73,14 +67,14 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   @objc func showNextNeedingAttention(_ sender: Any?) {
     guard let (session, host) = nextNeedingAttention else { return }
 
-    app.showConversation(session, in: host)
+    services.windows.showConversation(session, in: host)
   }
 
   @objc func markSessionsRead(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
     perform(String(localized: .sidebarMarkReadFailed)) {
-      for session in sessions { try app.markRead(session) }
+      for session in sessions { try services.markRead(session) }
     }
   }
 
@@ -106,9 +100,9 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
   /// Bookmarks > Pin and the lists' context menus: pins conversations, or the files, artifacts, triggers, servers and tasks selected.
   @objc func togglePinned(_ sender: Any?) {
-    if let links = commandLinks(sender) { return perform(String(localized: .sidebarPinFailed)) { try app.linkStore.togglePin(links) } }
+    if let links = commandLinks(sender) { return perform(String(localized: .sidebarPinFailed)) { try services.linkStore.togglePin(links) } }
 
-    toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: app.workspace.setPinned)
+    toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: services.workspace.setPinned)
   }
 
   /// What Add Bookmark acts on: the things Pin would, with conversations and Viewer pages as links too.
@@ -117,7 +111,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   /// Bookmarks > Add Bookmark and the lists' context menus.
   @objc func toggleBookmark(_ sender: Any?) {
     let links = bookmarkLinks(sender)
-    perform(String(localized: .bookmarkFailed)) { try app.linkStore.toggleBookmark(links) }
+    perform(String(localized: .bookmarkFailed)) { try services.linkStore.toggleBookmark(links) }
   }
 
   /// Conversation > Archive and the sidebar's context menu.
@@ -126,7 +120,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     let archiving = sessions.contains { !$0.isArchived }
     let targets = sessions.filter { $0.isArchived != archiving }
 
-    toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
+    toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: services.workspace.setArchived)
 
     let changed = targets.filter { $0.isArchived == archiving }
 
@@ -172,7 +166,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
   /// A title typed in a sidebar row; an empty one goes back to the CLI's own.
   func commitRename(_ session: Session, to title: String) {
-    perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
+    perform(String(localized: .sidebarRenameFailed)) { try services.workspace.rename(session, to: title.isEmpty ? nil : title) }
   }
 
   // MARK: Folders
@@ -184,16 +178,16 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   @objc func newFolderWithSelection(_ sender: Any?) { makeFolder(filing: fileable(commandSessions(sender))) }
 
   private func makeFolder(filing sessions: [Session]) {
-    let project = workspaceProject() ?? app.workspace.project(at: project)
+    let project = workspaceProject ?? services.workspace.project(at: project)
 
     // An empty folder has no row while the list is filtered, so the filter goes first.
     split.showSidebar(.sessions)
     split.container?.clearConversationFilter()
 
     perform(String(localized: .sidebarFolderFailed)) {
-      let folder = try app.workspace.createFolder(in: project, named: String(localized: .sidebarFolderUntitled))
-      try app.workspace.setFolder(folder.id, for: sessions)
-      refreshSidebar()
+      let folder = try services.workspace.createFolder(in: project, named: String(localized: .sidebarFolderUntitled))
+      try services.workspace.setFolder(folder.id, for: sessions)
+      context.controller?.refreshSidebar()
       if sidebar?.beginRename(folder) != true { NSSound.beep() }
     }
   }
@@ -214,9 +208,9 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   }
 
   func commitFolderRename(_ id: String, to name: String) {
-    guard let project = workspaceProject() else { return }
+    guard let project = workspaceProject else { return }
 
-    perform(String(localized: .sidebarFolderFailed)) { try app.workspace.renameFolder(id, in: project, to: name) }
+    perform(String(localized: .sidebarFolderFailed)) { try services.workspace.renameFolder(id, in: project, to: name) }
   }
 
   /// A folder's Delete Folder: its conversations go back to the list outside the folders.
@@ -228,13 +222,13 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
   /// Deletes the folder, with an undo step that puts it back in its place with its conversations.
   private func removeFolder(_ id: String) {
-    guard let project = workspaceProject(), let index = project.folders.firstIndex(where: { $0.id == id }) else { return }
+    guard let project = workspaceProject, let index = project.folders.firstIndex(where: { $0.id == id }) else { return }
 
     let folder = project.folders[index]
     let filed = project.sessions.filter { $0.folderId == id }
 
     do {
-      try app.workspace.deleteFolder(id, in: project)
+      try services.workspace.deleteFolder(id, in: project)
     } catch {
       return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
     }
@@ -243,11 +237,11 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   }
 
   private func restoreFolder(_ folder: SessionFolder, at index: Int, filing sessions: [Session]) {
-    let project = workspaceProject() ?? app.workspace.project(at: project)
+    let project = workspaceProject ?? services.workspace.project(at: project)
 
     do {
-      try app.workspace.restoreFolder(folder, at: index, in: project)
-      try app.workspace.setFolder(folder.id, for: sessions.filter { app.workspace.session($0.id) === $0 })
+      try services.workspace.restoreFolder(folder, at: index, in: project)
+      try services.workspace.setFolder(folder.id, for: sessions.filter { services.workspace.session($0.id) === $0 })
     } catch {
       return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
     }
@@ -286,8 +280,8 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
     perform(String(localized: .sidebarNestFailed)) {
       for (session, parent, isPinned) in moves {
-        try app.workspace.setParent(parent, for: [session])
-        if isPinned != session.isPinned { try app.workspace.setPinned(session, isPinned) }
+        try services.workspace.setParent(parent, for: [session])
+        if isPinned != session.isPinned { try services.workspace.setPinned(session, isPinned) }
       }
     }
 
@@ -301,8 +295,8 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
     perform(String(localized: .sidebarFolderFailed)) {
       for (session, folderId, isPinned) in moves {
-        try app.workspace.setFolder(folderId.flatMap { existing.contains($0) ? $0 : nil }, for: [session])
-        if isPinned != session.isPinned { try app.workspace.setPinned(session, isPinned) }
+        try services.workspace.setFolder(folderId.flatMap { existing.contains($0) ? $0 : nil }, for: [session])
+        if isPinned != session.isPinned { try services.workspace.setPinned(session, isPinned) }
       }
     }
 
@@ -311,7 +305,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
   /// The sessions among `sessions` a folder can hold: this project's top-level conversations.
   private func fileable(_ sessions: [Session]) -> [Session] {
-    let roots = Set((workspaceProject()?.rootSessions ?? []).map(\.id))
+    let roots = Set((workspaceProject?.rootSessions ?? []).map(\.id))
     return sessions.filter { roots.contains($0.id) }
   }
 
@@ -402,7 +396,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
       if let links = commandLinks(menuItem) {
-        menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(app.linkStore.isPinned) ? .menuConversationUnpin : .menuConversationPin)
+        menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.linkStore.isPinned) ? .menuConversationUnpin : .menuConversationPin)
         return !links.isEmpty && !links.contains { $0.kind == .page }
       }
 
@@ -411,7 +405,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
       return !sessions.isEmpty
     case #selector(toggleBookmark(_:)):
       let links = bookmarkLinks(menuItem)
-      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(app.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
+      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
       return !links.isEmpty
     case #selector(toggleArchived(_:)):
       let sessions = commandSessions(menuItem)
@@ -429,6 +423,6 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
     guard item.action == #selector(showNextNeedingAttention(_:)) else { return true }
 
-    return app.attention.counts.needingAttention > 0
+    return services.attention.counts.needingAttention > 0
   }
 }

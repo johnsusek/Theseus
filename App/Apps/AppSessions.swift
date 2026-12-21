@@ -11,7 +11,7 @@ import TheseusCore
 /// the last, and one as it ends, named by its prompt.
 @MainActor
 final class AppSessions {
-  private unowned let app: AppDelegate
+  private unowned let services: AppServices
   /// The conversations that run a turn, by session id, with their app folders' paths.
   private var running: [String: (folder: String, session: Session)] = [:]
   /// The app folders whose conversations wait on the person, by path.
@@ -19,14 +19,14 @@ final class AppSessions {
   /// What each app's banner says now, by folder path, so a build's progress does not resend it.
   private var banners: [String: String] = [:]
 
-  init(app: AppDelegate) { self.app = app }
+  init(services: AppServices) { self.services = services }
 
-  private var loader: ArtifactRuntime { app.extensionLoader }
+  private var loader: ArtifactRuntime { services.extensionLoader }
 
   func start() {
     keepCurrent(self) { $0.follow() }
-    app.appTriggers.start()
-    app.appHost.onEvent = { [weak self] folder, event in self?.handle(event, of: folder) }
+    services.appTriggers.start()
+    services.appHost.onEvent = { [weak self] folder, event in self?.handle(event, of: folder) }
   }
 
   /// The app conversations that work or wait now. A subagent's session counts toward its app's turn but saves no version of its own.
@@ -34,7 +34,7 @@ final class AppSessions {
     var working: [String: (folder: String, session: Session)] = [:]
     var waiting: Set<String> = []
 
-    for project in app.workspace.projects where LocalArtifacts.isInLibrary(project.path) && AppBundle.isApp(project.path) {
+    for project in services.workspace.projects where LocalArtifacts.isInLibrary(project.path) && AppBundle.isApp(project.path) {
       let path = project.path.standardizedFileURL.path
 
       for session in project.sessions {
@@ -52,7 +52,7 @@ final class AppSessions {
     for path in folders.subtracting(before) { turnStarted(URL(filePath: path, directoryHint: .isDirectory)) }
 
     for (id, entry) in working where running[id] == nil && entry.session.agent == nil {
-      app.appHistory.commit(URL(filePath: entry.folder, directoryHint: .isDirectory), AppVersions.editsMessage)
+      services.appHistory.commit(URL(filePath: entry.folder, directoryHint: .isDirectory), AppVersions.editsMessage)
     }
 
     for (id, entry) in running where working[id] == nil && entry.session.agent == nil { saveTurn(of: entry.session, in: URL(filePath: entry.folder, directoryHint: .isDirectory)) }
@@ -63,7 +63,7 @@ final class AppSessions {
     for path in waiting.subtracting(asking) {
       guard let session = working.values.first(where: { $0.folder == path && $0.session.activityState == .waiting })?.session else { continue }
 
-      app.showConversation(session.agentRoot ?? session)
+      services.windows.showConversation(session.agentRoot ?? session)
     }
 
     running = working
@@ -74,7 +74,7 @@ final class AppSessions {
   private func saveTurn(of session: Session, in folder: URL) {
     let turn = session.transcript.turns.last
 
-    app.appHistory.commit(folder, AppVersions.message(forPrompt: turn?.prompt?.text ?? ""), prompt: turn?.promptId)
+    services.appHistory.commit(folder, AppVersions.message(forPrompt: turn?.prompt?.text ?? ""), prompt: turn?.promptId)
   }
 
   /// Whether a turn runs in one of the app's conversations.
@@ -110,27 +110,27 @@ final class AppSessions {
       watch(loaded)
       showBanner(for: loaded)
 
-      Task { await app.appHistory.sendVersions(folder) }
-      app.appTriggers.connected(folder)
+      Task { await services.appHistory.sendVersions(folder) }
+      services.appTriggers.connected(folder)
 
       // A new app has nothing to show but its panel.
-      if ExtensionSources.files(in: folder).isEmpty { app.appPanels.show(folder) }
+      if ExtensionSources.files(in: folder).isEmpty { services.appPanels.show(folder) }
     case .ended:
-      app.appPanels.ended(folder)
-      app.appTriggers.ended(folder)
-      app.appHistory.commit(folder, AppVersions.editsMessage)
+      services.appPanels.ended(folder)
+      services.appTriggers.ended(folder)
+      services.appHistory.commit(folder, AppVersions.editsMessage)
     case .shell(.activation(let active, let frame)):
-      app.appPanels.activated(folder, active: active, frame: frame)
+      services.appPanels.activated(folder, active: active, frame: frame)
     case .shell(.showPanel(let frame)):
-      app.appPanels.show(folder, beside: frame)
+      services.appPanels.show(folder, beside: frame)
     case .shell(.fixBuild):
       fixBuild(folder)
     case .shell(.revert(let id)):
-      app.appHistory.revert(folder, to: id)
+      services.appHistory.revert(folder, to: id)
     case .shell(.chooseTrigger(let path)):
-      app.appTriggers.choose(path, in: folder)
+      services.appTriggers.choose(path, in: folder)
     case .imported(let path):
-      app.appTriggers.imported(path, into: folder)
+      services.appTriggers.imported(path, into: folder)
     }
   }
 
@@ -157,9 +157,9 @@ final class AppSessions {
   private func fixBuild(_ folder: URL) {
     guard let problem = banners[folder.standardizedFileURL.path], !isRunning(folder) else { return }
 
-    app.appPanels.show(folder)
+    services.appPanels.show(folder)
 
-    let panel = app.appPanels.panel(for: folder)
+    let panel = services.appPanels.panel(for: folder)
 
     panel.newConversation(nil)
     panel.current?.send("The app's newest sources do not build. Fix them, then call build until it succeeds.\n\n\(problem)")
@@ -168,11 +168,11 @@ final class AppSessions {
   /// Shows the panel's cards for what the app's manifest asks beyond its grants and for a trigger that waits for approval, or takes
   /// them away when nothing waits.
   func refreshCard(for folder: URL) {
-    guard let panel = app.appPanels.open(for: folder) else { return }
+    guard let panel = services.appPanels.open(for: folder) else { return }
 
     let lines = loader.trust.pendingGrantLines(of: folder)
 
-    app.appTriggers.refreshCard(for: folder)
+    services.appTriggers.refreshCard(for: folder)
     AppPanelCard.show(.grant, lines, button: String(localized: .appGrantAllow), in: panel) { [weak self] in
       guard let self else { return }
 

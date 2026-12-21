@@ -3,70 +3,44 @@ import ClaudeWorkspace
 import CoreSpotlight
 import Sparkle
 import TheseusCore
+import TheseusRenderer
 import TheseusStorage
 import TheseusUI
 import UserNotifications
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-  let workspace: Workspace
-  /// Every project's conversations, subagents and archived ones left out, for the status menu and the Dock badge.
-  private(set) lazy var workspaceAttention = AttentionSummary { [unowned self] in
-    workspace.projects.flatMap(\.sessions).filter { !$0.isArchived && $0.agent == nil }
-  }
-  private(set) lazy var previewServers = PreviewServers(records: AppPaths.support.appending(path: "servers"))
-  private(set) lazy var viewerStore = ViewerStore(directory: AppPaths.support)
-  private(set) lazy var linkStore = LinkStore(directory: AppPaths.support)
-  private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
-  let localArtifacts = LocalArtifacts()
-  let shownArtifacts = ShownArtifacts()
-  private(set) lazy var extensionLoader = ArtifactRuntime(localArtifacts: localArtifacts)
-  private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: extensionLoader)
-  private(set) lazy var appHost = AppHost(loader: extensionLoader)
-  private(set) lazy var appInstaller = AppInstaller(runtime: extensionLoader) { [unowned self] in windows }
-  let triggers = Triggers()
-  private var projectFiles: [String: ProjectFiles] = [:]
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppWindows, AppActions {
+  private let workspace: Workspace
+  /// Made in `init`, as it needs the delegate as its `windows`.
+  private lazy var services = AppServices(workspace: workspace, windows: self)
+  private lazy var requestNotifications = RequestNotifications(workspace: workspace)
   #if DEBUG
   /// Stopped in Debug, so a dev copy in /Applications never offers to replace itself with a release.
-  let updater = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+  private let updater = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
   #else
-  let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+  private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
   #endif
-  private(set) lazy var search = Search(app: self)
-  private(set) lazy var attachedPaths = AttachedPaths(directory: AppPaths.support)
-  /// The sessions the project windows' sidebars list, archived ones left out, for the attention symbol they share.
-  private(set) lazy var attention = AttentionSummary { [unowned self] in windows.flatMap(\.listedSessions).filter { !$0.isArchived } }
   private let projectWindows = ProjectWindows()
   /// The open project windows, observable through `keepCurrent`.
-  private(set) var windows: [ProjectWindowController] {
+  private var windows: [ProjectWindowController] {
     get { projectWindows.all }
     set {
       projectWindows.all = newValue
       saveWindows()
-      watchProjectFiles()
+      services.watchProjectFiles()
     }
   }
-
-  /// Follows the files of the projects with a window open and of the apps that run, whose trigger files their File > Triggers lists.
-  func watchProjectFiles() {
-    let open = Set((openProjects + appHost.connectedFolders).map { $0.standardizedFileURL.path })
-
-    for (path, files) in projectFiles { files.setWatched(open.contains(path)) }
-  }
+  var all: [ProjectWindowController] { windows }
   /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
   private var quick: ProjectWindowController?
-  private(set) lazy var appPanels = AppPanels(app: self)
-  private(set) lazy var appSessions = AppSessions(app: self)
-  private(set) lazy var appHistory = AppHistory(app: self)
-  private(set) lazy var appTriggers = AppTriggers(app: self)
-  var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? []) + appPanels.controllers).flatMap(\.conversations) }
+  var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? []) + services.appPanels.controllers).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let viewMenus = ViewMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
-  private let bookmarkMenus = BookmarksMenuDelegate()
-  private let appMenus = OpenAppMenuDelegate()
-  private(set) lazy var settings = SettingsWindowController(app: self)
-  private(set) lazy var projectsWindow = ProjectsWindowController(app: self)
+  private lazy var bookmarkMenus = BookmarksMenuDelegate(services: services)
+  private lazy var appMenus = OpenAppMenuDelegate(services: services)
+  private lazy var settings = SettingsWindowController(services: services)
+  private lazy var projectsWindow = ProjectsWindowController(services: services)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
   /// Sessions that were mid-turn at quit.
@@ -88,29 +62,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard)) {
     self.workspace = workspace
     super.init()
+    let services = services
     workspace.authorizeLaunch = ProjectTrust.require
-    workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
+    workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
     workspace.appendSystemPrompt = HostTools.prompt(notes:)
     workspace.confinement = AppConfinement.hook(guide: AppTools.guide)
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
 
-  func files(in project: URL) -> ProjectFiles {
-    let project = project.standardizedFileURL
-
-    if let found = projectFiles[project.path] { return found }
-
-    let files = ProjectFiles(project: project, notes: workspace.notes)
-    projectFiles[project.path] = files
-    keepCurrent(files) { [unowned self] files in triggers.announceNew(in: files) }
-    return files
-  }
-
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    bookmarkMenus.app = self
-    appMenus.app = self
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, appMenus: appMenus, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
+    let checkForUpdates = NSMenuItem(title: String(localized: .menuAppCheckForUpdates), action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+    checkForUpdates.target = updater
+    NSApp.mainMenu = makeMainMenu(checkForUpdates: checkForUpdates, recentMenus: self, appMenus: appMenus, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
     // The delegate must be set before launch finishes, or a notification click that launched the app is dropped. Creating the
     // center checks the app's signature on the main thread, which Security flags, but a later set would lose that click.
     UNUserNotificationCenter.current().delegate = self
@@ -125,26 +89,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         log.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
       }
     }
-    previewServers.onFailure = { [unowned self] server in announce(server) }
-    previewServers.stopLeftovers()
+    services.previewServers.onFailure = { [unowned self] server in announce(server) }
+    services.previewServers.stopLeftovers()
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
     // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
-    workspace.onFileWritten = { [unowned self] file in extensionLoader.trust.sessionWrote(file) }
-    triggers.start()
-    appSessions.start()
-    appHost.start()
+    workspace.onFileWritten = { [unowned services] file in services.extensionLoader.trust.sessionWrote(file) }
+    services.triggers.start()
+    services.appSessions.start()
+    services.appHost.start()
     requestNotifications.start()
 
-    keepCurrent(self) { app in
-      let paths = app.workspace.projects.map(\.path) + app.openProjects
-      let live = Set(paths.map { $0.standardizedFileURL.path })
-      app.projectFiles = app.projectFiles.filter { live.contains($0.key) }
-    }
+    keepCurrent(services) { $0.pruneProjectFiles() }
 
     // The Dock badge counts the sessions that need input.
-    keepCurrent(self) { app in
-      let waiting = app.workspaceAttention.counts[.waiting]
+    keepCurrent(services) { services in
+      let waiting = services.workspaceAttention.counts[.waiting]
       NSApp.dockTile.badgeLabel = waiting == 0 ? nil : "\(waiting)"
     }
 
@@ -177,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     _ = firstScan
-    viewerStore.reloadUnreadableFiles()
+    services.viewerStore.reloadUnreadableFiles()
     restoreWindows()
     resumeQuitTurns()
     Task { await reportUnreadableWorkspaceFiles() }
@@ -187,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     Task {
       await firstScan.value
-      search.start()
+      services.search.start()
     }
   }
 
@@ -195,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
     Task {
       await firstScan.value
-      _ = search.open(userActivity)
+      _ = services.search.open(userActivity)
     }
     return userActivity.activityType == CSSearchableItemActionType
   }
@@ -230,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       Task {
         await firstScan.value
 
-        for link in links { await appInstaller.open(link) }
+        for link in links { await services.appInstaller.open(link) }
       }
     }
 
@@ -282,7 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let working = running.filter { $0.state == .running && $0.pendingPermissions.isEmpty }.compactMap(\.session).map(\.id)
       let waiting = running.compactMap(\.session).filter { $0.activityState == .waiting }.map(\.id)
       let sheet = showQuitSheet()
-      async let servers: Void = previewServers.stopForQuit(grace: .seconds(1.5))
+      async let servers: Void = services.previewServers.stopForQuit(grace: .seconds(1.5))
 
       await withTaskGroup(of: Void.self) { group in
         for engine in running.map(\.engine) {
@@ -291,11 +251,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
 
       await servers
-      await viewerStore.flush()
+      await services.viewerStore.flush()
       // Apps run only while Theseus does, and quit before it so none asks the agent to start it again.
-      let apps = appHost.connectedFolders
-      await appHost.quitAll()
-      await appHistory.commitAll(apps)
+      let apps = services.appHost.connectedFolders
+      await services.appHost.quitAll()
+      await services.appHistory.commitAll(apps)
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
       sender.reply(toApplicationShouldTerminate: true)
@@ -312,7 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     for window in windows { window.closeTerminals() }
 
     quick?.closeTerminals()
-    extensionLoader.quit()
+    services.extensionLoader.quit()
   }
 
   /// Saves the open project windows, front to back, for the next launch to open again. It saves on every change rather than at quit,
@@ -344,9 +304,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if AppBundle.isApp(project) {
       Task {
         do {
-          try await appHost.open(project)
+          try await services.appHost.open(project)
         } catch {
-          presentAppError(error, as: String(localized: .appOpenFailed(name: extensionLoader.name(of: project))))
+          presentAppError(error, as: String(localized: .appOpenFailed(name: services.extensionLoader.name(of: project))))
         }
       }
       return
@@ -364,14 +324,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// A new window of `project`, showing `session`'s conversation or a blank one.
   @discardableResult
-  func openWindow(for project: URL, session: Session? = nil) -> ProjectWindowController {
-    let host = ProjectWindowController(app: self, project: project.standardizedFileURL)
+  func openWindow(for project: URL, session: Session?) -> ProjectWindowController {
+    let host = ProjectWindowController(services: services, project: project.standardizedFileURL)
     var opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) ?? [:]
     opened[project.standardizedFileURL.path] = Date()
     UserDefaults.standard.set(opened, forKey: Self.projectOpenedKey)
 
     windows.append(host)
-    host.navigator.show(ConversationController(app: self, host: host, session: session))
+    host.navigator.show(ConversationController(services: services, host: host, session: session))
     host.open()
     return host
   }
@@ -456,7 +416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
-    for (file, error) in viewerStore.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
+    for (file, error) in services.viewerStore.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
       let alert = NSAlert()
       alert.messageText = String(localized: .viewerStateUnreadable)
       alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: .viewerStateUnreadableReopen)
@@ -485,7 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       var isFolder: ObjCBool = false
       guard FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder), isFolder.boolValue else { return nil }
 
-      let host = ProjectWindowController(app: self, project: project)
+      let host = ProjectWindowController(services: services, project: project)
       windows.append(host)
       return (host, entry)
     }
@@ -505,7 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if let restored = session, conversation(for: restored) != nil { session = nil }
 
-        if host.current == nil || session != nil { host.navigator.show(ConversationController(app: self, host: host, session: session)) }
+        if host.current == nil || session != nil { host.navigator.show(ConversationController(services: services, host: host, session: session)) }
 
         host.panelShowsActivity = entry.showsActivity
         var frame = entry.frame
@@ -524,11 +484,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
-  func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
+  func showConversation(_ session: Session, in preferred: ProjectWindowController?) {
     if let open = conversation(for: session) {
       open.host.navigator.show(open)
 
-      if case .appPanel = open.host.style { return appPanels.show(open.host.project) }
+      if case .appPanel = open.host.style { return services.appPanels.show(open.host.project) }
 
       open.host.window?.makeKeyAndOrderFront(nil)
       return
@@ -538,10 +498,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // An app's conversations show in its panel.
     if AppBundle.isApp(project) {
-      let panel = appPanels.panel(for: project)
+      let panel = services.appPanels.panel(for: project)
 
-      panel.navigator.show(ConversationController(app: self, host: panel, session: session))
-      appPanels.show(project)
+      panel.navigator.show(ConversationController(services: services, host: panel, session: session))
+      services.appPanels.show(project)
       return
     }
 
@@ -550,7 +510,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    host.navigator.show(ConversationController(app: self, host: host, session: session))
+    host.navigator.show(ConversationController(services: services, host: host, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
 
@@ -564,7 +524,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     let old = open.host
-    let host = ProjectWindowController(app: self, project: old.project)
+    let host = ProjectWindowController(services: services, project: old.project)
 
     windows.append(host)
     old.navigator.remove(open)
@@ -573,13 +533,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   func conversation(for session: Session) -> ConversationController? { conversations.first { $0.session === session } }
-
-  func markRead(_ session: Session) throws {
-    guard session.isUnread else { return }
-
-    SidebarSettings.shared.readInView.insert(session.id)
-    try workspace.markRead(session)
-  }
 
   /// A project window closed, and its conversations with it.
   func closed(_ host: ProjectWindowController) {
@@ -594,17 +547,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    let host = ProjectWindowController(app: self, project: workspace.scratchDirectory, style: .quick)
+    let host = ProjectWindowController(services: services, project: workspace.scratchDirectory, style: .quick)
     quick = host
-    host.navigator.show(ConversationController(app: self, host: host, session: nil))
+    host.navigator.show(ConversationController(services: services, host: host, session: nil))
     host.open()
   }
 
-  /// File > New Conversation with no project window in front: the last project, or the Open panel.
-  @objc func newConversation(_ sender: Any?) {
+  /// File > New Conversation with no project window in front.
+  @objc func newConversation(_ sender: Any?) { newConversation() }
+
+  /// The last project, or the Open panel.
+  func newConversation() {
     var isFolder: ObjCBool = false
 
-    guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return openProject(sender) }
+    guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return openProject(nil) }
 
     openConversation(in: URL(filePath: path, directoryHint: .isDirectory))
   }
@@ -642,13 +598,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Brings `preferred` forward when it shows the project, else the project's front window, or opens one.
   @discardableResult
-  func showProject(at url: URL, preferring preferred: ProjectWindowController? = nil) -> ProjectWindowController {
+  func showProject(at url: URL, preferring preferred: ProjectWindowController?) -> ProjectWindowController {
     let project = url.standardizedFileURL
     guard let host = preferred?.project == project ? preferred : window(for: project) else { return openWindow(for: project) }
 
     host.window?.makeKeyAndOrderFront(nil)
     return host
   }
+
+  // MARK: Menu commands
+
+  @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
+
+  @objc func showProjects(_ sender: Any?) { projectsWindow.showWindow(sender) }
+
+  @objc func editBookmarks(_ sender: Any?) { settings.show(.bookmarks) }
+
+  @objc func newTheseusApp(_ sender: Any?) { services.newTheseusApp() }
+
+  @objc func openApp(_ sender: NSMenuItem) { services.openApp(sender) }
+
+  @objc func togglePauseAllTriggers(_ sender: Any?) { services.triggers.togglePausedAll() }
+
+  @objc func answerRow(_ sender: NSControl) { services.answer(sender) }
+
+  /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
+  @objc func closeTabOrWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }
+
+  @objc func increaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: 1) }
+  @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
+  @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
+  @objc func increaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: 1) }
+  @objc func decreaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: -1) }
+  @objc func resetImageSize(_ sender: Any?) { TranscriptSettings.shared.imageSize = TranscriptSettings.defaultImageSize }
 
   // MARK: Open Recent
 
@@ -667,6 +649,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Open Recent has no shortcuts, so AppKit need not rebuild it to look for one on every key press.
   func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
+
+    if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = services.triggers.registry.pausedAll ? .on : .off }
+
+    if menuItem.action == #selector(increaseImageSize(_:)) { return TranscriptSettings.shared.imageSize < TranscriptSettings.imageSizes.upperBound }
+
+    if menuItem.action == #selector(decreaseImageSize(_:)) { return TranscriptSettings.shared.imageSize > 0 }
+
+    if menuItem.action == #selector(resetImageSize(_:)) { return TranscriptSettings.shared.imageSize != TranscriptSettings.defaultImageSize }
+
+    return true
+  }
 }
 
 /// Notifications the model posts with the notify tool, the ones for dev servers that quit unwatched, new trigger files, and requests a

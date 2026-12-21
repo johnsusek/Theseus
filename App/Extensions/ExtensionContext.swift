@@ -80,7 +80,13 @@ final class ContextService {
   private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
   private let asks = AppAsk()
 
-  init(runtime: ArtifactRuntime) { self.runtime = runtime }
+  /// Owns the runtime that owns this, so it is held unowned.
+  private unowned let services: AppServices
+
+  init(runtime: ArtifactRuntime, services: AppServices) {
+    self.runtime = runtime
+    self.services = services
+  }
 
   /// The id the runners know the window by, which starts mirroring the window there on first use.
   func windowId(for window: ProjectWindowController) -> String {
@@ -180,11 +186,11 @@ final class ContextService {
       let window = try projectWindow()
       let session = try window.extensionSession(id)
 
-      let transcript = try await window.app.workspace.transcriptSnapshot(session)
+      let transcript = try await services.workspace.transcriptSnapshot(session)
       return try JSONEncoder().encode(Self.messages(transcript))
     case .send(let prompt, let id):
       let window = try projectWindow()
-      let app = window.app
+      let windows = services.windows
       try ExtensionConversationBudget.checkText(prompt)
       guard !id.isEmpty, id.utf8.count <= 128 else { throw ToolFailure("The app sent an invalid conversation id.") }
 
@@ -193,9 +199,9 @@ final class ContextService {
       try budget.admitTurn()
       guard session.activityState == .idle else { throw ToolFailure("Wait for the conversation to become idle before sending a prompt.") }
 
-      if app.conversation(for: session) == nil { app.showConversation(session, in: window) }
+      if windows.conversation(for: session) == nil { windows.showConversation(session, in: window) }
 
-      guard let conversation = app.conversation(for: session) else { throw ToolFailure("The conversation \(id) could not be opened.") }
+      guard let conversation = windows.conversation(for: session) else { throw ToolFailure("The conversation \(id) could not be opened.") }
 
       guard conversation.sent.isEmpty else { throw ToolFailure("The conversation already has a prompt waiting to send.") }
       guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
@@ -241,7 +247,7 @@ final class ContextService {
       window.current?.showInViewer(.page(url.absoluteString))
     case .openConversation(let id):
       let window = try projectWindow()
-      window.app.showConversation(try window.extensionSession(id), in: window)
+      services.windows.showConversation(try window.extensionSession(id), in: window)
     case .openTab(let id):
       let window = try projectWindow()
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The artifact has no tab with the id \(id).") }

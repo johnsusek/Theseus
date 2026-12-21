@@ -23,7 +23,7 @@ extension ConversationController {
 
     if let custom, attachments.contains(where: { $0.imageData != nil }) {
       do {
-        guard try app.workspace.modelServers.takesImages(custom) else { return report(ImagesRefused(model: custom.modelId), as: String(localized: .conversationSendFailed)) }
+        guard try services.workspace.modelServers.takesImages(custom) else { return report(ImagesRefused(model: custom.modelId), as: String(localized: .conversationSendFailed)) }
       } catch {
         return report(error, as: String(localized: .conversationSendFailed))
       }
@@ -58,7 +58,7 @@ extension ConversationController {
     }, rewound: { [self] prompts in
       refresh()
 
-      if case .appPanel = host.style { try await app.appHistory.restore(host.project, before: prompts) }
+      if case .appPanel = host.style { try await services.appHistory.restore(host.project, before: prompts) }
     }, importAttachments: importedIntoApp, returned: { [self] prompt, prefix, failure in
       restore(prompt, prefix: prefix)
 
@@ -89,7 +89,7 @@ extension ConversationController {
         continue
       }
 
-      let copy = try await app.extensionLoader.importAttachment(at: url, into: folder)
+      let copy = try await services.extensionLoader.importAttachment(at: url, into: folder)
       let file = folder.appending(path: copy.path)
 
       imported.append(PromptAttachment(pathOf: file))

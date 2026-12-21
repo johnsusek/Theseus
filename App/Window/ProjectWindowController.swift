@@ -21,12 +21,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     case appPanel(String)
   }
 
-  unowned let app: AppDelegate
+  /// The window's project, servers, bottom panel and conversations, with the app's services, which this window's controllers share.
+  private let context: WindowContext
+  var services: AppServices { context.services }
   let style: Style
   var isProject: Bool { style == .project }
-  let servers: WindowServers
+  var servers: WindowServers { context.servers }
   let split: ProjectSplitController
-  let navigator: ConversationNavigator
+  var navigator: ConversationNavigator { context.navigator }
   private var projectState: ProjectWindowState { split.state }
   /// The conversation on screen, which can trail `current` while a removal picks the next one.
   private weak var shown: ConversationController?
@@ -59,13 +61,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   /// The sessions the sidebar lists, in order, as its last layout found them; the Quick Conversation window has none.
   let listed = ListedSessions()
   var listedSessions: [Session] { listed.sessions }
-  var panel: BottomPanel { split.slot.panel }
+  var panel: BottomPanel { context.panel }
   private var isClosed = false
   private var isConfirmingClose = false
   private var chrome: WindowChrome?
-  private(set) lazy var searchRun = SearchRun(host: self)
-  private(set) lazy var sessionCommands = SessionCommands(app: app, project: project, split: split, navigator: navigator, listed: listed, workspaceProject: { [unowned self] in workspaceProject }, refreshSidebar: { [unowned self] in refreshSidebar() })
-  private(set) lazy var triggerApproval = TriggerApproval(project: project, triggers: app.triggers, split: split, navigator: navigator)
+  private(set) lazy var searchRun = SearchRun(context: context)
+  private(set) lazy var sessionCommands = SessionCommands(context: context, split: split, listed: listed)
+  private(set) lazy var triggerApproval = TriggerApproval(context: context, split: split)
   private let planPopover = ControlPopover()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
@@ -79,7 +81,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
   }
   var projectName: String { project.lastPathComponent }
-  var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, balance: app.workspace.creditBalance, model: shownModel.id) }
+  var planMeter: PlanMeter { PlanMeter(services.workspace.planUsage, balance: services.workspace.creditBalance, model: shownModel.id) }
 
   /// The window the menu bar acts on: the main window's, as NSDocumentController picks it, so a popover's or sheet's key window passes
   /// to the window under it. An inactive app has no main window, and accessibility clients still open its menus, so the frontmost
@@ -90,14 +92,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     ([NSApp.mainWindow].compactMap(\.self) + NSApp.orderedWindows).lazy.compactMap { $0.windowController as? ProjectWindowController }.first { $0.isProject }
   }
 
-  init(app: AppDelegate, project: URL, style: Style = .project) {
-    self.app = app
+  init(services: AppServices, project: URL, style: Style = .project) {
     self.style = style
     let isProject = style == .project
     showsViewer = isProject && UserDefaults.standard.bool(forKey: Self.showsViewerKey)
-    let servers = WindowServers(runner: app.previewServers)
-    self.servers = servers
-    let state = ProjectWindowState(project: project, notes: isProject ? app.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? app.files(in: project) : nil, triggers: app.triggers, pins: app.linkStore)
+    let servers = WindowServers(runner: services.previewServers)
+    let state = ProjectWindowState(project: project, notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, pins: services.linkStore, loader: services.extensionLoader)
     split = ProjectSplitController(state: state, servers: servers)
     let window: NSWindow
 
@@ -110,8 +110,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
       window = AppPanel()
     }
 
-    navigator = ConversationNavigator(window: window, slot: split.slot)
+    context = WindowContext(project: state.project, services: services, servers: servers, panel: split.slot.panel, navigator: ConversationNavigator(window: window, slot: split.slot))
     super.init(window: window)
+    context.controller = self
     navigator.onPresent = { [unowned self] in present($0) }
     navigator.onEmpty = { [unowned self] in newConversation(nil) }
 
@@ -140,12 +141,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     jumpBar.fill = { [unowned self] index in index == 0 ? projectMenu() : sessionMenu() }
     let historyBar = split.slot.viewerSplit.historyBar
     historyBar.isHidden = !isProject || !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
-    historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }
+    historyBar.onPick = { [unowned self] session in services.windows.showConversation(session, in: self) }
     historyBar.menuItems = { [unowned self] session in sessionCommands.conversationMenuItems([session]) }
 
     if let container = state.container {
       wireLists(container)
-      chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
+      chrome = WindowChrome(window: window, split: split, context: context, host: self)
       container.setShown(split.isSidebarShown)
 
       for crumb in chrome?.crumbs ?? [] {
@@ -182,8 +183,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   private func wireLists(_ container: SidebarContainer) {
     container.onVisibleKindChange = { [weak self] kind in self?.projectState.sidebarKind = kind }
     let sidebar = container.sessions
-    sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
-    sidebar.onBlur = { [unowned app] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
+    sidebar.onOpen = { [unowned self] picked in services.windows.showConversation(picked, in: self) }
+    sidebar.onBlur = { [services] in SidebarSettings.shared.readInView.formIntersection(services.windows.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
     sidebar.commandTarget = self
     sidebar.onRename = { [unowned self] in sessionCommands.commitRename($0, to: $1) }
     sidebar.onRenameFolder = { [unowned self] in sessionCommands.commitFolderRename($0, to: $1) }
@@ -192,9 +193,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     container.triggers.linkTarget = sessionCommands
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
-      guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
+      guard let session = run.session.flatMap(services.workspace.session) else { return NSSound.beep() }
 
-      app.showConversation(session, in: self)
+      services.windows.showConversation(session, in: self)
     }
     container.triggers.commandTarget = triggerApproval
     container.search.run = searchRun
@@ -207,16 +208,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
-    container.artifacts.library = { [weak self] in self?.app.extensionLoader.libraryArtifacts ?? [] }
+    container.artifacts.library = { [weak self] in self?.services.extensionLoader.libraryArtifacts ?? [] }
     container.extensionLists.window = self
     container.extensionLists.onGone = { [weak container] address in container?.listGone(address) }
     container.listEntries = { [weak self] in
       guard let self else { return [] }
 
-      return app.extensionLoader.sidebarLists(in: self)
+      return services.extensionLoader.sidebarLists(in: self)
     }
-    container.memories.session = { [unowned self] id in app.workspace.session(id) }
-    container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
+    container.memories.session = { [unowned self] id in services.workspace.session(id) }
+    container.memories.onOpenSession = { [unowned self] session in services.windows.showConversation(session, in: self) }
   }
 
   /// Puts the window on screen where the project's window last was. A second window of the project, or one whose place another window
@@ -313,7 +314,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     conversation.setShown(true)
     previous?.viewer.place()
     conversation.viewer.place()
-    app.saveWindows()
+    services.windows.saveWindows()
     conversation.markReadIfShown()
 
     if !keepsFocus { window?.makeFirstResponder(conversation.focusView) }
@@ -335,13 +336,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. From a folder's context
   /// menu it is filed in that folder. The Viewer stays open or closed as it was.
   @objc func newConversation(_ sender: Any?) {
-    let conversation = conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
+    let conversation = conversations.first(where: \.isBlank) ?? ConversationController(services: services, host: self, session: nil)
     let folderId = ((sender as? NSMenuItem)?.representedObject as? SessionFolder)?.id
     conversation.folderId = folderId
 
     if let session = conversation.session, session.folderId != folderId {
       do {
-        try app.workspace.setFolder(folderId, for: [session])
+        try services.workspace.setFolder(folderId, for: [session])
       } catch {
         showError(error, as: String(localized: .sidebarFolderFailed), on: window)
       }
@@ -376,18 +377,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
 
   /// Every project under Today, Yesterday, Previous 7 Days and Older by last activity, then Open Folder; `shown` is this project's.
   private func projectMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
-    let entries = projectEntries(app.workspace.projects, open: app.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
+    let entries = projectEntries(services.workspace.projects, open: services.windows.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
     var items: [NSMenuItem] = []
 
+    // The app delegate takes these through the responder chain.
     for (title, group) in dateSections(entries, date: \.lastActive, byHour: false) {
       items.append(.sectionHeader(title: title))
-      items += projectItems([group], action: #selector(AppDelegate.showProject(_:)), target: app)
+      items += projectItems([group], action: #selector(AppActions.showProject(_:)), target: nil)
     }
 
     if !items.isEmpty { items.append(.separator()) }
 
-    let open = NSMenuItem(title: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "")
-    open.target = app
+    let open = NSMenuItem(title: String(localized: .projectOpen), action: #selector(AppActions.openProject(_:)), keyEquivalent: "")
     return (items + [open], items.first { ($0.representedObject as? URL)?.path == project.path })
   }
 
@@ -421,12 +422,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   @objc private func showPickedSession(_ sender: NSMenuItem) {
     guard let session = sender.representedObject as? Session else { return }
 
-    app.showConversation(session, in: self)
+    services.windows.showConversation(session, in: self)
   }
 
   /// File > New Window: another window of this project.
   @objc func newWindow(_ sender: Any?) {
-    app.openWindow(for: project)
+    services.windows.openWindow(for: project)
   }
 
   /// A new terminal row in the bottom panel, running `code` when it is given some. Its shell takes the keyboard.
@@ -455,7 +456,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   /// View > Show Activity.
   @objc func toggleActivity(_ sender: Any?) {
     setShowsActivity(!showsActivity)
-    app.saveWindows()
+    services.windows.saveWindows()
   }
 
   /// Opens the right panel on the Activity list, or closes it while the list shows. The quick conversation and a panel have none.
@@ -520,7 +521,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     // The session on screen moves to the front; deleted sessions drop out.
     let session = current?.session
-    var recent = projectState.recent.filter { $0 !== session && app.workspace.session($0.id) === $0 }
+    var recent = projectState.recent.filter { $0 !== session && services.workspace.session($0.id) === $0 }
     if let session { recent.insert(session, at: 0) }
     projectState.recent = Array(recent.prefix(30))
     split.slot.viewerSplit.historyBar.show(projectState.recent, current: session)
@@ -556,14 +557,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   }
 
   private var conversationRoots: [Session] {
-    let triggers = app.triggers.items(in: app.files(in: project))
+    let triggers = services.triggers.items(in: services.files(in: project))
     let runSessions = Set(triggers.filter { $0.file?.listRuns != true }.flatMap { $0.runs.compactMap(\.session) })
     let roots = workspaceProject?.rootSessions ?? []
     return roots.filter { !runSessions.contains($0.id) }
   }
 
   /// The workspace's record of this window's project, nil until the project has a session or a folder.
-  var workspaceProject: Project? { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path } }
+  var workspaceProject: Project? { context.workspaceProject }
 
   private var folders: [SessionFolder] { workspaceProject?.folders ?? [] }
 
@@ -609,7 +610,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     if AppBundle.isApp(folder) {
       Task {
         do {
-          try await app.appHost.open(folder)
+          try await services.appHost.open(folder)
         } catch {
           presentError(error)
         }
@@ -620,10 +621,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     guard let current else { return }
 
     do {
-      let artifact = try app.localArtifacts.open(folder)
+      let artifact = try services.localArtifacts.open(folder)
       guard artifact.isNative else { return current.showInViewer(.page(artifact.url.absoluteString)) }
 
-      let loader = app.extensionLoader
+      let loader = services.extensionLoader
 
       // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
       guard loader.trust.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(loader.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
@@ -678,10 +679,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
   // MARK: Window
 
   func windowDidBecomeMain(_ notification: Notification) {
-    app.saveWindows()
+    services.windows.saveWindows()
 
     if isProject {
-      app.extensionLoader.windowBecameMain(self)
+      services.extensionLoader.windowBecameMain(self)
       split.container?.restoreExtensionList()
     }
 
@@ -714,12 +715,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     if isProject { refreshAges() }
   }
 
-  func windowDidMove(_ notification: Notification) { app.saveWindows() }
+  func windowDidMove(_ notification: Notification) { services.windows.saveWindows() }
 
-  func windowDidResize(_ notification: Notification) { app.saveWindows() }
+  func windowDidResize(_ notification: Notification) { services.windows.saveWindows() }
 
   /// A drag of the Viewer's divider changes the width a relaunch brings back.
-  @objc private func viewerResized(_ notification: Notification) { app.saveWindows() }
+  @objc private func viewerResized(_ notification: Notification) { services.windows.saveWindows() }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     // The quick conversation and a panel hide, so they come back as they were left.
@@ -730,7 +731,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
       sender.orderOut(nil)
       return false
     case .appPanel(let id):
-      app.appPanels.hide(id)
+      services.appPanels.hide(id)
       return false
     }
 
@@ -763,8 +764,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     for conversation in conversations { conversation.close() }
 
-    app.closed(self)
-    app.extensionLoader.closeWindow(self)
+    services.windows.closed(self)
+    services.extensionLoader.closeWindow(self)
     servers.close()
     navigator.close()
   }
