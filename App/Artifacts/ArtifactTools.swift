@@ -86,7 +86,7 @@ enum ArtifactTools {
         let loader = conversation.app.extensionLoader
 
         do {
-          return HostToolResult(try await loader.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
+          return HostToolResult(try await loader.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
         } catch where !loader.trust.isVouched(folder) {
           log.error("Send to app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not send data to app \(LocalArtifact.id(for: folder)).")
@@ -100,7 +100,7 @@ enum ArtifactTools {
         let loader = conversation.app.extensionLoader
 
         do {
-          return HostToolResult(try await loader.edit(folder, instruction: instruction, in: conversation.host))
+          return HostToolResult(try await loader.changes.edit(folder, instruction: instruction, in: conversation.host))
         } catch where !loader.trust.isVouched(folder) {
           log.error("Editing app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not edit app \(LocalArtifact.id(for: folder)).")

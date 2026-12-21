@@ -250,7 +250,7 @@ extension Viewer: NSMenuItemValidation {
 
     Task {
       do {
-        try await conversation.host.app.extensionLoader.undoSend(folder)
+        try await conversation.host.app.extensionLoader.changes.undoSend(folder)
       } catch {
         showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
       }
@@ -384,7 +384,7 @@ extension Viewer: NSMenuItemValidation {
     case #selector(keepAsApp(_:)):
       return keepFolder(menuItem).map(canKeepAsApp) == true
     case #selector(undoSend(_:)):
-      return commandAppFolder(menuItem).map(conversation.host.app.extensionLoader.canUndoSend) == true
+      return commandAppFolder(menuItem).map(conversation.host.app.extensionLoader.changes.canUndoSend) == true
     case #selector(vouchForApp(_:)):
       let loader = conversation.host.app.extensionLoader
       return commandAppFolder(menuItem).map { loader.trust.approval(of: $0) == .on && loader.trust.vouchIsStale($0) } == true

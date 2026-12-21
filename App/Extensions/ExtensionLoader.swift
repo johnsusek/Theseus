@@ -11,6 +11,7 @@ final class ExtensionLoader {
   @ObservationIgnored private let localArtifacts: LocalArtifacts
   @ObservationIgnored private(set) lazy var trust = ArtifactTrust(runtime: self, localArtifacts: localArtifacts)
   @ObservationIgnored private(set) lazy var context = ContextService(runtime: self)
+  @ObservationIgnored private(set) lazy var changes = AppChanges(runtime: self)
   /// What runners and app processes send, filed by their slot.
   @ObservationIgnored private(set) lazy var hostCalls = RunnerHostCalls(
     log: { [weak self] slot, line in self?.logged(slot, line) },
@@ -37,8 +38,6 @@ final class ExtensionLoader {
   @ObservationIgnored private let launchedExecutable = ExtensionLoader.executableStamp()
   /// The executable each artifact was last restarted for, by folder, so a runner that keeps exiting after a replacement counts as a crash.
   @ObservationIgnored private var restartedAfterReplacement: [String: String] = [:]
-  /// Each app's last `send_to_app`, by folder: the data files it replaced (nil for one it created) and what it wrote, for one undo.
-  @ObservationIgnored var sends: [String: (old: [String: Data?], new: [String: Data?])] = [:]
   /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process. The runner reports at
   /// most every 200 ms, so parking, eviction or a crash loses only the edits of that last moment.
   @ObservationIgnored private var drafts: [String: Data] = [:]
@@ -684,7 +683,7 @@ final class ExtensionLoader {
     stop(path)
     extensions[path] = nil
     context.forget(path)
-    sends[path] = nil
+    changes.forget(path)
     drafts[path] = nil
     localArtifacts.forget(folder)
     trust.forgetEntry(at: path)
