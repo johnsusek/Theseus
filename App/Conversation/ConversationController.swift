@@ -7,7 +7,8 @@ import TheseusCore
 import TheseusUI
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
-final class ConversationController: NSObject, NSMenuItemValidation, RowRequestActions {
+@MainActor
+final class ConversationController: NSObject, NSMenuItemValidation {
   let project: URL
   unowned let app: AppDelegate
   /// The window the conversation belongs to, which can change when it moves to a new window.
@@ -52,14 +53,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   @Observable fileprivate final class Display {
     var isShown = false
     var isLoadingHistory = false
-    var showsHistory = false
   }
 
   private let display = Display()
-  /// Counts the times the history started watching the workspace, so only the newest pass runs.
-  private var historyWatch = 0
-  /// The same for the history's cells, restarted after each `show`.
-  private var historyCellsWatch = 0
+  private let history: HistoryPageController
   /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String? {
     didSet { if restorableSessionId != oldValue { app.saveWindows() } }
@@ -81,11 +78,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   }
 
   var showsHistory: Bool {
-    get { display.showsHistory }
-    set {
-      display.showsHistory = newValue
-      content.showsHistory = newValue
-    }
+    get { history.isShown }
+    set { history.isShown = newValue }
   }
 
   /// A new conversation's placeholder; in the panel of an app with no Swift files yet, the question that starts it.
@@ -100,6 +94,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     self.app = app
     self.host = host
     project = host.project
+    history = HistoryPageController(page: content.historyPage, workspace: app.workspace, showPage: { [content] in content.showsHistory = $0 }, showConversation: { [unowned app] in app.showConversation($0) })
     super.init()
 
     content.prompt.placeholder = newPlaceholder
@@ -148,10 +143,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       if controller.content.transcript.level != level { controller.content.transcript.level = level }
     }
 
-    content.historyPage.history.onOpen = { [unowned self] picked in
-      showsHistory = false
-      app.showConversation(picked)
-    }
     content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
 
     if let existing {
@@ -611,60 +602,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   // MARK: History
 
-  /// Keeps the history current while it shows. A pass that finds it hidden reads nothing, which ends the loop. The rows follow only
-  /// what decides which sessions list and in what order; the cells on screen follow their own values, so a streaming session
-  /// refreshes its row without filtering and sorting every session again.
-  private func watchHistory() {
-    historyWatch += 1
-    keepCurrent(self) { [generation = historyWatch] controller in
-      guard controller.historyWatch == generation, controller.showsHistory else { return }
-
-      let history = controller.content.historyPage.history
-      // Subagents list only under their session in the sidebar.
-      let sessions = controller.app.workspace.projects.flatMap(\.sessions).filter { $0.agent == nil }
-      let grouped = history.days(of: sessions)
-      // Outside this observation, so the cells it configures are not observed with the rows.
-      Task { @MainActor [weak controller] in
-        history.show(sessions, grouped: grouped)
-        controller?.watchHistoryCells()
-      }
-    }
-  }
-
-  /// Follows the values of the history cells on screen, from the rows the last `show` laid out.
-  private func watchHistoryCells() {
-    historyCellsWatch += 1
-    keepCurrent(self) { [generation = historyCellsWatch] controller in
-      guard controller.historyCellsWatch == generation, controller.showsHistory else { return }
-
-      controller.content.historyPage.history.reconfigureVisible()
-    }
-  }
-
   /// Conversation > Show All History and Hide History, and Esc in the history.
   @objc func toggleHistory(_ sender: Any?) {
     showsHistory.toggle()
     window?.makeFirstResponder(showsHistory ? content.historyPage.history.outline : focusView)
-    watchHistory()
-  }
-
-  func allowRow(_ sender: NSControl) {
-    guard let (session, request) = content.historyPage.history.request(for: sender) else { return }
-
-    session.answerPermission(request, allow: true)
-  }
-
-  func denyRow(_ sender: NSControl) {
-    guard let (session, request) = content.historyPage.history.request(for: sender) else { return }
-
-    session.answerPermission(request, allow: false)
-  }
-
-  /// A plan or several questions read in full in their own conversation.
-  func reviewRow(_ sender: NSControl) {
-    guard let picked = content.historyPage.history.session(for: sender) else { return }
-
-    app.showConversation(picked)
+    history.watch()
   }
 
   // MARK: Agents
@@ -834,7 +776,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, or its Viewer.
   func target(forAction action: Selector) -> AnyObject? {
-    [self, viewer].first { $0.responds(to: action) }
+    [self, viewer, history].first { $0.responds(to: action) }
   }
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
