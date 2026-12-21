@@ -488,7 +488,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     }
   }
 
-  /// Walks the project, leaving out git-ignored items that `.ignore` does not bring back, for names containing `query` shortly after the last keystroke.
+  /// Walks the project, leaving out git-ignored items that `.ignore` does not bring back, for names containing every word of `query` shortly after the last keystroke.
   private func find(_ query: String) {
     search?.cancel()
     guard !query.isEmpty else {

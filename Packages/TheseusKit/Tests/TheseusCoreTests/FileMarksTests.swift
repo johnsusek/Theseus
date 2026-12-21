@@ -74,6 +74,31 @@ struct FileMarksTests {
     #expect(found.map(\.standardizedFileURL.path) == ["App/Deep/Nested/Login.swift", "Docs/old-login.md"].map { base.appending(path: $0).path })
   }
 
+  @Test func fileSearchMatchesEveryWordAcrossSeparatorsAndRanksWordStartsFirst() async throws {
+    let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
+
+    for path in ["notes/code-review-blah.md", "App/FileSearch.swift", "App/Research.swift", "App/encode.txt"] {
+      let file = base.appending(path: path)
+      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: file)
+    }
+
+    for query in ["code review", "review code", "code-rev", "Code_Review.md"] {
+      let found = await matchingFiles(query, root: base, ignored: [])
+      #expect(found.map(\.lastPathComponent) == ["code-review-blah.md"], "\(query)")
+    }
+
+    let search = await matchingFiles("search", root: base, ignored: [])
+    #expect(search.map(\.lastPathComponent) == ["FileSearch.swift", "Research.swift"])
+
+    let paths = await matchingPaths("code review", root: base, ignored: [])
+    #expect(paths == Set(["notes", "notes/code-review-blah.md"].map { base.appending(path: $0).path }))
+
+    let separatorsOnly = await matchingFiles(" - ", root: base, ignored: [])
+    #expect(separatorsOnly.isEmpty)
+  }
+
   @Test @MainActor func cancelledFileSearchesReturnNoMatches() async throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }

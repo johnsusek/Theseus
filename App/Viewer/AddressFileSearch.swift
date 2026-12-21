@@ -2,7 +2,7 @@ import AppKit
 import TabKit
 import TheseusCore
 
-/// The project's files whose name contains what is typed in the Viewer's address field, offered as the field's suggestions, like
+/// The project's files whose name contains every word typed in the Viewer's address field, offered as the field's suggestions, like
 /// the Files sidebar's filter without the folders. The first match is highlighted, so Return opens it; Up past it leaves Return
 /// loading the typed address.
 @MainActor

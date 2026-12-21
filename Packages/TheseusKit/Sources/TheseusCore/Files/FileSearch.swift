@@ -2,6 +2,24 @@ import Foundation
 
 public let skippedFileNames: Set<String> = [".git", ".DS_Store"]
 
+/// The words of a file search: the query split at spaces and the separators file names use, so "code review" finds `code-review.md`.
+public func searchWords(_ query: String) -> [String] { query.split { $0.isWhitespace || "-_./".contains($0) }.map(String.init) }
+
+/// Whether `name` contains every one of `words`, in any order, ignoring case and diacritics.
+public func nameMatches(_ name: String, words: [String]) -> Bool { !words.isEmpty && words.allSatisfy { name.localizedStandardContains($0) } }
+
+/// Whether each of `words` first shows up in `name` at the start of a word: at the start of the name, after a separator, or at a
+/// capital after a lowercase letter, so "search" starts a word of `FileSearch.swift` and "arch" does not.
+func startsWords(_ name: String, words: [String]) -> Bool {
+  words.allSatisfy { word in
+    guard let found = name.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) else { return false }
+    guard found.lowerBound > name.startIndex else { return true }
+
+    let before = name[name.index(before: found.lowerBound)]
+    return !(before.isLetter || before.isNumber) || (before.isLowercase && name[found.lowerBound].isUppercase)
+  }
+}
+
 func visitParents(of file: URL, below root: String, _ visit: (String) -> Bool) {
   var folder = file.deletingLastPathComponent()
 
@@ -12,18 +30,19 @@ func visitParents(of file: URL, below root: String, _ visit: (String) -> Bool) {
   }
 }
 
-/// The paths under `root` whose name contains `query`, every folder between each and `root`, and everything inside a matching folder.
-/// Skipped names and `ignored` paths are left out. The walk stops at `limit` paths and returns no results if cancelled.
+/// The paths under `root` whose name contains every word of `query`, every folder between each and `root`, and everything inside a
+/// matching folder. Skipped names and `ignored` paths are left out. The walk stops at `limit` paths and returns no results if cancelled.
 @concurrent
 public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 5000) async -> Set<String> {
   let rootPath = root.standardizedFileURL.path
+  let words = searchWords(query)
   var found: Set<String> = []
   var matchedFolder: String?
 
   walkNames(root: root, skipped: skipped, ignored: ignored) { url, path, isFolder in
     if let folder = matchedFolder, !path.hasPrefix(folder + "/") { matchedFolder = nil }
 
-    guard matchedFolder != nil || url.lastPathComponent.localizedStandardContains(query) else { return true }
+    guard matchedFolder != nil || nameMatches(url.lastPathComponent, words: words) else { return true }
 
     if matchedFolder == nil, isFolder { matchedFolder = path }
 
@@ -36,22 +55,27 @@ public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = ski
   return Task.isCancelled ? [] : found
 }
 
-/// The files under `root` whose name contains `query`, as one flat list: names starting with it first, then shorter names, then shorter paths. Skipped
-/// names and `ignored` paths are left out. The walk stops at `limit` files and returns no results if cancelled.
+/// The files under `root` whose name contains every word of `query`, as one flat list: names where each word starts a word first, then
+/// names starting with the first word, then shorter names, then shorter paths. Skipped names and `ignored` paths are left out. The walk
+/// stops at `limit` files and returns no results if cancelled.
 @concurrent
 public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 500) async -> [URL] {
+  let words = searchWords(query)
   var found: [URL] = []
 
   walkNames(root: root, skipped: skipped, ignored: ignored) { url, _, isFolder in
-    guard url.lastPathComponent.localizedStandardContains(query), !isFolder else { return true }
+    guard nameMatches(url.lastPathComponent, words: words), !isFolder else { return true }
 
     found.append(url)
     return found.count < limit
   }
 
-  guard !Task.isCancelled else { return [] }
+  guard !Task.isCancelled, let first = words.first else { return [] }
 
-  let rank = { (url: URL) in (url.lastPathComponent.lowercased().hasPrefix(query.lowercased()) ? 0 : 1, url.lastPathComponent.count, url.path.count) }
+  let rank = { (url: URL) in
+    let name = url.lastPathComponent
+    return (startsWords(name, words: words) ? 0 : 1, name.lowercased().hasPrefix(first.lowercased()) ? 0 : 1, name.count, url.path.count)
+  }
   return found.sorted { rank($0) < rank($1) }
 }
 
