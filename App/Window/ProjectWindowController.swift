@@ -551,7 +551,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let layout = sidebarLayout(conversationRoots.filter { !$0.isArchived }, folders: folders, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
     var items: [NSMenuItem] = []
 
-    for section in layout.sections where !section.sessions.isEmpty {
+    for section in layout.sections where !section.sessions.isEmpty && !section.sessions.allSatisfy(\.isArchived) {
       if let title = section.title { items.append(.sectionHeader(title: title)) }
 
       for session in section.sessions {

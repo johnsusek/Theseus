@@ -69,7 +69,12 @@ public final class Session: Identifiable {
   public func dismissAsk() { ask = nil }
   /// The title set through `Workspace.rename`, which wins over the CLI's.
   public internal(set) var appTitle: String?
-  public internal(set) var isArchived = false
+  private var archivedItself = false
+  /// Archived itself or under an archived session, so a subsession archives with its parent.
+  public internal(set) var isArchived: Bool {
+    get { archivedItself || parent?.isArchived == true }
+    set { archivedItself = newValue }
+  }
   /// Kept at the top of a session list.
   public internal(set) var isPinned = false
   /// The id of the project folder this session is filed in.

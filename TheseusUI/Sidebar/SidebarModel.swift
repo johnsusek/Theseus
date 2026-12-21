@@ -181,13 +181,15 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
 }
 
 /// The sessions a sidebar lists: any with a transcript or a turn, the window's `drafts` that have neither yet, and every waiting or
-/// running one. Archived sessions list last, under their own header. With a `query` or a `filter` on, only sessions that match the query (by title or last prompt) and that the filter keeps list, and a matching subsession keeps its eligible ancestors in the list.
+/// running one. Archived sessions list last, under their own header, subsessions archived apart from their parent among them. With a `query` or a `filter` on, only sessions that match the query (by title or last prompt) and that the filter keeps list, and a matching subsession keeps its eligible ancestors in the list.
 /// `folders` follow Pinned, by name, each holding its unpinned sessions; the grouping splits only the sessions outside them. Empty
 /// folders list too, except while a query or the filter is on.
 @MainActor
 package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], drafts: [Session] = [], style: SidebarStyle, query: String = "", filter: ConversationFilter = ConversationFilter(), now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
+  // Subsessions archived on their own, which leave their unarchived parent for the Archive section.
+  var strays: [Session] = []
 
   func includes(_ session: Session) -> Bool {
     let status = SidebarStatus(session)
@@ -195,7 +197,11 @@ package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], dr
     guard listsSession(session, archived: true) || drafts.contains(where: { $0 === session }) || status == .waiting || status == .working else { return false }
 
     let id = ObjectIdentifier(session)
-    let shown = session.children.filter(includes).sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
+    let nested = session.isArchived ? session.children : session.children.filter { !$0.isArchived }
+
+    if !session.isArchived { strays += session.children.filter(\.isArchived) }
+
+    let shown = nested.filter(includes).sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
     let matches = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
     let found = matches && filter.keeps(session)
 
@@ -213,7 +219,7 @@ package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], dr
   }
 
   let listed = sidebarOrder(roots.filter(includes), style.order)
-  let archived = listed.filter(\.isArchived)
+  let archived = sidebarOrder(listed.filter(\.isArchived) + strays.filter(includes), style.order)
   let shown = listed.filter { !$0.isArchived }
   let pinned = shown.filter(\.isPinned)
   let filed = Set(folders.map(\.id))

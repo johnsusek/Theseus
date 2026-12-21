@@ -70,6 +70,24 @@ struct SidebarModelTests {
     #expect(layout(roots, SidebarStyle()) == ["-: b", "Archive: a"])
   }
 
+  @Test func subsessionsArchiveWithTheirParentAndLeaveAnUnarchivedOne() {
+    let roots = sessions([("a", 5), ("b", 10)])
+    let kids = sessions([("a1", 1), ("b1", 2), ("b2", 3)])
+    roots[0].children = [kids[0]]
+    kids[0].parent = roots[0]
+    roots[1].children = [kids[1], kids[2]]
+    kids[1].parent = roots[1]
+    kids[2].parent = roots[1]
+    roots[0].isArchived = true
+    kids[1].isArchived = true
+    let shown = sidebarLayout(roots, style: SidebarStyle(), now: now, calendar: calendar)
+
+    #expect(kids[0].isArchived)
+    #expect(layout(roots, SidebarStyle()) == ["-: b", "Archive: b1 a"])
+    #expect(shown.children[ObjectIdentifier(roots[0])]?.map(\.id) == ["a1"])
+    #expect(shown.children[ObjectIdentifier(roots[1])]?.map(\.id) == ["b2"])
+  }
+
   @Test func archivedSessionsStayUnderArchiveWhateverTheirStatus() {
     let roots = sessions([("waiting", 5), ("working", 10), ("idle", 15)])
     roots.forEach { $0.isArchived = true }
