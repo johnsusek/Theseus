@@ -40,7 +40,7 @@ public struct LargeContextScanner: Sendable {
   private let projectsDirectory: URL
   private var files: [String: FileState] = [:]
 
-  public init(projectsDirectory: URL = Workspace.configDirectory.appending(path: "projects")) {
+  public init(projectsDirectory: URL = ClaudePaths.configDirectory.appending(path: "projects")) {
     self.projectsDirectory = projectsDirectory
   }
 
@@ -101,7 +101,7 @@ public struct LargeContextScanner: Sendable {
       guard let summary = state.summary, let peak = recent.map(\.context).max(), let last = recent.map(\.date).max() else { return nil }
 
       let id = URL(filePath: path).deletingPathExtension().lastPathComponent
-      let directory = Workspace.worktree(of: summary.workingDirectory)?.project ?? summary.workingDirectory
+      let directory = ClaudePaths.worktree(of: summary.workingDirectory)?.project ?? summary.workingDirectory
       let named = (titles[id] ?? summary.customTitle ?? summary.lastPrompt)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
       return LargeContext(id: id, title: named ?? "", project: directory.lastPathComponent, peak: peak, lastReply: last)
     }

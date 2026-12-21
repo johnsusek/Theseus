@@ -116,8 +116,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.onDraftChange = { [unowned self] text in
       Drafts.set(text, for: draftId)
 
-      takeShortcode()
-      showPicks()
+      showPicks(takeShortcode()?.shortcode)
     }
     content.prompt.onAttachmentsChange = { [unowned self] attachments in Drafts.setAttachments(attachments, for: draftId) }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
@@ -252,7 +251,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         report(error, as: String(localized: .conversationStartFailed))
         guard !isClosed, self.generation == generation else { return }
 
-        showPicks()
+        showPicks(draftShortcode()?.shortcode)
       }
     }
   }
@@ -355,7 +354,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     display.isLoadingHistory = true
     content.transcript.isLoading = true
     content.prompt.placeholder = String(localized: .conversationPlaceholderReply)
-    showPicks()
+    showPicks(draftShortcode()?.shortcode)
     historyLoading = Task { [weak self, workspace = app.workspace] in
       do {
         try await workspace.loadHistory(session)
@@ -542,7 +541,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     if session.customModel == nil, let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
-    showPicks()
+    showPicks(draftShortcode()?.shortcode)
   }
 
   private func refreshContext() {

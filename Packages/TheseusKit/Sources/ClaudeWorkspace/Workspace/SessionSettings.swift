@@ -21,16 +21,12 @@ public struct SessionSettings: Codable, Sendable, Hashable {
   public init(transcript: Transcript, fallback: SessionSettings, models: [InitializeInfo.Model]) {
     self = fallback
     permissionMode = transcript.turns.last?.permissionMode ?? fallback.permissionMode
-    let reply = transcript.messages.last { message in
-      guard case .assistant(let reply) = message.kind else { return false }
+    guard let last = transcript.lastReply() else { return }
 
-      return reply.parentToolUseId == nil && reply.message.model != "<synthetic>"
-    }
-    guard let reply, case .assistant(let body) = reply.kind else { return }
-
-    let id = reply.raw["requestedModel"]?.string ?? body.message.model
+    let raw = last.message.raw
+    let id = raw["requestedModel"]?.string ?? last.reply.message.model
     model = models.model(restoring: id)?.value ?? id
-    effort = reply.raw["effort"]?.string ?? fallback.effort
-    fastMode = reply.raw["message"]?["usage"]?["speed"]?.string.map { $0 == "fast" } ?? fallback.fastMode
+    effort = raw["effort"]?.string ?? fallback.effort
+    fastMode = raw["message"]?["usage"]?["speed"]?.string.map { $0 == "fast" } ?? fallback.fastMode
   }
 }

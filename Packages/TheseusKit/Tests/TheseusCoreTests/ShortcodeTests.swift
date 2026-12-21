@@ -78,50 +78,51 @@ struct ShortcodeTests {
   }
 
   @Test func prefixMatchesKnownCodeAndSpaces() throws {
-    let match = try #require(Shortcode.prefix(of: "fe:  do a thing", among: models, keeping: nil))
+    let match = try #require(Shortcode.prefix(of: "fe:  do a thing", among: models))
 
     #expect(match.shortcode.code == "fe")
     #expect(match.length == 5)
   }
 
   @Test func prefixIgnoresCase() throws {
-    #expect(Shortcode.prefix(of: "OMAX: hi", among: models, keeping: nil)?.shortcode.code == "omax")
+    #expect(Shortcode.prefix(of: "OMAX: hi", among: models)?.shortcode.code == "omax")
   }
 
   @Test func prefixNeedsColonAndSpace() throws {
     for draft in ["om hi", "om:hi", "om:", "om", "say om: hi", ": hi", "xx: hi", "omx: hi"] {
-      #expect(Shortcode.prefix(of: draft, among: models, keeping: nil) == nil, "\(draft)")
+      #expect(Shortcode.prefix(of: draft, among: models) == nil, "\(draft)")
     }
   }
 
   @Test func prefixStopsAtNewline() throws {
-    #expect(Shortcode.prefix(of: "om:\nhi", among: models, keeping: nil)?.length == 3)
+    #expect(Shortcode.prefix(of: "om:\nhi", among: models)?.length == 3)
   }
 
   @Test func aLetterAloneKeepsAnEffortTheModelTakes() throws {
-    let sonnet = try #require(Shortcode.prefix(of: "s:  hi", among: models, keeping: "high"))
+    let sonnet = try #require(Shortcode.prefix(of: "s:  hi", among: models))
+    let kept = sonnet.shortcode.keeping("high", among: models)
 
     #expect(sonnet.length == 4)
-    #expect(sonnet.shortcode.model == "sonnet" && sonnet.shortcode.effort == "high")
-    #expect(Shortcode.prefix(of: "s: hi", among: models, keeping: "max")?.shortcode.effort == nil)
-    #expect(Shortcode.prefix(of: "s: hi", among: models, keeping: nil)?.shortcode.effort == nil)
-    #expect(Shortcode.prefix(of: "h: hi", among: models, keeping: "high")?.shortcode.effort == nil)
+    #expect(kept.model == "sonnet" && kept.effort == "high")
+    #expect(sonnet.shortcode.keeping("max", among: models).effort == nil)
+    #expect(sonnet.shortcode.keeping(nil, among: models).effort == nil)
+    #expect(Shortcode.prefix(of: "h: hi", among: models)?.shortcode.keeping("high", among: models).effort == nil)
   }
 
   @Test func aCodeWithAnEffortKeepsItsOwn() throws {
-    let match = try #require(Shortcode.prefix(of: "ol: hi", among: models, keeping: "max"))
+    let match = try #require(Shortcode.prefix(of: "ol: hi", among: models))
 
-    #expect(match.shortcode.model == "opus" && match.shortcode.effort == "low")
+    #expect(match.shortcode.model == "opus" && match.shortcode.keeping("max", among: models).effort == "low")
   }
 
   @Test func customModelsGetAFreeLetterAfterThePublisher() throws {
     let server = UUID()
     let qwen = CustomModelRef(serverId: server, modelId: "qwen/qwen3-coder-30b")
     let custom = [qwen, CustomModelRef(serverId: server, modelId: "openai/gpt-oss-20b"), CustomModelRef(serverId: server, modelId: "qwen2.5-7b")]
-    let match = try #require(Shortcode.prefix(of: "q: hi", among: models, custom: custom, keeping: "high"))
+    let match = try #require(Shortcode.prefix(of: "q: hi", among: models, custom: custom))
 
-    #expect(match.shortcode.customModel == qwen && match.shortcode.effort == nil)
+    #expect(match.shortcode.customModel == qwen && match.shortcode.keeping("high", among: models).effort == nil)
     #expect(Shortcode.all(for: models, custom: custom).filter { $0.customModel != nil }.map(\.code) == ["q", "g"])
-    #expect(Shortcode.prefix(of: "o: hi", among: models, custom: [CustomModelRef(serverId: server, modelId: "olmo-2")], keeping: nil)?.shortcode.model == "opus")
+    #expect(Shortcode.prefix(of: "o: hi", among: models, custom: [CustomModelRef(serverId: server, modelId: "olmo-2")])?.shortcode.model == "opus")
   }
 }

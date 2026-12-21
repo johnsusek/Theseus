@@ -9,14 +9,8 @@ public enum WorkspaceTrust {
     var errorDescription: String? { "\(lock.path) is held by another process." }
   }
 
-  /// `.claude.json` in `$CLAUDE_CONFIG_DIR`, or in the home folder.
-  public static var configURL: URL {
-    let folder = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? URL.homeDirectory
-    return folder.appending(path: ".claude.json")
-  }
-
   /// A config that is missing trusts nothing; one that exists and cannot be read throws.
-  public static func isTrusted(_ folder: URL, config: URL = configURL) throws -> Bool {
+  public static func isTrusted(_ folder: URL, config: URL = ClaudePaths.globalConfig) throws -> Bool {
     let projects = try read(config)["projects"] as? [String: Any] ?? [:]
     let isAccepted = { (path: String) in (projects[path] as? [String: Any])?["hasTrustDialogAccepted"] as? Bool == true }
     let root = gitRoot(of: folder)
@@ -38,7 +32,7 @@ public enum WorkspaceTrust {
 
   /// Marks the folder's trust root (see `trustRoot`) as trusted, keeping everything else in the config. Holds the CLI's own config
   /// lock while it reads and writes, so a running CLI's change is not lost, and writes through a symlinked config to its target.
-  public static func trust(_ folder: URL, config: URL = configURL) async throws {
+  public static func trust(_ folder: URL, config: URL = ClaudePaths.globalConfig) async throws {
     let key = trustRoot(of: folder).path
     let lock = URL(filePath: config.path + ".lock")
     try await acquire(lock)

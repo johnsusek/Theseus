@@ -177,16 +177,13 @@ import UserNotifications
       return send(trimmed, to: session, after: turn)
     }
 
-    guard let live = session.live, let request = live.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
+    guard let request = session.live?.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
 
     if action == Self.allowAction || action == Self.denyAction { return session.answerPermission(request, allow: action == Self.allowAction) }
 
     guard !trimmed.isEmpty else { return }
 
-    if RequestKind(request) == .permission { return live.respond(to: request, with: .deny(message: "The user denied this request and said: \(trimmed)")) }
-
-    let questions = request.questions
-    live.respond(to: request, with: questions.count == 1 ? .answer([questions[0].question: trimmed], to: request) : .deny(message: ownWordsPrefix + trimmed))
+    session.answer(request, with: trimmed)
   }
 
   /// Sends a reply to a `wrap_up` question as the next prompt, as the card's buttons do, while that question's turn is still the last.

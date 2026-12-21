@@ -41,7 +41,7 @@ public struct ClaudeWorktree: Sendable, Hashable {
   /// Removes the worktree and its branch only when nothing would be lost: it sits under the repository's `.claude/worktrees/`, no live
   /// process holds its lock, it has no changed, untracked or ignored files, and its branch has no commit that another ref lacks.
   public func removeIfUntouched(from repository: URL) async throws {
-    let expected = repository.appending(path: ".claude/worktrees/\(name)").resolvingSymlinksInPath().path
+    let expected = ClaudePaths.worktree(name, in: repository).resolvingSymlinksInPath().path
     guard path.resolvingSymlinksInPath().path == expected, !isInUse, let branch else { throw Kept(path: path) }
 
     // Commits on the branch that no other branch, tag or the main checkout's HEAD reaches.
