@@ -27,20 +27,8 @@ extension ProjectsWindowController: NSMenuItemValidation {
       return folders.isEmpty ? [] : [item(.changesReveal, #selector(revealProjects(_:)), folders)]
     }
 
-    var items = [item(.menuConversationOpenInNewWindow, #selector(openInNewWindow(_:)), sessions)]
-
-    if !permissionRequests(sessions).isEmpty {
-      items += [.separator(), item(.menuConversationAllow, #selector(allowRequest(_:)), sessions), item(.menuConversationDeny, #selector(denyRequest(_:)), sessions)]
-    }
-
-    items += [.separator()] + [
-      (LocalizedStringResource.menuConversationMarkAsRead, #selector(markSessionsRead(_:))),
-      (.menuConversationPin, #selector(togglePinned(_:))),
-      (.bookmarkAdd, #selector(toggleBookmark(_:))),
-      (.menuConversationRename, #selector(renameSession(_:))),
-      (.menuConversationArchive, #selector(toggleArchived(_:)))
-    ].map { item($0, $1, sessions) }
-
+    let requests: [(LocalizedStringResource, Selector)] = [(.menuConversationAllow, #selector(allowRequest(_:))), (.menuConversationDeny, #selector(denyRequest(_:)))]
+    let items = SessionItems.items(sessions, target: self, extra: permissionRequests(sessions).isEmpty ? [] : requests)
     let stops = [
       (LocalizedStringResource.menuConversationStop, #selector(stopSession(_:)), !running(sessions).isEmpty),
       (.menuConversationStopSubagents, #selector(stopAgents(_:)), !stoppableAgents(sessions).isEmpty)
@@ -274,23 +262,13 @@ extension ProjectsWindowController: NSMenuItemValidation {
     let sessions = commandSessions(menuItem)
 
     switch menuItem.action {
-    case #selector(openInNewWindow(_:)):
-      menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)
+    case #selector(openInNewWindow(_:)), #selector(togglePinned(_:)), #selector(toggleBookmark(_:)), #selector(toggleArchived(_:)):
+      SessionItems.retitle(menuItem, for: sessions, bookmarks: services.bookmarkStore)
       return !sessions.isEmpty
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)): return !permissionRequests(sessions).isEmpty
     case #selector(stopSession(_:)): return !running(sessions).isEmpty
     case #selector(stopAgents(_:)): return !stoppableAgents(sessions).isEmpty
     case #selector(markSessionsRead(_:)): return sessions.contains(where: \.isUnread)
-    case #selector(togglePinned(_:)):
-      menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? .menuConversationUnpin : .menuConversationPin)
-      return !sessions.isEmpty
-    case #selector(toggleBookmark(_:)):
-      let links = sessions.map(ItemLink.conversation)
-      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.bookmarkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
-      return !links.isEmpty
-    case #selector(toggleArchived(_:)):
-      menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)
-      return !sessions.isEmpty
     case #selector(renameSession(_:)): return sessions.count == 1
     case #selector(showNextNeedingAttention(_:)): return pane == nil && nextNeedingAttention != nil
     case #selector(goBack(_:)): return canGoBack
