@@ -16,10 +16,9 @@ public final class Workspace {
   public var recordsError: (any Error)? { records.recordsError }
   public var foldersError: (any Error)? { records.foldersError }
   /// The account's plan limits, as the live session that read them last reported.
-  public private(set) var planUsage: PlanUsage?
+  public var planUsage: PlanUsage? { usage.planUsage }
   /// The purchased usage credits left, read while credits are on; nil until read or when the read failed.
-  public private(set) var creditBalance: Double?
-  @ObservationIgnored private var balanceReadAt: Date?
+  public var creditBalance: Double? { usage.creditBalance }
 
   @ObservationIgnored public let projectsDirectory: URL
   /// Where every running CLI registers itself as `<pid>.json`.
@@ -58,6 +57,7 @@ public final class Workspace {
   @ObservationIgnored private var sessionsById: [String: Session] = [:]
   @ObservationIgnored private var deferredHistory: (session: Session, release: Task<Void, Never>)?
   @ObservationIgnored private let records: RecordStore
+  @ObservationIgnored private let usage = AccountUsage()
   @ObservationIgnored private var desktopSessions = DesktopSessions()
   @ObservationIgnored private var desktopMarks: [String: DesktopMarks] = [:]
   /// Each subagent's parent: the session, or the agent, whose Agent call started it.
@@ -761,37 +761,7 @@ public final class Workspace {
       // A custom model's CLI reports no plan limits, and its totals are not Claude usage.
       guard let self, !isCustom else { return }
 
-      planUsage = usage
-      // The balance is an HTTP read of its own, so it is read at most once a minute and only while credits are on.
-      let readBalance = usage.credits != nil && balanceReadAt.map { Date.now.timeIntervalSince($0) > 60 } != false
-
-      if readBalance { balanceReadAt = .now }
-
-      if usage.credits == nil { creditBalance = nil }
-
-      Task { [weak self] in
-        var balance = self?.creditBalance
-
-        if readBalance {
-          do {
-            balance = try await PrepaidCredits.balance()
-          } catch {
-            balance = nil
-            log.error("Credit balance not read: \(error.localizedDescription, privacy: .public)")
-          }
-
-          self?.creditBalance = balance
-        }
-
-        let recorded = usage.credits == nil ? nil : balance
-        await Task.detached {
-          do {
-            try UsageHistory.record(usage, balance: recorded)
-          } catch {
-            log.error("Usage history not written: \(error.localizedDescription, privacy: .public)")
-          }
-        }.value
-      }
+      self.usage.take(usage)
     }) { [weak self] session in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, sessionsById[session.id] != nil else { return }

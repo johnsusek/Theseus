@@ -1,0 +1,54 @@
+import ClaudeEngine
+import Foundation
+
+/// The account's plan limits and usage credits, as the live session that read them last reported, and their history on disk.
+@MainActor @Observable
+final class AccountUsage {
+  /// The account's plan limits, as the live session that read them last reported.
+  private(set) var planUsage: PlanUsage?
+  /// The purchased usage credits left, read while credits are on; nil until read or when the read failed.
+  private(set) var creditBalance: Double?
+  @ObservationIgnored private var balanceReadAt: Date?
+  @ObservationIgnored private let historyFile: URL
+  @ObservationIgnored private let readBalance: @Sendable () async throws -> Double
+
+  init(historyFile: URL = UsageHistory.file, readBalance: @escaping @Sendable () async throws -> Double = PrepaidCredits.balance) {
+    self.historyFile = historyFile
+    self.readBalance = readBalance
+  }
+
+  /// Takes the plan usage a live session read, reads the credit balance with it and writes both to the usage history.
+  func take(_ usage: PlanUsage) {
+    planUsage = usage
+    // The balance is an HTTP read of its own, so it is read at most once a minute and only while credits are on.
+    let readsBalance = usage.credits != nil && balanceReadAt.map { Date.now.timeIntervalSince($0) > 60 } != false
+
+    if readsBalance { balanceReadAt = .now }
+
+    if usage.credits == nil { creditBalance = nil }
+
+    Task { [weak self, historyFile, readBalance] in
+      var balance = self?.creditBalance
+
+      if readsBalance {
+        do {
+          balance = try await readBalance()
+        } catch {
+          balance = nil
+          log.error("Credit balance not read: \(error.localizedDescription, privacy: .public)")
+        }
+
+        self?.creditBalance = balance
+      }
+
+      let recorded = usage.credits == nil ? nil : balance
+      await Task.detached {
+        do {
+          try UsageHistory.record(usage, balance: recorded, in: historyFile)
+        } catch {
+          log.error("Usage history not written: \(error.localizedDescription, privacy: .public)")
+        }
+      }.value
+    }
+  }
+}
