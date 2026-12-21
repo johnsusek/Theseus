@@ -72,8 +72,8 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       filter.toolTip = withShortcut(String(localized: style.filter.isOn ? .projectsToolbarFilterOff : .projectsToolbarFilterOn), #selector(ProjectsWindowController.toggleConversationFilter(_:)))
     }
 
-    items[.sessionBack]?.isEnabled = host.canGoBack
-    items[.sessionForward]?.isEnabled = host.canGoForward
+    items[.sessionBack]?.validate()
+    items[.sessionForward]?.validate()
     items[.projectsPreview]?.toolTip = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
     items[.newConversation]?.toolTip = withShortcut(host.newConversationProject.map { String(localized: .projectsToolbarNewConversationIn(project: $0.name)) } ?? String(localized: .menuFileNewConversation), #selector(ProjectsWindowController.newConversation(_:)))
     search?.searchField.placeholderString = String(localized: host.sidebar.section == .search ? .projectsToolbarSearchConversations : .projectsFilter)

@@ -3,7 +3,16 @@ import TheseusCore
 
 /// Back and Forward through the sidebar rows the Projects window has shown, each with the row selected there: Conversation > Back and
 /// Forward, Cmd-[ and Cmd-], and the toolbar's buttons, whose menus list the places in each direction.
-extension ProjectsWindowController {
+extension ProjectsWindowController: NSToolbarItemValidation {
+  /// Back and Forward, which `HistoryToolbarItem` asks; the window's other items show its state themselves.
+  func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
+    switch item.action {
+    case #selector(goBack(_:)): canGoBack
+    case #selector(goForward(_:)): canGoForward
+    default: true
+    }
+  }
+
   /// The row selected in `place`: a pane's, or the conversation selected first.
   private func selection(in place: ProjectsSidebarRow.ID) -> AnyHashable? {
     if case .section(let section) = place, let pane = panes[section] { return pane.rowTable.selectedId }
