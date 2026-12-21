@@ -420,7 +420,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     }
 
     guard row >= 0, let session = outline.item(atRow: row) as? Session else {
-      menu.addItem(withTitle: String(localized: .menuProjectNewFolder), action: #selector(SessionCommands.newFolder(_:)), keyEquivalent: "").target = host?.sessionCommands
+      menu.addItem(withTitle: String(localized: .menuProjectNewFolder), action: #selector(SessionCommands.newSessionFolder(_:)), keyEquivalent: "").target = host?.sessionCommands
       return
     }
 

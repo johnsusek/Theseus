@@ -173,7 +173,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   // MARK: Folders
 
   /// Project > New Folder and the sidebar's menu: adds an untitled folder and edits its name in its row.
-  @objc func newFolder(_ sender: Any?) { makeFolder(filing: []) }
+  @objc func newSessionFolder(_ sender: Any?) { makeFolder(filing: []) }
 
   /// Move to Folder > New Folder with Selection: files the sessions in a new folder, then edits its name.
   @objc func newFolderWithSelection(_ sender: Any?) { makeFolder(filing: fileable(commandSessions(sender))) }
