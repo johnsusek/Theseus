@@ -37,8 +37,8 @@ final class TranscriptAttachments: AttachmentSource {
   /// Unanswered requests, oldest first.
   private(set) var requests: [PermissionRequest] = []
   private var projectName = ""
-  private var cardStates: [String: PermissionCardState] = [:]
-  private var questionStates: [String: QuestionFormState] = [:]
+  /// What each unanswered request's card has picked, by request id.
+  private var states: [String: RequestCardState] = [:]
   /// The next-step and question cards now made, by element id. Weak, since TextKit drops a card's view with its element and when
   /// it scrolls far out of sight.
   private let cards = NSMapTable<NSString, NSView>.strongToWeakObjects()
@@ -71,8 +71,7 @@ final class TranscriptAttachments: AttachmentSource {
   func show(_ requests: [PermissionRequest], projectName: String) {
     self.requests = requests
     self.projectName = projectName
-    cardStates = cardStates.filter { state in requests.contains { $0.requestId == state.key } }
-    questionStates = questionStates.filter { state in requests.contains { $0.requestId == state.key } }
+    states = states.filter { state in requests.contains { $0.requestId == state.key } }
   }
 
   /// Conversation > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
@@ -106,7 +105,7 @@ final class TranscriptAttachments: AttachmentSource {
   private func questionCard(_ request: PermissionRequest) -> QuestionCardView? { cards.object(forKey: Self.elementId(ofRequest: request.requestId) as NSString) as? QuestionCardView }
 
   private func answer(_ request: PermissionRequest, allow: Bool) {
-    onDecision(request, permissionDecision(for: request, allow: allow, always: cardStates[request.requestId]?.always ?? false))
+    onDecision(request, permissionDecision(for: request, allow: allow, always: states[request.requestId]?.always ?? false))
   }
 
   func taskCard(_ steps: [PlanStep]) -> NSTextAttachment { ViewAttachment { TaskCardView(steps: steps) } }
@@ -147,10 +146,10 @@ final class TranscriptAttachments: AttachmentSource {
   func permissionCard(requestId: String) -> NSTextAttachment {
     guard let request = requests.first(where: { $0.requestId == requestId }) else { return NSTextAttachment() }
 
-    if RequestKind(request) == .question {
-      let state = questionStates[requestId] ?? QuestionFormState()
-      questionStates[requestId] = state
+    let state = states[requestId] ?? RequestCardState()
+    states[requestId] = state
 
+    if RequestKind(request) == .question {
       return ViewAttachment { [unowned self] in
         let card = QuestionCardView(questions: request.questions, state: state, leave: { [unowned self] in onLeaveCard() }) { [unowned self] answers in
           onDecision(request, answers.map { .answer($0, to: request) } ?? .deny(message: "The user declined to answer."))
@@ -162,8 +161,6 @@ final class TranscriptAttachments: AttachmentSource {
 
     let prompt = PermissionPrompt(request, projectName: projectName)
     let body = TranscriptRenderer.permissionBody(prompt.body, style: style)
-    let state = cardStates[requestId] ?? PermissionCardState()
-    cardStates[requestId] = state
 
     return ViewAttachment { [unowned self] in
       // A plan is read in full before it is approved, so it gets more room than a command or a diff.

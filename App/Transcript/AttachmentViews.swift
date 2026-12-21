@@ -6,13 +6,19 @@ import TheseusCore
 import UniformTypeIdentifiers
 import TheseusRenderer
 
-/// A card's content: it says how tall it is at the column's width.
+/// A card's content: it says how wide it is in the column, and how tall at that width.
 @MainActor
 protocol CardContent: NSView {
+  func width(in column: CGFloat) -> CGFloat
   func height(for width: CGFloat) -> CGFloat
 }
 
-/// A real view in the text. A card fills the column's width and sets its own height; a mark has a fixed size on the text's line.
+extension CardContent {
+  func width(in column: CGFloat) -> CGFloat { column }
+}
+
+/// A real view in the text. A card fills the column's width, or as much of it as it says, and sets its own height; a mark has a
+/// fixed size on the text's line.
 final class ViewAttachment: NSTextAttachment {
   private let makeView: @MainActor () -> NSView
   private let size: NSSize?
@@ -53,9 +59,14 @@ final class ViewAttachment: NSTextAttachment {
     override func attachmentBounds(for attributes: [NSAttributedString.Key: Any], location: any NSTextLocation, textContainer: NSTextContainer?, proposedLineFragment: CGRect, position: CGPoint) -> CGRect {
       if let size { return CGRect(x: 0, y: -3, width: size.width, height: size.height) }
 
-      let width = proposedLineFragment.width - position.x
+      let column = proposedLineFragment.width - position.x
       let card = Unchecked(value: view)
-      return CGRect(x: 0, y: 0, width: width, height: MainActor.assumeIsolated { (card.value as? any CardContent)?.height(for: width) ?? 0 })
+      return MainActor.assumeIsolated {
+        guard let content = card.value as? any CardContent else { return CGRect(x: 0, y: 0, width: column, height: 0) }
+
+        let width = content.width(in: column)
+        return CGRect(x: 0, y: 0, width: width, height: content.height(for: width))
+      }
     }
   }
 }
