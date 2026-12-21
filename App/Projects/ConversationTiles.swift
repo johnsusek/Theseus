@@ -132,7 +132,7 @@ final class ConversationTileView: NSView {
     let asked = session.request
     let taskList = session.live?.taskList.tasks ?? []
     let done = taskList.filter { $0.status == .completed }.count
-    let running = session.children.filter { $0.agent != nil && $0.activityState == .working }.map(\.rowTitle)
+    let running = session.children.filter(\.isAgentRunning).map(\.rowTitle)
     let question = asked == nil ? session.rowQuestion : nil
     self.session = session
 

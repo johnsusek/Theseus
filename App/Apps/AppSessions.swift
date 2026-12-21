@@ -40,7 +40,7 @@ final class AppSessions {
       for session in project.sessions {
         let state = session.activityState
 
-        if state != .idle { working[session.id] = (path, session) }
+        if state.isBusy { working[session.id] = (path, session) }
 
         if state == .waiting { waiting.insert(path) }
       }
