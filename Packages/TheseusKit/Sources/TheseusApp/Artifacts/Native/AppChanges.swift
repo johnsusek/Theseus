@@ -73,7 +73,7 @@ final class AppChanges {
     guard !current.isEmpty else { throw ToolFailure("The app has no data files to fill.") }
 
     let reply = try await AppAsk.confined(try AppConvert.prompt(instruction: instruction, material: material, data: current), systemPrompt: AppConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
-    guard runtime.loadedExtension(at: folder.path) === loaded else { throw ToolFailure("This app was removed.") }
+    guard runtime.nativeArtifact(at: folder.path) === loaded else { throw ToolFailure("This app was removed.") }
     try runtime.trust.requireActive(loaded)
     guard runtime.trust.grants(of: folder) == grants else { throw ToolFailure("The app's grant changed while the send was running.") }
 

@@ -104,20 +104,20 @@ import Testing
     }
 
     let store = ArtifactRegistryStore(folder: folder)
-    let extensionFolder = folder.appending(path: "first")
+    let artifactFolder = folder.appending(path: "first")
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
-    try store.writeRegistry(.init(artifacts: [extensionFolder.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
+    try store.writeRegistry(.init(artifacts: [artifactFolder.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
     let decisions = ArtifactDecisions(store: store)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
-    #expect(!decisions.edit(stopping: (extensionFolder.path, true)) { _ in })
-    #expect(decisions.approval(of: extensionFolder) == .crashed)
+    #expect(!decisions.edit(stopping: (artifactFolder.path, true)) { _ in })
+    #expect(decisions.approval(of: artifactFolder) == .crashed)
     #expect(decisions.notice?.contains("has not been saved") == true)
-    #expect(try store.readRegistry().approval(of: extensionFolder, manifest: manifest) == .on)
+    #expect(try store.readRegistry().approval(of: artifactFolder, manifest: manifest) == .on)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
     #expect(decisions.edit { _ in })
-    #expect(try store.readRegistry().approval(of: extensionFolder, manifest: manifest) == .crashed)
+    #expect(try store.readRegistry().approval(of: artifactFolder, manifest: manifest) == .crashed)
     #expect(decisions.notice == nil)
   }
 

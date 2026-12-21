@@ -43,7 +43,7 @@ final class ViewerPageCache {
   /// The id for the next page `factory` makes, counted apart from other factories' pages.
   func nextId(for factory: any ViewerPageFactory) -> String { pages.nextId(in: ObjectIdentifier(factory)) }
 
-  private var factories: [any ViewerPageFactory] { [viewer.livePages, viewer.extensionPages, viewer.modPages] }
+  private var factories: [any ViewerPageFactory] { [viewer.livePages, viewer.nativePages, viewer.modPages] }
 
   /// Shows a page `factory` made, and keeps it with the Viewer's other pages.
   func open(_ page: any ViewerTabPage, by factory: any ViewerPageFactory) {

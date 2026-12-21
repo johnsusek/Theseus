@@ -45,7 +45,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
       switch sidebar.visibleKind {
       case .artifacts:
         if let folder = sidebar.artifacts.selectedFolder { return folder }
-      case .extensionList(let address):
+      case .nativeList(let address):
         return services.artifacts.folder(for: address)
       default: break
       }

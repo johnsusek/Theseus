@@ -33,7 +33,7 @@ public final class ArtifactRuntime {
   @ObservationIgnored private var stores: [String: ArtifactDataStore] = [:]
   @ObservationIgnored private var watches: [String: Task<Void, Never>] = [:]
   /// Every artifact met in this launch, by folder path; only those that are on build.
-  @ObservationIgnored private var extensions: [String: NativeArtifact] = [:]
+  @ObservationIgnored private var artifacts: [String: NativeArtifact] = [:]
   /// The open project windows.
   @ObservationIgnored private var windows: [ProjectWindowController] = []
   @ObservationIgnored private var quitting = false
@@ -76,14 +76,14 @@ public final class ArtifactRuntime {
   /// The address of an artifact's Viewer tab. The first tab is named by an empty mount, which is how the Artifacts list opens it, so
   /// the artifact opening it by id lands in the same tab.
   func address(of folder: URL, mount: String) -> MountAddress {
-    let first = extensions[ArtifactRegistry.key(for: folder)]?.contents?.tabs.first?.id
+    let first = artifacts[ArtifactRegistry.key(for: folder)]?.contents?.tabs.first?.id
     return MountAddress(artifact: LocalArtifact.id(for: folder), mount: mount == first ? "" : mount)
   }
 
   func address(of folder: URL, list: String) -> MountAddress { MountAddress(artifact: LocalArtifact.id(for: folder), mount: list) }
 
   /// The folder an address names, nil when no artifact Theseus knows has its id.
-  func folder(for address: MountAddress) -> URL? { extensions.values.first { $0.id == address.artifact }?.folder ?? localArtifacts.folder(id: address.artifact) }
+  func folder(for address: MountAddress) -> URL? { artifacts.values.first { $0.id == address.artifact }?.folder ?? localArtifacts.folder(id: address.artifact) }
 
   /// Whether a project window shows the artifact in `folder`: one inside the project, or one in the library.
   static func isInScope(_ folder: URL, project: URL) -> Bool {
@@ -93,7 +93,7 @@ public final class ArtifactRuntime {
     return LocalArtifacts.isInLibrary(folder) || folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
   }
 
-  func loadedExtension(at path: String) -> NativeArtifact? { extensions[path] }
+  func nativeArtifact(at path: String) -> NativeArtifact? { artifacts[path] }
 
   /// The manifest's name, or the folder's when the manifest does not read.
   func name(of folder: URL) -> String {
@@ -111,7 +111,7 @@ public final class ArtifactRuntime {
   func load(_ folder: URL) -> NativeArtifact {
     let folder = LocalArtifact.canonicalFolder(folder)
 
-    if let loaded = extensions[folder.path] { return loaded }
+    if let loaded = artifacts[folder.path] { return loaded }
 
     do {
       _ = try localArtifacts.register(folder)
@@ -121,7 +121,7 @@ public final class ArtifactRuntime {
 
     let loaded = NativeArtifact(build: builds.build(for: folder), name: name(of: folder))
 
-    extensions[folder.path] = loaded
+    artifacts[folder.path] = loaded
     return loaded
   }
 
@@ -161,7 +161,7 @@ public final class ArtifactRuntime {
   /// macOS refused or dropped the folder's watch, so the registration is cleared and retried while the artifact is in use.
   private func watchFailed(_ path: String) async {
     watches[path] = nil
-    extensions[path]?.print(String(localized: "Theseus stopped following edits to this folder and will try again."))
+    artifacts[path]?.print(String(localized: "Theseus stopped following edits to this folder and will try again."))
 
     do {
       try await Task.sleep(for: .seconds(5))
@@ -169,7 +169,7 @@ public final class ArtifactRuntime {
       return
     }
 
-    guard watches[path] == nil, let loaded = extensions[path] else { return }
+    guard watches[path] == nil, let loaded = artifacts[path] else { return }
 
     monitor(loaded)
   }
@@ -283,12 +283,12 @@ public final class ArtifactRuntime {
 
       return
     } else {
-      claim = pool.claim(loaded.folder) { [extensions] folders in
+      claim = pool.claim(loaded.folder) { [artifacts] folders in
         folders.filter { folder in
-          guard let other = extensions[folder.path] else { return true }
+          guard let other = artifacts[folder.path] else { return true }
 
           return other.visiblePages.isEmpty && other.toolUses == 0
-        }.min { (extensions[$0.path]?.lastShown ?? .distantPast) < (extensions[$1.path]?.lastShown ?? .distantPast) }
+        }.min { (artifacts[$0.path]?.lastShown ?? .distantPast) < (artifacts[$1.path]?.lastShown ?? .distantPast) }
       }
     }
 
@@ -301,7 +301,7 @@ public final class ArtifactRuntime {
       return
     }
 
-    if let evicted, let other = extensions[evicted.path] {
+    if let evicted, let other = artifacts[evicted.path] {
       log.info("Artifact \(other.id, privacy: .public) gave up its runner to \(loaded.id, privacy: .public)")
       other.parked = true
       other.capacityLimited = true
@@ -380,7 +380,7 @@ public final class ArtifactRuntime {
     guard apps[path] === runner else { return }
 
     apps[path] = nil
-    guard let loaded = extensions[path] else { return }
+    guard let loaded = artifacts[path] else { return }
 
     loaded.pages -= 1
     loaded.runnerExited()
@@ -472,7 +472,7 @@ public final class ArtifactRuntime {
 
   /// A line the slot's artifact logged, cut to 2,000 characters, and at most 50 lines a second.
   private func logged(_ slot: Int, _ line: String) {
-    guard let folder = folder(in: slot), let loaded = extensions[folder.path] else { return }
+    guard let folder = folder(in: slot), let loaded = artifacts[folder.path] else { return }
 
     let second = Int(Date.now.timeIntervalSince1970)
 
@@ -489,7 +489,7 @@ public final class ArtifactRuntime {
 
   /// Writes a data file the slot's artifact set, or with nil data removes a record.
   private func write(_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?) {
-    guard let folder = folder(in: slot), let store = stores[folder.path], let loaded = extensions[folder.path],
+    guard let folder = folder(in: slot), let store = stores[folder.path], let loaded = artifacts[folder.path],
           trust.approval(of: folder) == .on else { return (nil, "This artifact is stopped.") }
 
     do {
@@ -533,7 +533,7 @@ public final class ArtifactRuntime {
 
   /// The same watch handles approval, source builds and data for each visible or tool-used artifact.
   private func folderChanged(_ path: String, _ change: TreeFileChange) async {
-    guard let loaded = extensions[path] else { return }
+    guard let loaded = artifacts[path] else { return }
     guard trust.approval(of: loaded.folder) == .on else {
       if stores[path] != nil {
         stopBuilding(loaded)
@@ -658,7 +658,7 @@ public final class ArtifactRuntime {
     case .on: break
     }
 
-    guard let loaded = extensions[folder.path] else { return .idle }
+    guard let loaded = artifacts[folder.path] else { return .idle }
 
     switch loaded.build.result {
     case .failed, .unavailable:
@@ -710,7 +710,7 @@ public final class ArtifactRuntime {
     let path = ArtifactRegistry.key(for: folder)
 
     stop(path)
-    extensions[path] = nil
+    artifacts[path] = nil
     context.forget(path)
     changes.forget(path)
     drafts[path] = nil
@@ -723,7 +723,7 @@ public final class ArtifactRuntime {
   func stop(_ path: String) {
     watches.removeValue(forKey: path)?.cancel()
 
-    if let loaded = extensions[path] {
+    if let loaded = artifacts[path] {
       loaded.idleTask?.cancel()
       loaded.idleTask = nil
       stopBuilding(loaded)
@@ -740,10 +740,10 @@ public final class ArtifactRuntime {
 
   /// Runs a registry edit, then starts or stops each artifact met in this launch whose approval the edit changed.
   func followApprovals(_ edit: () -> Bool) -> Bool {
-    let prior = extensions.mapValues { trust.approval(of: $0.folder) }
+    let prior = artifacts.mapValues { trust.approval(of: $0.folder) }
     let saved = edit()
 
-    for (path, loaded) in extensions where prior[path] != trust.approval(of: loaded.folder) {
+    for (path, loaded) in artifacts where prior[path] != trust.approval(of: loaded.folder) {
       if trust.approval(of: loaded.folder) == .on {
         start(loaded.folder)
       } else {
@@ -776,7 +776,7 @@ public final class ArtifactRuntime {
     guard let folder = pool.folder(in: slot) else { return }
 
     pool.exited(slot)
-    guard !quitting, let loaded = extensions[folder.path] else { return }
+    guard !quitting, let loaded = artifacts[folder.path] else { return }
 
     let stamp = Self.executableStamp()
 

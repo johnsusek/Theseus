@@ -37,7 +37,7 @@ public final class GeneralSettings {
 
 /// The Settings window's tabs, in order.
 public enum SettingsTab: Int {
-  case general, account, bookmarks, extensions, models
+  case general, account, bookmarks, artifacts, models
 }
 
 /// The Settings window: toolbar tabs over grouped forms.

@@ -96,7 +96,7 @@ extension NativeSidebar: SidebarList {
   func focus() { view.window?.makeFirstResponder(shown?.view.remote) }
 
   func activate(_ activation: SidebarActivation) {
-    guard case .extensionList(let address) = activation.kind else { return }
+    guard case .nativeList(let address) = activation.kind else { return }
 
     show(address)
     activation.onEnd { [weak self] in self?.hide() }

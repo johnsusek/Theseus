@@ -61,12 +61,12 @@ enum ArtifactTools {
 
         let tabLines = contents.tabs.map { tab in
           let address = loader.address(of: loaded.folder, mount: tab.id).url
-          let page = ViewerItems.pageId(address).flatMap(conversation.viewer.extensionPages.page(for:))
+          let page = ViewerItems.pageId(address).flatMap(conversation.viewer.nativePages.page(for:))
 
           return "- ViewerTab \"\(tab.title.isEmpty ? loaded.name : tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
         }
         let listLines = contents.lists.map { list in
-          let page = conversation.host.split.container?.extensionLists.page(for: loader.address(of: loaded.folder, list: list.id))
+          let page = conversation.host.split.container?.nativeLists.page(for: loader.address(of: loaded.folder, list: list.id))
 
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
@@ -112,7 +112,7 @@ enum ArtifactTools {
   private static func appFolder(_ call: HostToolCall, _ session: Session, _ conversation: ConversationController) throws -> URL {
     if let path = call.arguments["app"]?.string { return FilePaths.resolve(path, in: session.workingDirectory) }
 
-    guard let shown = conversation.viewer.shownExtension else { throw ToolFailure("The Viewer shows no native artifact; name its folder in app.") }
+    guard let shown = conversation.viewer.shownNativePage else { throw ToolFailure("The Viewer shows no native artifact; name its folder in app.") }
 
     return shown.loaded.folder
   }

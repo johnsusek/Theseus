@@ -5,14 +5,14 @@ import TheseusUI
 /// Which list a project window's sidebar shows: a built-in one, or an extension's by its address.
 enum SidebarKind: Hashable {
   case sessions, files, run, triggers, artifacts, search, memories, skills
-  case extensionList(MountAddress)
+  case nativeList(MountAddress)
 
   /// The built-in lists in picker order. View menu items tag each by its index here.
   static let builtIns: [SidebarKind] = [.sessions, .files, .run, .triggers, .artifacts, .search, .memories, .skills]
 
   /// What saves the kind: a built-in's case name, or an extension list's address.
   var key: String {
-    guard case .extensionList(let address) = self else { return "\(self)" }
+    guard case .nativeList(let address) = self else { return "\(self)" }
 
     return address.url.absoluteString
   }
@@ -25,7 +25,7 @@ enum SidebarKind: Hashable {
 
     guard let address = MountAddress(key) else { return nil }
 
-    self = .extensionList(address)
+    self = .nativeList(address)
   }
 
   /// A built-in's View menu tag, -1 for an extension list, which has no menu item.
@@ -41,7 +41,7 @@ enum SidebarKind: Hashable {
     case .search: "magnifyingglass"
     case .memories: "brain"
     case .skills: "graduationcap"
-    case .extensionList: "puzzlepiece.extension"
+    case .nativeList: "puzzlepiece.extension"
     }
   }
 
@@ -55,7 +55,7 @@ enum SidebarKind: Hashable {
     case .run: String(localized: .sidebarRun)
     case .search: String(localized: .sidebarSearch)
     case .skills: String(localized: .sidebarSkills)
-    case .extensionList(let address): address.mount
+    case .nativeList(let address): address.mount
     }
   }
 }

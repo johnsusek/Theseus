@@ -104,7 +104,7 @@ final class ContextService {
   private func sync(_ mirror: ArtifactWindowMirror, only slot: Int? = nil) {
     guard mirrors.contains(where: { $0 === mirror }), let window = mirror.window else { return }
 
-    let snapshot = window.extensionSnapshot
+    let snapshot = window.artifactSnapshot
     let recipients = runtime.pool.busy.filter { runner, folder in
       (slot == nil || runner.slot == slot) && runner.isConnected && mirror.sent[runner.slot] != snapshot
         && ArtifactRuntime.isInScope(folder, project: window.project) && runtime.trust.grants(of: folder).allows(.conversations)
@@ -139,7 +139,7 @@ final class ContextService {
     mirrors.removeAll { $0 === mirror }
 
     for (runner, folder) in runtime.pool.busy {
-      runtime.loadedExtension(at: folder.path)?.lastInput[mirror.id] = nil
+      runtime.nativeArtifact(at: folder.path)?.lastInput[mirror.id] = nil
       runner.setWindow(id: mirror.id, snapshot: nil)
     }
   }
@@ -148,7 +148,7 @@ final class ContextService {
   /// the request's runner holds, never one the runner names. An app in its own process has no project window.
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
-    guard let loaded = runtime.loadedExtension(at: folder), runtime.trust.approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
+    guard let loaded = runtime.nativeArtifact(at: folder), runtime.trust.approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
 
     // Running means the manifest is the approved one, so what it declares now is what was granted.
     if let needed = request.capability {
@@ -183,7 +183,7 @@ final class ContextService {
     switch request {
     case .transcript(let id):
       let window = try projectWindow()
-      let session = try window.extensionSession(id)
+      let session = try window.artifactSession(id)
 
       let transcript = try await services.workspace.transcriptSnapshot(session)
       return try JSONEncoder().encode(Self.messages(transcript))
@@ -193,7 +193,7 @@ final class ContextService {
       try ArtifactConversationBudget.checkText(prompt)
       guard !id.isEmpty, id.utf8.count <= 128 else { throw ToolFailure("The app sent an invalid conversation id.") }
 
-      let session = try window.extensionSession(id)
+      let session = try window.artifactSession(id)
       let budget = conversationBudget(for: loaded.folder)
       try budget.admitTurn()
       guard session.activityState == .idle else { throw ToolFailure("Wait for the conversation to become idle before sending a prompt.") }
@@ -246,7 +246,7 @@ final class ContextService {
       window.current?.showInViewer(.page(url.absoluteString))
     case .openConversation(let id):
       let window = try projectWindow()
-      services.windows.showConversation(try window.extensionSession(id), in: window)
+      services.windows.showConversation(try window.artifactSession(id), in: window)
     case .openTab(let id):
       let window = try projectWindow()
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The artifact has no tab with the id \(id).") }
@@ -256,7 +256,7 @@ final class ContextService {
       let window = try projectWindow()
       guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The artifact has no sidebar list with the id \(id).") }
 
-      window.split.showSidebar(.extensionList(runtime.address(of: loaded.folder, list: id)))
+      window.split.showSidebar(.nativeList(runtime.address(of: loaded.folder, list: id)))
     case .openWindow:
       _ = try projectWindow()
       throw ToolFailure("An artifact shown in Theseus has no windows.")
@@ -396,7 +396,7 @@ final class ContextService {
 
 extension ProjectWindowController {
   /// The project, its conversations and the one shown, as extensions see them.
-  var extensionSnapshot: WindowSnapshot {
+  var artifactSnapshot: WindowSnapshot {
     let sessions = (workspaceProject?.rootSessions ?? []).filter { $0.agent == nil && !$0.isArchived }.sorted { $0.updatedAt > $1.updatedAt }
     let conversations = sessions.map { TheseusConversation(id: $0.id, title: $0.rowTitle, lastActivity: $0.updatedAt, isRunning: $0.activityState != .idle) }
 
@@ -404,7 +404,7 @@ extension ProjectWindowController {
   }
 
   /// A conversation of this window's project by its id.
-  func extensionSession(_ id: String) throws -> Session {
+  func artifactSession(_ id: String) throws -> Session {
     guard let session = workspaceProject?.sessions.first(where: { $0.id == id }) else { throw ToolFailure("The project has no conversation with the id \(id).") }
 
     return session

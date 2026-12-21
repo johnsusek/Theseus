@@ -16,11 +16,11 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let artifacts: ArtifactsSidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
-  let extensionLists: NativeSidebar
-  /// The built-in lists; every extension list shows in `extensionLists`.
+  let nativeLists: NativeSidebar
+  /// The built-in lists; every extension list shows in `nativeLists`.
   private lazy var builtIns: [SidebarKind: SidebarList] = [.sessions: sessions, .files: files, .run: servers, .triggers: triggers, .artifacts: artifacts, .search: search, .memories: memories, .skills: skills]
   private(set) var kind: SidebarKind = .sessions
-  private var savedExtensionList: SidebarKind?
+  private var savedNativeList: SidebarKind?
   /// The extension lists in the window's scope. Setting it after the view loads starts following, since the placeholder read nothing
   /// to observe.
   var listEntries: () -> [NativeListEntry] = { [] } {
@@ -42,9 +42,9 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, extensionLists: NativeSidebar) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, nativeLists: NativeSidebar) {
     self.sessions = sessions
-    self.extensionLists = extensionLists
+    self.nativeLists = nativeLists
     self.files = files
     self.triggers = triggers
     self.memories = memories
@@ -55,8 +55,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     guard let saved = UserDefaults.standard.string(forKey: Self.kindKey).flatMap(SidebarKind.init(key:)) else { return }
 
-    if case .extensionList = saved {
-      savedExtensionList = saved
+    if case .nativeList = saved {
+      savedNativeList = saved
     } else {
       kind = saved
     }
@@ -114,7 +114,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
 
   private func title(of kind: SidebarKind) -> String {
-    guard case .extensionList(let address) = kind, let entry = entries[address] else { return kind.title }
+    guard case .nativeList(let address) = kind, let entry = entries[address] else { return kind.title }
 
     return entry.mount.title
   }
@@ -124,7 +124,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     var symbol = kind.symbol
 
-    if case .extensionList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.mount.systemImage, accessibilityDescription: nil) != nil { symbol = entry.mount.systemImage }
+    if case .nativeList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.mount.systemImage, accessibilityDescription: nil) != nil { symbol = entry.mount.systemImage }
 
     var image = NSImage(systemSymbolName: symbol, accessibilityDescription: title(of: kind))
 
@@ -145,7 +145,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
 
   /// Every list the window has: the built-ins, then each extension list in scope.
-  private var allKinds: [SidebarKind] { SidebarKind.builtIns + listEntries().map { .extensionList($0.address) } }
+  private var allKinds: [SidebarKind] { SidebarKind.builtIns + listEntries().map { .nativeList($0.address) } }
 
   /// The lists the user has not hidden. One always stays, so the picker is never empty.
   private func visibleKinds() -> [SidebarKind] {
@@ -155,9 +155,9 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     return visible.isEmpty ? [.sessions] : visible
   }
 
-  var visibleExtensionLists: [NativeListEntry] {
+  var visibleNativeLists: [NativeListEntry] {
     let hidden = SidebarSettings.shared.hiddenLists
-    return listEntries().filter { !hidden.contains(SidebarKind.extensionList($0.address).key) }
+    return listEntries().filter { !hidden.contains(SidebarKind.nativeList($0.address).key) }
   }
 
   /// Keeps the picker to the window's lists that are not hidden, and leaves a list once it is hidden. A shown extension list whose
@@ -172,7 +172,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     var kept = Set(listed.map(\.address))
 
-    if case .extensionList(let address) = kind {
+    if case .nativeList(let address) = kind {
       if previous[address] != nil, entries[address] == nil, let first = segments.first {
         select(first)
       } else {
@@ -180,21 +180,21 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
       }
     }
 
-    extensionLists.keep(kept)
+    nativeLists.keep(kept)
 
     if SidebarSettings.shared.hiddenLists.contains(kind.key), let first = segments.first { select(first) }
   }
 
   func removeArtifact(_ artifact: String) {
-    extensionLists.removeArtifact(artifact)
+    nativeLists.removeArtifact(artifact)
 
-    if case .extensionList(let address) = savedExtensionList, address.artifact == artifact {
-      savedExtensionList = nil
+    if case .nativeList(let address) = savedNativeList, address.artifact == artifact {
+      savedNativeList = nil
     }
 
-    if case .extensionList(let address) = kind, address.artifact == artifact {
+    if case .nativeList(let address) = kind, address.artifact == artifact {
       let next = visibleKinds().first { kind in
-        guard case .extensionList(let address) = kind else { return true }
+        guard case .nativeList(let address) = kind else { return true }
         return address.artifact != artifact
       }
 
@@ -206,8 +206,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
   /// The list was removed from its extension, so the sidebar goes to the first list left.
   func listGone(_ address: MountAddress) {
-    extensionLists.keep(Set(entries.keys).subtracting([address]))
-    guard kind == .extensionList(address), let first = segments.first(where: { $0 != kind }) else { return }
+    nativeLists.keep(Set(entries.keys).subtracting([address]))
+    guard kind == .nativeList(address), let first = segments.first(where: { $0 != kind }) else { return }
 
     select(first)
   }
@@ -242,7 +242,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     if SidebarSettings.shared.hiddenLists.remove(key) == nil { SidebarSettings.shared.hiddenLists.insert(key) }
   }
 
-  private func list(_ kind: SidebarKind) -> SidebarList { builtIns[kind] ?? extensionLists }
+  private func list(_ kind: SidebarKind) -> SidebarList { builtIns[kind] ?? nativeLists }
 
   private func place(_ child: NSViewController) {
     addChild(child)
@@ -285,10 +285,10 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
 
   /// Restores a saved app list after the loader registers the destination window's artifacts.
-  func restoreExtensionList() {
-    guard let saved = savedExtensionList else { return }
+  func restoreNativeList() {
+    guard let saved = savedNativeList else { return }
 
-    savedExtensionList = nil
+    savedNativeList = nil
     let available = visibleKinds()
     kind = available.contains(saved) ? saved : (available.first ?? .sessions)
 
@@ -296,7 +296,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
 
   private func select(_ kind: SidebarKind) {
-    savedExtensionList = nil
+    savedNativeList = nil
     self.kind = kind
     UserDefaults.standard.set(kind.key, forKey: Self.kindKey)
     guard isViewLoaded else { return }

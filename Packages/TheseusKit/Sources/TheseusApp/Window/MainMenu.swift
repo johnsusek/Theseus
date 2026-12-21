@@ -54,29 +54,29 @@ public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
 
     for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.identifier == Self.projectsOnly { item.isHidden = !showsProjects }
 
-    for item in menu.items where item.action == #selector(ProjectWindowController.showExtensionList(_:)) {
+    for item in menu.items where item.action == #selector(ProjectWindowController.showNativeList(_:)) {
       menu.removeItem(item)
     }
 
-    guard let host = ProjectWindowController.front, let lists = host.split.container?.visibleExtensionLists,
+    guard let host = ProjectWindowController.front, let lists = host.split.container?.visibleNativeLists,
           let anchor = menu.items.firstIndex(where: { $0.action == #selector(ProjectSplitController.showSidebarKind(_:)) && $0.tag == SidebarKind.skills.tag }) else { return }
 
     for (index, list) in lists.enumerated() {
-      let item = NSMenuItem(title: list.mount.title, action: #selector(ProjectWindowController.showExtensionList(_:)), keyEquivalent: "")
+      let item = NSMenuItem(title: list.mount.title, action: #selector(ProjectWindowController.showNativeList(_:)), keyEquivalent: "")
       item.target = host
       item.representedObject = list.address
-      item.state = host.split.shows(.extensionList(list.address)) ? .on : .off
+      item.state = host.split.shows(.nativeList(list.address)) ? .on : .off
       menu.insertItem(item, at: anchor + index + 1)
     }
   }
 }
 
 extension ProjectWindowController {
-  @objc func showExtensionList(_ sender: NSMenuItem) {
+  @objc func showNativeList(_ sender: NSMenuItem) {
     guard let address = sender.representedObject as? MountAddress,
-          split.container?.visibleExtensionLists.contains(where: { $0.address == address }) == true else { return }
+          split.container?.visibleNativeLists.contains(where: { $0.address == address }) == true else { return }
 
-    split.showSidebar(.extensionList(address))
+    split.showSidebar(.nativeList(address))
   }
 }
 

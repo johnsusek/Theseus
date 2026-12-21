@@ -132,7 +132,7 @@ public final class AppInstaller {
 
     // Stopped first, so no save lands in the old folder between copying its data files and swapping the entry.
     runtime.stop(path)
-    defer { if runtime.loadedExtension(at: path) != nil { runtime.start(folder) } }
+    defer { if runtime.nativeArtifact(at: path) != nil { runtime.start(folder) } }
     try install(candidate, link: link, source: source, updating: updating)
 
     if requiresApproval {

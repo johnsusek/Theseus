@@ -185,7 +185,7 @@ public final class ArtifactTrust {
       showError(error, as: String(localized: .artifactVouchFailed), on: window)
     }
 
-    runtime.loadedExtension(at: key)?.announce()
+    runtime.nativeArtifact(at: key)?.announce()
   }
 
   /// Records the user's vouch for an app: `sources` carried from the artifact Keep as App moved, or for an app the user just made with
@@ -229,7 +229,7 @@ public final class ArtifactTrust {
     var changed: [String] = []
     editRegistry { changed = $0.vouchForWrite(of: file) }
 
-    for key in changed { runtime.loadedExtension(at: key)?.announce() }
+    for key in changed { runtime.nativeArtifact(at: key)?.announce() }
   }
 
   /// Every artifact that loads gets a record, which lists it in Settings and keeps its sidebar lists across launches. The lists are

@@ -209,8 +209,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
     container.artifacts.library = { [weak self] in self?.services.artifacts.libraryArtifacts ?? [] }
-    container.extensionLists.window = self
-    container.extensionLists.onGone = { [weak container] address in container?.listGone(address) }
+    container.nativeLists.window = self
+    container.nativeLists.onGone = { [weak container] address in container?.listGone(address) }
     container.listEntries = { [weak self] in
       guard let self else { return [] }
 
@@ -683,7 +683,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     if isProject {
       services.artifacts.windowBecameMain(self)
-      split.container?.restoreExtensionList()
+      split.container?.restoreNativeList()
     }
 
     current?.markReadIfShown()
@@ -759,7 +759,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     sidebarTicker?.invalidate()
     sidebarTicker = nil
     split.container?.setShown(false)
-    split.container?.extensionLists.keep([])
+    split.container?.nativeLists.keep([])
     closeTerminals()
 
     for conversation in conversations { conversation.close() }
