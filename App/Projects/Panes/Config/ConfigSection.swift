@@ -1,4 +1,6 @@
+import ClaudeWorkspace
 import Foundation
+import TheseusCore
 
 /// How a config pane titles its columns, its empty list and its count.
 extension ProjectsSection {
@@ -11,9 +13,11 @@ extension ProjectsSection {
     }
   }
 
-  /// The filters over the section's table: memories by type, MCP servers by status. Both pick a row's `category`.
+  /// The filters over the section's table: memories by type, MCP servers by status, both picking a row's `category`, and the
+  /// settings-file pop-up at the trailing end wherever rows come from scoped files.
   var filters: [PaneFilter] {
     let all = PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))
+    let scope = scopes.isEmpty ? [] : [PaneFilter(id: "scope", label: String(localized: .projectsFilterSettingsFile), options: scopeOptions(adding: []), isPopUp: true, isTrailing: true)]
 
     switch self {
     case .memories:
@@ -21,9 +25,52 @@ extension ProjectsSection {
       return [PaneFilter(id: "category", label: kindTitle, options: [all] + types)]
     case .mcpServers:
       let statuses = ConfigRow.statuses.map { PaneFilter.Option(value: $0, title: ConfigRow.statusTitle($0)) }
-      return [PaneFilter(id: "category", label: kindTitle, options: [all] + statuses, isPopUp: true)]
+      return [PaneFilter(id: "category", label: kindTitle, options: [all] + statuses, isPopUp: true)] + scope
     default:
-      return []
+      return scope
+    }
+  }
+
+  /// The scopes the settings-file pop-up always offers; Managed and claude.ai join them only while a row comes from there.
+  var scopes: [ClaudeConfig.Scope] {
+    switch self {
+    case .skills, .agents: [.user, .project]
+    case .instructions, .plugins, .mcpServers: [.user, .project, .local]
+    default: []
+    }
+  }
+
+  /// All, then `scopes` and the extra ones in `present`, in the order the CLI ranks files from user to managed.
+  func scopeOptions(adding present: Set<ClaudeConfig.Scope>) -> [PaneFilter.Option] {
+    let offered = ClaudeConfig.Scope.allCases.filter { scopes.contains($0) || present.contains($0) }
+    return [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + offered.map { PaneFilter.Option(value: $0.rawValue, title: $0.title) }
+  }
+
+  /// The file or folder a scope's items come from, for the pop-up's tooltip; every one of them for All.
+  func scopeFile(_ scope: ClaudeConfig.Scope?) -> String {
+    guard let scope else { return scopes.map(scopeFile).joined(separator: "\n") }
+
+    let config = (ClaudePaths.configDirectory.path as NSString).abbreviatingWithTildeInPath
+    let state = (ClaudePaths.globalConfig.path as NSString).abbreviatingWithTildeInPath
+    let managed = ClaudePaths.managedDirectory.path
+
+    switch (self, scope) {
+    case (.skills, .user): return "\(config)/skills"
+    case (.skills, .claudeAI): return "\(config)/skills/synced"
+    case (.skills, _): return ".claude/skills"
+    case (.agents, .user): return "\(config)/agents"
+    case (.agents, _): return ".claude/agents"
+    case (.instructions, .user): return "\(config)/CLAUDE.md"
+    case (.instructions, .managed): return "\(managed)/CLAUDE.md"
+    case (.instructions, .local): return "CLAUDE.local.md"
+    case (.instructions, _): return "CLAUDE.md"
+    case (.mcpServers, .project): return ".mcp.json"
+    case (.mcpServers, _): return state
+    case (_, .claudeAI): return "\(config)/plugins/synced"
+    case (_, .user): return "\(config)/settings.json"
+    case (_, .project): return ".claude/settings.json"
+    case (_, .local): return ".claude/settings.local.json"
+    case (_, .managed): return "\(managed)/managed-settings.json"
     }
   }
 

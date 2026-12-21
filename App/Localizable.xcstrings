@@ -23,6 +23,17 @@
         }
       }
     },
+    "projects.filter.settingsFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings File"
+          }
+        }
+      }
+    },
     "projects.filter.errors": {
       "extractionState": "manual",
       "localizations": {

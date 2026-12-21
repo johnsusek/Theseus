@@ -13,7 +13,7 @@ public enum ClaudeConfig {
   }
 
   /// Where an item applies. Project and local items belong to one project; local ones stay out of its repository.
-  public enum Scope: Sendable, Hashable {
+  public enum Scope: String, Sendable, Hashable, CaseIterable {
     case user, claudeAI, managed, project, local
   }
 
@@ -240,7 +240,7 @@ public enum ClaudeConfig {
     }
   }
 
-  private static func prettyJSON(_ object: [String: Any]) -> String {
+  static func prettyJSON(_ object: [String: Any]) -> String {
     do {
       let data = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
       return String(decoding: data, as: UTF8.self)
@@ -253,7 +253,7 @@ public enum ClaudeConfig {
   // MARK: Disk
 
   /// A JSON file's top-level object. A missing file is empty; one that cannot be read or parsed is logged and empty.
-  private static func jsonObject(at url: URL) -> [String: Any] {
+  static func jsonObject(at url: URL) -> [String: Any] {
     do {
       guard let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else {
         log.error("\(url.path, privacy: .public) does not hold a JSON object")

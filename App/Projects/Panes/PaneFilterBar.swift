@@ -23,6 +23,9 @@ final class PaneFilterBar: NSViewController {
   private let order: [PaneFilter]
   private var controls: [String: NSControl] = [:]
   private var picks: [String: String] = [:]
+  /// Set before the controls exist as well as after, so the view picks them up when it loads.
+  private var tips: [String: String] = [:]
+  private var disabled: Set<String> = []
   /// A pick changed; the pane lists its rows again.
   var onChange: () -> Void = {}
   /// A pick changed; the window keeps the picks.
@@ -100,9 +103,16 @@ final class PaneFilterBar: NSViewController {
     show(id)
   }
 
-  func setEnabled(_ id: String, _ isEnabled: Bool) { controls[id]?.isEnabled = isEnabled }
+  func setEnabled(_ id: String, _ isEnabled: Bool) {
+    if isEnabled { disabled.remove(id) } else { disabled.insert(id) }
 
-  func setTip(_ id: String, _ tip: String?) { controls[id]?.toolTip = tip }
+    controls[id]?.isEnabled = isEnabled
+  }
+
+  func setTip(_ id: String, _ tip: String?) {
+    tips[id] = tip
+    controls[id]?.toolTip = tip
+  }
 
   private func makeControl(_ filter: PaneFilter) -> NSControl {
     let control: NSControl
@@ -121,6 +131,8 @@ final class PaneFilterBar: NSViewController {
     control.action = #selector(picked(_:))
     control.identifier = NSUserInterfaceItemIdentifier(filter.id)
     control.setAccessibilityLabel(filter.label)
+    control.toolTip = tips[filter.id]
+    control.isEnabled = !disabled.contains(filter.id)
     return control
   }
 

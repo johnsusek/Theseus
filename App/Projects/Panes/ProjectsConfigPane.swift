@@ -97,12 +97,22 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
 
   /// Lists the items the filter bar and the search field leave, the field matching name, detail or project, in the header's order.
   private func relist() {
+    showScopes()
     let category = filterBar?.value("category") ?? ""
-    let picked = category.isEmpty ? rows : rows.filter { $0.category == category }
+    let scope = filterBar?.value("scope") ?? ""
+    let picked = rows.filter { (category.isEmpty || $0.category == category) && (scope.isEmpty || $0.scope?.rawValue == scope) }
     let found = query.isEmpty ? picked : picked.filter { $0.name.localizedStandardContains(query) || $0.detail.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
     table.show(ConfigRow.sorted(found, by: table.order))
 
     if isViewLoaded { detail.show(table.selected) }
+  }
+
+  /// Offers Managed and claude.ai in the settings-file pop-up while a row comes from there, and names the picked scope's file.
+  private func showScopes() {
+    guard let filterBar, !section.scopes.isEmpty else { return }
+
+    filterBar.setOptions("scope", section.scopeOptions(adding: Set(rows.compactMap(\.scope))))
+    filterBar.setTip("scope", section.scopeFile(ClaudeConfig.Scope(rawValue: filterBar.value("scope"))))
   }
 
   /// Show in Viewer, for an item of one project, and Reveal in Finder, acting on the row clicked.

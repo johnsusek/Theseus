@@ -21,6 +21,8 @@ struct ConfigRow: Equatable, Sendable {
   var text: String?
   /// What the filter bar picks the row by: a memory's type or an MCP server's status as the CLI writes it.
   var category = ""
+  /// The file or folder the item comes from, which the settings-file pop-up picks; nil for a memory.
+  var scope: ClaudeConfig.Scope?
 
   var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
 
@@ -33,17 +35,17 @@ struct ConfigRow: Equatable, Sendable {
 
     switch section {
     case .skills:
-      return ClaudeConfig.skills(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url) }
+      return ClaudeConfig.skills(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url, scope: $0.scope) }
     case .agents:
-      return ClaudeConfig.agents(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url) }
+      return ClaudeConfig.agents(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url, scope: $0.scope) }
     case .memories:
       return projects.flatMap { project in
         Memory.all(in: ClaudeConfig.memoryFolder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url, category: $0.type) }
       }
     case .instructions:
-      return ClaudeConfig.instructions(config: config, managed: ClaudePaths.managedDirectory, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url) }
+      return ClaudeConfig.instructions(config: config, managed: ClaudePaths.managedDirectory, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url, scope: $0.scope) }
     case .plugins:
-      return ClaudeConfig.plugins(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, note: $0.version, file: $0.file) }
+      return ClaudeConfig.plugins(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, note: $0.version, file: $0.file, scope: $0.scope) }
     case .mcpServers:
       return ClaudeConfig.servers(state: ClaudePaths.globalConfig, projects: projects).map { server in
         let status = server.status(in: reports)
@@ -53,7 +55,7 @@ struct ConfigRow: Equatable, Sendable {
 
         if let error = status?.error { text += "\n\n" + error }
 
-        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, category: status?.status ?? "")
+        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, category: status?.status ?? "", scope: server.scope)
       }
     case .bookmarks, .search, .artifacts, .servers, .triggers, .doctor:
       return []
