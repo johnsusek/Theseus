@@ -74,6 +74,54 @@ class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
     }
   }
 
+  /// Counts the calls a process makes beside its messages, under the same limits, so the artifact's own traffic cannot crowd out its
+  /// shell's.
+  private let callGate = RunnerMessageGate()
+
+  /// What `run` did with a call.
+  enum Taken {
+    case runs
+    /// Outside its limits, or over the gate's rate or pending count.
+    case overLimits
+    /// Another call taken alone runs.
+    case busy
+    /// A gate stopped the process for exceeding its limits.
+    case stopped
+  }
+
+  /// Runs a call a process makes beside its messages, such as an app's shell reporting on its window, as `send(_:reply:)` runs a
+  /// message: refused through the calls' gate unless `isWithinLimits`, then `work` on the main actor while the slot still holds the
+  /// process, else `stopped`. A call `alone` is refused while another one taken alone runs.
+  @discardableResult
+  func run(_ isWithinLimits: Bool, alone: Bool = false, stopped: @escaping @MainActor @Sendable () -> Void = {}, _ work: @escaping @MainActor @Sendable () async -> Void) -> Taken {
+    switch callGate.admit(isWithinLimits) {
+    case .accepted:
+      break
+    case .rejected:
+      return gate.isStopped || callGate.isStopped ? .stopped : .overLimits
+    case .stop:
+      Task { @MainActor [overloaded] in overloaded() }
+      return .stopped
+    }
+
+    guard !alone || callGate.enterAlone() else {
+      callGate.finish()
+      return .busy
+    }
+
+    Task { @MainActor [current, callGate] in
+      defer {
+        callGate.finish()
+
+        if alone { callGate.leaveAlone() }
+      }
+      guard current() else { return stopped() }
+
+      await work()
+    }
+    return .runs
+  }
+
   /// A message over the size cap, or one that does not decode, is refused through the gate.
   private func decode<Message: RunnerMessage>(_ message: Data) -> Message? {
     guard message.count <= Self.messageLimit else {
@@ -140,6 +188,33 @@ private final class RunnerMessageGate: @unchecked Sendable {
   func finish() {
     lock.lock()
     pending -= 1
+    lock.unlock()
+  }
+
+  /// Whether too many refusals stopped the gate, which then refuses everything.
+  var isStopped: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+
+    return stopped
+  }
+
+  /// Whether a call taken alone runs.
+  private var aloneRunning = false
+
+  func enterAlone() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+
+    guard !aloneRunning else { return false }
+
+    aloneRunning = true
+    return true
+  }
+
+  func leaveAlone() {
+    lock.lock()
+    aloneRunning = false
     lock.unlock()
   }
 }

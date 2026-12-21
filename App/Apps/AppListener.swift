@@ -65,85 +65,57 @@ final class AppListener: NSObject, NSXPCListenerDelegate, Sendable {
 }
 
 /// What an app's process sends: a runner's messages, its hello, its reports for the Claude panel and the files dropped on its windows.
+/// Its own calls count against a gate of their own, with the limits a runner's messages have.
 final class AppShellHost: RunnerHost, AppShellHostProtocol {
   private let greeted: @MainActor @Sendable () -> Void
-  private let current: @MainActor @Sendable () -> Bool
   private let shell: @MainActor @Sendable (AppListener.ShellEvent) -> Void
   private let imported: @MainActor @Sendable (_ name: String, _ handle: FileHandle) async throws -> Data
-  private let importing = ImportGate()
 
   init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool, greeted: @escaping @MainActor @Sendable () -> Void, shell: @escaping @MainActor @Sendable (AppListener.ShellEvent) -> Void, imported: @escaping @MainActor @Sendable (_ name: String, _ handle: FileHandle) async throws -> Data, overloaded: @escaping @MainActor @Sendable () -> Void) {
     self.greeted = greeted
-    self.current = current
     self.shell = shell
     self.imported = imported
     super.init(slot: slot, host: host, current: current, overloaded: overloaded)
   }
 
-  func activation(active: Bool, frame: NSRect) { report(.activation(active: active, frame: frame)) }
+  func activation(active: Bool, frame: NSRect) { run(true) { [shell] in shell(.activation(active: active, frame: frame)) } }
 
-  func showPanel(frame: NSRect) { report(.showPanel(frame: frame)) }
+  func showPanel(frame: NSRect) { run(true) { [shell] in shell(.showPanel(frame: frame)) } }
 
-  func fixBuild() { report(.fixBuild) }
+  func fixBuild() { run(true) { [shell] in shell(.fixBuild) } }
 
-  /// Theseus acts only on an id it listed, so a longer one is dropped here.
-  func revert(to version: String) {
-    guard version.utf8.count <= 64 else { return }
+  /// Theseus acts only on an id it listed, so a longer one is refused here.
+  func revert(to version: String) { run(version.utf8.count <= 64) { [shell] in shell(.revert(version)) } }
 
-    report(.revert(version))
-  }
-
-  func chooseTrigger(_ trigger: String) {
-    guard trigger.utf8.count <= 4_096 else { return }
-
-    report(.chooseTrigger(trigger))
-  }
-
-  private func report(_ event: AppListener.ShellEvent) {
-    DispatchQueue.main.async { [shell, current] in
-      MainActor.assumeIsolated {
-        guard current() else { return }
-
-        shell(event)
-      }
-    }
-  }
+  func chooseTrigger(_ trigger: String) { run(trigger.utf8.count <= 4_096) { [shell] in shell(.chooseTrigger(trigger)) } }
 
   /// The shell sends a drop's files one at a time, so a second import while one runs is refused.
   func importAttachment(name: String, handle: FileHandle, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    guard name.utf8.count <= 1_024 else { return reply(nil, "The file's name is too long.") }
-    guard importing.enter() else { return reply(nil, "Another file is being added.") }
-
-    Task { @MainActor [current, imported, importing] in
-      defer { importing.leave() }
-      guard current() else { return reply(nil, "The app is not connected.") }
-
+    let fits = name.utf8.count <= 1_024
+    let disconnected = "The app is not connected."
+    let taken = run(fits, alone: true, stopped: { reply(nil, disconnected) }) { [imported] in
       do {
         reply(try await imported(name, handle), nil)
       } catch {
         reply(nil, error.localizedDescription)
       }
     }
+
+    switch taken {
+    case .runs: return
+    case .busy: reply(nil, "Another file is being added.")
+    case .stopped: reply(nil, disconnected)
+    case .overLimits: reply(nil, fits ? "The app exceeded its runner request limits." : "The file's name is too long.")
+    }
   }
 
+  /// The shell waits for the reply, so it comes whether or not the call is taken.
   func hello(reply: @escaping @Sendable () -> Void) {
-    DispatchQueue.main.async { [greeted] in
-      MainActor.assumeIsolated { greeted() }
+    let taken = run(true, stopped: reply) { [greeted] in
+      greeted()
       reply()
     }
+
+    if taken != .runs { reply() }
   }
-}
-
-/// Lets one import run at a time for an app's process.
-private final class ImportGate: Sendable {
-  private let busy = Mutex(false)
-
-  func enter() -> Bool {
-    busy.withLock { busy in
-      defer { busy = true }
-      return !busy
-    }
-  }
-
-  func leave() { busy.withLock { $0 = false } }
 }
