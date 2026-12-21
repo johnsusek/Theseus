@@ -13,6 +13,14 @@ final class Viewer: NSObject {
   @MainActor private final class HomeObservation {}
 
   var tabs = ViewerTabs()
+  /// The pins the strip showed when they last changed, only to tell which ones left.
+  private var shownPins: [ViewerEntry] = []
+  /// The icons of the open and pinned files' tabs by tab id, since a file's icon is a new image each time it is read.
+  private var fileIcons: [String: NSImage] = [:]
+  /// Whether each open or pinned tab offers a reload button, as of the artifact runtime's `reloadRevision`, since telling it for a
+  /// native artifact reads its manifest.
+  private var reloadable: [String: Bool] = [:]
+  private var reloadRevision = -1
   private var homeObservation: HomeObservation?
   /// The saved tabs, what the conversation showed and opened, and the project's pins.
   let session: ViewerSession
@@ -57,7 +65,7 @@ final class Viewer: NSObject {
   var shownNativePage: NativePage? { shown as? NativePage }
   var shownMod: ModPanePage? { shown as? ModPanePage }
   /// The open tabs of mod panes, with their addresses.
-  var modTabs: [(id: String, address: ModAddress)] { tabs.group.items.compactMap { tab in item(tab.id).flatMap { ModAddress($0.address) }.map { (tab.id, $0) } } }
+  var modTabs: [(id: String, address: ModAddress)] { tabIds.compactMap { id in item(id).flatMap { ModAddress($0.address) }.map { (id, $0) } } }
   var folder: URL { conversation.folder }
 
   init(conversation: ConversationController, services: AppServices) {
@@ -76,13 +84,13 @@ final class Viewer: NSObject {
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
     conversation.connectSidebar(to: fileActions)
     NotificationCenter.default.addObserver(self, selector: #selector(filesRemoved(_:)), name: FileOperations.itemsRemoved, object: nil)
-    syncPins()
+    pinsChanged()
     openOnPinned()
-    // Opens or closes tabs as the project's pinned tabs change. A closed Viewer reads nothing, which ends the observation.
+    // Takes in the project's pinned tabs as they change. A closed Viewer reads nothing, which ends the observation.
     keepCurrent(self) { viewer in
-      guard !viewer.isClosed, viewer.tabs.group.items.filter(\.isPinned).map(\.id) != viewer.availablePins.map(\.id) else { return }
+      guard !viewer.isClosed, viewer.shownPins != viewer.availablePins else { return }
 
-      viewer.syncPins()
+      viewer.pinsChanged()
       viewer.update()
     }
   }
@@ -126,7 +134,7 @@ final class Viewer: NSObject {
   var elsewhere: [ViewerItem] {
     let others = (conversation.host.sidebar?.shownSessions ?? []).filter { $0.id != session.id }.sorted { $0.lastActive > $1.lastActive }
 
-    return session.tabs(of: others.map(\.id), except: Set(tabs.group.items.map(\.id))).map { ViewerItem(id: $0.id, origin: .elsewhere, address: $0.address, title: $0.title) }
+    return session.tabs(of: others.map(\.id), except: Set(tabIds)).map { ViewerItem(id: $0.id, origin: .elsewhere, address: $0.address, title: $0.title) }
   }
 
   /// Shows what the start page lists now, while it is selected.
@@ -139,7 +147,7 @@ final class Viewer: NSObject {
     guard let removed = notification.object as? [URL] else { return }
 
     let paths = removed.map(\.standardizedFileURL.path)
-    let gone = tabs.group.items.map(\.id).filter { id in
+    let gone = tabIds.filter { id in
       guard let item = item(id), item.kind == .file, drafts.unsaved(at: URL(filePath: item.address)) == nil else { return false }
 
       return paths.contains { item.address == $0 || item.address.hasPrefix($0 + "/") }
@@ -151,45 +159,56 @@ final class Viewer: NSObject {
   /// A mod pin appears only in conversations whose mod roster contains the pane.
   private var availablePins: [ViewerEntry] { session.shownPins(hasPane: modPages.contains) }
 
+  /// The ids of the pins the conversation shows, which lead the strip.
+  var pinIds: [String] { availablePins.map(\.id) }
+
+  /// Every tab in the strip's order: the pins, then the other open tabs.
+  var tabIds: [String] {
+    let pins = pinIds
+
+    return pins + tabs.ids.filter { !pins.contains($0) }
+  }
+
+  func hasTab(_ id: String) -> Bool { tabIds.contains(id) }
+
+  /// The strip's tabs, made from the open tabs and the pins.
+  var tabGroup: TabGroup { tabs.group(pinned: pinIds, tab: tabItem(_:pinned:)) }
+
   func syncModTabs() {
-    for (id, address) in modTabs where !modPages.contains(address) {
-      tabs.discard(id)
+    for (id, address) in modTabs where !modPages.contains(address) && !session.isPinned(id) {
+      tabs.discard(id, pinned: pinIds)
       releaseTabContents(id, closingPane: false)
     }
 
-    syncPins()
+    pinsChanged()
     update()
   }
 
-  /// Opens the project's available pins at the front in their order. Pins already open keep their local addresses.
-  private func syncPins() {
-    let pinned = availablePins
-    let leaving = tabs.group.items.filter { $0.isPinned && !pinned.map(\.id).contains($0.id) }.map(\.id)
+  /// Takes in the pins the conversation shows now. A tab that is no longer a pin closes, or stays open as the first of the other tabs
+  /// while it holds unsaved edits or is in `unpinned`, which the user just unpinned here. Either way it keeps the place it was pinned
+  /// at unless it has its own. A tab that became a pin leaves the other tabs.
+  private func pinsChanged(keeping unpinned: [String] = []) {
+    let pins = availablePins
+    let leaving = shownPins.filter { shown in !pins.contains { $0.id == shown.id } }
 
-    for id in leaving {
-      if drafts.unsaved(at: item(id)?.fileURL) != nil {
-        tabs.group.setPinned(false, for: id)
-      } else {
-        tabs.discard(id)
-        releaseTabContents(id, closingPane: false)
-      }
-    }
+    for entry in leaving where session.history.place(for: entry.id) == nil { session.history.setPlace(entry) }
 
-    for (index, entry) in pinned.enumerated() {
-      if !tabs.contains(entry.id) { tabs.group.open(tabItem(entry.id, pinned: true), selecting: false) }
+    let keeping = unpinned + leaving.map(\.id).filter { drafts.unsaved(at: item($0)?.fileURL) != nil }
 
-      tabs.group.setPinned(true, for: entry.id)
-      tabs.group.move(entry.id, to: index)
-    }
+    tabs.repin(from: shownPins.map(\.id), to: pins.map(\.id), keeping: keeping)
+
+    for entry in leaving where !keeping.contains(entry.id) { releaseTabContents(entry.id, closingPane: false) }
+
+    shownPins = pins
   }
 
-  /// Brings the tabs' titles, the saved state and the view in line.
+  /// Brings the saved state and the view in line.
   func refresh() {
-    for tab in tabs.group.items where tab.id != ViewerTabs.homeId { updateTab(tab) }
-
+    let open = Set(tabIds)
+    fileIcons = fileIcons.filter { open.contains($0.key) }
+    reloadable = reloadable.filter { open.contains($0.key) }
     viewController.strip.editsSelectedTab = selected?.kind.isInternal != true
 
-    updateFileDraftIndicators()
     save()
     viewController.refresh()
 
@@ -209,30 +228,9 @@ final class Viewer: NSObject {
   }
 
   func refreshPageMetadata(for id: String) {
-    if let tab = tabs.group.items.first(where: { $0.id == id }), updateTab(tab) {
-      viewController.strip.group = tabs.group
-    }
-
+    viewController.strip.group = tabGroup
     save()
     refreshHome()
-  }
-
-  @discardableResult
-  private func updateTab(_ tab: TabItem) -> Bool {
-    guard let item = item(tab.id) else { return false }
-
-    let title = title(of: item)
-    let titleChanged = tab.title != title
-    let toolTipChanged = tab.toolTip != item.address
-    let fieldChanged = tab.fieldText != item.address
-
-    if titleChanged { tabs.group.setTitle(title, for: tab.id) }
-
-    if toolTipChanged { tabs.group.setToolTip(item.address, for: tab.id) }
-
-    if fieldChanged { tabs.group.setFieldText(item.address, for: tab.id) }
-
-    return titleChanged || toolTipChanged || fieldChanged
   }
 
   /// A tab's or the start page's item: one the conversation keeps, where its tab last was, or that place alone.
@@ -240,15 +238,34 @@ final class Viewer: NSObject {
     session.history.item(id, pin: session.pin(for: id), in: currentTranscript, folder: folder) ?? elsewhere.first { $0.id == id }
   }
 
-  private func title(of item: ViewerItem) -> String { item.label.isEmpty ? String(localized: .viewerUntitled) : item.label }
+  /// A tab as the strip shows it: its item's title, address and icon, its unsaved edits, and its reload button.
+  private func tabItem(_ id: String, pinned: Bool) -> TabItem {
+    if id == ViewerTabs.homeId { return ViewerTabs.homeItem }
 
-  func tabItem(_ id: String, pinned: Bool = false) -> TabItem {
     guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), isPinned: pinned) }
 
-    let buttons = supportsReload(item) ? [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))] : []
-    let icon: TabItem.Icon = item.kind == .file ? .image(NSWorkspace.shared.icon(forFile: item.address)) : .symbol(item.kind.symbolName)
+    let runtime = services.artifacts
 
-    return TabItem(id: id, title: title(of: item), icon: icon, toolTip: item.address, fieldText: item.address, buttons: buttons, isPinned: pinned)
+    if runtime.revision != reloadRevision {
+      reloadable = [:]
+      reloadRevision = runtime.revision
+    }
+
+    let canReload = reloadable[id] ?? supportsReload(item)
+    reloadable[id] = canReload
+    let buttons = canReload ? [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))] : []
+    var icon = TabItem.Icon.symbol(item.kind.symbolName)
+
+    if item.kind == .file {
+      let image = fileIcons[id] ?? NSWorkspace.shared.icon(forFile: item.address)
+      fileIcons[id] = image
+      icon = .image(image)
+    }
+
+    let title = item.label.isEmpty ? String(localized: .viewerUntitled) : item.label
+    let isEdited = drafts.hasUnsaved && drafts.unsaved(at: item.fileURL) != nil
+
+    return TabItem(id: id, title: title, icon: icon, toolTip: item.address, isEdited: isEdited, fieldText: item.address, buttons: buttons, isPinned: pinned)
   }
 
   // MARK: Session
@@ -279,23 +296,9 @@ final class Viewer: NSObject {
   /// Brings back the session's saved tabs. What was opened before the session had an id, or under a session that started over, comes
   /// along.
   func adopt(_ id: String) {
-    if let state = session.adopt(id, unpinned: tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
-      var group = TabGroup()
-
+    if let state = session.adopt(id, unpinned: tabs.ids) {
       livePages.restoreTabs(state.tabs.map(\.id))
-
-      for entry in state.tabs {
-        let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id)
-
-        group.open(item, selecting: false)
-      }
-
-      tabs.group = group
-      syncPins()
-
-      if let selection = state.selection { tabs.group.select(selection) }
-
-      if tabs.group.items.isEmpty { tabs.openHome() }
+      tabs.restore(state.tabs.map(\.id), selection: state.selection, pinned: pinIds)
     }
 
     // Every conversation saves the start page it opened with, which would come back beside the pins.
@@ -305,10 +308,11 @@ final class Viewer: NSObject {
 
   /// A project with pinned tabs opens on the first of them instead of a start page that is the only other tab.
   private func openOnPinned() {
-    guard tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId], let first = availablePins.first else { return }
+    let pins = pinIds
+    guard tabs.ids == [ViewerTabs.homeId], let first = pins.first else { return }
 
-    tabs.group.close(ViewerTabs.homeId)
-    tabs.group.select(first.id)
+    tabs.discard(ViewerTabs.homeId, pinned: pins)
+    tabs.select(first)
   }
 
   /// Saves the conversation's tabs and any local addresses for the project's pins. A closed Viewer saves nothing, so a late refresh
@@ -316,7 +320,7 @@ final class Viewer: NSObject {
   private func save() {
     guard !isClosed else { return }
 
-    session.save(tabs: tabs.group.items.map(\.id), selection: tabs.selection) { item($0)?.entry }
+    session.save(tabs: tabs.ids, selection: tabs.selection) { item($0)?.entry }
   }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
@@ -359,7 +363,7 @@ final class Viewer: NSObject {
     // Files and tabs from other conversations keep their place when they open here.
     if item.kind == .file || item.origin == .elsewhere { session.history.setPlace(item.entry) }
 
-    if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
+    if hasTab(id) { tabs.select(id) } else { tabs.open(id, pinned: pinIds) }
 
     pages.activate(item)
 
@@ -385,39 +389,40 @@ final class Viewer: NSObject {
     if case .button(let id, "reload") = action, isVisible { return reload(id) }
 
     // Closing the start page as the last tab would only open it again, so it closes the Viewer.
-    if case .close(ViewerTabs.homeId) = action, tabs.group.items.map(\.id) == [ViewerTabs.homeId] { return hide() }
+    if case .close(ViewerTabs.homeId) = action, tabIds == [ViewerTabs.homeId] { return hide() }
 
     switch action {
     case .togglePin(let id):
       if session.isPinned(id) {
-        tabs.group.setPinned(false, for: id)
-        tabs.group.move(id, to: availablePins.count - 1)
         session.unpin(id)
-        update()
+        pinsChanged(keeping: [id])
       } else if let entry = item(id)?.entry {
         session.pin(entry)
+        pinsChanged()
       }
+
+      update()
     case .move(let id, let destination):
       if session.isPinned(id) {
         session.movePin(id, to: destination, among: availablePins)
       } else {
-        let index = max(availablePins.count, destination)
-        change { $0.apply(.move(id, to: index)) }
+        let index = max(pinIds.count, destination)
+        change { $0.apply(.move(id, to: index), pinned: $1) }
       }
     case .close(let id):
-      change(unpinning: id) { $0.apply(action) }
+      change(unpinning: id) { $0.apply(action, pinned: $1) }
     default:
-      change { $0.apply(action) }
+      change { $0.apply(action, pinned: $1) }
     }
   }
 
-  /// Changes the tabs, first asking about unsaved files in the tabs the change closes. When it asks, it returns the task that resolves
-  /// to whether the change went ahead.
+  /// Changes the tabs, given the pins, first asking about unsaved files in the tabs the change closes. Closing the tab `pin` unpins
+  /// it. When it asks, it returns the task that resolves to whether the change went ahead.
   @discardableResult
-  func change(unpinning pin: String? = nil, _ mutate: @escaping (inout ViewerTabs) -> Void) -> Task<Bool, Never>? {
+  func change(unpinning pin: String? = nil, _ mutate: @escaping (inout ViewerTabs, [String]) -> Void) -> Task<Bool, Never>? {
     var next = tabs
-    mutate(&next)
-    let removing = tabs.group.items.map(\.id).filter { !next.contains($0) }
+    mutate(&next, pinIds)
+    let removing = tabIds.filter { !openIds(next, unpinning: pin).contains($0) }
     let unsaved = drafts.unsaved(at: removing.lazy.compactMap { self.item($0)?.fileURL })
     guard !unsaved.isEmpty else {
       applyTabs(next, unpinning: pin)
@@ -428,15 +433,15 @@ final class Viewer: NSObject {
       guard let self, await drafts.confirmClosing(unsaved, in: conversation.window), !isClosed else { return false }
 
       var updated = tabs
-      mutate(&updated)
-      let removesNewTabs = tabs.group.items.contains { !updated.contains($0.id) && !removing.contains($0.id) }
+      mutate(&updated, pinIds)
+      let open = openIds(updated, unpinning: pin)
 
-      if removesNewTabs {
+      if tabIds.contains(where: { !open.contains($0) && !removing.contains($0) }) {
         // A page can open while the sheet is up. Limit the close to the tabs that were there when it appeared.
-        let confirmed = removing.filter { !updated.contains($0) }
+        let confirmed = removing.filter { !open.contains($0) }
         updated = tabs
 
-        for id in confirmed { updated.close(id) }
+        for id in confirmed { updated.close(id, pinned: pinIds) }
       }
 
       applyTabs(updated, unpinning: pin)
@@ -444,13 +449,20 @@ final class Viewer: NSObject {
     }
   }
 
+  /// The tabs open once `next` takes the place of the tabs and the closed tab `pin` is unpinned.
+  private func openIds(_ next: ViewerTabs, unpinning pin: String?) -> [String] { pinIds.filter { $0 != pin } + next.ids }
+
   private func applyTabs(_ next: ViewerTabs, unpinning pin: String?) {
-    let removed = tabs.group.items.map(\.id).filter { !next.contains($0) }
+    let open = openIds(next, unpinning: pin)
+    let removed = tabIds.filter { !open.contains($0) }
     tabs = next
 
     for id in removed { releaseTabContents(id) }
 
-    if let pin, removed.contains(pin) { session.unpin(pin) }
+    if let pin, removed.contains(pin) {
+      session.unpin(pin)
+      shownPins = availablePins
+    }
 
     update()
   }
@@ -490,39 +502,27 @@ final class Viewer: NSObject {
 
   /// Selects the next or previous tab, around the ends.
   func step(_ offset: Int) {
-    tabs.group.cycle(offset)
+    tabs.cycle(offset, pinned: pinIds)
 
     if let selection = tabs.selection { present(selection) }
   }
 
   func closeArtifact(_ artifact: String) {
-    let tabIds = tabs.group.items.map(\.id).filter { id in
+    let artifactTabs = tabIds.filter { id in
       item(id).flatMap { MountAddress($0.address) }?.artifact == artifact
     }
     let pageIds = nativePages.loaded.filter { $0.loaded.id == artifact }.map(\.itemId)
 
-    for id in Set(tabIds + pageIds) { closeTab(id) }
+    for id in Set(artifactTabs + pageIds) { closeTab(id) }
   }
 
   func closeTab(_ id: String) {
-    guard tabs.contains(id) else {
+    guard hasTab(id) else {
       pages.close(for: id)
       return update()
     }
 
     handle(.close(id))
-  }
-
-  // MARK: File drafts
-
-  func updateFileDraftIndicators() {
-    let hasDrafts = drafts.hasUnsaved
-
-    for tab in tabs.group.items {
-      let edited = hasDrafts && drafts.unsaved(at: item(tab.id)?.fileURL) != nil
-
-      if tab.isEdited != edited { tabs.group.setEdited(edited, for: tab.id) }
-    }
   }
 
   // MARK: Showing
@@ -538,10 +538,10 @@ final class Viewer: NSObject {
       let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
       revealing = place.map { (entry.id, $0) }
 
-      if !tabs.contains(entry.id) { session.history.setPlace(entry) }
+      if !hasTab(entry.id) { session.history.setPlace(entry) }
 
       session.history.keep(entry, in: currentTranscript, folder: folder)
-      tabs.open(tabItem(entry.id))
+      tabs.open(entry.id, pinned: pinIds)
       present(entry.id)
     }
 
@@ -590,10 +590,13 @@ final class Viewer: NSObject {
       drafts.close(source)
       session.history.rename(old, to: entry)
 
-      if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }
+      tabs.rename(old, to: entry.id, pinned: pinIds)
 
-      // The tab already has the new id, so this Viewer has nothing to sync; the others swap the old pin's tab for the new one.
-      if pins.contains(where: { $0.id == old }) { session.replacePin(old, with: entry) }
+      // Every Viewer of the project swaps the old pin's tab for the new one.
+      if pins.contains(where: { $0.id == old }) {
+        session.replacePin(old, with: entry)
+        pinsChanged()
+      }
     }
 
     show(.file(url))
@@ -621,7 +624,7 @@ final class Viewer: NSObject {
 
     session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: pane.title), in: currentTranscript, folder: folder)
     guard selecting else {
-      if !tabs.contains(id) { tabs.open(tabItem(id), selecting: false) }
+      if !hasTab(id) { tabs.open(id, selecting: false, pinned: pinIds) }
 
       return refresh()
     }
@@ -669,9 +672,9 @@ final class Viewer: NSObject {
   func drive(_ page: any ViewerTabPage) {
     pages.drive(page)
 
-    guard page !== shown, tabs.group.items.contains(where: { $0.id == page.itemId && !$0.hasActivity }) else { return }
+    guard page !== shown, !tabs.activity.contains(page.itemId), hasTab(page.itemId) else { return }
 
-    tabs.group.setActivity(true, for: page.itemId)
+    tabs.markActivity(page.itemId)
     refresh()
   }
 

@@ -74,8 +74,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     content.file.onDraftChange = { [unowned self] in
       guard let viewer else { return }
 
-      viewer.updateFileDraftIndicators()
-      strip.group = viewer.tabs.group
+      strip.group = viewer.tabGroup
       refreshToolbar()
     }
     content.file.onDisplay = { [unowned self] in (parent as? ViewerPanel)?.refreshFileBar() }
@@ -166,7 +165,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     let selected = viewer.selected
     let editorHadFocus = content.file.isEditing && view.window?.firstResponder === content.file.focusView
 
-    strip.group = viewer.tabs.group
+    strip.group = viewer.tabGroup
     content.show(showing(selected, in: viewer))
 
     if let revealing = viewer.revealing, revealing.id == selected?.id {
