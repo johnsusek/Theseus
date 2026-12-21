@@ -488,7 +488,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. From a folder's context
-  /// menu it is filed in that folder.
+  /// menu it is filed in that folder. The Viewer stays open or closed as it was.
   @objc func newConversation(_ sender: Any?) {
     let conversation = projectState.conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
     let folderId = ((sender as? NSMenuItem)?.representedObject as? SessionFolder)?.id
@@ -498,8 +498,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       perform(String(localized: .sidebarFolderFailed)) { try app.workspace.setFolder(folderId, for: [session]) }
     }
 
-    shown?.viewer.hide()
-    showsViewer = false
     show(conversation)
     window?.makeFirstResponder(conversation.focusView)
   }
