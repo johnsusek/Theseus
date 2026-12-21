@@ -1,10 +1,7 @@
 import ClaudeEngine
 import Foundation
-import TheseusStorage
 
-/// Every project and session the CLI has on disk, plus what only this app knows about them:
-/// subsession links, titles set here, the archived and pinned flags, folders and each session's settings, kept in `records.json`,
-/// and each project's folders, kept in `folders.json`.
+/// Every project and session the CLI has on disk, plus what only this app knows about them, which `RecordStore` keeps.
 /// Subagents are sessions too, filed under the session or agent that started them.
 @MainActor @Observable
 public final class Workspace {
@@ -16,8 +13,8 @@ public final class Workspace {
   public private(set) var unreadable: [URL] = []
   /// Why `records.json` failed to decode on the last `reload`. While set, nothing writes the file, so the records in it survive for the
   /// user to repair.
-  public var recordsError: (any Error)? { records.readError }
-  public var foldersError: (any Error)? { folders.readError }
+  public var recordsError: (any Error)? { records.recordsError }
+  public var foldersError: (any Error)? { records.foldersError }
   /// The account's plan limits, as the live session that read them last reported.
   public private(set) var planUsage: PlanUsage?
   /// The purchased usage credits left, read while credits are on; nil until read or when the read failed.
@@ -27,11 +24,11 @@ public final class Workspace {
   @ObservationIgnored public let projectsDirectory: URL
   /// Where every running CLI registers itself as `<pid>.json`.
   @ObservationIgnored public let sessionsDirectory: URL
-  public var recordsURL: URL { records.file.url }
+  public var recordsURL: URL { records.recordsURL }
   /// The CLIs this app launched, for `OrphanRecovery`.
   @ObservationIgnored public let launchesURL: URL
   @ObservationIgnored private let summaryCache: URL?
-  public var foldersURL: URL { folders.file.url }
+  public var foldersURL: URL { records.foldersURL }
   /// The Scratch project. Sessions run in any `scratch-<date>-<hex>` folder, such as the desktop app's "This computer" sessions, file
   /// under it, and `start(in:)` makes it on first use.
   @ObservationIgnored public let scratchDirectory: URL
@@ -60,9 +57,7 @@ public final class Workspace {
   @ObservationIgnored public var onFileWritten: @MainActor (URL) -> Void = { _ in }
   @ObservationIgnored private var sessionsById: [String: Session] = [:]
   @ObservationIgnored private var deferredHistory: (session: Session, release: Task<Void, Never>)?
-  @ObservationIgnored private var records: StoredValue<[String: Record]>
-  /// Each project's folders, by project path.
-  @ObservationIgnored private var folders: StoredValue<[String: [SessionFolder]]>
+  @ObservationIgnored private let records: RecordStore
   @ObservationIgnored private var desktopSessions = DesktopSessions()
   @ObservationIgnored private var desktopMarks: [String: DesktopMarks] = [:]
   /// Each subagent's parent: the session, or the agent, whose Agent call started it.
@@ -76,25 +71,11 @@ public final class Workspace {
   /// Each project folder's date when `discoverTranscripts` last listed it.
   @ObservationIgnored private var folderStamps: [URL: Date] = [:]
 
-  private struct Record: Codable {
-    var parentId: String?
-    var title: String?
-    var isArchived = false
-    var isPinned = false
-    var folderId: String?
-    var settings: SessionSettings?
-    var customModel: CustomModelRef?
-    var readAt: Date?
-    var turnEndedAt: Date?
-    var branch: String?
-  }
-
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil) {
     self.projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
     self.sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
-    self.records = StoredValue(StoreFile(recordsDirectory.appending(path: "records.json")), default: [:])
-    self.folders = StoredValue(StoreFile(recordsDirectory.appending(path: "folders.json")), default: [:])
+    self.records = RecordStore(directory: recordsDirectory)
     self.launchesURL = recordsDirectory.appending(path: "launches.json")
     self.scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
@@ -126,13 +107,12 @@ public final class Workspace {
 
   /// The titles set through `rename`, by session id, from `records.json` in `recordsDirectory`; empty before the first record is saved.
   nonisolated public static func titles(in recordsDirectory: URL) throws -> [String: String] {
-    try StoreFile<[String: Record]>(recordsDirectory.appending(path: "records.json")).read()?.compactMapValues(\.title) ?? [:]
+    try RecordStore.recordsFile(in: recordsDirectory).read()?.compactMapValues(\.title) ?? [:]
   }
 
   /// Rescans the transcripts and reloads `records.json` and `folders.json`. Session objects keep their identity across reloads.
   public func reload() async throws {
     records.reload()
-    self.folders.reload()
 
     let known = Set(sessionsById.keys)
     let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory, cache: summaryCache)
@@ -166,15 +146,7 @@ public final class Workspace {
 
     // A session that was given settings and then never ran, in an app that quit without closing it, left a record and no transcript.
     // Records are pruned only after a scan that listed every folder, or a read failure would drop them for good.
-    let kept = records.value.filter { onDisk.contains($0.key) || seen.contains($0.key) || added.contains($0.key) || sessionsById[$0.key]?.live != nil }
-
-    if unlisted.isEmpty, recordsError == nil, kept.count < records.value.count {
-      do {
-        try records.save(kept)
-      } catch {
-        log.error("Records not pruned: \(error.localizedDescription, privacy: .public)")
-      }
-    }
+    if unlisted.isEmpty { records.prune { onDisk.contains($0) || seen.contains($0) || added.contains($0) || sessionsById[$0]?.live != nil } }
 
     rebuild()
   }
@@ -210,17 +182,11 @@ public final class Workspace {
   public func start(in directory: URL, parent: Session? = nil, folderId: String? = nil, settings: SessionSettings = SessionSettings(), customModel: CustomModelRef? = nil, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     if directory.standardizedFileURL == scratchDirectory { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
 
-    let session = Session(id: UUID().uuidString.lowercased(), workingDirectory: directory, updatedAt: .now)
-    session.createdAt = .now
-    session.settings = settings
-    session.customModel = customModel
+    let session = Session(id: UUID().uuidString.lowercased(), workingDirectory: directory, updatedAt: .now, createdAt: .now, settings: settings, customModel: customModel)
     var options = try launchOptions(for: session, configure)
     options.sessionId = session.id
     options.workingDirectory = try await authorizedDirectory(options.workingDirectory, using: authorize)
-
-    if parent != nil || folderId != nil || settings != SessionSettings() || customModel != nil {
-      try updateRecord(session.id) { $0 = Record(parentId: parent?.id, folderId: folderId, settings: settings, customModel: customModel) }
-    }
+    try records.file(session, under: parent, in: folderId)
 
     session.live = makeLive(options, session)
     session.historyLoad = Task {}
@@ -292,10 +258,7 @@ public final class Workspace {
 
     do {
       // The prompt about to be sent makes its branch the newest.
-      if session.branch != nil {
-        try updateRecord(session.id) { $0.branch = nil }
-        session.branch = nil
-      }
+      if session.branch != nil { try records.setBranch(nil, of: session) }
 
       return try await open(session, configure: {
         configure(&$0)
@@ -320,17 +283,13 @@ public final class Workspace {
     guard let file = await transcriptFile(of: session) else { return }
 
     await retire(session)
-    try updateRecord(session.id) { $0.branch = promptId }
-    session.branch = promptId
+    try records.setBranch(promptId, of: session)
     session.historyGeneration += 1
     session.historyReader = nil
     try await read(session, from: file).value
 
     // A version on the newest branch needs nothing kept to show it.
-    if promptId != nil, session.branch == promptId, session.transcript.earlierVersionTurn == nil {
-      try updateRecord(session.id) { $0.branch = nil }
-      session.branch = nil
-    }
+    if promptId != nil, session.branch == promptId, session.transcript.earlierVersionTurn == nil { try records.setBranch(nil, of: session) }
   }
 
   /// Closes the session's process and lets go of it, ahead of a change to the branch the conversation shows, which the process's
@@ -433,9 +392,7 @@ public final class Workspace {
     guard servers.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
     guard let server = servers.first else { return }
 
-    let ref = CustomModelRef(serverId: server.id, modelId: modelId)
-    try updateRecord(session.id) { $0.customModel = ref }
-    session.customModel = ref
+    try records.setCustomModel(CustomModelRef(serverId: server.id, modelId: modelId), of: session)
   }
 
   private func authorizedDirectory(_ directory: URL, using authorize: LaunchAuthorization?) async throws -> URL {
@@ -686,13 +643,7 @@ public final class Workspace {
   }
 
   /// Records that the session is on screen now. Saves only when it was unread.
-  public func markRead(_ session: Session) throws {
-    guard session.isUnread else { return }
-
-    let now = Date.now
-    try updateRecord(session.id) { $0.readAt = now }
-    session.readAt = now
-  }
+  public func markRead(_ session: Session) throws { try records.markRead(session) }
 
   /// Reads the transcript into the session, leaving its last turn open while another process is busy with it.
   private func read(_ session: Session, from file: URL) -> Task<Void, any Error> {
@@ -724,85 +675,29 @@ public final class Workspace {
   }
 
   /// Sets the app's title for a session; nil falls back to the CLI's.
-  public func rename(_ session: Session, to title: String?) throws {
-    try updateRecord(session.id) { $0.title = title }
-    session.appTitle = title
-  }
+  public func rename(_ session: Session, to title: String?) throws { try records.rename(session, to: title) }
 
   /// Changes the settings a conversation's next launch passes, for one with no process running.
-  public func changeSettings(of session: Session, _ change: (inout SessionSettings) -> Void) throws {
-    var settings = session.settings
-    change(&settings)
-    try updateRecord(session.id) { $0.settings = settings }
-    session.settings = settings
-  }
+  public func changeSettings(of session: Session, _ change: (inout SessionSettings) -> Void) throws { try records.changeSettings(of: session, change) }
 
   /// Archiving also marks the session read.
-  public func setArchived(_ session: Session, _ isArchived: Bool) throws {
-    let readAt = isArchived && session.isUnread ? Date.now : session.readAt
-    try updateRecord(session.id) {
-      $0.isArchived = isArchived
-      $0.readAt = readAt
-    }
+  public func setArchived(_ session: Session, _ isArchived: Bool) throws { try records.setArchived(session, isArchived) }
 
-    session.isArchived = isArchived
-    session.readAt = readAt
-  }
-
-  public func setPinned(_ session: Session, _ isPinned: Bool) throws {
-    try updateRecord(session.id) { $0.isPinned = isPinned }
-    session.isPinned = isPinned
-  }
-
-  /// Saves the records with one changed, and keeps the change only once the save succeeds, so a failed save never reaches disk later.
-  private func updateRecord(_ id: String, _ change: (inout Record) -> Void) throws {
-    var proposed = records.value
-    change(&proposed[id, default: Record()])
-    try records.save(proposed)
-  }
+  public func setPinned(_ session: Session, _ isPinned: Bool) throws { try records.setPinned(session, isPinned) }
 
   // MARK: Folders
 
   /// Adds a folder to `project`, after its others.
   @discardableResult
-  public func createFolder(in project: Project, named name: String) throws -> SessionFolder {
-    let folder = SessionFolder(id: UUID().uuidString.lowercased(), name: name)
-    try changeFolders(of: project) { $0.append(folder) }
-    return folder
-  }
+  public func createFolder(in project: Project, named name: String) throws -> SessionFolder { try records.createFolder(in: project, named: name) }
 
-  public func renameFolder(_ id: String, in project: Project, to name: String) throws {
-    try changeFolders(of: project) { folders in
-      if let index = folders.firstIndex(where: { $0.id == id }) { folders[index].name = name }
-    }
-  }
+  public func renameFolder(_ id: String, in project: Project, to name: String) throws { try records.renameFolder(id, in: project, to: name) }
 
-  /// Removes the folder from `project`; the sessions in it go back to being unfiled. When the sessions fail to save, the folder is put
-  /// back, so a failure leaves both as they were.
-  public func deleteFolder(_ id: String, in project: Project) throws {
-    let before = project.folders
-    try changeFolders(of: project) { $0.removeAll { $0.id == id } }
-
-    do {
-      try setFolder(nil, for: project.sessions.filter { $0.folderId == id })
-    } catch {
-      do {
-        try changeFolders(of: project) { $0 = before }
-      } catch let restoreError {
-        log.error("Deleted folder not restored: \(restoreError.localizedDescription, privacy: .public)")
-      }
-      throw error
-    }
-  }
+  /// Removes the folder from `project`; the sessions in it go back to being unfiled.
+  public func deleteFolder(_ id: String, in project: Project) throws { try records.deleteFolder(id, in: project) }
 
   /// Puts a deleted folder back at `index` among the project's folders, as Undo Delete Folder does.
-  public func restoreFolder(_ folder: SessionFolder, at index: Int, in project: Project) throws {
-    try changeFolders(of: project) { folders in
-      guard !folders.contains(where: { $0.id == folder.id }) else { return }
-
-      folders.insert(folder, at: min(index, folders.count))
-    }
-  }
+  public func restoreFolder(_ folder: SessionFolder, at index: Int, in project: Project) throws { try records.restoreFolder(folder, at: index, in: project) }
 
   /// The project at `path`, made when no session has filed one there yet, so it can hold folders before its first conversation.
   public func project(at path: URL) -> Project {
@@ -815,50 +710,15 @@ public final class Workspace {
   }
 
   /// Files `sessions` in the folder `id`, unpinning them so they list in it, or takes them out of their folder when nil.
-  public func setFolder(_ id: String?, for sessions: [Session]) throws {
-    guard !sessions.isEmpty else { return }
-
-    var proposed = records.value
-
-    for session in sessions {
-      proposed[session.id, default: Record()].folderId = id
-      if id != nil { proposed[session.id, default: Record()].isPinned = false }
-    }
-
-    try records.save(proposed)
-
-    for session in sessions {
-      session.folderId = id
-      if id != nil { session.isPinned = false }
-    }
-  }
+  public func setFolder(_ id: String?, for sessions: [Session]) throws { try records.setFolder(id, for: sessions) }
 
   /// Nests `sessions` under `parent`, unpinning them so they list under it, or makes them top-level conversations when nil. A link
   /// from the Claude app or an Agent call still applies when nil.
   public func setParent(_ parent: Session?, for sessions: [Session]) throws {
     guard !sessions.isEmpty else { return }
 
-    var proposed = records.value
-
-    for session in sessions {
-      proposed[session.id, default: Record()].parentId = parent?.id
-      if parent != nil { proposed[session.id, default: Record()].isPinned = false }
-    }
-
-    try records.save(proposed)
+    try records.setParent(parent, for: sessions)
     rebuild()
-  }
-
-  /// Saves `folders.json` with the project's folders changed, and keeps the change only once the save succeeds.
-  private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
-    folders.reload()
-
-    var changed = folders.value[project.path.path] ?? []
-    change(&changed)
-    var proposed = folders.value
-    proposed[project.path.path] = changed.isEmpty ? nil : changed
-    try folders.save(proposed)
-    project.folders = changed
   }
 
   /// `--resume` restores none of the session's settings, so every launch passes them again.
@@ -936,10 +796,7 @@ public final class Workspace {
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, sessionsById[session.id] != nil else { return }
 
-      try updateRecord(session.id) { record in
-        record.settings = session.settings
-        record.turnEndedAt = session.turnEndedAt
-      }
+      try records.saveLive(session)
     }
 
     live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
@@ -953,31 +810,18 @@ public final class Workspace {
   private func forget(_ session: Session) throws {
     sessionsById[session.id] = nil
     rebuild()
-    guard records.value[session.id] != nil else { return }
-
-    var kept = records.value
-    kept[session.id] = nil
-    try records.save(kept)
+    try records.forget(session.id)
   }
 
   /// Files every session under its project, applies records and links subsessions to their parents.
   private func rebuild() {
     let existing = Dictionary(uniqueKeysWithValues: projects.map { ($0.path, $0) })
-    let parentIds = sessionsById.compactMapValues { records.value[$0.id]?.parentId ?? $0.desktop?.parentId ?? agentParents[$0.id] }
+    let parentIds = sessionsById.compactMapValues { records.parentId(of: $0.id) ?? $0.desktop?.parentId ?? agentParents[$0.id] }
     var grouped: [URL: [Session]] = [:]
     var children: [String: [Session]] = [:]
 
     for session in sessionsById.values {
-      let record = records.value[session.id]
-      session.appTitle = record?.title
-      session.isArchived = record?.isArchived ?? false
-      session.isPinned = record?.isPinned ?? false
-      session.folderId = record?.folderId
-      session.settings = record?.settings ?? SessionSettings()
-      session.customModel = record?.customModel
-      session.readAt = record?.readAt
-      session.turnEndedAt = record?.turnEndedAt
-      session.branch = record?.branch
+      records.apply(to: session)
       session.parent = nil
 
       if let parentId = parentIds[session.id], let parent = sessionsById[parentId] {
@@ -1007,13 +851,12 @@ public final class Workspace {
     // Matched by path string, since URL equality counts a trailing slash and would make a second project for the same folder.
     let groupedPaths = Set(grouped.keys.map(\.path))
 
-    for path in folders.value.keys.map({ URL(filePath: $0).standardizedFileURL }) where !groupedPaths.contains(path.path) { grouped[path] = [] }
+    for path in records.folderPaths.map({ URL(filePath: $0).standardizedFileURL }) where !groupedPaths.contains(path.path) { grouped[path] = [] }
 
     let filed = grouped.map { path, sessions in
       let project = existing[path] ?? Project(path: path)
       if !Self.same(project.sessions, sessions) { project.sessions = sessions }
-      let projectFolders = folders.value[path.path] ?? []
-      if project.folders != projectFolders { project.folders = projectFolders }
+      records.applyFolders(to: project)
       for session in sessions { session.project = project }
       return project
     }

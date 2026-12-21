@@ -167,10 +167,13 @@ public final class Session: Identifiable {
     return ended > seen
   }
 
-  init(id: String, workingDirectory: URL, updatedAt: Date) {
+  init(id: String, workingDirectory: URL, updatedAt: Date, createdAt: Date? = nil, settings: SessionSettings = SessionSettings(), customModel: CustomModelRef? = nil) {
     self.id = id
     self.workingDirectory = workingDirectory
     self.updatedAt = updatedAt
+    self.createdAt = createdAt
+    self.settings = settings
+    self.customModel = customModel
   }
 
   private func noteLastTurn() {
