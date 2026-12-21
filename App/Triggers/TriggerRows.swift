@@ -1,8 +1,9 @@
 import AppKit
+import TheseusCore
 import Triggers
 
-/// A row of the triggers list: a trigger, or one run under its trigger.
-enum TriggerListRow {
+/// A row of the triggers list: a trigger, or one run under its trigger, which has no link.
+enum TriggerListRow: SidebarRow {
   enum ID: Hashable {
     case trigger(String)
     case run(UUID)
@@ -16,6 +17,24 @@ enum TriggerListRow {
     case .trigger(let item): .trigger(item.path)
     case .run(let run): .run(run.id)
     }
+  }
+
+  var linkKind: ItemLink.Kind? {
+    guard case .trigger = self else { return nil }
+
+    return .trigger
+  }
+
+  var linkKey: String {
+    guard case .trigger(let item) = self else { return "" }
+
+    return URL(filePath: item.path).standardizedFileURL.path
+  }
+
+  var linkTitle: String {
+    guard case .trigger(let item) = self else { return "" }
+
+    return item.name
   }
 }
 

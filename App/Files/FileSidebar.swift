@@ -6,7 +6,7 @@ import TheseusUI
 
 /// One item in the file tree. Nodes keep their identity across relistings, so expansion and selection survive a change on disk.
 @MainActor
-final class FileNode {
+final class FileNode: SidebarRow {
   let url: URL
   var entry: DirectoryEntry
   /// What the row shows in place of the item's name.
@@ -14,6 +14,9 @@ final class FileNode {
   var path: String { url.path }
   var name: String { url.lastPathComponent }
   var isFolder: Bool { entry.isCascadable }
+  nonisolated var linkKind: ItemLink.Kind? { .file }
+  nonisolated var linkKey: String { url.path }
+  nonisolated var linkTitle: String { url.lastPathComponent }
 
   init(_ entry: DirectoryEntry, label: String? = nil) {
     url = entry.url.standardizedFileURL
@@ -25,9 +28,12 @@ final class FileNode {
 /// A pinned file or folder's row in the Pinned group. It is its own object because the outline knows an item by identity, and a
 /// `FileNode` already has its place in the tree.
 @MainActor
-final class PinnedFileRow {
+final class PinnedFileRow: SidebarRow {
   let url: URL
   var path: String { url.path }
+  nonisolated var linkKind: ItemLink.Kind? { .file }
+  nonisolated var linkKey: String { url.path }
+  nonisolated var linkTitle: String { url.lastPathComponent }
 
   init(_ url: URL) { self.url = url }
 }
@@ -242,7 +248,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// The folder at the top of the tree that holds `path`: the project, or Notes.
   private func top(of path: String) -> String? { [rootPath, notesNode?.path].compactMap(\.self).first { path.hasPrefix($0 + "/") } }
 
-  var selectedLinks: [ItemLink] { selectedURLs.map { .file($0, project: root) } }
+  var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? any SidebarRow)?.link(in: root) } }
 
   // MARK: Listing
 
@@ -595,7 +601,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     let ignoredHere = node.path.hasPrefix(rootPath + "/") && isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
     let dimmed = node !== notesNode && (node.entry.isHidden || node.name.hasPrefix(".") || ignoredHere)
     cell.show(name: node.label ?? node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path))
-    cell.bookmark.isBookmarked = pins.isBookmarked(.file, project: root, key: node.path)
+    cell.bookmark.isBookmarked = pins.isBookmarked(node, in: root)
   }
 
   /// A pinned row: its name, then its folder in the secondary color, relative to the project or under Notes.
@@ -612,7 +618,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     }
 
     cell.show(name: pinned.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: pinned.path), dimmed: false, change: changed[pinned.path], unwatched: false, detail: place)
-    cell.bookmark.isBookmarked = pins.isBookmarked(.file, project: root, key: pinned.path)
+    cell.bookmark.isBookmarked = pins.isBookmarked(pinned, in: root)
     cell.toolTip = pinned.path
   }
 
