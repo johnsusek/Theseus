@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import Subprocess
-import TheseusStorage
 
 /// Runs a project's dev servers and VS Code tasks. Each command has its own process group and log.
 @MainActor
@@ -34,12 +33,6 @@ public final class PreviewServers {
   private enum Launch {
     case server(LaunchFiles.Configuration, URL)
     case task(VSCodeTask)
-  }
-
-  /// The process groups one run of Theseus started, in `records/<its pid>.json`.
-  private struct GroupRecord: Codable {
-    var owner: ProcessMark
-    var groups: [ProcessMark]
   }
 
   /// What a project's launch.json offers: its configurations, or why it cannot be read.
@@ -112,13 +105,12 @@ public final class PreviewServers {
   @ObservationIgnored private var joiners: [StartKey: Int] = [:]
   /// Each watched project's file watches and how many windows show it.
   @ObservationIgnored private var watchers: [URL: (consumers: Int, tasks: [Task<Void, Never>])] = [:]
-  /// Where each run of Theseus records the process groups it started.
-  @ObservationIgnored private let records: URL
-  @ObservationIgnored private var groups: [ProcessMark] = []
+  @ObservationIgnored private let ledger: ProcessLedger
   /// Stopping what an earlier run left; starts wait for it, since a leftover may hold the port.
   @ObservationIgnored private var leftovers: Task<Void, Never>?
 
-  public init(records: URL) { self.records = records }
+  /// `records` is where each run of Theseus records the process groups it started.
+  public init(records: URL) { ledger = ProcessLedger(records: records) }
 
   /// Keeps `offers` current for the project, picking up edits by hand, by pulls and by the agent, until each `watch` has its `unwatch`.
   public func watch(_ project: URL) {
@@ -388,11 +380,7 @@ public final class PreviewServers {
     guard server.isRunning else { return }
 
     server.processId = processId
-
-    if let group = ProcessMark(processId) {
-      groups.append(group)
-      saveGroups()
-    }
+    ledger.add(processId)
 
     if server.isStopping || Task.isCancelled {
       server.isStopping = true
@@ -407,7 +395,7 @@ public final class PreviewServers {
     server.exitCode = exitCode
     server.ended = .now
     server.processId = nil
-    saveGroups()
+    ledger.save()
 
     if server.failed { onFailure?(server) }
   }
@@ -428,75 +416,16 @@ public final class PreviewServers {
   public func stopForQuit(grace: Duration) async {
     for server in runs where server.isRunning { server.isStopping = true }
 
-    await stopProcessGroups(groups.filter(\.groupIsAlive).map(\.id), grace: grace)
-    groups = []
-    saveGroups()
+    await ledger.stopEveryGroup(grace: grace)
   }
 
   /// Stops the process groups that earlier runs of Theseus recorded and that still run, leaving those of a Theseus still running,
   /// and deletes the logs of runs that are gone.
   public func stopLeftovers() {
-    let records = records
-
-    leftovers = Task {
-      let files: [URL]
-
-      do {
-        files = try FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)
-      } catch CocoaError.fileReadNoSuchFile {
-        files = []
-      } catch {
-        log.error("Could not list \(records.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        files = []
-      }
-
-      var stale: [pid_t] = []
-
-      for file in files where file.pathExtension == "json" {
-        do {
-          guard let record = try StoreFile<GroupRecord>(file).read() else { continue }
-
-          if record.owner.isAlive { continue }
-
-          stale += record.groups.filter(\.groupIsAlive).map(\.id)
-        } catch {
-          log.error("Unreadable server record \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-
-        do {
-          try FileManager.default.removeItem(at: file)
-        } catch {
-          log.error("Server record not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-      }
-
+    leftovers = Task { [ledger] in
+      let stale = ledger.takeLeftovers()
       ServerLog.removeLeftovers()
       await stopProcessGroups(stale, grace: .seconds(2))
-    }
-  }
-
-  /// Writes the groups that still run to this run's record, or removes the record when none do.
-  private func saveGroups() {
-    groups = groups.filter(\.groupIsAlive)
-
-    let file = records.appending(path: "\(getpid()).json")
-
-    guard let owner = ProcessMark(getpid()), !groups.isEmpty else {
-      do {
-        try FileManager.default.removeItem(at: file)
-      } catch CocoaError.fileNoSuchFile {
-        return
-      } catch {
-        log.error("Server record not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      }
-
-      return
-    }
-
-    do {
-      try StoreFile(file).write(GroupRecord(owner: owner, groups: groups))
-    } catch {
-      log.error("Could not record server groups: \(error.localizedDescription, privacy: .public)")
     }
   }
 

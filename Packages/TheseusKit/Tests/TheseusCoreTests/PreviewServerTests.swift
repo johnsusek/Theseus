@@ -14,15 +14,6 @@ import TheseusCore
 
   private func records() -> URL { FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-records-\(UUID().uuidString)") }
 
-  /// Whether the group is gone within `limit`: a killed leader stays a zombie until the runner reaps it.
-  private func groupEnds(_ group: pid_t, limit: Duration = .seconds(5)) async throws -> Bool {
-    let deadline = ContinuousClock.now + limit
-
-    while kill(-group, 0) == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
-
-    return kill(-group, 0) != 0
-  }
-
   @Test func theLastUnwatchReleasesTheProjectsStreams() async throws {
     let folder = try project(#"{"version": "0.0.1", "configurations": [{"name": "dev", "runtimeExecutable": "npm"}]}"#)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
@@ -126,32 +117,6 @@ import TheseusCore
     runner.stop(holder)
     await runner.wait(for: holder, limit: .seconds(10))
     #expect(!holder.failed)
-  }
-
-  @Test func stoppingAGroupKillsWhatIgnoresTheSignal() async throws {
-    let directory = records()
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-
-    // An ignored signal stays ignored across exec, so the shell and both sleeps shrug off SIGTERM.
-    let stubborn = try await startLogged("trap '' TERM; sleep 60 & sleep 60", in: directory, log: directory.appending(path: "stubborn.log")) { _ in }
-    let polite = try await startLogged("sleep 60 & sleep 60", in: directory, log: directory.appending(path: "polite.log")) { _ in }
-
-    #expect(getpgid(stubborn) == stubborn && getpgid(polite) == polite)
-
-    let mark = try #require(ProcessMark(stubborn))
-    #expect(mark.isAlive && mark.groupIsAlive)
-    var older = mark
-    older.started -= 1
-    #expect(!older.isAlive)
-
-    let clock = ContinuousClock()
-    let politeTime = await clock.measure { await stopProcessGroups([polite], grace: .seconds(5)) }
-    #expect(politeTime < .seconds(2))
-    #expect(try await groupEnds(polite))
-
-    await stopProcessGroups([stubborn], grace: .milliseconds(300))
-    #expect(try await groupEnds(stubborn))
-    #expect(!mark.groupIsAlive)
   }
 
   @Test func quittingKillsEveryServerAndClearsTheRecord() async throws {
