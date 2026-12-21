@@ -5,47 +5,6 @@ import Observation
 import TheseusCore
 import TheseusUI
 
-enum SidebarMenu: CaseIterable {
-  case grouping, order
-
-  var title: String {
-    switch self {
-    case .grouping: String(localized: .menuViewGroupBy)
-    case .order: String(localized: .menuViewSortBy)
-    }
-  }
-
-  /// This menu for the list `commands` changes; the sort menu holds the grouping too.
-  @MainActor func menu(_ commands: SessionListCommands) -> NSMenu {
-    let section = { (kind: SidebarMenu) in [NSMenuItem.sectionHeader(title: kind.title)] + sidebarMenuItems(kind, commands) }
-    let menu = NSMenu(title: title)
-    menu.items = section(self)
-
-    if self == .order { menu.items += [.separator()] + section(.grouping) }
-
-    return menu
-  }
-}
-
-/// Items for the View menu, the sidebar's bar and the toolbar's sidebar menus, aimed at the sidebar `commands` changes.
-/// With no `commands`, as in the View menu, they reach the front window's sidebar.
-@MainActor
-func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> [NSMenuItem] {
-  let item = { (title: String, action: Selector, tag: Int) in
-    let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-    item.tag = tag
-    item.target = commands
-    return item
-  }
-
-  switch kind {
-  case .grouping:
-    return SidebarStyle.Grouping.allCases.map { item($0.title, #selector(SessionListCommands.groupSidebar(_:)), $0.rawValue) }
-  case .order:
-    return SidebarStyle.Order.allCases.map { item($0.title, #selector(SessionListCommands.sortSidebar(_:)), $0.rawValue) }
-  }
-}
-
 /// A list or view whose selection Pin and Add Bookmark act on, found by walking the responder chain from the window's first responder.
 @MainActor
 protocol LinkSource: AnyObject {
@@ -118,6 +77,13 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     guard let grouping = SidebarStyle.Grouping(rawValue: sender.tag) else { return }
 
     window.sessionStyle.grouping = grouping
+  }
+
+  /// The filter bar's and the toolbar's sort menu: Sort By, then Group By.
+  var sortMenu: NSMenu {
+    let order = choiceItems(SidebarStyle.Order.self, action: #selector(sortSidebar(_:)), target: self)
+    let grouping = choiceItems(SidebarStyle.Grouping.self, action: #selector(groupSidebar(_:)), target: self)
+    return sortAndGroupMenu(title: String(localized: .menuViewSortBy), order: order, grouping: grouping)
   }
 
   @objc func toggleSidebarFilter(_ sender: Any?) { filter.isOn.toggle() }

@@ -164,7 +164,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       keepCurrent(item) { [weak split] item in
         guard let commands = split?.container?.sessions.commands else { return }
 
-        item.menu = SidebarMenu.order.menu(commands)
+        item.menu = commands.sortMenu
       }
       return item
     }

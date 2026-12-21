@@ -99,7 +99,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     set { commands.query = newValue }
   }
 
-  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:)), nil), sortMenu: SidebarMenu.order.menu(commands)) { [commands] in (commands.filterMenu, commands.filter.isOn) } }
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:)), nil), sortMenu: commands.sortMenu) { [commands] in (commands.filterMenu, commands.filter.isOn) } }
 
   func focus() { view.window?.makeFirstResponder(outline) }
 

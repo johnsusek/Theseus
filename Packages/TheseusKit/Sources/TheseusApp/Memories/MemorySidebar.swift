@@ -30,6 +30,25 @@ enum MemoryListRow {
   }
 }
 
+extension MemoryOrder: MenuChoice {
+  var title: String {
+    switch self {
+    case .name: String(localized: .memoriesOrderName)
+    case .modified: String(localized: .memoriesOrderModified)
+    }
+  }
+}
+
+extension MemoryGrouping: MenuChoice {
+  var title: String {
+    switch self {
+    case .none: SidebarStyle.Grouping.none.title
+    case .type: String(localized: .memoriesGroupingType)
+    case .date: String(localized: .memoriesGroupingDate)
+    }
+  }
+}
+
 /// A project window's memories list: the instruction files a running conversation loaded, then each file of the project's Claude memory, reloaded when
 /// the folder changes, narrowed by the filter text and sorted and grouped as the bar's menu picks. A click shows the file; a memory whose conversation
 /// is still around links to it.
@@ -134,16 +153,9 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NS
 
   /// Sort By and Group By, for the filter bar.
   private var sortMenu: NSMenu {
-    let item = { (title: String, action: Selector, tag: Int) in
-      let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-      item.tag = tag
-      item.target = self
-      return item
-    }
-    let menu = NSMenu(title: String(localized: .sidebarSortAndGroup))
-    menu.items = [.sectionHeader(title: String(localized: .menuViewSortBy)), item(String(localized: .memoriesOrderName), #selector(sortBy(_:)), MemoryOrder.name.rawValue), item(String(localized: .memoriesOrderModified), #selector(sortBy(_:)), MemoryOrder.modified.rawValue), .separator(),
-      .sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, #selector(groupBy(_:)), MemoryGrouping.none.rawValue), item(String(localized: .memoriesGroupingType), #selector(groupBy(_:)), MemoryGrouping.type.rawValue), item(String(localized: .memoriesGroupingDate), #selector(groupBy(_:)), MemoryGrouping.date.rawValue)]
-    return menu
+    let order = choiceItems(MemoryOrder.self, action: #selector(sortBy(_:)), target: self)
+    let grouping = choiceItems(MemoryGrouping.self, action: #selector(groupBy(_:)), target: self)
+    return sortAndGroupMenu(title: String(localized: .sidebarSortAndGroup), order: order, grouping: grouping)
   }
 
   @objc private func sortBy(_ sender: NSMenuItem) {

@@ -4,6 +4,15 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
+extension SkillGrouping: MenuChoice {
+  var title: String {
+    switch self {
+    case .none: SidebarStyle.Grouping.none.title
+    case .source: String(localized: .skillsGroupingSource)
+    }
+  }
+}
+
 /// A project window's skills list: every skill a conversation in the project can use, as the CLI last reported them, grouped by where they come
 /// from and narrowed by the filter text. A click shows the skill's file.
 final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItemValidation {
@@ -73,17 +82,7 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItem
   }
 
   /// Group By, for the filter bar.
-  private var sortMenu: NSMenu {
-    let item = { (title: String, tag: Int) in
-      let item = NSMenuItem(title: title, action: #selector(self.groupBy(_:)), keyEquivalent: "")
-      item.tag = tag
-      item.target = self
-      return item
-    }
-    let menu = NSMenu(title: String(localized: .sidebarSortAndGroup))
-    menu.items = [.sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, SkillGrouping.none.rawValue), item(String(localized: .skillsGroupingSource), SkillGrouping.source.rawValue)]
-    return menu
-  }
+  private var sortMenu: NSMenu { sortAndGroupMenu(title: String(localized: .sidebarSortAndGroup), order: [], grouping: choiceItems(SkillGrouping.self, action: #selector(groupBy(_:)), target: self)) }
 
   @objc private func groupBy(_ sender: NSMenuItem) {
     guard let grouping = SkillGrouping(rawValue: sender.tag) else { return }
