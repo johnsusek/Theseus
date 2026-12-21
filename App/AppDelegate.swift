@@ -28,11 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private lazy var settings = SettingsWindowController(services: services)
   private lazy var projectsWindow = ProjectsWindowController(services: services)
 
-  /// A headless check passes a workspace that runs a stand-in CLI and keeps its records, folders and launches elsewhere. The Viewer
-  /// state, links, attached paths, server records and search index stay in `AppPaths.support`.
-  init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: ModelServerStore())) {
-    self.workspace = workspace
-    services = AppServices(workspace: workspace)
+  override init() {
+    let modelServers = ModelServerCatalog()
+    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: modelServers)
+    services = AppServices(workspace: workspace, modelServers: modelServers)
     notifications = AppNotifications(services: services)
     quit = QuitCoordinator(services: services)
     super.init()

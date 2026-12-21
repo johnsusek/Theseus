@@ -7,7 +7,7 @@ import TheseusCore
 extension ConversationController {
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
-    content.prompt.bar.modelMenuOpened = { [unowned self] in CustomModelMenu.opened($0, for: self) }
+    content.prompt.bar.modelMenuOpened = { [unowned self] in services.modelServers.fetchAll() }
   }
 
   /// Whether the session menu has items, without building the Model menu's server sections.
@@ -62,7 +62,7 @@ extension ConversationController {
     // Read on every keystroke, so codes are matched only once the draft starts with a word ending in a colon.
     guard draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return nil }
 
-    return Shortcode.prefix(of: draft, among: conversation.models, custom: custom ? conversation.cachedCustomModels : [])
+    return Shortcode.prefix(of: draft, among: conversation.models, custom: custom ? services.modelServers.listedModels : [])
   }
 
   /// Applies a shortcode's model and effort together.

@@ -15,7 +15,7 @@ struct ConversationTests {
 
   let root = URL.temporaryDirectory.appending(path: "ConversationTests-\(UUID())")
   var project: URL { root.appending(path: "project") }
-  var modelServers: ModelServerStore { .inside(root) }
+  var modelServers: ModelServerCatalog { .inside(root) }
 
   func makeWorkspace() async throws -> Workspace {
     let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "ClaudeWorkspaceTests/Fixtures/fake_claude.py")
@@ -183,7 +183,7 @@ struct ConversationTests {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let server = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://127.0.0.1:1234")), contextTokens: 32_768)
-    try modelServers.save([server])
+    try modelServers.save(server)
     let workspace = try await makeWorkspace()
     let session = try await workspace.start(in: project, customModel: CustomModelRef(serverId: server.id, modelId: "qwen/qwen3.8-27b"))
     let flags = try await launchFlags(session)

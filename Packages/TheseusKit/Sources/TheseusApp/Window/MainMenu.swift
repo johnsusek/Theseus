@@ -35,10 +35,8 @@ final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
   func menuWillOpen(_ menu: NSMenu) {
     guard kind(of: menu) == .model, let conversation = ProjectWindowController.front?.current else { return }
 
-    CustomModelMenu.opened(menu, for: conversation)
+    conversation.services.modelServers.fetchAll()
   }
-
-  func menuDidClose(_ menu: NSMenu) { CustomModelMenu.closed(menu) }
 
   func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 

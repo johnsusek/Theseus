@@ -194,7 +194,7 @@ struct SessionStatusTests {
     let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
       .appending(path: "ClaudeWorkspaceTests/Fixtures/fake_claude.py")
     let installation = ClaudeInstallation(executable: fixture, searchPath: "/usr/bin:/bin")
-    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: projects, sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: installation, customModels: ModelServerStore.inside(root))
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: projects, sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: installation, customModels: ModelServerCatalog.inside(root))
     try await workspace.reload()
     let session = try await workspace.start(in: root)
     let live = try #require(session.live)

@@ -315,18 +315,6 @@ public final class Conversation {
     return (fallback, model?.value ?? fallback.original, switchBackTitle(modelName(model, id: fallback.original, among: models)))
   }
 
-  /// Every server's last fetched models, in Settings order, which the model menu also lists.
-  public var cachedCustomModels: [CustomModelRef] {
-    let store = ModelServerStore()
-
-    do {
-      return try store.servers().flatMap { server in try (store.cachedModels(of: server.id) ?? []).map { CustomModelRef(serverId: server.id, modelId: $0.id) } }
-    } catch {
-      log.error("Custom models not read for shortcodes: \(error.localizedDescription, privacy: .public)")
-      return []
-    }
-  }
-
   /// Puts a prompt that was not sent back for the view, forgetting the paths it was to go out with.
   private func giveBack(_ prompt: SentPrompt, prefix: String = "", editing: PromptEdit? = nil, failure: SendFailure? = nil, steps: SendSteps) {
     unqueue(prompt, editing: editing)

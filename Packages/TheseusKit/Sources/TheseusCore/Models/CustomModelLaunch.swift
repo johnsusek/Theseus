@@ -58,19 +58,28 @@ extension CustomModelLaunch {
   }
 }
 
-extension ModelServerStore: CustomModelSource {
+extension ModelServerCatalog: CustomModelSource {
   public func apply(_ ref: CustomModelRef, to options: inout SessionOptions) throws {
-    guard let server = try server(ref.serverId) else { throw CustomModelLaunch.Failure.serverMissing(ref) }
+    rereadIfUnreadable()
+    guard let server = server(ref.serverId) else { throw serversError ?? CustomModelLaunch.Failure.serverMissing(ref) }
 
-    let model = try cachedModels(of: server.id)?.first { $0.id == ref.modelId }
-    try CustomModelLaunch.apply(to: &options, server: server, model: model, modelId: ref.modelId, apiKey: Self.apiKey(for: server.id))
+    if let error = cacheErrors[server.id] { throw error }
+
+    try CustomModelLaunch.apply(to: &options, server: server, model: models[server.id]?.first { $0.id == ref.modelId }, modelId: ref.modelId, apiKey: apiKey(for: server.id))
   }
 
-  /// The one server whose cached list has `modelId`. Several such servers throw, since the conversation could be on any of them.
+  /// The one server whose fetched models have `modelId`. Several such servers throw, since the conversation could be on any of them,
+  /// and so does a server whose cached models did not read, since it could be one of them.
   public func match(modelId: String) throws -> CustomModelRef? {
-    let servers = try servers().filter { try cachedModels(of: $0.id)?.contains { $0.id == modelId } == true }
-    guard servers.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
+    rereadIfUnreadable()
 
-    return servers.first.map { CustomModelRef(serverId: $0.id, modelId: modelId) }
+    if let serversError { throw serversError }
+
+    if let error = servers.lazy.compactMap({ self.cacheErrors[$0.id] }).first { throw error }
+
+    let listing = servers.filter { models[$0.id]?.contains { $0.id == modelId } == true }
+    guard listing.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
+
+    return listing.first.map { CustomModelRef(serverId: $0.id, modelId: modelId) }
   }
 }

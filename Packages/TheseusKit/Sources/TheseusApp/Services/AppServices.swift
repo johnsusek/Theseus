@@ -10,6 +10,8 @@ import Usage
 @MainActor
 public final class AppServices {
   let workspace: Workspace
+  /// The model servers, which the workspace launches custom-model conversations on.
+  let modelServers: ModelServerCatalog
   public private(set) lazy var windows = WindowRegistry(services: self)
   let localArtifacts = LocalArtifacts()
   let shownArtifacts = ShownArtifacts()
@@ -36,8 +38,10 @@ public final class AppServices {
   private(set) lazy var appTriggers = AppTriggers(services: self)
   private var projectFiles: [String: ProjectFiles] = [:]
 
-  public init(workspace: Workspace) {
+  /// `modelServers` is the catalog `workspace` was made with.
+  public init(workspace: Workspace, modelServers: ModelServerCatalog) {
     self.workspace = workspace
+    self.modelServers = modelServers
   }
 
   func files(in project: URL) -> ProjectFiles {
