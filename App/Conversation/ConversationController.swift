@@ -404,7 +404,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     let isWaiting = session.activityState == .waiting
 
     markReadIfShown()
-    viewer.follow(session, isBusy: busy)
+    viewer.follower.follow(session, isBusy: busy)
 
     restorableSessionId = session.transcriptFile != nil || !session.transcript.turns.isEmpty ? session.id : nil
 

@@ -1,5 +1,4 @@
 import AppKit
-import ClaudeEngine
 import ClaudeWorkspace
 import FolderKit
 import TabKit
@@ -34,13 +33,10 @@ final class Viewer: NSObject {
   unowned let conversation: ConversationController
   /// Claude showed something while the conversation was off screen, so the window's Viewer opens when it comes on screen.
   var opensWhenShown = false
-  private var followedRevision: Int?
-  /// The transcript changed during a turn and the start page has not listed it yet.
-  private var homeIsStale = false
+  /// Takes in the conversation's session as it changes.
+  private(set) lazy var follower = ViewerFollower(viewer: self)
   /// Lets go of the pages of a conversation that has been off screen for a while.
   private var cooling: Task<Void, Never>?
-  /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
-  private var sentCalls: Set<String>?
   /// The view has a window: the conversation's, or the off-screen one.
   var isPlaced = false
   private(set) var isClosed = false
@@ -108,7 +104,8 @@ final class Viewer: NSObject {
   /// What the transcript showed and what the user opened, resolved when the start page or an item needs it.
   private var kept: [ViewerItem] { session.history.kept(in: currentTranscript, folder: folder) }
 
-  private var currentTranscript: Transcript? {
+  /// The transcript of the session the Viewer saves under, nil before it adopts the conversation's.
+  var currentTranscript: Transcript? {
     guard let followed = conversation.session, followed.id == session.id else { return nil }
 
     return followed.transcript
@@ -243,7 +240,7 @@ final class Viewer: NSObject {
 
   private func title(of item: ViewerItem) -> String { item.label.isEmpty ? String(localized: .viewerUntitled) : item.label }
 
-  private func tabItem(_ id: String, pinned: Bool = false) -> TabItem {
+  func tabItem(_ id: String, pinned: Bool = false) -> TabItem {
     guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), isPinned: pinned) }
 
     let buttons = supportsReload(item) ? [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))] : []
@@ -254,50 +251,9 @@ final class Viewer: NSObject {
 
   // MARK: Session
 
-  /// Takes the conversation's state whenever it changes. A turn's end frees the pages its tools used.
-  func follow(_ followed: Session, isBusy: Bool) {
-    let changedSession = followed.id != session.id
-    let needsUpdate = changedSession || followed.transcriptRevision != followedRevision
-
-    if needsUpdate {
-      followedRevision = followed.transcriptRevision
-      session.history.invalidateTranscript()
-    }
-
-    if changedSession {
-      adopt(followed.id)
-      modPages.observe(followed)
-    }
-
-    if !isBusy { finishDriving() }
-
-    if homeIsStale, !isBusy, !needsUpdate {
-      homeIsStale = false
-      return refreshHome()
-    }
-
-    guard needsUpdate else { return }
-
-    if changedSession || tabs.group.items.contains(where: { $0.id != ViewerTabs.homeId && session.history.place(for: $0.id) == nil }) { update() }
-
-    let sends = followed.transcript.toolCalls.filter { $0.kind == .sentFile && $0.status == .completed }
-    let fresh = sentCalls.map { seen in sends.filter { !seen.contains($0.id) } } ?? []
-    sentCalls = Set(sends.map(\.id))
-
-    for call in fresh {
-      for file in SentFileShowing.files(of: call, in: folder) {
-        if case .viewer(let target) = file.showing { show(target) }
-      }
-    }
-
-    // Listing the start page rescans the whole transcript, so a turn that streams many messages lists it once, when it ends.
-    homeIsStale = isBusy && !changedSession
-    if !homeIsStale { refreshHome() }
-  }
-
   /// Each live page holds a web process, so five minutes off screen cools every page no running turn drives.
   func suspend() {
-    followedRevision = nil
+    follower.forgetRevision()
     cooling?.cancel()
     cooling = Task { [weak self] in
       do {
@@ -320,9 +276,7 @@ final class Viewer: NSObject {
 
   /// Brings back the session's saved tabs. What was opened before the session had an id, or under a session that started over, comes
   /// along.
-  private func adopt(_ id: String) {
-    sentCalls = nil
-
+  func adopt(_ id: String) {
     if let state = session.adopt(id, unpinned: tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
       var group = TabGroup()
 
@@ -552,21 +506,6 @@ final class Viewer: NSObject {
     handle(.close(id))
   }
 
-  @objc func reopenClosedViewerTab(_ sender: Any?) {
-    guard let id = tabs.popClosed() else { return NSSound.beep() }
-
-    tabs.open(tabItem(id))
-    present(id)
-  }
-
-  /// Opens the start page with the keyboard in the address field, where an address typed loads in its place.
-  @objc func newViewerTab(_ sender: Any?) {
-    tabs.openHome()
-    reveal()
-    refresh()
-    viewController.focusAddress()
-  }
-
   // MARK: File drafts
 
   func updateFileDraftIndicators() {
@@ -627,26 +566,8 @@ final class Viewer: NSObject {
       session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: item(id)?.title ?? address.pane), in: currentTranscript, folder: folder)
       return present(id)
     case .web, .webArtifact, .file:
-      break
+      livePages.show(url, reloads: reloads)
     }
-
-    let page = livePages.page(showing: url, isUsers: true)
-
-    if reloads || page.url != url {
-      page.opensForUser = true
-      livePages.load(url, in: page)
-    } else {
-      keep(page)
-    }
-
-    bring(page)
-  }
-
-  @discardableResult
-  func keep(_ page: LivePage) -> Bool {
-    guard let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || session.isPinned(page.itemId) else { return false }
-
-    return session.history.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: currentTranscript, folder: folder)
   }
 
   /// Shows a file the start page renamed under its new name. What the user opened and the file's tab go there with it; what the
@@ -750,27 +671,7 @@ final class Viewer: NSObject {
   /// The extension tab a tool names by its tab id, or the one in front when the tool names no tab.
   func extensionTab(_ id: String?) -> ExtensionPage? { id.map(extensionPages.page(withId:)) ?? shownExtension }
 
-  /// Moves a page's tab after it navigates to another site's item.
-  func pageMoved(_ page: LivePage, from old: String, address: String) {
-    let id = page.itemId
-
-    if item(id) == nil { session.history.setPlace(ViewerEntry(id: id, address: address, title: page.title)) }
-
-    if tabs.contains(old) { tabs.rename(old, to: tabItem(id)) }
-  }
-
-  /// Keeps where a page is under its item, for when the page has gone cold, and with what the user opened.
-  func remember(_ page: LivePage) -> Bool {
-    guard !page.showsFailure, let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || session.isPinned(page.itemId) else { return false }
-
-    return session.history.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
-  }
-
   func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }
-
-  func discardBlankTab(_ id: String) {
-    if !session.isPinned(id) { tabs.discard(id) }
-  }
 
   /// Closes a live page, as a tool or the page itself asks. Pages on one site share a tab, which closes only with the last of them.
   func close(_ page: LivePage) {

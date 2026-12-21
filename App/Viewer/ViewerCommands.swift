@@ -30,6 +30,21 @@ extension Viewer: NSMenuItemValidation {
     if let selection = tabs.selection { closeTab(selection) }
   }
 
+  @objc func reopenClosedViewerTab(_ sender: Any?) {
+    guard let id = tabs.popClosed() else { return NSSound.beep() }
+
+    tabs.open(tabItem(id))
+    present(id)
+  }
+
+  /// Opens the start page with the keyboard in the address field, where an address typed loads in its place.
+  @objc func newViewerTab(_ sender: Any?) {
+    tabs.openHome()
+    reveal()
+    refresh()
+    viewController.focusAddress()
+  }
+
   /// File > Close: closes the selected unpinned tab, the start page included, or moves off a pinned one to the nearest unpinned tab.
   /// The last tab, with none pinned, closes and hides the Viewer. With only pinned tabs left, or the Viewer hidden, it closes the window.
   @objc func closeTabOrWindow(_ sender: Any?) {

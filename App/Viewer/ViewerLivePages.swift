@@ -35,7 +35,36 @@ final class ViewerLivePages: ViewerPageFactory {
   func cooled(_ page: any ViewerTabPage) {
     guard let page = page as? LivePage, page.isBlank, viewer.pages.mostRecent(for: page.itemId) == nil else { return }
 
-    viewer.discardBlankTab(page.itemId)
+    if !viewer.session.isPinned(page.itemId) { viewer.tabs.discard(page.itemId) }
+  }
+
+  /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
+  /// lands on is kept.
+  func show(_ url: URL, reloads: Bool) {
+    let page = page(showing: url, isUsers: true)
+
+    if reloads || page.url != url {
+      page.opensForUser = true
+      load(url, in: page)
+    } else {
+      keep(page)
+    }
+
+    viewer.bring(page)
+  }
+
+  @discardableResult
+  private func keep(_ page: LivePage) -> Bool {
+    guard let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || viewer.session.isPinned(page.itemId) else { return false }
+
+    return viewer.session.history.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: viewer.currentTranscript, folder: viewer.folder)
+  }
+
+  /// Keeps where a page is under its item, for when the page has gone cold, and with what the user opened.
+  private func remember(_ page: LivePage) -> Bool {
+    guard !page.showsFailure, let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || viewer.session.isPinned(page.itemId) else { return false }
+
+    return viewer.session.history.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
   }
 
   /// The page a tool names by its tab id, or the one showing.
@@ -75,17 +104,22 @@ final class ViewerLivePages: ViewerPageFactory {
     if moved { viewer.refresh() }
   }
 
+  /// Moves a page's tab after it navigates to another site's item.
   private func move(_ page: LivePage, to id: String, address: String) -> Bool {
     guard id != page.itemId, !viewer.session.isPinned(page.itemId) else { return false }
 
     let previous = page.itemId
     page.itemId = id
-    viewer.pageMoved(page, from: previous, address: address)
+
+    if viewer.item(id) == nil { viewer.session.history.setPlace(ViewerEntry(id: id, address: address, title: page.title)) }
+
+    if viewer.tabs.contains(previous) { viewer.tabs.rename(previous, to: viewer.tabItem(id)) }
+
     return true
   }
 
   func pageMetadataChanged(_ page: LivePage) {
-    guard viewer.pages.contains(page), viewer.remember(page) else { return }
+    guard viewer.pages.contains(page), remember(page) else { return }
 
     viewer.refreshPageMetadata(for: page.itemId)
   }
@@ -101,8 +135,8 @@ final class ViewerLivePages: ViewerPageFactory {
     var metadataChanged = false
 
     if !isFailure {
-      let remembered = viewer.remember(page)
-      let kept = page.opensForUser && viewer.keep(page)
+      let remembered = remember(page)
+      let kept = page.opensForUser && keep(page)
       metadataChanged = remembered || kept
 
       // Waits for the page's fonts and, when it can be seen, two frames, so the thumbnail shows the page painted. WebKit runs no
