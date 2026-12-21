@@ -600,7 +600,7 @@ final class Viewer: NSObject {
   /// A turn's end frees the pages its tools used.
   func finishDriving() { pages.finishDriving() }
 
-  /// Opens an extension's tab, titled with the tab's title, and brings the Viewer on screen.
+  /// Opens a native artifact's tab, titled with the tab's title, and brings the Viewer on screen.
   func show(_ address: MountAddress, title: String) {
     let url = address.url
     guard let id = ViewerItems.pageId(url) else { return }
@@ -671,7 +671,7 @@ final class Viewer: NSObject {
     refresh()
   }
 
-  /// The extension tab a tool names by its tab id, or the one in front when the tool names no tab.
+  /// The native artifact tab a tool names by its tab id, or the one in front when the tool names no tab.
   func nativeTab(_ id: String?) -> NativePage? { id.map(nativePages.page(withId:)) ?? shownNativePage }
 
   func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }

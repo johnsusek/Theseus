@@ -11,15 +11,15 @@ final class Runner {
   static let shared = Runner()
 
   private(set) var artifacts: [String: RunningArtifact] = [:]
-  /// Each extension's context in each window, by artifact id then window id. Contexts last across builds.
+  /// Each artifact's context in each window, by artifact id then window id. Contexts last across builds.
   @ObservationIgnored private var contexts: [String: [String: TheseusContext]] = [:]
-  /// Each extension's data files, by artifact id, which arrive before its first build loads.
+  /// Each artifact's data files, by artifact id, which arrive before its first build loads.
   @ObservationIgnored private var files: [String: ArtifactData] = [:]
   /// The windows Theseus has sent, by id.
   @ObservationIgnored private var windows: [String: ArtifactWindow] = [:]
   /// The capabilities Theseus granted each artifact with its newest build, by artifact id.
   @ObservationIgnored private var grants: [String: Set<ArtifactCapability>] = [:]
-  /// The connection from Theseus, which takes what extensions log and ask for.
+  /// The connection from Theseus, which takes what artifacts log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
   /// An app's shell opens its own windows. A runner has none, so it leaves this nil and Theseus refuses the request.
   @ObservationIgnored var openWindow: ((String) throws -> Void)?
@@ -161,7 +161,7 @@ final class Runner {
   }
 }
 
-/// One extension's newest build as its tabs, lists and windows show it.
+/// One artifact's newest build as its tabs, lists and windows show it.
 struct RunningArtifact {
   let tabs: [ViewerTab]
   let lists: [SidebarList]
@@ -184,7 +184,7 @@ struct RunnerFailure: LocalizedError, CustomStringConvertible {
   var errorDescription: String? { description }
 }
 
-/// Sends what an extension logs, writes and asks for to Theseus. Data files have no window, so their host has none.
+/// Sends what an artifact logs, writes and asks for to Theseus. Data files have no window, so their host has none.
 @MainActor
 final class ContextHost: ArtifactHost {
   private let artifact: String

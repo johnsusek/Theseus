@@ -32,7 +32,7 @@ struct TabScenes: AppExtensionScene {
   }
 }
 
-/// The newest build's view for one tab or list, with the extension's context in its window, which an extension that has not loaded yet
+/// The newest build's view for one tab or list, with the artifact's context in its window, which an artifact that has not loaded yet
 /// leaves empty.
 struct TabRoot: View {
   let scene: RunnerScene

@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// Makes the extension tabs of a Viewer, which its page cache keeps. A cooled tab lets go of its view; its extension stays loaded.
+/// Makes the native artifact tabs of a Viewer, which its page cache keeps. A cooled tab lets go of its view; its artifact stays loaded.
 @MainActor
 final class ViewerNativePages: ViewerPageFactory {
   let kinds: [ViewerItem.Kind] = [.native]

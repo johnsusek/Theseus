@@ -4,7 +4,7 @@ import Observation
 import TheseusCore
 #endif
 
-/// One Theseus window as the runner mirrors it, shared by every extension's context in that window. Theseus sends a new snapshot
+/// One Theseus window as the runner mirrors it, shared by every artifact's context in that window. Theseus sends a new snapshot
 /// whenever the window's project, conversations or shown conversation change.
 @_spi(Host)
 @MainActor @Observable

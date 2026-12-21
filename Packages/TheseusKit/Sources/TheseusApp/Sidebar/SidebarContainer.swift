@@ -2,9 +2,9 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an extension's list, as
+/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an artifact's list, as
 /// Xcode picks its navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the
-/// Run, Search and extension lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
+/// Run, Search and native artifact lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
 /// context menu hides any list from it, in every window.
 final class SidebarContainer: NSViewController, NSMenuDelegate {
   private static let kindKey = "SidebarKind"
@@ -17,11 +17,11 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let servers: ServerSidebar
   let search = SearchSidebar()
   let nativeLists: NativeSidebar
-  /// The built-in lists; every extension list shows in `nativeLists`.
+  /// The built-in lists; every native artifact list shows in `nativeLists`.
   private lazy var builtIns: [SidebarKind: SidebarList] = [.sessions: sessions, .files: files, .run: servers, .triggers: triggers, .artifacts: artifacts, .search: search, .memories: memories, .skills: skills]
   private(set) var kind: SidebarKind = .sessions
   private var savedNativeList: SidebarKind?
-  /// The extension lists in the window's scope. Setting it after the view loads starts following, since the placeholder read nothing
+  /// The native artifact lists in the window's scope. Setting it after the view loads starts following, since the placeholder read nothing
   /// to observe.
   var listEntries: () -> [NativeListEntry] = { [] } {
     didSet { if isViewLoaded { keepCurrent(self) { $0.followLists() } } }
@@ -144,7 +144,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     picker.selectedSegment = segments.firstIndex(of: kind) ?? -1
   }
 
-  /// Every list the window has: the built-ins, then each extension list in scope.
+  /// Every list the window has: the built-ins, then each native artifact list in scope.
   private var allKinds: [SidebarKind] { SidebarKind.builtIns + listEntries().map { .nativeList($0.address) } }
 
   /// The lists the user has not hidden. One always stays, so the picker is never empty.
@@ -160,8 +160,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     return listEntries().filter { !hidden.contains(SidebarKind.nativeList($0.address).key) }
   }
 
-  /// Keeps the picker to the window's lists that are not hidden, and leaves a list once it is hidden. A shown extension list whose
-  /// extension has not loaded yet keeps its page and waits for its segment.
+  /// Keeps the picker to the window's lists that are not hidden, and leaves a list once it is hidden. A shown native artifact list whose
+  /// artifact has not loaded yet keeps its page and waits for its segment.
   private func followLists() {
     let listed = listEntries()
     let previous = entries
@@ -204,7 +204,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     if isViewLoaded { followLists() }
   }
 
-  /// The list was removed from its extension, so the sidebar goes to the first list left.
+  /// The list was removed from its artifact, so the sidebar goes to the first list left.
   func listGone(_ address: MountAddress) {
     nativeLists.keep(Set(entries.keys).subtracting([address]))
     guard kind == .nativeList(address), let first = segments.first(where: { $0 != kind }) else { return }
@@ -284,7 +284,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     focus()
   }
 
-  /// Restores a saved app list after the loader registers the destination window's artifacts.
+  /// Restores a saved native list after the runtime registers the destination window's artifacts.
   func restoreNativeList() {
     guard let saved = savedNativeList else { return }
 

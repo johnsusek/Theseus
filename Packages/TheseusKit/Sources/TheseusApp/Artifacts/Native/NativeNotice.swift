@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// What an extension's tab lays over its view when the newest build does not run: a failed build's errors, each opening its file at
+/// What an artifact's tab lays over its view when the newest build does not run: a failed build's errors, each opening its file at
 /// its line, or why nothing can be built or loaded.
 final class NativeNotice: NSVisualEffectView, NSTextViewDelegate {
   var onOpen: (URL, Int?) -> Void = { _, _ in }

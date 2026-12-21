@@ -395,7 +395,7 @@ final class ContextService {
 }
 
 extension ProjectWindowController {
-  /// The project, its conversations and the one shown, as extensions see them.
+  /// The project, its conversations and the one shown, as artifacts see them.
   var artifactSnapshot: WindowSnapshot {
     let sessions = (workspaceProject?.rootSessions ?? []).filter { $0.agent == nil && !$0.isArchived }.sorted { $0.updatedAt > $1.updatedAt }
     let conversations = sessions.map { TheseusConversation(id: $0.id, title: $0.rowTitle, lastActivity: $0.updatedAt, isRunning: $0.activityState != .idle) }

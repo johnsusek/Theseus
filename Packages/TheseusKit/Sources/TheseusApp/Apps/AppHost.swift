@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 
 /// Theseus's side of apps that run in their own processes. It keeps one listener per app, hands each listener's endpoint to the agent,
-/// where the app's shell asks for it, and gives the loader a `ProcessRunner` for each process that says hello. At launch it writes again
+/// where the app's shell asks for it, and gives the runtime a `ProcessRunner` for each process that says hello. At launch it writes again
 /// every bundle that a newer Theseus would write differently.
 @MainActor
 public final class AppHost {

@@ -4,7 +4,7 @@ import Testing
 @testable import TheseusApp
 import TheseusCore
 
-/// What a RunnerHost hands its loader, the replies it sends and how often it stops the process.
+/// What a RunnerHost hands its runtime, the replies it sends and how often it stops the process.
 private final class Record: Sendable {
   let replies = Mutex<[String?]>([])
   let calls = Mutex(0)

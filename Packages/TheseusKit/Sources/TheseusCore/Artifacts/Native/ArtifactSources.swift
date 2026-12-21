@@ -19,7 +19,7 @@ public struct CompilerDiagnostic: Equatable, Sendable {
   }
 }
 
-/// Where the extension compiler finds the kit: the module copied out of the app bundle and the framework the app embeds.
+/// Where the artifact compiler finds the kit: the module copied out of the app bundle and the framework the app embeds.
 public struct ArtifactSDK: Sendable {
   public var modules: URL
   public var frameworks: URL
@@ -98,7 +98,7 @@ public enum ArtifactSources {
 
     """
 
-  /// A module name no other build loaded in this launch has, so the types of two builds never share a name: the extension's id with
+  /// A module name no other build loaded in this launch has, so the types of two builds never share a name: the artifact's id with
   /// everything but letters and digits made an underscore, and the build's number.
   public static func moduleName(id: String, generation: Int) -> String {
     "Ext_\(String(id.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }))_\(generation)"

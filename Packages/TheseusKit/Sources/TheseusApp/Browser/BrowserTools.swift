@@ -39,7 +39,7 @@ enum BrowserTools {
     case browserBatch = "browser_batch"
   }
 
-  /// The tools that act on one tab, which an extension's tab answers in its own way.
+  /// The tools that act on one tab, which a native artifact's tab answers in its own way.
   static let tabTools: Set<Tool> = [.navigate, .readPage, .find, .getPageText, .computer, .formInput, .javascriptTool, .readConsoleMessages, .readNetworkRequests, .resizeWindow, .fileUpload]
 
   struct Definition {

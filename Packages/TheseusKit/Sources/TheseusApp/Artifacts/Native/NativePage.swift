@@ -70,7 +70,7 @@ final class NativePage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     loaded.observe(self) { [weak self] in self?.refresh() }
   }
 
-  /// Starts following the extension, once its place has set the callbacks.
+  /// Starts following the artifact, once its place has set the callbacks.
   func start() {
     isStarted = true
     runtime.attach(loaded)
@@ -81,7 +81,7 @@ final class NativePage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   /// Builds the artifact again, which the runner swaps in.
   func reload() { loaded.build.rebuild() }
 
-  /// Stops following the extension and lets go of the scene, as when the tab closes or goes cold.
+  /// Stops following the artifact and lets go of the scene, as when the tab closes or goes cold.
   func stop() {
     isStarted = false
     loaded.visiblePages.remove(ObjectIdentifier(self))
@@ -314,7 +314,7 @@ final class NativePage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
 
   func hostViewControllerDidActivate(_ viewController: EXHostViewController) { view.remoteActivated() }
 
-  /// The scene ended. With an error the runner exited, so the scene is set again once the loader has a new runner; without one the
+  /// The scene ended. With an error the runner exited, so the scene is set again once the runtime has a new runner; without one the
   /// tab let go of it.
   func hostViewControllerWillDeactivate(_ viewController: EXHostViewController, error: (any Error)?) {
     guard let error else { return }

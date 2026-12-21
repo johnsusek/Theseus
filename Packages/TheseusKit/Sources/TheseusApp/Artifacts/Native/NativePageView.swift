@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// Holds an extension's view in a Viewer tab: the runner's scene, drawn by ExtensionKit's remote view. A failed build lays its errors
+/// Holds an artifact's view in a Viewer tab: the runner's scene, drawn by ExtensionKit's remote view. A failed build lays its errors
 /// over the running view.
 final class NativePageView: NSView, NSMenuItemValidation {
   enum Status: Equatable {
@@ -93,7 +93,7 @@ final class NativePageView: NSView, NSMenuItemValidation {
     return status == .running
   }
 
-  /// ExtensionKit's view of the scene, which takes the keyboard for the extension.
+  /// ExtensionKit's view of the scene, which takes the keyboard for the artifact.
   let remote: NSView
   private let spinner = NSProgressIndicator()
   /// Shown under the spinner while the shared module cache is empty, since that first compile takes about 20 seconds.
@@ -259,7 +259,7 @@ final class NativePageView: NSView, NSMenuItemValidation {
     }
   }
 
-  /// A right click on the tab's notice shows the item's menu; the extension's own view takes its clicks in the runner.
+  /// A right click on the tab's notice shows the item's menu; the artifact's own view takes its clicks in the runner.
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = NSMenu()
 

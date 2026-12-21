@@ -37,7 +37,7 @@ final class BrowserToolbox {
 
     let sidebar = conversation.host.split.container?.nativeLists
 
-    // An extension's sidebar list or tab takes the tools that act on a tab itself. A list is reached only by its id.
+    // A native artifact's sidebar list or tab takes the tools that act on a tab itself. A list is reached only by its id.
     if BrowserTools.tabTools.contains(tool), let page = tabId.flatMap({ sidebar?.page(withId: $0) }) { return try await page.run(tool, input) }
 
     if BrowserTools.tabTools.contains(tool), let page = viewer.nativeTab(tabId) {

@@ -43,7 +43,7 @@ final class PoolRunner {
     connection?.post(.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.forRunner))
   }
 
-  /// Hands the artifact the data files that changed. Nothing is sent while the runner is not running; the loader sends every file
+  /// Hands the artifact the data files that changed. Nothing is sent while the runner is not running; the runtime sends every file
   /// before a build loads in the next one.
   func setFileChanges(folder: URL, changes: Data) { connection?.post(.setFileChanges(artifact: LocalArtifact.id(for: folder), changes: changes)) }
 

@@ -1,7 +1,7 @@
 import Foundation
 import TheseusCore
 
-/// A process that runs one artifact's builds: a runner of the pool, or an app's own process. The loader treats both alike, and takes
+/// A process that runs one artifact's builds: a runner of the pool, or an app's own process. The runtime treats both alike, and takes
 /// everything the process sends as coming from the folder Theseus gave it.
 @MainActor
 protocol ArtifactRunner: AnyObject {

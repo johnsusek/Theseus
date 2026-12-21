@@ -60,7 +60,7 @@ targets:
         script: |
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
-    # Embedding strips the kit's Modules folder, so the extension compiler finds the module here instead.
+    # Embedding strips the kit's Modules folder, so the artifact compiler finds the module here instead.
     postBuildScripts:
       - name: Copy extension SDK
         basedOnDependencyAnalysis: false
@@ -172,7 +172,7 @@ targets:
         PRODUCT_NAME: TheseusAgent
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.agent
         SKIP_INSTALL: YES
-  # What extensions compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
+  # What artifacts compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
   # it depends on no app package, so no module is linked into the app twice.
   TheseusExtensionKit:
     type: framework

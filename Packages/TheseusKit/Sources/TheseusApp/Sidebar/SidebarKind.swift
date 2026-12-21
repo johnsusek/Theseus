@@ -2,7 +2,7 @@ import Foundation
 import TheseusCore
 import TheseusUI
 
-/// Which list a project window's sidebar shows: a built-in one, or an extension's by its address.
+/// Which list a project window's sidebar shows: a built-in one, or a native artifact's by its address.
 enum SidebarKind: Hashable {
   case sessions, files, run, triggers, artifacts, search, memories, skills
   case nativeList(MountAddress)
@@ -10,7 +10,7 @@ enum SidebarKind: Hashable {
   /// The built-in lists in picker order. View menu items tag each by its index here.
   static let builtIns: [SidebarKind] = [.sessions, .files, .run, .triggers, .artifacts, .search, .memories, .skills]
 
-  /// What saves the kind: a built-in's case name, or an extension list's address.
+  /// What saves the kind: a built-in's case name, or a native artifact list's address.
   var key: String {
     guard case .nativeList(let address) = self else { return "\(self)" }
 
@@ -28,7 +28,7 @@ enum SidebarKind: Hashable {
     self = .nativeList(address)
   }
 
-  /// A built-in's View menu tag, -1 for an extension list, which has no menu item.
+  /// A built-in's View menu tag, -1 for a native artifact list, which has no menu item.
   var tag: Int { Self.builtIns.firstIndex(of: self) ?? -1 }
 
   var symbol: String {
