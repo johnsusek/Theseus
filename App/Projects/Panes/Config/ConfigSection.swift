@@ -35,7 +35,7 @@ extension ProjectsSection {
   var scopes: [ClaudeConfig.Scope] {
     switch self {
     case .skills, .agents: [.user, .project]
-    case .instructions, .plugins, .mcpServers: [.user, .project, .local]
+    case .instructions, .plugins, .mcpServers, .hooks: [.user, .project, .local]
     default: []
     }
   }
@@ -43,7 +43,7 @@ extension ProjectsSection {
   /// All, then `scopes` and the extra ones in `present`, in the order the CLI ranks files from user to managed.
   func scopeOptions(adding present: Set<ClaudeConfig.Scope>) -> [PaneFilter.Option] {
     let offered = ClaudeConfig.Scope.allCases.filter { scopes.contains($0) || present.contains($0) }
-    return [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + offered.map { PaneFilter.Option(value: $0.rawValue, title: $0.title) }
+    return [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + offered.map { PaneFilter.Option(value: $0.rawValue, title: scopeTitle($0)) }
   }
 
   /// The file or folder a scope's items come from, for the pop-up's tooltip; every one of them for All.
@@ -77,7 +77,7 @@ extension ProjectsSection {
   var detailTitle: String {
     switch self {
     case .instructions: String(localized: .projectsConfigColumnPath)
-    case .mcpServers: String(localized: .projectsConfigColumnCommand)
+    case .mcpServers, .hooks: String(localized: .projectsConfigColumnCommand)
     default: String(localized: .projectsConfigColumnDescription)
     }
   }
@@ -86,13 +86,23 @@ extension ProjectsSection {
     switch self {
     case .plugins: String(localized: .projectsConfigColumnVersion)
     case .mcpServers: String(localized: .projectsConfigColumnTools)
+    case .hooks: String(localized: .projectsConfigColumnMatcher)
     default: String(localized: .projectsColumnUpdated)
     }
+  }
+
+  /// A scope's name. In Hooks and Permissions, which read settings files, the project's committed file is Shared, as the CLI's docs call
+  /// it, so the scope does not read as the project a row belongs to.
+  func scopeTitle(_ scope: ClaudeConfig.Scope) -> String {
+    guard scope == .project, self == .hooks else { return scope.title }
+
+    return String(localized: .projectsConfigScopeShared)
   }
 
   var emptyTitle: String {
     switch self {
     case .agents: String(localized: .projectsConfigEmptyAgents)
+    case .hooks: String(localized: .projectsConfigEmptyHooks)
     case .memories: String(localized: .projectsConfigEmptyMemories)
     case .instructions: String(localized: .projectsConfigEmptyInstructions)
     case .plugins: String(localized: .projectsConfigEmptyPlugins)
@@ -105,6 +115,7 @@ extension ProjectsSection {
   func count(_ count: Int) -> String {
     switch self {
     case .agents: String(localized: .projectsConfigCountAgents(count: count))
+    case .hooks: String(localized: .projectsConfigCountHooks(count: count))
     case .memories: String(localized: .projectsConfigCountMemories(count: count))
     case .instructions: String(localized: .projectsConfigCountInstructions(count: count))
     case .plugins: String(localized: .projectsConfigCountPlugins(count: count))

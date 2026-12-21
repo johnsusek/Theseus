@@ -9,18 +9,20 @@ extension PaneTable where Row == ConfigRow {
     let kind: PaneColumn<ConfigRow> = section == .mcpServers
       ? .name("kind", section.kindTitle, width: 84, minimum: 70, fills: false, sortsAscending: true) { $0.category == "connected" ? ("", Mark(symbol: "checkmark", tint: .systemGreen, label: $0.kind)) : ($0.kind, nil) }
       : .text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
-    let columns: [PaneColumn<ConfigRow>] = [
-      .name("name", String(localized: .projectsConfigColumnName), width: 200, minimum: 140, sortsAscending: true) { ($0.name, Mark(symbol: section.symbol)) },
-      kind,
-      .text("project", String(localized: .projectsColumnProject), width: 160, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName },
-      .text("detail", section.detailTitle, width: 340, minimum: 160, fills: true, sortsAscending: true, style: { label in
-        // Paths and commands keep both ends when they truncate.
-        if section == .instructions || section == .mcpServers { label.lineBreakMode = .byTruncatingMiddle }
-      }, tip: { $0.detail.isEmpty ? nil : $0.detail }) { $0.detail },
-      .text("note", section.noteTitle, width: 70, sortsAscending: section == .plugins || section == .mcpServers, style: { $0.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }) { row in
-        row.date.map { updatedText($0, now: .now) } ?? row.note
-      }
-    ]
+    let name = PaneColumn<ConfigRow>.name("name", String(localized: section == .hooks ? .projectsConfigColumnEvent : .projectsConfigColumnName), width: 200, minimum: 140, sortsAscending: true) { ($0.name, Mark(symbol: section.symbol)) }
+    let project = PaneColumn<ConfigRow>.text("project", String(localized: .projectsColumnProject), width: 160, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName }
+    let detail = PaneColumn<ConfigRow>.text("detail", section.detailTitle, width: 340, minimum: 160, fills: true, sortsAscending: true, style: { label in
+      // Paths and commands keep both ends when they truncate.
+      if [.instructions, .mcpServers, .hooks].contains(section) { label.lineBreakMode = .byTruncatingMiddle }
+
+      if section == .hooks { label.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }
+    }, tip: { $0.detail.isEmpty ? nil : $0.detail }) { $0.detail }
+    var columns = [name, kind, project, detail, .text("note", section.noteTitle, width: 70, sortsAscending: section == .plugins || section == .mcpServers, style: { $0.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }) { row in
+      row.date.map { updatedText($0, now: .now) } ?? row.note
+    }]
+
+    // A hook reads as its event, matcher and command, then where it is set.
+    if section == .hooks { columns = [name, .text("note", section.noteTitle, width: 110, minimum: 60, sortsAscending: true) { $0.note }, detail, kind, project] }
 
     return PaneTable(columns, autosaveName: "ProjectsConfig.\(section.rawValue)", label: section.title, empty: section.emptyTitle, order: NSSortDescriptor(key: "name", ascending: true), id: { $0.id }, typeSelect: \.name)
   }

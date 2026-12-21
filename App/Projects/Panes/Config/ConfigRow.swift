@@ -57,6 +57,9 @@ struct ConfigRow: Equatable, Sendable {
 
         return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text, category: status?.status ?? "", scope: server.scope)
       }
+    case .hooks:
+      let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
+      return ClaudeConfig.hooks(in: files).map { ConfigRow(id: $0.id, name: $0.event, kind: section.scopeTitle($0.scope), project: $0.project, detail: $0.command, note: $0.matcher, file: $0.file, text: $0.definition, scope: $0.scope) }
     case .bookmarks, .search, .artifacts, .servers, .triggers, .doctor:
       return []
     }

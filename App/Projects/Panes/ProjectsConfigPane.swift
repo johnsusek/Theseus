@@ -3,7 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 
-/// The pane of Skills, Agents, Memories, Instructions, Plugins or MCP Servers: a table of the section's items at user scope and in every project,
+/// The pane of Skills, Agents, Memories, Instructions, Plugins, MCP Servers or Hooks: a table of the section's items at user scope and in every project,
 /// over the selected item's file, read-only. It reads them again when it shows and when the window comes forward. An MCP server's status
 /// and tools come from a conversation running in its project.
 @Observable
@@ -95,13 +95,14 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     return reports
   }
 
-  /// Lists the items the filter bar and the search field leave, the field matching name, detail or project, in the header's order.
+  /// Lists the items the filter bar and the search field leave, the field matching name, detail, note or project, in the header's
+  /// order.
   private func relist() {
     showScopes()
     let category = filterBar?.value("category") ?? ""
     let scope = filterBar?.value("scope") ?? ""
     let picked = rows.filter { (category.isEmpty || $0.category == category) && (scope.isEmpty || $0.scope?.rawValue == scope) }
-    let found = query.isEmpty ? picked : picked.filter { $0.name.localizedStandardContains(query) || $0.detail.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
+    let found = query.isEmpty ? picked : picked.filter { [$0.name, $0.detail, $0.note, $0.projectName].contains { $0.localizedStandardContains(query) } }
     table.show(ConfigRow.sorted(found, by: table.order))
 
     if isViewLoaded { detail.show(table.selected) }

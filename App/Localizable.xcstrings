@@ -397,6 +397,30 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Local" } } }
     },
+    "projects.config.scope.shared": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Shared" } } }
+    },
+    "projects.config.empty.hooks": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Hooks" } } }
+    },
+    "projects.config.count.hooks": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld hook" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld hooks" } } } } } }
+    },
+    "projects.config.column.event": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Event" } } }
+    },
+    "projects.config.column.matcher": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Matcher" } } }
+    },
+    "projects.section.hooks": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hooks" } } }
+    },
     "projects.config.status.connected": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Connected" } } }
