@@ -16,6 +16,8 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
   init(services: AppServices) {
     self.services = services
     super.init(nibName: nil, bundle: nil)
+    // The sidebar's count reads every project's servers before the pane first shows.
+    scan()
   }
 
   @available(*, unavailable)
@@ -37,7 +39,10 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
     }
   }
 
-  var badge: Int? { runningCount == 0 ? nil : runningCount }
+  var badge: Int? {
+    let count = projectsServers(services.workspace.projects, runner: runner, scanned: scanned).count
+    return count == 0 ? nil : count
+  }
 
   var rowTable: RowSelecting { table }
 
@@ -92,7 +97,8 @@ final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
     guard found != scanned else { return }
 
     scanned = found
-    show(rows)
+
+    if isViewLoaded { show(rows) }
   }
 
   // MARK: Commands
