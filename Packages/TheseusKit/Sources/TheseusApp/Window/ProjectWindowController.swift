@@ -549,7 +549,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     var recent = projectState.recent.filter { $0 !== session && services.workspace.session($0.id) === $0 }
     if let session { recent.insert(session, at: 0) }
     projectState.recent = Array(recent.prefix(30))
-    split.slot.viewerSplit.historyBar.show(projectState.recent, current: session)
+    // Archived ones stay in the list, so unarchiving brings them back, but the bar leaves them out unless on screen.
+    split.slot.viewerSplit.historyBar.show(projectState.recent.filter { $0 === session || !$0.isArchived }, current: session)
 
     if window?.title != projectName { window?.title = projectName }
 
