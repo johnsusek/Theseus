@@ -158,16 +158,9 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
     placeholder.isHidden = false
   }
 
-  /// The page stays on its own artifact. Command-click opens a web link in the user's browser, as in the Viewer, and only web addresses
-  /// leave, so a script cannot open an app or a custom scheme.
+  /// The page stays on its own artifact. Command-click opens a web link in the user's browser, as in the Viewer.
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-    guard let url = action.request.url else { return .cancel }
-
-    if action.navigationType == .linkActivated, action.modifierFlags.contains(.command), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-      NSWorkspace.shared.open(url)
-      return .cancel
-    }
-
+    guard let url = action.request.url, !action.opensInBrowser() else { return .cancel }
     guard action.targetFrame?.isMainFrame == true else { return .allow }
 
     return url.scheme == LocalArtifact.scheme && url.host() == loaded?.host() ? .allow : .cancel

@@ -312,23 +312,14 @@ final class LivePage: NSObject, ViewerTabPage, WKNavigationDelegate, WKUIDelegat
 
   /// A window the page opens becomes a page of its own, unless a Command-click opened it.
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-    guard opensOutside(navigationAction) else { return viewer.openPage(isUsers: isUsers, configuration: configuration).webView }
+    guard navigationAction.opensInBrowser() else { return viewer.openPage(isUsers: isUsers, configuration: configuration).webView }
 
     return nil
   }
 
   /// Command-click opens the link in the user's browser.
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-    opensOutside(action) ? .cancel : .allow
-  }
-
-  /// Only web addresses leave, so a page cannot open an app or a custom scheme through a click its script made.
-  private func opensOutside(_ action: WKNavigationAction) -> Bool {
-    guard action.navigationType == .linkActivated, action.modifierFlags.contains(.command), let url = action.request.url,
-          ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
-
-    NSWorkspace.shared.open(url)
-    return true
+    action.opensInBrowser() ? .cancel : .allow
   }
 
   func webViewDidClose(_ webView: WKWebView) { viewer.close(self) }
