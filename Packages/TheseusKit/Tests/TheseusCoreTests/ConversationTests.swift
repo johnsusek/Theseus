@@ -121,7 +121,8 @@ struct ConversationTests {
 
     var asked = 0
     var settled: [Int] = []
-    let conversation = makeConversation(try await makeWorkspace()) { _ in
+    let workspace = try await makeWorkspace()
+    let conversation = makeConversation(workspace) { _ in
       asked += 1
 
       if asked == 1 { try await Task.sleep(for: .milliseconds(300)) }
@@ -131,15 +132,42 @@ struct ConversationTests {
     let first = try #require(conversation.starting)
     let second = try await started(conversation).get()
     let replaced = try await first.value
-    // The replaced start's own wait on its process ends after this one's.
-    try await Task.sleep(for: .milliseconds(100))
+    try await until { workspace.session(replaced.id) == nil && replaced.live?.isRunning != true }
 
     #expect(settled.isEmpty)
     #expect(conversation.generation == 2)
     #expect(conversation.session === second)
     #expect(replaced !== second)
+    #expect(workspace.session(replaced.id) == nil)
+    #expect(replaced.live?.isRunning != true)
 
-    await replaced.live?.close()
+    await second.live?.close()
+  }
+
+  @Test func replacedStartsFailureLeavesTheLaterStart() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    var asked = 0
+    var failed: [Int] = []
+    let conversation = makeConversation(try await makeWorkspace()) { _ in
+      asked += 1
+      guard asked == 1 else { return }
+
+      try await Task.sleep(for: .milliseconds(300))
+      throw Declined()
+    }
+
+    conversation.start { result, generation in
+      if case .failure = result { failed.append(generation) }
+    }
+    let second = try await started(conversation).get()
+    try await until { !failed.isEmpty }
+
+    #expect(failed == [1])
+    #expect(!conversation.startFailed)
+    #expect(!conversation.needsStart)
+    #expect(conversation.session === second)
+
     await second.live?.close()
   }
 

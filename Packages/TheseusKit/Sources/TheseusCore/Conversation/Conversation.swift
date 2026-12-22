@@ -108,15 +108,18 @@ public final class Conversation {
     self.starting = starting
     startFailed = false
 
-    Task { [generation] in
+    Task { [generation, worktree] in
       do {
         let session = try await starting.value
-        guard !isClosed, self.generation == generation else { return }
+        // The start that replaced this one launches in the same worktree unless the worktree moved since.
+        guard self.generation == generation else { return discard(session, worktree: worktree == self.worktree ? nil : worktree) }
+        guard !isClosed else { return }
 
         self.session = session
         settled(.success(session), generation)
       } catch {
-        startFailed = true
+        if self.generation == generation { startFailed = true }
+
         settled(.failure(error), generation)
       }
     }
