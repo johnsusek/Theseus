@@ -126,9 +126,12 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
     return servers.run(job)
   }
 
-  /// Stop, or Start once the server is not running.
-  func toggleServer(_ id: PanelRows.Source) {
-    if let run = server(id) { servers.toggle(run.job) }
+  /// Stop, or Start once the server is not running. A click on a row that showed the server `shownRunning` does nothing once the
+  /// server has since stopped or started, so a Start click can't stop a server that restarted under it.
+  func toggleServer(_ id: PanelRows.Source, shownRunning: Bool) {
+    guard let run = server(id), run.isRunning == shownRunning else { return }
+
+    servers.toggle(run.job)
   }
 
   func openLogFile(_ id: PanelRows.Source) {

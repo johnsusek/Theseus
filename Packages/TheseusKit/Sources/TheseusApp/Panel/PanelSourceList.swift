@@ -89,12 +89,13 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     let identifier = NSUserInterfaceItemIdentifier("source")
     let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? PanelRowCell ?? PanelRowCell()
     let id = shown[row].id
+    let isRunning = shown[row].isRunning
 
     cell.identifier = identifier
     cell.show(shown[row])
     cell.onButton = { [unowned self] in
       switch id {
-      case .job: panel.toggleServer(id)
+      case .job: panel.toggleServer(id, shownRunning: isRunning)
       case .shell: panel.stopShell(id)
       case .terminal: panel.closeTerminal(id)
       }
