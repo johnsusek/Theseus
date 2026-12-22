@@ -1,79 +1,29 @@
 import Foundation
+import Subprocess
+import System
 
 struct ProcessResult: Sendable {
-  var status: Int32
+  var succeeded: Bool
   var output: String
   var errors: String
   /// The deadline passed and the process's group was stopped.
   var timedOut: Bool
 }
 
-/// Collects what a pipe receives until `finish`, without waiting for every writer to close it, since a background child of the
-/// process can hold it open long after the process ends.
-private final class PipeReader: @unchecked Sendable {
-  let pipe = Pipe()
-  private let queue = DispatchQueue(label: "net.johnsolo.TheseusAgent.pipe")
-  private let descriptor: Int32
-  private let source: DispatchSourceRead
-  private var data = Data()
-
-  init() {
-    descriptor = pipe.fileHandleForReading.fileDescriptor
-    _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
-    source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
-    source.setEventHandler { [unowned self] in drain() }
-    source.resume()
-  }
-
-  deinit { source.cancel() }
-
-  /// Reads what is waiting, on the queue. A read source fires again and again at end of file, so that ends it.
-  private func drain() {
-    var buffer = [UInt8](repeating: 0, count: 65536)
-
-    while true {
-      let count = read(descriptor, &buffer, buffer.count)
-
-      if count == 0 { source.cancel() }
-
-      guard count > 0 else { return }
-
-      data.append(contentsOf: buffer[..<count])
-    }
-  }
-
-  func finish() -> String {
-    queue.sync {
-      drain()
-      source.cancel()
-      return String(decoding: data, as: UTF8.self)
-    }
-  }
-}
-
-/// Runs a program to its end with no input, collecting what it prints. Past `timeout` its process group gets SIGTERM, then SIGKILL.
+/// Runs a program to its end with no input, collecting what it prints. It returns when the program ends, even while a background child
+/// it started still holds its output open. Past `timeout` its process group gets SIGTERM, then SIGKILL 10 seconds later.
 func runProcess(_ executable: URL, _ arguments: [String], environment: [String: String], directory: URL, timeout: Duration) async throws -> ProcessResult {
-  let process = Process()
-  let output = PipeReader()
-  let errors = PipeReader()
-  process.executableURL = executable
-  process.arguments = arguments
-  process.environment = environment
-  process.currentDirectoryURL = directory
-  process.standardInput = FileHandle.nullDevice
-  process.standardOutput = output.pipe
-  process.standardError = errors.pipe
-
-  let ended = AsyncStream<Int32> { continuation in
-    process.terminationHandler = { finished in
-      continuation.yield(finished.terminationStatus)
-      continuation.finish()
-    }
+  var options = PlatformOptions()
+  // Its own group, so the teardown reaches whatever the run started too.
+  options.processGroupID = 0
+  options.teardownSequence = [
+    .send(signal: .terminate, toProcessGroup: true, allowedDurationToNextStep: .seconds(10)),
+    .send(signal: .kill, toProcessGroup: true, allowedDurationToNextStep: .seconds(1))
+  ]
+  let execution = Task {
+    try await run(.path(FilePath(executable.path)), arguments: Arguments(arguments), environment: .custom(environment.map { Array("\($0.key)=\($0.value)".utf8) }), workingDirectory: FilePath(directory.path), platformOptions: options, input: .none, output: .string(limit: 64 << 20), error: .string(limit: 1 << 20))
   }
-
-  try process.run()
-  // Process starts the child as the leader of its own group, so the negative pid reaches whatever the run started too.
-  let group = process.processIdentifier
+  // Cancelling the run starts its teardown.
   let deadline = Task {
     do {
       try await Task.sleep(for: timeout)
@@ -81,25 +31,14 @@ func runProcess(_ executable: URL, _ arguments: [String], environment: [String: 
       return false
     }
 
-    kill(-group, SIGTERM)
-
-    do {
-      try await Task.sleep(for: .seconds(10))
-    } catch {
-      return true
-    }
-
-    kill(-group, SIGKILL)
+    execution.cancel()
     return true
   }
+  defer { deadline.cancel() }
 
-  var status: Int32 = -1
-
-  for await code in ended { status = code }
-
+  let result = try await execution.value
   deadline.cancel()
-  let timedOut = await deadline.value
-  return ProcessResult(status: status, output: output.finish(), errors: errors.finish(), timedOut: timedOut)
+  return ProcessResult(succeeded: result.terminationStatus.isSuccess, output: result.standardOutput, errors: result.standardError, timedOut: await deadline.value)
 }
 
 /// The environment of the user's login shell, so runs find the same tools a terminal does. launchd starts the agent with almost none.
@@ -116,7 +55,7 @@ func loginEnvironment() async -> [String: String] {
     return ProcessInfo.processInfo.environment
   }
 
-  guard result.status == 0, !result.timedOut else { return ProcessInfo.processInfo.environment }
+  guard result.succeeded, !result.timedOut else { return ProcessInfo.processInfo.environment }
 
   var environment: [String: String] = [:]
 
