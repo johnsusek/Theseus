@@ -6,6 +6,8 @@ import Foundation
 public final class AccountUsage {
   /// The account's plan limits, as the live session that read them last reported.
   public private(set) var planUsage: PlanUsage?
+  /// The plan as the CLI names it, such as `Claude Max`.
+  public private(set) var planName: String?
   /// The purchased usage credits left, read while credits are on; nil until read or when the read failed.
   public private(set) var creditBalance: Double?
   @ObservationIgnored private var balanceReadAt: Date?
@@ -17,9 +19,10 @@ public final class AccountUsage {
     self.readBalance = readBalance
   }
 
-  /// Takes the plan usage a live session read, reads the credit balance with it and writes both to the usage history.
-  public func take(_ usage: PlanUsage) {
+  /// Takes the plan usage and plan name a live session read, reads the credit balance with them and writes usage and balance to the usage history.
+  public func take(_ usage: PlanUsage, plan: String?) {
     planUsage = usage
+    planName = plan
     // The balance is an HTTP read of its own, so it is read at most once a minute and only while credits are on.
     let readsBalance = usage.credits != nil && balanceReadAt.map { Date.now.timeIntervalSince($0) > 60 } != false
 

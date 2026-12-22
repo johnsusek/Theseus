@@ -11,7 +11,7 @@ final class Launcher {
   var promptSuggestions = false
   var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   var onFileWritten: @MainActor (URL) -> Void = { _ in }
-  var onPlanUsage: @MainActor (PlanUsage) -> Void = { _ in }
+  var onPlanUsage: @MainActor (PlanUsage, String?) -> Void = { _, _ in }
   /// Files the sessions under their projects again, after a session came or went.
   var rebuild: @MainActor () -> Void = {}
   /// Drops what the app keeps for sessions that left the workspace.
@@ -348,11 +348,11 @@ final class Launcher {
     // A lean custom-model launch gets none of this app's tools, to keep a small context free.
     let served = options.environment["CLAUDE_CODE_SIMPLE"] == "1" ? [] : hostServers(session)
     let isCustom = session.customModel != nil
-    let live = LiveSession(options: options, session: session, hostServers: served, onPlanUsage: { [weak self] usage in
+    let live = LiveSession(options: options, session: session, hostServers: served, onPlanUsage: { [weak self] usage, plan in
       // A custom model's CLI reports no plan limits, and its totals are not Claude usage.
       guard let self, !isCustom else { return }
 
-      self.onPlanUsage(usage)
+      self.onPlanUsage(usage, plan)
     }, saveSettings: { [weak self] session, change in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, index.sessions[session.id] != nil else { return }

@@ -80,8 +80,8 @@ public final class Workspace {
     set { launcher.onFileWritten = newValue }
   }
 
-  /// Called with the account's plan limits each time a live session reads them. A custom model's session reports none.
-  public var onPlanUsage: @MainActor (PlanUsage) -> Void {
+  /// Called with the account's plan limits and the plan's name, such as `Claude Max`, each time a live session reads them. A custom model's session reports none.
+  public var onPlanUsage: @MainActor (PlanUsage, String?) -> Void {
     get { launcher.onPlanUsage }
     set { launcher.onPlanUsage = newValue }
   }

@@ -163,7 +163,7 @@ struct PlanMeterTests {
   }
 
   @Test func headerNamesThePlan() throws {
-    #expect(PlanMeter(try usage([weekly]), balance: nil, model: nil).header == "Plan usage limits · Max")
+    #expect(PlanMeter(try usage([weekly]), plan: "Claude Ultra", balance: nil, model: nil).header == "Plan usage limits · Claude Ultra")
   }
 
   @Test func resetTimeTodayReadsAt() throws {

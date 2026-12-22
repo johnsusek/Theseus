@@ -12,7 +12,7 @@ struct AccountPane: View {
   @State private var burn: CreditsBurn?
 
   var body: some View {
-    let meter = PlanMeter(services.accountUsage.planUsage, balance: services.accountUsage.creditBalance)
+    let meter = PlanMeter(services.accountUsage.planUsage, plan: services.accountUsage.planName, balance: services.accountUsage.creditBalance)
 
     Form {
       if !meter.limits.isEmpty {

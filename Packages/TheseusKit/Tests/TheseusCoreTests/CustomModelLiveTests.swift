@@ -22,7 +22,7 @@ struct CustomModelLiveTests {
     let catalog = ModelServerCatalog.inside(root)
     try catalog.save(server)
     let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), customModels: catalog)
-    workspace.onPlanUsage = { _ in Issue.record("A custom model's session reported plan usage.") }
+    workspace.onPlanUsage = { _, _ in Issue.record("A custom model's session reported plan usage.") }
 
     let session = try await workspace.start(in: repo, customModel: CustomModelRef(serverId: server.id, modelId: modelId))
     let live = try #require(session.live)

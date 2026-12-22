@@ -144,7 +144,8 @@ enum SessionTools {
         try setPane(call, session, shown: false, services: services)
       },
       hostTool("get_usage", "Reports how much of the plan's usage limits is used and this session's tokens per model.", for: session) { _, session in
-        usageReport(try await live(session).engine.usage())
+        let live = try live(session)
+        return usageReport(try await live.engine.usage(), plan: live.initializeInfo?.account.subscriptionType)
       },
       hostTool("list_mcp_servers", "Lists this session's MCP servers with their status (connected, failed, needs-auth, pending or disabled) and tool counts.", for: session) { _, session in
         let servers = try await live(session).engine.mcpStatus()
@@ -214,8 +215,8 @@ enum SessionTools {
   }
 
   /// Plan limits and the session's tokens per model as get_usage reports them. Costs are left out: a subscription is not billed them.
-  private static func usageReport(_ usage: PlanUsage) -> HostToolResult {
-    var lines = ["Plan: \(usage.subscriptionType ?? "unknown")."]
+  private static func usageReport(_ usage: PlanUsage, plan: String?) -> HostToolResult {
+    var lines = ["Plan: \(plan ?? "unknown")."]
     lines.append(usage.rateLimitsAvailable ? "Limits:" : "Plan limits are not available.")
 
     for limit in usage.limits where usage.rateLimitsAvailable {

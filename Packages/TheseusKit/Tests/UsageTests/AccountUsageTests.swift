@@ -39,16 +39,16 @@ struct AccountUsageTests {
       return 81.13
     }
 
-    account.take(try usage(percent: 10, spent: 500))
+    account.take(try usage(percent: 10, spent: 500), plan: "Claude Max")
     try await until { account.creditBalance == 81.13 }
     // More credits spent, so the second take writes a credits line of its own, which carries the cached balance.
-    account.take(try usage(percent: 20, spent: 600))
+    account.take(try usage(percent: 20, spent: 600), plan: "Claude Max")
     try await until { UsageHistory.read(history).contains { $0.kind == "credits" && $0.spent == 6 } }
     #expect(reads.withLock { $0 } == 1)
     #expect(UsageHistory.read(history).last { $0.kind == "credits" }?.balance == 81.13)
     #expect(account.planUsage?.limits.first?.percent == 20)
 
-    account.take(try usage(percent: 30, spent: nil))
+    account.take(try usage(percent: 30, spent: nil), plan: "Claude Max")
     #expect(account.creditBalance == nil)
   }
 
@@ -61,7 +61,7 @@ struct AccountUsageTests {
       throw CocoaError(.fileReadUnknown)
     }
 
-    account.take(try usage(percent: 10, spent: 500))
+    account.take(try usage(percent: 10, spent: 500), plan: "Claude Max")
     try await until { UsageHistory.read(history).contains { $0.kind == "credits" } }
     #expect(reads.withLock { $0 } == 1)
     #expect(UsageHistory.read(history).last { $0.kind == "credits" }?.balance == nil)

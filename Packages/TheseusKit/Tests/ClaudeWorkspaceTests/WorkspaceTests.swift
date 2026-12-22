@@ -1416,17 +1416,22 @@ struct WorkspaceTests {
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
 
     let workspace = try makeWorkspace(customModels: withServer)
-    workspace.onPlanUsage = { _ in Issue.record("A custom model's session reported plan usage.") }
+    workspace.onPlanUsage = { _, _ in Issue.record("A custom model's session reported plan usage.") }
     let session = try await workspace.start(in: repo, customModel: customModel)
     let live = try #require(session.live)
     await live.readPlanUsage()
     await live.close()
 
     var reported: [PlanUsage] = []
-    workspace.onPlanUsage = { reported.append($0) }
+    var plans: [String?] = []
+    workspace.onPlanUsage = { usage, plan in
+      reported.append(usage)
+      plans.append(plan)
+    }
     let claude = try await workspace.start(in: repo)
     await claude.live?.readPlanUsage()
     #expect(reported.first?.limits.first?.percent == 30)
+    #expect(plans == ["Claude Max"])
     await claude.live?.close()
   }
 

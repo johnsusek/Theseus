@@ -65,17 +65,17 @@ package struct PlanMeter {
   package let balance: Double?
 
   /// Every limit, whatever model it is scoped to.
-  package init(_ usage: PlanUsage?, balance: Double?) {
-    plan = usage?.subscriptionType?.capitalized
+  package init(_ usage: PlanUsage?, plan: String? = nil, balance: Double?) {
+    self.plan = plan
     limits = usage?.rateLimitsAvailable == true ? usage?.limits ?? [] : []
     credits = usage?.credits
     self.balance = balance
   }
 
   /// `model` is the resolved id the session runs, such as `claude-fable-5-2`.
-  package init(_ usage: PlanUsage?, balance: Double?, model: String?) {
-    let all = PlanMeter(usage, balance: balance)
-    plan = all.plan
+  package init(_ usage: PlanUsage?, plan: String? = nil, balance: Double?, model: String?) {
+    let all = PlanMeter(usage, plan: plan, balance: balance)
+    self.plan = all.plan
     limits = all.limits.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
     credits = all.credits
     self.balance = balance

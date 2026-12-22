@@ -57,8 +57,8 @@ public final class LiveSession {
   @ObservationIgnored var onExit: @MainActor (Session) -> Void = { _ in }
   /// Called with each file a Write, Edit, MultiEdit or NotebookEdit call of this session or its subagents saved.
   @ObservationIgnored var onFileWritten: @MainActor (URL) -> Void = { _ in }
-  /// Takes the account's plan usage, which every session shares.
-  @ObservationIgnored private let onPlanUsage: @MainActor (PlanUsage) -> Void
+  /// Takes the account's plan usage and the plan's name, which every session shares.
+  @ObservationIgnored private let onPlanUsage: @MainActor (PlanUsage, String?) -> Void
   /// Counts `get_settings` reads, so a reply that a newer read has overtaken is dropped.
   @ObservationIgnored private var appliedReads = 0
   @ObservationIgnored private var usageReads = 0
@@ -68,7 +68,7 @@ public final class LiveSession {
   /// Takes the task list from the history, for a fork whose history is read after its process started.
   func seedTasks() { taskList = TaskList(session?.transcript ?? Transcript()) }
 
-  init(options: SessionOptions, session: Session, hostServers: [HostServer], onPlanUsage: @escaping @MainActor (PlanUsage) -> Void, saveSettings: @escaping @MainActor (Session, (inout SessionSettings) -> Void) throws -> Void, saveTurnEnd: @escaping @MainActor (Session) throws -> Void) {
+  init(options: SessionOptions, session: Session, hostServers: [HostServer], onPlanUsage: @escaping @MainActor (PlanUsage, String?) -> Void, saveSettings: @escaping @MainActor (Session, (inout SessionSettings) -> Void) throws -> Void, saveTurnEnd: @escaping @MainActor (Session) throws -> Void) {
     self.session = session
     self.onPlanUsage = onPlanUsage
     self.saveSettings = saveSettings
@@ -252,7 +252,8 @@ public final class LiveSession {
   /// Reads the plan limits, which the workspace keeps. Done at start and after every turn's result.
   public func readPlanUsage() async {
     do {
-      onPlanUsage(try await engine.usage())
+      // The usage reply names the plan by its type, which stays `max` on Ultra; the initialize reply has the name the CLI shows.
+      onPlanUsage(try await engine.usage(), initializeInfo?.account.subscriptionType)
     } catch {
       if isRunning { issues.append("Could not read the plan usage: \(error.localizedDescription)") }
     }
