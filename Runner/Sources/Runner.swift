@@ -1,5 +1,4 @@
 import Foundation
-import MachO
 import Observation
 import SwiftUI
 @_spi(Host) import TheseusAppletKit
@@ -56,7 +55,7 @@ final class Runner {
     let tabs = contributions.compactMap { $0 as? ViewerTab }
     let lists = contributions.compactMap { $0 as? SidebarList }
     let windows = contributions.compactMap { $0 as? AppletWindow }
-    let contents = RunnerContents(tabs: tabs.map(\.mount), lists: lists.map(\.mount), windows: windows.map(\.mount), image: Self.imageUUID(of: entry)?.uuidString)
+    let contents = RunnerContents(tabs: tabs.map(\.mount), lists: lists.map(\.mount), windows: windows.map(\.mount))
     guard contents.isValid else { throw RunnerFailure(description: "The applet declared invalid tabs, lists or windows.") }
 
     stopTasks(applet)
@@ -120,25 +119,6 @@ final class Runner {
     grants[applet] = capabilities
 
     for context in contexts[applet, default: [:]].values { context.capabilities = capabilities }
-  }
-
-  /// The Mach-O UUID of the image holding `symbol`.
-  private static func imageUUID(of symbol: UnsafeMutableRawPointer) -> UUID? {
-    var info = Dl_info()
-    guard dladdr(symbol, &info) != 0, let base = info.dli_fbase else { return nil }
-
-    let header = base.load(as: mach_header_64.self)
-    var command = UnsafeRawPointer(base).advanced(by: MemoryLayout<mach_header_64>.size)
-
-    for _ in 0..<header.ncmds {
-      let load = command.load(as: load_command.self)
-
-      if load.cmd == LC_UUID { return UUID(uuid: command.load(as: uuid_command.self).uuid) }
-
-      command = command.advanced(by: Int(load.cmdsize))
-    }
-
-    return nil
   }
 }
 

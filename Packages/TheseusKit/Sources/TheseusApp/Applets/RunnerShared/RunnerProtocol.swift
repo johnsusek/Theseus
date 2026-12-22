@@ -116,7 +116,7 @@ struct RunnerContents: Codable, Equatable, Sendable {
   static let maxMounts = 64
 
   var isValid: Bool {
-    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && Self.valid(windows, allowsDefault: true) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
+    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && Self.valid(windows, allowsDefault: true)
   }
 
   private static func valid(_ items: [Mount], allowsDefault: Bool) -> Bool {
@@ -136,8 +136,6 @@ struct RunnerContents: Codable, Equatable, Sendable {
   var lists: [Mount]
   /// The `AppletWindow`s, which only an applet's shell opens.
   var windows: [Mount]
-  /// The Mach-O UUID of the build's image, which crash reports name images by.
-  var image: String?
 }
 
 /// What Claude's tools do to a scene inside the runner, which owns its views. Points are the scene's, from its top left corner.
