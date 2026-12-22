@@ -60,7 +60,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   let outline = FileOutlineView()
   let panelControl = QuickLook()
   let actions = FileActions()
+  /// A file selected alone, for the Viewer's preview tab.
   var onSelect: (URL) -> Void = { _ in }
+  /// A file double-clicked, for a Viewer tab that stays.
+  var onOpen: (URL) -> Void = { _ in }
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchedPaths: Set<String> = []
   private var watchers: [String: Task<Void, Never>] = [:]
@@ -707,10 +710,12 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
   }
 
+  /// A double-clicked file opens in a tab that stays; a folder expands or collapses.
   @objc private func openClicked(_ sender: Any?) {
     guard let url = url(at: outline.clickedRow) else { return }
+    guard !isFolder(url) else { return openItems([url]) }
 
-    openItems([url])
+    onOpen(url)
   }
 
   // MARK: Quick Look

@@ -32,6 +32,29 @@ import Testing
     #expect(group.selection == "b")
   }
 
+  @Test func aPreviewTakesTheOldPreviewsPlaceUntilOpenedToStay() {
+    var tabs = ViewerTabs()
+
+    tabs.open("a", pinned: [])
+    tabs.openPreview("b", pinned: [])
+    tabs.open("c", pinned: [])
+    tabs.openPreview("d", pinned: [])
+    #expect(ids(tabs) == ["a", "d", "c"])
+    #expect(strip(tabs).items.map(\.isPreview) == [false, true, false])
+    #expect(tabs.selection == "d")
+
+    tabs.openPreview("a", pinned: [])
+    #expect(ids(tabs) == ["a", "d", "c"])
+    #expect(tabs.preview == "d")
+
+    tabs.open("d", pinned: [])
+    tabs.openPreview("e", pinned: [])
+    #expect(ids(tabs) == ["a", "d", "c", "e"])
+
+    tabs.close("e", pinned: [])
+    #expect(tabs.preview == nil)
+  }
+
   @Test func theSameTabsMakeTheSameGroup() {
     var tabs = ViewerTabs()
 

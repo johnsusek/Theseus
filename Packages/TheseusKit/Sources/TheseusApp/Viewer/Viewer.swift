@@ -527,8 +527,9 @@ final class Viewer: NSObject {
 
   // MARK: Showing
 
-  /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. What the user opens is kept.
-  func show(_ target: ViewerTarget) {
+  /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. What the user opens is kept. A `preview`
+  /// file takes the preview tab, which the next preview replaces; a preview with unsaved edits stays instead.
+  func show(_ target: ViewerTarget, preview: Bool = false) {
     switch target {
     case .page(let address):
       guard let url = BrowserAddress.url(from: address, in: folder) else { return NSSound.beep() }
@@ -541,7 +542,20 @@ final class Viewer: NSObject {
       if !hasTab(entry.id) { session.history.setPlace(entry) }
 
       session.history.keep(entry, in: currentTranscript, folder: folder)
-      tabs.open(entry.id, pinned: pinIds)
+
+      guard preview else {
+        tabs.open(entry.id, pinned: pinIds)
+        present(entry.id)
+        break
+      }
+
+      if let old = tabs.preview, drafts.unsaved(at: item(old)?.fileURL) != nil { tabs.keep(old) }
+
+      let replaced = tabs.preview.flatMap { $0 == entry.id || hasTab(entry.id) ? nil : $0 }
+      tabs.openPreview(entry.id, pinned: pinIds)
+
+      if let replaced { releaseTabContents(replaced) }
+
       present(entry.id)
     }
 

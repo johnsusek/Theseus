@@ -646,8 +646,8 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   var folder: URL { conversation.folder }
 
   /// Shows a page or a file in the conversation's Viewer. The transcript's cards, `show_file`, the file browser and the Servers menu
-  /// all come through here.
-  func showInViewer(_ target: ViewerTarget) { viewer.show(target) }
+  /// all come through here. A `preview` file takes the Viewer's preview tab.
+  func showInViewer(_ target: ViewerTarget, preview: Bool = false) { viewer.show(target, preview: preview) }
 
   /// Loads a native artifact and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
   @discardableResult

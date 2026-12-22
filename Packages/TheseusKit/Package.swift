@@ -21,7 +21,7 @@ let package = Package(
     .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
     .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.4"),
     .package(url: "https://github.com/johnsusek/FolderKit", exact: "0.5.0"),
-    .package(url: "https://github.com/johnsusek/TabKit", exact: "0.3.4"),
+    .package(url: "https://github.com/johnsusek/TabKit", exact: "0.3.5"),
     .package(url: "https://github.com/johnsusek/swift-markdown-engine", exact: "0.16.0-theseus.5")
   ],
   targets: [

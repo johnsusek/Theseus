@@ -22,6 +22,8 @@ package struct ViewerTabs {
   package private(set) var fromHome: Set<String> = []
   /// The tab Back left for the start page, which Forward opens again.
   package private(set) var homeForward: String?
+  /// The temporary tab a file selected in the sidebar opens, which the next one replaces until it is opened to stay.
+  package private(set) var preview: String?
 
   package init() { openHome() }
 
@@ -34,7 +36,11 @@ package struct ViewerTabs {
 
     for id in pinned { group.open(tab(id, true), selecting: false) }
 
-    for id in ids where !pinned.contains(id) { group.open(tab(id, false), selecting: false) }
+    for id in ids where !pinned.contains(id) {
+      var item = tab(id, false)
+      item.isPreview = id == preview
+      group.open(item, selecting: false)
+    }
 
     if let selection { group.select(selection) } else { group.deselect() }
 
@@ -57,8 +63,33 @@ package struct ViewerTabs {
 
   package mutating func markActivity(_ id: String) { activity.insert(id) }
 
-  /// Opens the tab `id` after the others, or selects it where it is.
+  /// Opens `id` as the preview tab, in the old preview's place, or selects it where it is when it has a tab already.
+  package mutating func openPreview(_ id: String, pinned: [String]) {
+    guard !ids.contains(id), !pinned.contains(id) else { return select(id) }
+    guard let old = preview, let index = ids.firstIndex(of: old) else {
+      open(id, pinned: pinned)
+      preview = id
+      return
+    }
+
+    closed.removeAll { $0 == id }
+    ids[index] = id
+    preview = id
+    activity.remove(old)
+
+    if fromHome.remove(old) != nil { fromHome.insert(id) }
+
+    select(id)
+  }
+
+  /// Makes the preview tab stay.
+  package mutating func keep(_ id: String) {
+    if preview == id { preview = nil }
+  }
+
+  /// Opens the tab `id` after the others, or selects it where it is, to stay.
   package mutating func open(_ id: String, selecting: Bool = true, pinned: [String]) {
+    keep(id)
     closed.removeAll { $0 == id }
 
     let isOpen = ids.contains(id) || pinned.contains(id)
@@ -136,6 +167,8 @@ package struct ViewerTabs {
     if activity.remove(id) != nil { activity.insert(new) }
 
     if fromHome.remove(id) != nil { fromHome.insert(new) }
+
+    if preview == id { preview = new }
   }
 
   /// Puts back a conversation's saved tabs and selection, the selection falling back to the first tab. With no tab and no pin, the
@@ -145,6 +178,7 @@ package struct ViewerTabs {
     selection = chosen.flatMap { (pinned + ids).contains($0) ? $0 : nil } ?? ids.first ?? pinned.first
     activity.removeAll()
     fromHome.formIntersection(ids)
+    preview = nil
 
     if ids.isEmpty && pinned.isEmpty { openHome() }
   }
@@ -192,6 +226,9 @@ package struct ViewerTabs {
     let open = group.items.map(\.id)
     ids = group.items.filter { !$0.isPinned }.map(\.id)
     selection = group.selection
+
+    if let preview, !ids.contains(preview) { self.preview = nil }
+
     activity.formIntersection(open)
     fromHome.formIntersection(open)
 
