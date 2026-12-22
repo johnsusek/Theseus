@@ -16,12 +16,11 @@ extension NSTableView {
 
 /// A session's row. The style picks its parts: the title after its status mark, with a worktree symbol beside it, then the
 /// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height, except
-/// a row with a question, which shows it in place of the response with a button per choice under it, wrapping to more lines, and
-/// a row whose conversation left something open, which says what on a status line at its foot.
+/// a row with a question, which shows it in place of the response with a button per choice on one line under it, and a row whose
+/// conversation left something open, which says what on a status line at its foot.
 final class SidebarCell: NSTableCellView {
   private static let buttonGap = 6.0
-  private static var buttonWidths: [String: Double] = [:]
-  /// Buttons lay out by their alignment rects, the bezel they draw: compact metrics pad the frame by several points on each side.
+  /// The bezel's height: compact metrics pad a button's frame by several points past the bezel it draws.
   private static let buttonHeight = {
     let button = NSButton(title: "X", target: nil, action: nil)
     button.controlSize = .small
@@ -47,6 +46,7 @@ final class SidebarCell: NSTableCellView {
   private var session: Session?
   private var question: RowQuestion?
   private var buttons: [NSButton] = []
+  private let answers = FadingControlRow()
   /// Counts the sessions the cell has shown, which ends the mark observer of the one before.
   private var markGeneration = 0
   /// While true the title is plain editable text across the row, and refreshes leave it alone.
@@ -76,7 +76,7 @@ final class SidebarCell: NSTableCellView {
     status.maximumNumberOfLines = 1
     status.lineBreakMode = .byTruncatingTail
 
-    for view in [title, mark, worktree, bookmark, prompt, preview, status] { addSubview(view) }
+    for view in [title, mark, worktree, bookmark, prompt, preview, status, answers] { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -104,33 +104,6 @@ final class SidebarCell: NSTableCellView {
   private static func lineCounts(_ style: SidebarStyle, _ session: Session, question: RowQuestion?) -> [Int] {
     let response = question != nil ? max(style.responseLines, 1) : previewText(session).isEmpty ? 0 : style.responseLines
     return [1, style.showsPrompt && !promptText(session).isEmpty ? 1 : 0, response]
-  }
-
-  /// Each choice's button frame in a block `width` wide, from the block's top left, wrapping to a new line when the next one would
-  /// pass the edge. A button wider than the block takes the whole width and truncates its title.
-  private static func buttonFrames(_ choices: [String], width: Double) -> [NSRect] {
-    var left = 0.0
-    var top = 0.0
-
-    return choices.map { title in
-      let measured = buttonWidths[title] ?? {
-        let button = NSButton(title: title, target: nil, action: nil)
-        button.controlSize = .small
-        button.prefersCompactControlSizeMetrics = true
-        buttonWidths[title] = ceil(button.intrinsicContentSize.width)
-        return ceil(button.intrinsicContentSize.width)
-      }()
-      let buttonWidth = min(measured, width)
-
-      if left > 0, left + buttonWidth > width {
-        left = 0
-        top += buttonHeight + buttonGap
-      }
-
-      defer { left += buttonWidth + buttonGap }
-
-      return NSRect(x: left, y: top, width: buttonWidth, height: buttonHeight)
-    }
   }
 
   /// What the session is doing, else its closing text.
@@ -178,9 +151,9 @@ final class SidebarCell: NSTableCellView {
   }
 
   /// A row's height: every line the style shows with 9 points above and below, so a row with less text keeps the same height.
-  /// A question adds its line where the style shows no response, then its buttons laid out in a row `width` wide. A status line
-  /// adds one more line under those.
-  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, question: RowQuestion? = nil, width: Double = 0, hasStatus: Bool = false) -> Double {
+  /// A question adds its line where the style shows no response, then its line of buttons. A status line adds one more line under
+  /// those.
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, question: RowQuestion? = nil, hasStatus: Bool = false) -> Double {
     let counts = [1, style.showsPrompt ? 1 : 0, style.responseLines].filter { $0 > 0 }
     let base = style.titleOnly ? sidebarMetrics(size).rowHeight : 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
     let statusLine = hasStatus ? lineHeight(points: statusPoints(style, size)) + 2 : 0
@@ -188,8 +161,7 @@ final class SidebarCell: NSTableCellView {
     guard let question else { return base + statusLine }
 
     let questionLine = style.responseLines == 0 ? lineHeight(style, size) + 2 : 0
-    let buttons = buttonFrames(question.choices, width: width - 6).last?.maxY ?? 0
-    return base + questionLine + buttonGap + buttons + statusLine
+    return base + questionLine + buttonGap + buttonHeight + statusLine
   }
 
   /// Where the first line starts below the row's top, centering the text in the row.
@@ -227,14 +199,12 @@ final class SidebarCell: NSTableCellView {
       top += label.frame.height + 2
     }
 
-    let blockTop = top - 2 + Self.buttonGap
-    let frames = Self.buttonFrames(question?.choices ?? [], width: trailing - leading)
-
-    for (button, frame) in zip(buttons, frames) { button.frame = button.frame(forAlignmentRect: frame.offsetBy(dx: leading, dy: blockTop)) }
+    answers.isHidden = buttons.isEmpty
+    answers.frame = NSRect(x: leading, y: top - 2 + Self.buttonGap, width: max(0, trailing - leading), height: Self.buttonHeight)
 
     guard !status.isHidden else { return }
 
-    if let last = frames.last { top = blockTop + last.maxY + 2 }
+    if !answers.isHidden { top = answers.frame.maxY + 2 }
 
     status.frame = NSRect(x: leading, y: top, width: max(0, trailing - leading), height: Self.lineHeight(points: Self.statusPoints(style, size)))
   }
@@ -255,16 +225,13 @@ final class SidebarCell: NSTableCellView {
 
     self.question = question
 
-    for button in buttons { button.removeFromSuperview() }
-
     buttons = (question?.choices ?? []).map { title in
       let button = NSButton(title: title, target: self, action: #selector(pressed(_:)))
       button.controlSize = .small
       button.prefersCompactControlSizeMetrics = true
-      button.lineBreakMode = .byTruncatingTail
-      addSubview(button)
       return button
     }
+    answers.views = buttons
   }
 
   func show(_ session: Session, style: SidebarStyle, size: NSTableView.RowSizeStyle, isBookmarked: Bool) {

@@ -466,30 +466,20 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
       statusRows.remove(ObjectIdentifier(session))
     }
 
-    guard question != nil else { return SidebarCell.height(style, rowSize, hasStatus: hasStatus) }
-
-    let row = outline.row(forItem: session)
-    let width = row >= 0 ? outline.frameOfCell(atColumn: 0, row: row).width : outline.bounds.width
-    return SidebarCell.height(style, rowSize, question: question, width: width, hasStatus: hasStatus)
+    return SidebarCell.height(style, rowSize, question: question, hasStatus: hasStatus)
   }
 
   private func hasStatusLine(_ session: Session) -> Bool { style.hasStatusLine && !session.statusLine().isEmpty }
 
-  /// Gives new heights to the rows whose question or status line came, went or changed since their height was last given, or every
-  /// row with a question when `all`, since its buttons wrap by the row's width.
-  private func noteRowHeights(all: Bool = false) {
+  /// Gives new heights to the rows whose question or status line came, went or changed since their height was last given.
+  private func noteRowHeights() {
     let rows = IndexSet((0..<outline.numberOfRows).filter { row in
       guard let session = outline.item(atRow: row) as? Session else { return false }
 
-      let question = session.rowQuestion
-      return question != questions[ObjectIdentifier(session)] || hasStatusLine(session) != statusRows.contains(ObjectIdentifier(session)) || (all && question != nil)
+      return session.rowQuestion != questions[ObjectIdentifier(session)] || hasStatusLine(session) != statusRows.contains(ObjectIdentifier(session))
     })
 
     if !rows.isEmpty { outline.noteHeightOfRows(withIndexesChanged: rows) }
-  }
-
-  func outlineViewColumnDidResize(_ notification: Notification) {
-    noteRowHeights(all: true)
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
