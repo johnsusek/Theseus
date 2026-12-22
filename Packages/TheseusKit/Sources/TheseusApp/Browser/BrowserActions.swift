@@ -6,7 +6,7 @@ import TheseusUI
 /// What the browser tools do to a tab's page, each answering in text the model reads.
 extension LivePage: ToolPage {
   var heading: String { "\(title)  \(url?.absoluteString ?? "")" }
-  var wording: PageWording { PageWording(units: "page px", pictured: "Tab \(id) as shown", pictureUnits: "page px", unmatched: "Nothing visible", hoverer: "The browser") }
+  var wording: PageWording { PageWording(units: "page px", pictured: "Tab \(id) as shown", sized: "page px", unmatched: "Nothing visible", hoverer: "The browser") }
 
   func tree(interactiveOnly: Bool, depth: Int?, under ref: Int?, limit: Int) async throws -> (text: String, isCut: Bool) {
     let result = try await ask(["op": "readPage", "filter": interactiveOnly ? "interactive" : "all", "maxChars": limit, "ref": ref ?? NSNull(), "depth": depth ?? NSNull(), "prefix": "", "viewport": false, "clip": NSNull()])

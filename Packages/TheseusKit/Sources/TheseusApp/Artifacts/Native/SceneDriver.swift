@@ -46,7 +46,7 @@ struct SceneDriver: ToolPage {
   /// Sends an action to the scene in its process.
   let act: (RunnerAction) async throws -> RunnerAnswer
 
-  var wording: PageWording { PageWording(units: "points", pictured: "\(name) as it is now", pictureUnits: "the tab's points", unmatched: "Nothing", hoverer: "The tab") }
+  var wording: PageWording { PageWording(units: "the tab's points", pictured: "\(name) as it is now", sized: "in the tab's points", unmatched: "Nothing", hoverer: "The tab") }
 
   private struct Listed: Equatable {
     var element: RunnerElement

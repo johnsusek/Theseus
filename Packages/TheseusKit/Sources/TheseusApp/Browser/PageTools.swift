@@ -56,7 +56,7 @@ enum PageTools {
       if let value = input["ref"], value != .null {
         target = .ref(try ref(value))
       } else {
-        target = .point(try point(input["coordinate"]))
+        target = .point(try point(input["coordinate"], in: page.wording.units))
       }
 
       let modifiers = try BrowserKeys.flags(input["modifiers"]?.string ?? "")
@@ -84,8 +84,8 @@ enum PageTools {
         return "Pressed \(text)\(times > 1 ? " \(times) times" : "")."
       })
     case "left_click_drag":
-      let start = try point(input["start_coordinate"], "start_coordinate")
-      let end = try point(input["coordinate"])
+      let start = try point(input["start_coordinate"], "start_coordinate", in: page.wording.units)
+      let end = try point(input["coordinate"], in: page.wording.units)
 
       return HostToolResult(try await page.acting {
         try await page.drag(from: start, to: end)
@@ -96,7 +96,7 @@ enum PageTools {
       let offsets = ["up": CGVector(dx: 0, dy: -distance), "down": CGVector(dx: 0, dy: distance), "left": CGVector(dx: -distance, dy: 0), "right": CGVector(dx: distance, dy: 0)]
       guard let offset = offsets[input["scroll_direction"]?.string ?? ""] else { throw ToolFailure("scroll_direction must be up, down, left or right.") }
 
-      return HostToolResult(try await page.scroll(at: try input["coordinate"].map { try point($0) }, by: offset))
+      return HostToolResult(try await page.scroll(at: try input["coordinate"].map { try point($0, in: page.wording.units) }, by: offset))
     case "scroll_to":
       let ref = try Self.ref(input["ref"])
 
@@ -108,9 +108,9 @@ enum PageTools {
     case "screenshot":
       let shot = try await page.picture(of: nil, scale: 1)
       let wording = page.wording
-      let scaled = shot.scale < 1 ? "; shown at \(Int(shot.scale * 100))%, so multiply its pixels by \(String(format: "%.2f", 1 / shot.scale)) for \(wording.pictureUnits)" : ""
+      let scaled = shot.scale < 1 ? "; shown at \(Int(shot.scale * 100))%, so multiply its pixels by \(String(format: "%.2f", 1 / shot.scale)) for \(wording.units)" : ""
 
-      return HostToolResult("\(wording.pictured), \(Int(shot.size.width)) x \(Int(shot.size.height)) \(wording.units)\(scaled).", images: [shot.image])
+      return HostToolResult("\(wording.pictured), \(Int(shot.size.width)) x \(Int(shot.size.height)) \(wording.sized)\(scaled).", images: [shot.image])
     case "zoom":
       guard let region = input["region"]?.array?.compactMap(\.number), region.count == 4, region[2] > region[0], region[3] > region[1] else { throw ToolFailure("region must be [x0, y0, x1, y1] in \(page.wording.units).") }
 
@@ -138,8 +138,8 @@ enum PageTools {
     return number
   }
 
-  static func point(_ value: JSONValue?, _ name: String = "coordinate") throws -> CGPoint {
-    guard let pair = value?.array, pair.count == 2, let left = pair[0].number, let top = pair[1].number else { throw ToolFailure("\(name) must be [x, y] in page px.") }
+  static func point(_ value: JSONValue?, _ name: String = "coordinate", in units: String) throws -> CGPoint {
+    guard let pair = value?.array, pair.count == 2, let left = pair[0].number, let top = pair[1].number else { throw ToolFailure("\(name) must be [x, y] in \(units).") }
 
     return CGPoint(x: left, y: top)
   }
