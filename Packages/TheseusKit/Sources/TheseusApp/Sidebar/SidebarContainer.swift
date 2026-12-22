@@ -1,6 +1,5 @@
 import AppKit
 import TheseusCore
-import TheseusUI
 
 /// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an artifact's list, as
 /// Xcode picks its navigators, over the chosen list, over the filter bar. The choice and the filter bar are the window's own, saved with it. Each list keeps its own filter text; the

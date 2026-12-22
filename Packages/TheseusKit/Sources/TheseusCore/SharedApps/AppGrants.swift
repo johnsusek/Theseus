@@ -1,5 +1,3 @@
-import Foundation
-
 /// The capabilities an artifact's manifest declares, which a running artifact gets once Theseus wrote or the user approved the manifest.
 public struct AppGrants: Equatable, Sendable {
   public var capabilities: Set<ArtifactCapability>

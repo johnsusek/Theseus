@@ -1,5 +1,3 @@
-import Foundation
-
 /// Line-based three-way merge, as `diff3` does it: the text with both sides' changes to `base`, or nil when they change the same or
 /// adjacent lines differently. Lines compare as exact UTF-8 bytes with their terminators, so CRLF files split into lines and a change
 /// between canonically equivalent spellings still counts as a change.

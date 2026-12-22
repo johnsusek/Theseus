@@ -1,5 +1,4 @@
 import CoreServices
-import Foundation
 
 /// An FSEvents stream over some paths that hands each batch of changes to `onChange`. It stops when released.
 final class FolderWatch: @unchecked Sendable {

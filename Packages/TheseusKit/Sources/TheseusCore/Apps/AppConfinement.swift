@@ -1,5 +1,4 @@
 import ClaudeEngine
-import ClaudeWorkspace
 import Foundation
 
 /// What every session in an app's folder launches with: file tools only, none of the person's settings, no MCP server but the host's

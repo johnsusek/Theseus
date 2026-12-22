@@ -1,6 +1,5 @@
 import Darwin
 import ExtensionFoundation
-import ExtensionKit
 import Foundation
 import TheseusCore
 import TheseusStorage

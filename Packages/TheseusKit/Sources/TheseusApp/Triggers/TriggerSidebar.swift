@@ -1,6 +1,5 @@
 import AppKit
 import TheseusCore
-import TheseusUI
 import Triggers
 
 /// A project window's triggers list: each trigger file with its state and its latest runs under it, or a line saying there are none.

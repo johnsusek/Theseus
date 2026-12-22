@@ -1,6 +1,5 @@
 import AppKit
 import TheseusCore
-import TheseusUI
 
 /// A project window's artifacts list: the folders in the project with an `artifact.json`, then the library's, narrowed by the filter
 /// text, the pinned artifacts first under Pinned. Picking a row shows it in the Viewer.

@@ -1,5 +1,4 @@
 import AppKit
-import TheseusCore
 import TheseusUI
 
 /// File > New Theseus App… and File > Open App.

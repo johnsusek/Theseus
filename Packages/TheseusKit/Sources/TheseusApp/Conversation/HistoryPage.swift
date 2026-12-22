@@ -1,6 +1,4 @@
 import AppKit
-import ClaudeWorkspace
-import TheseusCore
 
 /// Conversation > Show All History's page: every session of every project by day, with a search field. Esc or the menu hides it.
 final class HistoryPage: NSStackView {

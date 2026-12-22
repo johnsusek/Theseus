@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import SwiftUI
 #if SWIFT_PACKAGE
 import TheseusCore
 #endif

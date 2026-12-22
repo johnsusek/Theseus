@@ -1,5 +1,4 @@
 import ClaudeWorkspace
-import Foundation
 
 /// What a send hands to the view along the way, in the order the send runs.
 public struct SendSteps {

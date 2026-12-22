@@ -1,5 +1,4 @@
 import AppKit
-import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 

@@ -2,7 +2,6 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
-import TheseusUI
 
 extension SkillGrouping: MenuChoice {
   var title: String {

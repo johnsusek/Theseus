@@ -1,4 +1,3 @@
-import Foundation
 import SwiftUI
 
 /// A value kept as one JSON file in a collection, `<collection>/<id>.json`. The file's name is the record's id: the kit sets `id` from

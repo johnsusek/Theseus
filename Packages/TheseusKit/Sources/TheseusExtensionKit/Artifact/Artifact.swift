@@ -1,4 +1,3 @@
-import Foundation
 import SwiftUI
 
 /// What a native artifact declares in the one type named `Main`: the places its views show. The folder's `artifact.json` names it.

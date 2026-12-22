@@ -1,6 +1,5 @@
 import ClaudeEngine
 import ClaudeWorkspace
-import Foundation
 
 struct TranscriptPlan {
   var steps: [(title: String, status: TaskItem.Status, session: String?)] = []

@@ -1,4 +1,3 @@
-import ClaudeEngine
 import Foundation
 
 /// What the session list needs from one subagent: its transcript's summary, under the id `agent-<id>`, its meta, and its parent.

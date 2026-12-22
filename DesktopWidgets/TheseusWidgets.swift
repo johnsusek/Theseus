@@ -1,5 +1,4 @@
 import SwiftUI
-import WidgetKit
 
 @main
 struct TheseusWidgets: WidgetBundle {

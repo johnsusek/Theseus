@@ -1,5 +1,4 @@
 import AppKit
-import ClaudeEngine
 import TheseusCore
 
 /// What a running mark in the transcript marks: the running turn, a turn that has ended while background agents run on, a tool

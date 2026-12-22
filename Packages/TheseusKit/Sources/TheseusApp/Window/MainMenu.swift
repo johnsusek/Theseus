@@ -1,6 +1,5 @@
 import AppKit
 import TheseusCore
-import TheseusUI
 
 /// The Conversation menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {

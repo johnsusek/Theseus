@@ -1,5 +1,4 @@
 import AppKit
-import TheseusCore
 
 extension PaneTable where Row == ProjectsServer {
   /// The Servers pane's table: a row per server with its state, its project, its command and its port. A launch.json that can't be

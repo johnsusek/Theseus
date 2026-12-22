@@ -1,5 +1,4 @@
 import ClaudeEngine
-import Foundation
 
 /// The last turn's recap, with a question and reply buttons. It goes away once anything is sent, as the desktop app's does.
 public struct NextStep: Codable, Equatable, Sendable {

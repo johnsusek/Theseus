@@ -1,5 +1,4 @@
 @preconcurrency import CoreSpotlight
-import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import Observation

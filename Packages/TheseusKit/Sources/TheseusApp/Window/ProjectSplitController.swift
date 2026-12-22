@@ -1,6 +1,5 @@
 import AppKit
 import TheseusCore
-import TheseusUI
 
 /// A project window's content: the sidebar of sessions, files and the other lists, and a slot that holds the conversation on screen
 /// and the Viewer over the bottom panel. The quick conversation has no sidebar.

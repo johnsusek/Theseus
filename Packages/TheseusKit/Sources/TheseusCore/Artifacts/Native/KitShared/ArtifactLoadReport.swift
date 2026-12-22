@@ -1,5 +1,3 @@
-import Foundation
-
 // TheseusCore and the extension kit both compile this file; the kit shows it only to its host. In the package the kit is a module
 // apart from TheseusCore, so the inits it calls are spelled out there.
 

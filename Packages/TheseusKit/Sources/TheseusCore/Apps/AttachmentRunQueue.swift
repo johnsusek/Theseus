@@ -1,5 +1,3 @@
-import Foundation
-
 /// One app's runs of its `on: attachments` triggers. Imports wait for every trigger approved when they came in, a run takes at most 20
 /// of one trigger's waiting attachments, only one run works at a time, and what comes in during a run waits for the next.
 public struct AttachmentRunQueue: Equatable, Sendable {

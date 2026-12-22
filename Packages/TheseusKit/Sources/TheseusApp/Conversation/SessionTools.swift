@@ -1,4 +1,3 @@
-import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import IOKit.pwr_mgt

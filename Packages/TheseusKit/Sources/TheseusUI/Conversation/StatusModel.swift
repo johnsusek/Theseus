@@ -1,6 +1,5 @@
 import AppKit
 import ClaudeEngine
-import ClaudeWorkspace
 import StatsSnapshot
 import TheseusCore
 import Usage

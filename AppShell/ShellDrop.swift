@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Every app window takes files dropped on it. The shell opens each one, which the drop lets the sandbox do, and hands Theseus its

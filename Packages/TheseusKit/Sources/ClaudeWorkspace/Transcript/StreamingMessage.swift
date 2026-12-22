@@ -1,5 +1,4 @@
 import ClaudeEngine
-import Foundation
 
 /// The assistant message being written, folded from main-thread stream events.
 /// `blocks` holds only what no `assistant` frame has delivered yet, so a UI that shows a

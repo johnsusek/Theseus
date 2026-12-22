@@ -1,5 +1,3 @@
-import Foundation
-
 /// What an artifact may do beyond its own folder, declared by its raw value under `capabilities` in its artifact.json. TheseusCore and
 /// the extension kit both compile this file, so Theseus, the runner and the kit name every capability alike; the kit shows it only to
 /// its host.

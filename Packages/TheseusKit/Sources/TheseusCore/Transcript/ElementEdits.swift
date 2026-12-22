@@ -1,5 +1,3 @@
-import Foundation
-
 /// One edit to the transcript's text: the elements at `old` give way to the new elements at `new`.
 package struct ElementEdit: Equatable {
   package var old: Range<Int>

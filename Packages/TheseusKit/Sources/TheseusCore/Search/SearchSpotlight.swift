@@ -1,5 +1,4 @@
 @preconcurrency import CoreSpotlight
-import Foundation
 
 /// Queries the Core Spotlight index the indexer keeps.
 public enum SearchSpotlight {
