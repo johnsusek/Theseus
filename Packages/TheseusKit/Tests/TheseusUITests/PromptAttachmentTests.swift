@@ -58,7 +58,7 @@ import TheseusCore
     board.releaseGlobally()
   }
 
-  @Test func longPastedTextBecomesAnAttachmentSentAfterTheText() throws {
+  @Test func longPastedTextBecomesAnAttachmentSentAheadOfTheText() throws {
     let board = NSPasteboard(name: NSPasteboard.Name("PromptAttachmentTests"))
     board.clearContents()
     board.setString("short", forType: .string)
@@ -73,7 +73,7 @@ import TheseusCore
     let file = PromptAttachment(url: URL(filePath: "/work/app/A.swift"))
     #expect(pasted.pastedText == long)
     #expect(PromptAttachment.paths(of: [pasted, file], base: nil) == ["/work/app/A.swift"])
-    #expect(PromptAttachment.blocks(text: "Explain", attachments: [pasted, file], base: nil) == [.text("/work/app/A.swift\n\nExplain"), .text(long)])
+    #expect(PromptAttachment.blocks(text: "Explain", attachments: [pasted, file], base: nil) == [.text(long), .text("/work/app/A.swift\n\nExplain")])
   }
 
   static func png(width: Int, height: Int) -> Data? {
