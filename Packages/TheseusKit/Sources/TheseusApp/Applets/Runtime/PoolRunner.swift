@@ -144,18 +144,34 @@ final class PoolRunner {
       }
 
       try Task.checkCancellation()
+      repairContainer()
       let attempt = UUID()
       // ExtensionKit calls onInterruption on its own queue, outside the main actor.
       nonisolated(unsafe) let configuration = AppExtensionProcess.Configuration(appExtensionIdentity: identity, onInterruption: { @Sendable [weak self] in
         Task { @MainActor in self?.exited(attempt: attempt) }
       })
       let launchedAfter = RunnerProcessIdentity.now
-      let process = try await AppExtensionProcess(configuration: configuration)
+      let process: AppExtensionProcess
+
+      do {
+        process = try await AppExtensionProcess(configuration: configuration)
+      } catch {
+        try Task.checkCancellation()
+        throw RunnerLaunchFailure(reason: error.localizedDescription)
+      }
+
       var accepted = false
       defer { if !accepted { process.invalidate() } }
 
       try Task.checkCancellation()
-      let connection = try process.makeXPCConnection()
+      let connection: NSXPCConnection
+
+      do {
+        connection = try process.makeXPCConnection()
+      } catch {
+        throw RunnerLaunchFailure(reason: error.localizedDescription)
+      }
+
       defer { if !accepted { connection.invalidate() } }
 
       connection.remoteObjectInterface = NSXPCInterface(with: AppletRunnerProtocol.self)
@@ -188,8 +204,9 @@ final class PoolRunner {
 
       try Task.checkCancellation()
 
+      // A runner macOS refuses to start, as for a damaged container, dies before it connects.
       guard let peer = RunnerProcessIdentity(pid: connection.processIdentifier) else {
-        throw ToolFailure("The applet's runner process could not be identified.")
+        throw RunnerLaunchFailure(reason: "The applet's runner process could not be identified.")
       }
 
       guard peer.started >= launchedAfter else {
@@ -207,7 +224,20 @@ final class PoolRunner {
       return
     }
 
-    throw ToolFailure("ExtensionKit did not start a fresh applet runner.")
+    throw RunnerLaunchFailure(reason: "ExtensionKit did not start a fresh applet runner.")
+  }
+
+  /// Runs before each start. A home the check cannot read or repair is logged and the start goes ahead; if macOS then refuses the
+  /// runner, the pool leaves this slot out.
+  private func repairContainer() {
+    do {
+      let removed = try RunnerContainer.repair(RunnerContainer.home(of: bundleIdentifier))
+      guard !removed.isEmpty else { return }
+
+      log.notice("Removed links from runner \(self.slot)'s container: \(removed.joined(separator: ", "), privacy: .public)")
+    } catch {
+      log.error("Could not check runner \(self.slot)'s container: \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   private func findIdentity() async throws -> AppExtensionIdentity {
@@ -260,6 +290,13 @@ final class PoolRunner {
       try FileManager.default.removeItem(at: url)
     } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {}
   }
+}
+
+/// The slot's runner process did not come up, which is the slot's fault and not the applet's.
+struct RunnerLaunchFailure: LocalizedError {
+  let reason: String
+
+  var errorDescription: String? { reason }
 }
 
 /// The kernel's PID and start time identify a process even when ExtensionKit reuses it or macOS recycles its PID.

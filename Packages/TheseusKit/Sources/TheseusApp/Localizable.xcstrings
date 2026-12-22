@@ -6330,6 +6330,17 @@
         }
       }
     },
+    "applet.runnersFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No applet runner could start."
+          }
+        }
+      }
+    },
     "applet.crashed.notice": {
       "extractionState": "manual",
       "localizations": {

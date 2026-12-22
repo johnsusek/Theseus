@@ -293,6 +293,13 @@ public final class AppletRuntime {
     }
 
     guard let (runner, evicted) = claim else {
+      if pool.allFailed {
+        loaded.failedToLoad(generation: generation, reason: String(localized: .appletRunnersFailed))
+        loaded.announce()
+        revision += 1
+        return
+      }
+
       loaded.parked = true
       loaded.capacityLimited = true
       loaded.requested = loaded.generation
@@ -332,6 +339,12 @@ public final class AppletRuntime {
         // A Dock applet shows no lists in Theseus.
         if !AppletBundle.isDocked(loaded.folder) { trust.recordLists(of: loaded) }
       }
+    } catch let failure as RunnerLaunchFailure {
+      // The slot is at fault, not the applet, so the applet moves to the next slot. A newer build's send makes that move itself.
+      log.error("Runner \(runner.slot) did not start and is left out until Theseus quits: \(failure.reason, privacy: .public)")
+      pool.failedToStart(runner.slot)
+      if loaded.requested == generation { await send(loaded, dylib: dylib, generation: generation) }
+      return
     } catch {
       if error is CancellationError, loaded.requested == generation {
         loaded.requested = loaded.generation

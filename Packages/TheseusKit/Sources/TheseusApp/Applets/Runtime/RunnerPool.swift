@@ -2,12 +2,15 @@ import ExtensionFoundation
 import Foundation
 
 /// The eight runners bundled in Theseus, each running at most one applet at a time, so applets never share a process. When every
-/// runner is taken, an idle applet can give up its runner.
+/// runner is taken, an idle applet can give up its runner. A runner that fails to start is left out until Theseus quits.
 @MainActor
 final class RunnerPool {
   let runners: [PoolRunner]
   /// The applet folder each busy slot runs.
   private var held: [Int: URL] = [:]
+  private(set) var failed: Set<Int> = []
+
+  var allFailed: Bool { failed.count == runners.count }
 
   init(calls: RunnerHostCalls) { runners = (1...8).map { PoolRunner(slot: $0, host: calls) } }
 
@@ -31,7 +34,7 @@ final class RunnerPool {
 
     if let runner = runner(of: folder) { return (runner, nil) }
 
-    if let free = runners.first(where: { held[$0.slot] == nil }) {
+    if let free = runners.first(where: { held[$0.slot] == nil && !failed.contains($0.slot) }) {
       held[free.slot] = folder
       return (free, nil)
     }
@@ -53,4 +56,10 @@ final class RunnerPool {
 
   /// The slot's process exited on its own; the slot is free again.
   func exited(_ slot: Int) { held[slot] = nil }
+
+  /// The slot's runner did not start, and its start already ended the process, so the slot is freed and never handed out again.
+  func failedToStart(_ slot: Int) {
+    held[slot] = nil
+    failed.insert(slot)
+  }
 }
