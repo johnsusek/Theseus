@@ -17,7 +17,7 @@ let package = Package(
     .library(name: "WidgetViews", targets: ["WidgetViews"])
   ],
   dependencies: [
-    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.17.0"),
+    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.17.1"),
     .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
     .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.4"),
     .package(url: "https://github.com/johnsusek/FolderKit", exact: "0.5.0"),
