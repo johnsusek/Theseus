@@ -1,6 +1,7 @@
 import AppKit
 import MarkdownEngine
 import SwiftUI
+import TheseusCore
 
 /// The prompt's draft as Markdown with live styling. The engine keeps its text view private, so keys, paste, drops and Find reach the prompt
 /// through the engine's hooks, and the text view itself is looked up in the hosted view tree.
@@ -10,6 +11,7 @@ package final class PromptEditor: NSView {
     var placeholder: NSAttributedString?
     var isEditable = true
     weak var findTarget: NSResponder?
+    var completion: EditorCompletion?
   }
 
   private struct Editor: View {
@@ -19,7 +21,7 @@ package final class PromptEditor: NSView {
     var body: some View {
       let drop = EditorFileDrop(action: { _, _ in .handOff }, markdown: { _ in nil }, handOff: { urls in host?.onDropFiles(urls) })
 
-      NativeTextViewWrapper(text: $model.text, configuration: PromptEditor.configuration, fontName: PromptEditor.font.fontName, fontSize: PromptEditor.font.pointSize, documentId: "prompt", isEditable: model.isEditable, onPaste: { host?.onPaste($0) ?? false }, onCommand: { host?.onCommand($0) ?? false }, findTarget: model.findTarget, fileDrop: drop, placeholder: model.placeholder)
+      NativeTextViewWrapper(text: $model.text, configuration: PromptEditor.configuration, fontName: PromptEditor.font.fontName, fontSize: PromptEditor.font.pointSize, documentId: "prompt", isEditable: model.isEditable, onPaste: { host?.onPaste($0) ?? false }, onCommand: { host?.onCommand($0) ?? false }, findTarget: model.findTarget, fileDrop: drop, placeholder: model.placeholder, completion: model.completion)
     }
   }
 
@@ -62,6 +64,18 @@ package final class PromptEditor: NSView {
     set { model.isEditable = newValue }
   }
 
+  /// What a `/` at the start of the draft completes, read each time the list asks.
+  package var commands: () -> [SkillSnapshot.Command] = { [] }
+
+  /// Typing `/` first opens the completion list; a pick shows the command's arguments after the caret until the next edit.
+  private func makeCompletion() -> EditorCompletion {
+    EditorCompletion(triggers: ["/"], range: { text, caret in SlashCompletion.range(in: text, caret: caret) }, items: { [weak self] partial in
+      guard let self else { return [] }
+
+      return SlashCompletion.rows(for: partial, in: commands()).map { EditorCompletion.Item(label: $0.label, insertion: $0.insertion, hint: $0.hint) }
+    })
+  }
+
   /// The engine's text view, built on the first layout.
   package private(set) var textView: NSTextView?
 
@@ -96,6 +110,7 @@ package final class PromptEditor: NSView {
 
   package init() {
     super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
+    model.completion = makeCompletion()
     hosting = NSHostingView(rootView: Editor(model: model, host: self))
     hosting.sizingOptions = []
     hosting.safeAreaRegions = []

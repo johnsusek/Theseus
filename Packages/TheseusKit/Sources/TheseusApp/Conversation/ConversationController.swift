@@ -99,6 +99,12 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
     content.prompt.placeholder = newPlaceholder
     content.prompt.onSend = { [unowned self] in send() }
+    // The running process's commands, or what the CLI last reported for the project before this conversation's process starts.
+    content.prompt.editor.commands = { [unowned self] in
+      guard let reported = session?.live?.commands, !reported.isEmpty else { return SkillSnapshot.load(for: project)?.commands ?? [] }
+
+      return reported.map(SkillSnapshot.Command.init)
+    }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
       services.sessionStores.drafts.setText(text, for: conversation.draftKey)
