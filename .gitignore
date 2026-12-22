@@ -9,3 +9,4 @@ __pycache__/
 **/dist/
 **/node_modules/
 Packages/TheseusKit/Package.resolved
+Packages/TheseusKit/Packages/
