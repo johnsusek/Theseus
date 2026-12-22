@@ -21,7 +21,7 @@ struct ConfigRow: Equatable, Sendable {
   var text: String?
   /// What the filter bar picks the row by: a memory's type or an MCP server's status as the CLI writes it.
   var category = ""
-  /// The file or folder the item comes from, which the settings-file pop-up picks; nil for a memory or a permission rule.
+  /// The file or folder the item comes from, which the settings-file segments pick; nil for a memory or a permission rule.
   var scope: ClaudeConfig.Scope?
   /// A permission rule, which several settings files can set.
   var permission: ClaudeConfig.Permission?

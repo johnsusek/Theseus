@@ -1,6 +1,6 @@
 import AppKit
 
-/// One control of a section's filter bar: segments, or a pop-up for a longer list or a trailing one. The first option is the default.
+/// One segmented control of a section's filter bar. The first option is the default.
 struct PaneFilter {
   struct Option {
     let value: String
@@ -11,7 +11,6 @@ struct PaneFilter {
   /// What the control picks, for VoiceOver.
   let label: String
   var options: [Option]
-  var isPopUp = false
   /// Sits at the bar's trailing end.
   var isTrailing = false
 }
@@ -21,7 +20,7 @@ struct PaneFilter {
 final class PaneFilterBar: NSViewController {
   private var filters: [String: PaneFilter] = [:]
   private let order: [PaneFilter]
-  private var controls: [String: NSControl] = [:]
+  private var controls: [String: NSSegmentedControl] = [:]
   private var picks: [String: String] = [:]
   /// Set before the controls exist as well as after, so the view picks them up when it loads.
   private var tips: [String: String] = [:]
@@ -89,15 +88,16 @@ final class PaneFilterBar: NSViewController {
     onChange()
   }
 
-  /// Offers other options in `id`'s pop-up, keeping the pick while it is still offered.
+  /// Offers other options in `id`'s segments, keeping the pick while it is still offered.
   func setOptions(_ id: String, _ options: [PaneFilter.Option]) {
     guard filters[id]?.options.map(\.value) != options.map(\.value) else { return }
 
     filters[id]?.options = options
 
-    if let popUp = controls[id] as? NSPopUpButton {
-      popUp.removeAllItems()
-      popUp.addItems(withTitles: options.map(\.title))
+    if let control = controls[id] {
+      control.segmentCount = options.count
+
+      for (index, option) in options.enumerated() { control.setLabel(option.title, forSegment: index) }
     }
 
     show(id)
@@ -114,17 +114,8 @@ final class PaneFilterBar: NSViewController {
     controls[id]?.toolTip = tip
   }
 
-  private func makeControl(_ filter: PaneFilter) -> NSControl {
-    let control: NSControl
-
-    if filter.isPopUp {
-      let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
-      popUp.addItems(withTitles: filter.options.map(\.title))
-      control = popUp
-    } else {
-      control = NSSegmentedControl(labels: filter.options.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
-    }
-
+  private func makeControl(_ filter: PaneFilter) -> NSSegmentedControl {
+    let control = NSSegmentedControl(labels: filter.options.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
     control.controlSize = .small
     control.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     control.target = self
@@ -140,14 +131,13 @@ final class PaneFilterBar: NSViewController {
   private func show(_ id: String) {
     guard let filter = filters[id], let index = filter.options.firstIndex(where: { $0.value == value(id) }) else { return }
 
-    (controls[id] as? NSPopUpButton)?.selectItem(at: index)
-    (controls[id] as? NSSegmentedControl)?.selectedSegment = index
+    controls[id]?.selectedSegment = index
   }
 
-  @objc private func picked(_ sender: NSControl) {
+  @objc private func picked(_ sender: NSSegmentedControl) {
     guard let id = sender.identifier?.rawValue, let filter = filters[id] else { return }
 
-    let index = (sender as? NSPopUpButton)?.indexOfSelectedItem ?? (sender as? NSSegmentedControl)?.selectedSegment ?? 0
+    let index = sender.selectedSegment
     guard filter.options.indices.contains(index) else { return }
 
     picks[id] = filter.options[index].value

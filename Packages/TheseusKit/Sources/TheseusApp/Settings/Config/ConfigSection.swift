@@ -15,10 +15,10 @@ extension SettingsSection {
   }
 
   /// The filters over the section's table: memories by type, MCP servers by status, both picking a row's `category`, and the
-  /// settings-file pop-up at the trailing end wherever rows come from scoped files.
+  /// settings-file segments at the trailing end wherever rows come from scoped files.
   var filters: [PaneFilter] {
     let all = PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))
-    let scope = scopes.isEmpty ? [] : [PaneFilter(id: "scope", label: String(localized: .projectsFilterSettingsFile), options: scopeOptions(adding: []), isPopUp: true, isTrailing: true)]
+    let scope = scopes.isEmpty ? [] : [PaneFilter(id: "scope", label: String(localized: .projectsFilterSettingsFile), options: scopeOptions(adding: []), isTrailing: true)]
 
     switch self {
     case .memories:
@@ -26,7 +26,7 @@ extension SettingsSection {
       return [PaneFilter(id: "category", label: kindTitle, options: [all] + types)]
     case .mcpServers:
       let statuses = ConfigRow.statuses.map { PaneFilter.Option(value: $0, title: ConfigRow.statusTitle($0)) }
-      return [PaneFilter(id: "category", label: kindTitle, options: [all] + statuses, isPopUp: true)] + scope
+      return [PaneFilter(id: "category", label: kindTitle, options: [all] + statuses)] + scope
     case .permissions:
       let behaviors = ClaudeConfig.Behavior.allCases.map { PaneFilter.Option(value: $0.key, title: $0.title) }
       let layouts = [PaneFilter.Option(value: "levels", title: String(localized: .projectsPermissionsLevels)), PaneFilter.Option(value: "combined", title: String(localized: .projectsPermissionsCombined))]
@@ -36,7 +36,7 @@ extension SettingsSection {
     }
   }
 
-  /// The scopes the settings-file pop-up always offers; Managed and claude.ai join them only while a row comes from there.
+  /// The scopes the settings-file segments always offer; Managed and claude.ai join them only while a row comes from there.
   var scopes: [ClaudeConfig.Scope] {
     switch self {
     case .skills, .agents: [.user, .project]
@@ -51,7 +51,7 @@ extension SettingsSection {
     return [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + offered.map { PaneFilter.Option(value: $0.rawValue, title: scopeTitle($0)) }
   }
 
-  /// The file or folder a scope's items come from, for the pop-up's tooltip; every one of them for All.
+  /// The file or folder a scope's items come from, for the segments' tooltip; every one of them for All.
   func scopeFile(_ scope: ClaudeConfig.Scope?) -> String {
     guard let scope else { return scopes.map(scopeFile).joined(separator: "\n") }
 

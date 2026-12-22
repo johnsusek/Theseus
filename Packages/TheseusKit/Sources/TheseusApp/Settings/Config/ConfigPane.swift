@@ -112,7 +112,7 @@ final class ConfigPane: NSSplitViewController, SectionPane {
     let category = filterBar?.value("category") ?? ""
     var scope = ClaudeConfig.Scope(rawValue: filterBar?.value("scope") ?? "")
 
-    // Levels gives every settings file a column, so the settings-file pop-up rests there.
+    // Levels gives every settings file a column, so the settings-file segments rest there.
     if section == .permissions, let filterBar {
       let levels = filterBar.value("layout") == "levels"
       table.showColumns(PaneTable.permissionColumnIds(levels: levels, showsManaged: rows.contains { $0.comes(from: .managed) }))
@@ -128,7 +128,7 @@ final class ConfigPane: NSSplitViewController, SectionPane {
     if isViewLoaded { detail.show(table.selected) }
   }
 
-  /// Offers Managed and claude.ai in the settings-file pop-up while a row comes from there, and names the picked scope's file.
+  /// Offers Managed and claude.ai in the settings-file segments while a row comes from there, and names the picked scope's file.
   private func showScopes() {
     guard let filterBar, !section.scopes.isEmpty else { return }
 
