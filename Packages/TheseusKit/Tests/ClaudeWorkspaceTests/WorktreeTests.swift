@@ -40,6 +40,15 @@ struct WorktreeTests {
     await #expect(throws: (any Error).self) { try await probe.removeIfUntouched(from: repository) }
   }
 
+  @Test func splitsAWorktreeOfARepositoryBelowAClaudeFolder() throws {
+    let found = try #require(ClaudePaths.worktree(of: URL(filePath: "/Users/me/.claude/.claude/worktrees/probe/Sources")))
+
+    #expect(found.project.path == "/Users/me/.claude")
+    #expect(found.name == "probe")
+    #expect(ClaudePaths.worktree(of: URL(filePath: "/Users/me/.claude/skills/probe")) == nil)
+    #expect(ClaudePaths.worktree(of: URL(filePath: "/repo/.claude/worktrees")) == nil)
+  }
+
   @Test(arguments: ["touch untracked", "echo changed > tracked", "echo new > added && git add added", "git -c user.name=t -c user.email=t@t commit -q --allow-empty -m work"])
   func keepsAWorktreeWithWork(_ change: String) async throws {
     let repository = FileManager.default.temporaryDirectory.appending(path: "repo-\(UUID().uuidString)").resolvingSymlinksInPath()
