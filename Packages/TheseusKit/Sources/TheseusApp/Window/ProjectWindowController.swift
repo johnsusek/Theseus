@@ -451,7 +451,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     split.slot.focusPanel()
   }
 
-  /// Project > Add Folder to Project, which the Files sidebar lists above the project's files.
+  /// File > Add Folder to Project and the Files sidebar's context menu, which the Files sidebar lists above the project's files.
   @objc func addFolderToProject(_ sender: Any?) {
     guard let files, let window else { return }
 

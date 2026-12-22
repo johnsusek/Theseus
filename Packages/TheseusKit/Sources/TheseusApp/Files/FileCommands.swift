@@ -47,12 +47,16 @@ extension FileSidebar: NSMenuItemValidation {
     if clicked >= 0, !outline.selectedRowIndexes.contains(clicked) { urls = url(at: clicked).map { [$0] } ?? [] }
 
     menu.items = actions.menuItems(for: urls)
+
+    if !menu.items.isEmpty { menu.items.append(.separator()) }
+
+    menu.items.append(NSMenuItem(title: String(localized: .menuProjectAddFolder), action: #selector(ProjectWindowController.addFolderToProject(_:)), keyEquivalent: ""))
     guard urls.count == 1, let folder = urls.first.flatMap({ node(forPath: $0.path) }), isAddedFolder(folder) else { return }
 
     let remove = NSMenuItem(title: String(localized: .filesRemoveFolder), action: #selector(removeFolder(_:)), keyEquivalent: "")
     remove.target = self
     remove.representedObject = folder.url
-    menu.items += [.separator(), remove]
+    menu.items.append(remove)
   }
 
   /// Whether `url` is a folder outside the project and the folders already added to it.
