@@ -187,6 +187,8 @@ public struct TranscriptRenderer {
       return [line(attachment { $0.widgetCard(widget, id: element.id) })]
     case .sendNow:
       return [line(attachment { $0.sendNowCard() })]
+    case .versions(let versions):
+      return [line(attachment { $0.versionsMenu(versions, turn: element.turn) })]
     }
   }
 

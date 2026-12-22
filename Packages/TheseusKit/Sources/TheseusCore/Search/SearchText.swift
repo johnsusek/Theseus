@@ -76,7 +76,7 @@ public enum SearchText {
       return text
     case .attachments(_, let files):
       return files.map(\.lastPathComponent).joined(separator: "\n")
-    case .detail, .footer, .activity, .status, .permission, .tasks, .image, .widget, .sendNow, .gallery:
+    case .detail, .footer, .versions, .activity, .status, .permission, .tasks, .image, .widget, .sendNow, .gallery:
       return nil
     }
   }

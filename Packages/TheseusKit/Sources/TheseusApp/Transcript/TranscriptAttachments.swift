@@ -22,6 +22,19 @@ final class TranscriptAttachments: AttachmentSource {
   var onLeaveCard: () -> Void = {}
   /// The next-step card's close button.
   var onCloseNextStep: () -> Void = {}
+  /// A pick in a prompt's versions menu: the prompt's turn and the uuid of the version to show.
+  var onShowVersion: (_ turn: Int, _ promptId: String) -> Void = { _, _ in }
+
+  /// Off while the session is busy, which turns off the versions menus.
+  var canStep = true {
+    didSet {
+      guard canStep != oldValue else { return }
+
+      for menu in versionMenus.allObjects { menu.canStep = canStep }
+    }
+  }
+  /// The versions menus now made. Weak, since TextKit drops a menu's view with its element.
+  private let versionMenus = NSHashTable<VersionsMenuView>.weakObjects()
 
   /// Off while another process has the session open, which turns off the next-step card's buttons.
   var canReply = true {
@@ -131,6 +144,16 @@ final class TranscriptAttachments: AttachmentSource {
     guard let turn else { return NSTextAttachment() }
 
     return ViewAttachment { [unowned self] in hover.footer(footer, turn: turn) }
+  }
+
+  func versionsMenu(_ versions: PromptVersions, turn: Int?) -> NSTextAttachment {
+    guard let turn else { return NSTextAttachment() }
+
+    return ViewAttachment { [unowned self] in
+      let menu = VersionsMenuView(versions: versions, canStep: canStep) { [unowned self] in onShowVersion(turn, $0) }
+      versionMenus.add(menu)
+      return menu
+    }
   }
 
   func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment {

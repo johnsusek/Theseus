@@ -95,46 +95,76 @@ final class TurnFooterView: NSView, CardContent {
   @objc private func copyReplies(_ sender: NSButton) { copyShowingCheck(replies, from: sender) }
 }
 
+/// Over a prompt sent more than once from the same point, flush with its bubble's right edge: a pull-down titled with the place of the
+/// version shown, "Version 2 of 3", whose items show the others.
+final class VersionsMenuView: NSView, CardContent {
+  private let versions: PromptVersions
+  private let onVersion: (String) -> Void
+  private let picker = NSPopUpButton(frame: .zero, pullsDown: true)
+
+  /// Off while the session is busy, since another version shows only once the session's process is closed.
+  var canStep = true {
+    didSet { picker.isEnabled = canStep }
+  }
+
+  override var isFlipped: Bool { true }
+
+  /// `onVersion` takes the uuid of the version to show.
+  init(versions: PromptVersions, canStep: Bool, onVersion: @escaping (String) -> Void) {
+    self.versions = versions
+    self.onVersion = onVersion
+    self.canStep = canStep
+    super.init(frame: .zero)
+
+    picker.controlSize = .small
+    picker.isBordered = false
+    picker.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    picker.addItem(withTitle: String(localized: .transcriptVersionLabel(index: versions.index + 1, count: versions.ids.count)))
+
+    for index in versions.ids.indices {
+      picker.addItem(withTitle: String(localized: .transcriptVersionItem(index: index + 1)))
+      picker.lastItem?.state = index == versions.index ? .on : .off
+      picker.lastItem?.tag = index
+    }
+
+    picker.target = self
+    picker.action = #selector(pick(_:))
+    picker.isEnabled = canStep
+    picker.sizeToFit()
+    addSubview(picker)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("VersionsMenuView is built in code") }
+
+  func height(for width: CGFloat) -> CGFloat { picker.frame.height }
+
+  override func layout() {
+    super.layout()
+    picker.frame.origin = NSPoint(x: bounds.width - picker.frame.width, y: 0)
+  }
+
+  @objc private func pick(_ sender: NSPopUpButton) {
+    guard let index = sender.selectedItem?.tag, index != versions.index, versions.ids.indices.contains(index) else { return }
+
+    onVersion(versions.ids[index])
+  }
+}
+
 /// The buttons under the prompt bubble the pointer is on: Copy, Edit to send it again from the same point, and Fork from Here to fork
-/// after its turn. A prompt sent more than once has its place among its versions ahead of them, with a button to step each way.
+/// after its turn.
 final class PromptActionsView: NSView {
   let elementId: String
   private let text: String
-  private let versions: (ids: [String], index: Int)?
-  private let onVersion: ((String) -> Void)?
   private let onEdit: (() -> Void)?
   private let onFork: (() -> Void)?
 
-  /// `onVersion` takes the uuid of the version to show; nil leaves the step buttons off.
-  init(elementId: String, text: String, versions: (ids: [String], index: Int)?, onVersion: ((String) -> Void)?, onEdit: (() -> Void)?, onFork: (() -> Void)?) {
+  init(elementId: String, text: String, onEdit: (() -> Void)?, onFork: (() -> Void)?) {
     self.elementId = elementId
     self.text = text
-    self.versions = versions
-    self.onVersion = onVersion
     self.onEdit = onEdit
     self.onFork = onFork
     super.init(frame: .zero)
-
-    var x = 0.0
-
-    if let versions {
-      let earlier = symbolButton("chevron.left", label: String(localized: .transcriptPreviousVersion), target: self, action: #selector(showEarlier))
-      let later = symbolButton("chevron.right", label: String(localized: .transcriptNextVersion), target: self, action: #selector(showLater))
-      let place = NSTextField(labelWithString: String(localized: .transcriptVersionPlace(index: versions.index + 1, count: versions.ids.count)))
-
-      place.font = TranscriptStyle.calloutDigits
-      place.textColor = .secondaryLabelColor
-      place.setAccessibilityLabel(String(localized: .transcriptVersionLabel(index: versions.index + 1, count: versions.ids.count)))
-      place.sizeToFit()
-      earlier.isEnabled = onVersion != nil && versions.index > 0
-      later.isEnabled = onVersion != nil && versions.index < versions.ids.count - 1
-      place.frame.origin = NSPoint(x: earlier.frame.maxX + 2, y: 1)
-      later.frame.origin = NSPoint(x: place.frame.maxX + 2, y: 0)
-
-      for view in [earlier, place, later] { addSubview(view) }
-
-      x = later.frame.maxX + 10
-    }
 
     let buttons = [
       symbolButton("doc.on.doc", label: String(localized: .transcriptCopy), target: self, action: #selector(copyPrompt(_:))),
@@ -143,11 +173,11 @@ final class PromptActionsView: NSView {
     ].compactMap { $0 }
 
     for (index, button) in buttons.enumerated() {
-      button.frame.origin = NSPoint(x: x + Double(index) * 26, y: 0)
+      button.frame.origin = NSPoint(x: Double(index) * 26, y: 0)
       addSubview(button)
     }
 
-    frame.size = NSSize(width: x + Double(buttons.count) * 26 - 4, height: 18)
+    frame.size = NSSize(width: Double(buttons.count) * 26 - 4, height: 18)
   }
 
   @available(*, unavailable)
@@ -158,16 +188,6 @@ final class PromptActionsView: NSView {
   @objc private func edit() { onEdit?() }
 
   @objc private func fork() { onFork?() }
-
-  @objc private func showEarlier() { step(-1) }
-
-  @objc private func showLater() { step(1) }
-
-  private func step(_ offset: Int) {
-    guard let versions, versions.ids.indices.contains(versions.index + offset) else { return }
-
-    onVersion?(versions.ids[versions.index + offset])
-  }
 }
 
 /// Under the prompts queued behind the running turn, flush with their bubbles' right edge: Edit, which takes them back into the draft,

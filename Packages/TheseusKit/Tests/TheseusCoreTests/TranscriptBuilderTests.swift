@@ -414,6 +414,26 @@ struct TranscriptBuilderTests {
     #expect(transcript.forkPoints(of: ids[2]) == (nil, nil))
   }
 
+  @Test func versionsMenuSitsOverAPromptSentAgain() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "builder-versions-\(UUID().uuidString)")
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
+    let ids = (1...6).map { String(format: "00000000-0000-4000-8000-%012d", $0) }
+    let prompt = { (id: String, parent: String?, text: String) -> JSONValue in
+      ["type": "user", "uuid": .string(id), "parentUuid": parent.map(JSONValue.string) ?? .null, "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": .string(text)]]
+    }
+    let reply = { (id: String, parent: String, text: String) -> JSONValue in
+      ["type": "assistant", "uuid": .string(id), "parentUuid": .string(parent), "message": ["id": .string(id), "model": "claude-test", "role": "assistant", "content": [["type": "text", "text": .string(text)]]]]
+    }
+    let lines = [prompt(ids[0], nil, "First"), reply(ids[1], ids[0], "One"), prompt(ids[2], ids[1], "Second"), reply(ids[3], ids[2], "Two"), prompt(ids[4], ids[1], "Third"), reply(ids[5], ids[4], "Three")]
+    let file = directory.appending(path: "session.jsonl")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try lines.map { String(decoding: try $0.encoded(), as: UTF8.self) + "\n" }.joined().write(to: file, atomically: true, encoding: .utf8)
+
+    let shown = shapes(try Transcript(contentsOf: file))
+    #expect(shown.filter { $0.hasPrefix("versions") } == ["versions(2 of 2)"])
+    #expect(shown.firstIndex(of: "versions(2 of 2)").map { shown[$0 + 1].hasPrefix("prompt(Third") } == true)
+  }
+
   @Test func expandedGroupListsItsRowsInABox() throws {
     let transcript = try transcript([
       prompt("Go"),

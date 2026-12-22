@@ -128,6 +128,17 @@ public struct BoxSlot: Equatable {
   }
 }
 
+/// The versions of a prompt sent more than once from the same point: their uuids in the order they were sent, and the place of the one shown.
+public struct PromptVersions: Equatable {
+  public let ids: [String]
+  public let index: Int
+
+  public init(ids: [String], index: Int) {
+    self.ids = ids
+    self.index = index
+  }
+}
+
 /// One piece of the transcript. The text view holds each element's text in order,
 /// and replaces only the elements that changed.
 public struct TranscriptElement: Equatable, Identifiable {
@@ -170,6 +181,8 @@ public struct TranscriptElement: Equatable, Identifiable {
     case permission(requestId: String)
     case nextStep(NextStep)
     case footer(TurnFooter)
+    /// Over a prompt sent more than once from the same point: a menu of its versions.
+    case versions(PromptVersions)
     /// Under the prompts queued behind the running turn: a button that stops the turn so they run now.
     case sendNow
     /// An Activity turn's one-line heading: its prompt's first line and when it started. A click shows the turn in the conversation.

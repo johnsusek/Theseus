@@ -91,6 +91,11 @@ extension ConversationBuilder {
       if !built.elements.isEmpty { built.elements[0].spacing = 34 }
 
       built.elements.insert(promptElement, at: 0)
+
+      if case .prompt = promptElement.kind, let versions = context.transcript.versions(of: turn.id) {
+        built.elements[0].spacing = 6
+        built.elements.insert(TranscriptElement(id: "\(turn.id)/versions", kind: .versions(PromptVersions(ids: versions.ids, index: versions.index)), spacing: promptElement.spacing), at: 0)
+      }
     }
 
     let step = nextStep(of: turn, in: context.transcript)

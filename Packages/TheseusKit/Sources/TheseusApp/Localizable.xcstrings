@@ -5194,13 +5194,13 @@
         }
       }
     },
-    "transcript.versionPlace": {
+    "transcript.versionItem": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(index)lld/%(count)lld"
+            "value": "Version %(index)lld"
           }
         }
       }

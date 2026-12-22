@@ -11,6 +11,8 @@ public protocol AttachmentSource: AnyObject {
   func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment
   func sendNowCard() -> NSTextAttachment
   func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment
+  /// The menu of a prompt's versions over the prompt of `turn`.
+  func versionsMenu(_ versions: PromptVersions, turn: Int?) -> NSTextAttachment
   /// A next-step card, which closes by toggling its element `id`.
   func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment
   func permissionCard(requestId: String) -> NSTextAttachment

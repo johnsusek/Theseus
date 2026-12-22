@@ -32,8 +32,10 @@ final class TranscriptView: NSView {
   /// Off while another process has the session open, since a prompt sent again restarts the session's process.
   var canEdit = true
   /// Off while the session is busy, since another version shows only once the session's process is closed.
-  var canStep = true
-  /// The version a step button asked for, whose buttons come back once it shows: the pointer was on them when the text changed.
+  var canStep = true {
+    didSet { cards.canStep = canStep }
+  }
+  /// The version the versions menu or a menu item asked for, which is kept in view once it shows.
   private var stepped: (turn: Int, promptId: String)?
 
   /// Space kept clear under the last line, for the prompt field floating over the bottom edge.
@@ -79,7 +81,7 @@ final class TranscriptView: NSView {
   private var imageSize = TranscriptSettings.shared.imageSize
   private lazy var hover = TranscriptHoverAccessories(textView: textView, frame: { [unowned self] in frame(of: $0) }) { [unowned self] element, prompt in
     let commands = promptCommands(for: element, prompt: prompt)
-    return PromptActionsView(elementId: element.id, text: prompt, versions: commands.versions, onVersion: commands.steps ? { [unowned self] promptId in run(.version(turn: commands.turn, promptId: promptId)) } : nil, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
+    return PromptActionsView(elementId: element.id, text: prompt, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
   }
   private var suspendedScroll: SavedScroll?
   private var backfill: Task<Void, Never>?
@@ -140,6 +142,7 @@ final class TranscriptView: NSView {
     super.init(frame: .zero)
     renderer.style = style
     renderer.attachments = cards
+    cards.onShowVersion = { [unowned self] turn, promptId in run(.version(turn: turn, promptId: promptId)) }
     textView.needsMoreHistory = { [weak self] in
       guard let self else { return false }
 
@@ -283,7 +286,7 @@ final class TranscriptView: NSView {
 
     if let arrived, scrollView.isPinned { reveal(TranscriptAttachments.elementId(ofRequest: arrived.requestId)) }
 
-    keepPromptActions()
+    revealSteppedVersion()
 
     // The first turns loaded may not fill the view, which leaves its top blank until a scroll asks for more.
     if scrollView.isNearTop || pager.hasLater && scrollView.isNearBottom { scheduleBackfill() }
@@ -646,16 +649,12 @@ final class TranscriptView: NSView {
     }
   }
 
-  /// Shows a prompt's buttons again under the version a step button asked for.
-  private func keepPromptActions() {
+  /// Keeps the versions menu in view once the version it asked for shows.
+  private func revealSteppedVersion() {
     guard let stepped, input.transcript.turns.first(where: { $0.id == stepped.turn })?.promptId == stepped.promptId else { return }
 
     self.stepped = nil
-    let id = "\(stepped.turn)/prompt"
-    guard let range = text.range(of: id, in: textView.textStorage?.length ?? 0), let element = text.element(at: range.location) else { return }
-
-    reveal(id)
-    hover.updatePromptActions(for: element)
+    reveal("\(stepped.turn)/versions")
   }
 
   // MARK: Context menu
