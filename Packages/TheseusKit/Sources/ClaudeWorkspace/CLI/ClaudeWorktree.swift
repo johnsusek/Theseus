@@ -27,9 +27,8 @@ public struct ClaudeWorktree: Sendable, Hashable {
         fields[String(parts[0])] = parts.count > 1 ? String(parts[1]) : ""
       }
 
-      guard let path = fields["worktree"], path.contains("/.claude/worktrees/") else { return nil }
-      let url = URL(filePath: path)
-      return ClaudeWorktree(path: url, name: url.lastPathComponent, branch: fields["branch"]?.replacingOccurrences(of: "refs/heads/", with: ""), head: fields["HEAD"] ?? "", lockReason: fields["locked"])
+      guard let path = fields["worktree"], let found = ClaudePaths.worktree(of: URL(filePath: path)) else { return nil }
+      return ClaudeWorktree(path: URL(filePath: path), name: found.name, branch: fields["branch"]?.replacingOccurrences(of: "refs/heads/", with: ""), head: fields["HEAD"] ?? "", lockReason: fields["locked"])
     }
   }
 

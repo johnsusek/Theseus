@@ -1220,6 +1220,17 @@
         }
       }
     },
+    "artifact.watchFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theseus stopped following edits to this folder and will try again."
+          }
+        }
+      }
+    },
     "card.close": {
       "extractionState": "manual",
       "localizations": {

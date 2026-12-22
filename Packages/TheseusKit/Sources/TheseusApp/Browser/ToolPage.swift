@@ -36,12 +36,12 @@ protocol ToolPage {
 
 /// The words of the replies that differ between page kinds.
 struct PageWording {
-  /// The unit of coordinates, regions and picture sizes: "page px" or "points".
+  /// The unit of coordinates and regions, and what a scaled screenshot's pixels are multiplied into: "page px" or "the tab's points".
   let units: String
   /// What a screenshot's reply calls the picture, such as "Tab 3 as shown".
   let pictured: String
-  /// What a scaled screenshot's pixels are multiplied into, such as "page px".
-  let pictureUnits: String
+  /// What follows a screenshot's width and height: "page px" or "in the tab's points".
+  let sized: String
   /// The subject of find's reply when nothing matches, such as "Nothing visible".
   let unmatched: String
   /// The subject of the reply to a hover, such as "The browser".

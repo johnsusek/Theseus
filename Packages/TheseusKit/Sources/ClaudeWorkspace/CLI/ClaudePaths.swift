@@ -17,7 +17,8 @@ public enum ClaudePaths {
   /// Splits `<project>/.claude/worktrees/<name>[/...]` into the project and the worktree name.
   public static func worktree(of directory: URL) -> (project: URL, name: String)? {
     let components = directory.standardizedFileURL.pathComponents
-    guard let index = components.firstIndex(of: ".claude"), index + 2 < components.count, components[index + 1] == "worktrees" else { return nil }
+    // The repository itself can sit below a `.claude` folder, such as `~/.claude` kept in git.
+    guard let index = components.indices.dropLast(2).first(where: { components[$0] == ".claude" && components[$0 + 1] == "worktrees" }) else { return nil }
 
     return (URL(filePath: NSString.path(withComponents: Array(components[..<index])), directoryHint: .isDirectory), components[index + 2])
   }

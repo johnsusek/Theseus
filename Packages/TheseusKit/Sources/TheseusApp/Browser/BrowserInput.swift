@@ -80,7 +80,7 @@ extension LivePage {
     return editing[stroke.modifiers.contains(.shift) ? stroke.characters.uppercased() : stroke.characters]
   }
 
-  private static let editing: [String: Selector] = ["a": #selector(NSText.selectAll(_:)), "c": #selector(NSText.copy(_:)), "x": #selector(NSText.cut(_:)), "z": Selector(("undo:")), "Z": Selector(("redo:"))]
+  private static let editing: [String: Selector] = ["a": #selector(NSText.selectAll(_:)), "c": #selector(NSText.copy(_:)), "x": #selector(NSText.cut(_:)), "z": #selector(UndoActions.undo(_:)), "Z": #selector(UndoActions.redo(_:))]
 
   /// Replaces what the focused field holds with `text` as one edit, which the page receives as trusted input.
   func replaceFocusedText(with text: String) {

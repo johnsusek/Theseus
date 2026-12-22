@@ -67,4 +67,24 @@ struct SessionStoresTests {
     #expect(state.viewer[blank.id] == nil)
     #expect(state.drafts[.session(blank.id)] == Draft())
   }
+
+  @Test func forgettingASessionForgetsTheArtifactsItShowed() throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let suite = "SessionStoresTests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let shown = ShownArtifacts(defaults: defaults)
+    let state = SessionStores(directory: stateDirectory, workspace: try makeWorkspace(), shownArtifacts: shown)
+    shown.record(project.appending(path: "Gone"), session: "gone")
+    shown.record(project.appending(path: "Kept"), session: "kept")
+    #expect(state.sessionIds == ["gone", "kept"])
+
+    state.forget(["gone"])
+
+    #expect(state.sessionIds == ["kept"])
+    #expect(shown.session(for: project.appending(path: "Gone")) == nil)
+    #expect(shown.session(for: project.appending(path: "Kept")) == "kept")
+  }
 }

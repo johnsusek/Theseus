@@ -45,7 +45,7 @@ enum ArtifactTools {
           return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
         }
 
-        services.shownArtifacts.record(artifact.folder, session: session.id)
+        services.sessionStores.shownArtifacts.record(artifact.folder, session: session.id)
 
         // Nothing of a folder the user has not vouched for reaches the reply: no name, titles or compiler output.
         if runtime.trust.approval(of: artifact.folder) == .unapproved {

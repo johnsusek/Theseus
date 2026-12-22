@@ -336,7 +336,7 @@ actor Agent {
           return run
         }
 
-        guard result.status == 0 else {
+        guard result.succeeded else {
           run.outcome = .skipped
           run.summary = printed.isEmpty ? nil : printed
           return run
@@ -402,7 +402,7 @@ actor Agent {
       run.summary = (reply["result"] as? String) ?? errors
       let denials = (reply["permission_denials"] as? [Any])?.count ?? 0
 
-      if result.status != 0 || reply["is_error"] as? Bool == true {
+      if !result.succeeded || reply["is_error"] as? Bool == true {
         run.outcome = .failed
       } else {
         run.outcome = denials > 0 ? .blocked : .succeeded

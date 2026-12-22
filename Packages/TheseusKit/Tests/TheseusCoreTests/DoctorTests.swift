@@ -83,7 +83,7 @@ struct DoctorTests {
     try write("- [Gone](gone.md)\n", to: ClaudeConfig.memoryFolder(of: project, in: config.appending(path: "projects")).appending(path: "MEMORY.md"))
 
     // The home folder as a project shares the user's .claude folder, which is checked once.
-    let problems = DoctorChecks.all(home: home, projects: [project, home], claude: .missing(searchPath: bin.path), now: now)
+    let problems = DoctorChecks.all(home: home, config: config, globalConfig: home.appending(path: ".claude.json"), projects: [project, home], claude: .missing(searchPath: bin.path), now: now)
     let found = problems.map { "\($0.kind.rawValue) \($0.project == nil ? "~" : $0.project?.lastPathComponent ?? "") \($0.item)" }
 
     #expect(found == [

@@ -109,9 +109,10 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
   }
 
   override func typeSelectTitle(of row: TriggerListRow) -> String? {
-    guard case .run(let run) = row else { return nil }
-
-    return runTitle(run)
+    switch row {
+    case .trigger(let item): item.name
+    case .run(let run): runTitle(run)
+    }
   }
 
   private func runTitle(_ run: TriggerRun) -> String { String(localized: .triggerRunRow(outcome: run.outcome.title, time: run.started.formatted(date: .abbreviated, time: .shortened))) }

@@ -95,7 +95,9 @@ public final class Conversation {
   /// Starts the `claude` process, discarding the one before. `settled` hears how this start ended, with the start's generation: its
   /// session once that is the conversation's, which it no longer is after a later start or the close, or the error it failed with.
   public func start(settled: @escaping Settled) {
-    if let session { discard(session) }
+    // Turning the worktree on or off and switching provider let the session go first, so one still held ran in the worktree this start
+    // launches in.
+    if let session { discard(session, worktree: nil) }
 
     session = nil
     generation += 1
@@ -108,15 +110,18 @@ public final class Conversation {
     self.starting = starting
     startFailed = false
 
-    Task { [generation] in
+    Task { [generation, worktree] in
       do {
         let session = try await starting.value
-        guard !isClosed, self.generation == generation else { return }
+        // The start that replaced this one launches in the same worktree unless the worktree moved since.
+        guard self.generation == generation else { return discard(session, worktree: worktree == self.worktree ? nil : worktree) }
+        guard !isClosed else { return }
 
         self.session = session
         settled(.success(session), generation)
       } catch {
-        startFailed = true
+        if self.generation == generation { startFailed = true }
+
         settled(.failure(error), generation)
       }
     }
@@ -127,7 +132,7 @@ public final class Conversation {
   public func toggleWorktree() -> Bool {
     guard isBlank, sent.isEmpty, let session else { return false }
 
-    discard(session)
+    discard(session, worktree: worktree)
     self.session = nil
     worktree = worktree == nil ? Self.worktreeName() : nil
     return true
@@ -137,6 +142,11 @@ public final class Conversation {
   /// worktree of its own. False when the conversation can no longer move.
   public func switchProvider(to ref: CustomModelRef?) -> Bool {
     guard canSwitchProvider else { return false }
+
+    if let session {
+      discard(session, worktree: worktree)
+      self.session = nil
+    }
 
     customModel = ref
 
@@ -157,7 +167,7 @@ public final class Conversation {
       // A failed start has already put up its own alert.
       do {
         let session = try await starting.value
-        discard(session)
+        discard(session, worktree: worktree)
       } catch {}
     }
   }
@@ -332,8 +342,8 @@ public final class Conversation {
     attachedPaths.remove(prompt.uuid)
   }
 
-  /// Also removes the worktree the blank session started in, with its branch, unless removing it would lose work.
-  private func discard(_ session: Session) {
+  /// Also removes `worktree`, the one the blank session started in, with its branch, unless removing it would lose work.
+  private func discard(_ session: Session, worktree: String?) {
     Task { [workspace, worktree, project, worktreeKept] in
       do {
         try await workspace.close(session)
