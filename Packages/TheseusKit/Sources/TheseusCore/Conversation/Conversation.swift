@@ -95,7 +95,9 @@ public final class Conversation {
   /// Starts the `claude` process, discarding the one before. `settled` hears how this start ended, with the start's generation: its
   /// session once that is the conversation's, which it no longer is after a later start or the close, or the error it failed with.
   public func start(settled: @escaping Settled) {
-    if let session { discard(session, worktree: worktree) }
+    // Turning the worktree on or off and switching provider let the session go first, so one still held ran in the worktree this start
+    // launches in.
+    if let session { discard(session, worktree: nil) }
 
     session = nil
     generation += 1

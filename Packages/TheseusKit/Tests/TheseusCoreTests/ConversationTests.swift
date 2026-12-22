@@ -320,6 +320,31 @@ struct ConversationTests {
     #expect(remaining.isEmpty)
   }
 
+  @Test func startingOverKeepsTheWorktreeItLaunchesIn() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let workspace = try await makeWorkspace()
+    try git("init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init")
+
+    let conversation = makeConversation(workspace)
+    _ = try await started(conversation).get()
+    #expect(conversation.toggleWorktree())
+    let name = try #require(conversation.worktree)
+    let ended = try await started(conversation).get()
+    try git("worktree add -q .claude/worktrees/\(name) -b worktree-\(name)")
+    await ended.live?.close()
+    #expect(conversation.needsStart)
+
+    let next = try await started(conversation).get()
+    #expect(try await launchFlags(next).contains("--worktree \(name)"))
+    try await until { workspace.session(ended.id) == nil }
+    try await Task.sleep(for: .milliseconds(500))
+
+    #expect(try await ClaudeWorktree.list(in: project).map(\.name) == [name])
+
+    await next.live?.close()
+  }
+
   @Test func onlyAGitProjectCanUseAWorktree() throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
