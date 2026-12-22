@@ -41,6 +41,18 @@ package struct ProjectsStyle: Codable, Equatable {
   package var filters: [String: [String: String]] = [:]
 
   package init() {}
+
+  /// Every field reads its default here, so a style saved before a field existed keeps the rest.
+  package init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    grouping = try container.decode(.grouping, else: grouping)
+    order = try container.decode(.order, else: order)
+    isReversed = try container.decode(.isReversed, else: isReversed)
+    filter = try container.decode(.filter, else: filter)
+    showsArchived = try container.decode(.showsArchived, else: showsArchived)
+    showsPreview = try container.decode(.showsPreview, else: showsPreview)
+    filters = try container.decode(.filters, else: filters)
+  }
 }
 
 /// One project's conversations as the Projects window lists them.

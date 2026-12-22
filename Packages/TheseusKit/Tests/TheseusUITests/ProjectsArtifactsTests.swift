@@ -86,4 +86,10 @@ struct ProjectsArtifactsTests {
     #expect(lastChange(of: folder) == new)
     #expect(lastChange(of: folder.appending(path: "gone")) == nil)
   }
+
+  @Test func anOrderSavedWithoutANewerFieldKeepsTheRest() throws {
+    let order = try JSONDecoder().decode(ArtifactOrder.self, from: Data(#"{"column": "name"}"#.utf8))
+
+    #expect(order == ArtifactOrder(column: .name, ascending: false))
+  }
 }

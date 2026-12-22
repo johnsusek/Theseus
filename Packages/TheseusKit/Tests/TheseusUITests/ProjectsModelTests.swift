@@ -179,4 +179,14 @@ struct ProjectsModelTests {
 
     #expect(counts == [1, 2, 1])
   }
+
+  @Test func aStyleSavedWithoutANewerFieldKeepsTheRest() throws {
+    let style = try JSONDecoder().decode(ProjectsStyle.self, from: Data(#"{"grouping": 2, "order": 3, "isReversed": true}"#.utf8))
+
+    #expect(style.grouping == .date)
+    #expect(style.order == .title)
+    #expect(style.isReversed)
+    #expect(style.showsPreview)
+    #expect(style.filters.isEmpty)
+  }
 }

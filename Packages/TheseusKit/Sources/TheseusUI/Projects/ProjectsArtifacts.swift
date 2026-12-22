@@ -43,6 +43,14 @@ package struct ArtifactOrder: Codable, Equatable {
     self.column = column
     self.ascending = ascending
   }
+
+  /// Every field reads its default here, so an order saved before a field existed keeps the rest.
+  package init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.init()
+    column = try container.decode(.column, else: column)
+    ascending = try container.decode(.ascending, else: ascending)
+  }
 }
 
 /// Every artifact once: the library's, which belong to no project, then each project's. One that a project nested in another also

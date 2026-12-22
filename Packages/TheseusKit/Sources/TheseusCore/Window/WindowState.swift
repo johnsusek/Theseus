@@ -39,7 +39,7 @@ public struct WindowState: Codable, Equatable, Sendable {
 
 extension KeyedDecodingContainer {
   /// The value under `key`, or `fallback` when a value saved before the key existed lacks it.
-  func decode<Value: Decodable>(_ key: Key, else fallback: Value) throws -> Value { try decodeIfPresent(Value.self, forKey: key) ?? fallback }
+  package func decode<Value: Decodable>(_ key: Key, else fallback: Value) throws -> Value { try decodeIfPresent(Value.self, forKey: key) ?? fallback }
 }
 
 /// `frame` when part of it is on one of `screens`, the screens' visible frames, else empty, so a window saved on a display that has
