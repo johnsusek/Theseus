@@ -922,6 +922,7 @@ struct WorkspaceTests {
     // The fork writes no transcript of its own before its first prompt, so a fork of it reads its source's.
     let edit = try await workspace.fork(fork, at: "a1")
     #expect(edit.transcript.turns.compactMap(\.prompt?.text) == ["First"])
+    #expect(!source.isFork && fork.isFork && edit.isFork)
 
     for session in [source, fork, edit] { await session.live?.close() }
   }

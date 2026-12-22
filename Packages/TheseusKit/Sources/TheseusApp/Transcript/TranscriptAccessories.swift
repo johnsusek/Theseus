@@ -139,7 +139,7 @@ final class PromptActionsView: NSView {
     let buttons = [
       symbolButton("doc.on.doc", label: String(localized: .transcriptCopy), target: self, action: #selector(copyPrompt(_:))),
       onEdit.map { _ in symbolButton("pencil", label: String(localized: .transcriptEditPrompt), target: self, action: #selector(edit)) },
-      onFork.map { _ in symbolButton("arrow.triangle.branch", label: String(localized: .transcriptForkFromHere), target: self, action: #selector(fork)) },
+      onFork.map { _ in symbolButton("arrow.branch", label: String(localized: .transcriptForkFromHere), target: self, action: #selector(fork)) },
     ].compactMap { $0 }
 
     for (index, button) in buttons.enumerated() {

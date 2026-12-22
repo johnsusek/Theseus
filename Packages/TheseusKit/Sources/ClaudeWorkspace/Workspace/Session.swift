@@ -83,6 +83,8 @@ public final class Session: Identifiable {
   public internal(set) var folderId: String?
   /// The session this one forked from, whose transcript holds this one's history until this one's first prompt writes its own.
   @ObservationIgnored weak var forkedFrom: Session?
+  /// Made by Fork from Here, which its sidebar row marks.
+  public internal(set) var isFork = false
   /// The uuid of a prompt on the branch the conversation shows, from `Workspace.showBranch`. Nil for the transcript's newest branch.
   public internal(set) var branch: String?
   /// The raw value of the transcript level picked for this conversation alone, from `Workspace.setTranscriptLevel`. Nil follows its

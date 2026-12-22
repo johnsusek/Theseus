@@ -4672,6 +4672,17 @@
         }
       }
     },
+    "sidebar.fork": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fork"
+          }
+        }
+      }
+    },
     "sidebar.worktree": {
       "extractionState": "manual",
       "localizations": {

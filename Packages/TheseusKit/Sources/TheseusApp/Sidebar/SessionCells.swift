@@ -37,6 +37,7 @@ final class SidebarCell: NSTableCellView {
   let title = sidebarLabel()
   private let mark = MarkView()
   private let worktree = NSImageView()
+  private let fork = NSImageView()
   private let bookmark = BookmarkBadge()
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
@@ -67,8 +68,14 @@ final class SidebarCell: NSTableCellView {
     super.init(frame: .zero)
     identifier = Self.identifier
     worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: String(localized: .sidebarWorktree))
-    worktree.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
-    worktree.contentTintColor = .tertiaryLabelColor
+    fork.image = NSImage(systemSymbolName: "arrow.branch", accessibilityDescription: String(localized: .sidebarFork))
+    fork.toolTip = String(localized: .sidebarFork)
+
+    for symbol in [worktree, fork] {
+      symbol.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
+      symbol.contentTintColor = .tertiaryLabelColor
+    }
+
     title.maximumNumberOfLines = 1
     title.lineBreakMode = .byTruncatingTail
     prompt.maximumNumberOfLines = 1
@@ -76,7 +83,7 @@ final class SidebarCell: NSTableCellView {
     status.maximumNumberOfLines = 1
     status.lineBreakMode = .byTruncatingTail
 
-    for view in [title, mark, worktree, bookmark, prompt, preview, status, answers] { addSubview(view) }
+    for view in [title, mark, worktree, fork, bookmark, prompt, preview, status, answers] { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -178,16 +185,21 @@ final class SidebarCell: NSTableCellView {
     let trailing = bounds.width - 4
     var top = Self.top(style, size)
     let badgeRight = bounds.width - 6
-    let worktreeRight = bookmark.isHidden ? badgeRight : badgeRight - 16
-    let titleRight = worktree.isHidden ? (bookmark.isHidden ? trailing : badgeRight - 16) : worktreeRight - 15
+    var badgesLeft = badgeRight
+
+    // The bookmark sits at the right edge, the worktree and fork symbols to its left, 16 points apart.
+    for badge: NSView in [bookmark, worktree, fork] where !badge.isHidden {
+      badge.frame = NSRect(x: badgesLeft - 12, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
+      badgesLeft -= 16
+    }
+
+    let titleRight = badgesLeft == badgeRight ? trailing : badgesLeft
     let markWidth = mark.isHidden ? 0 : mark.intrinsicContentSize.width
     let titleLeft = mark.isHidden ? leading : leading + markWidth + 4
     let titleWidth = isRenaming ? titleRight - titleLeft : min(ceil(title.fittingSize.width), titleRight - titleLeft)
 
     mark.frame = NSRect(x: leading, y: top, width: markWidth, height: lineHeight)
     title.frame = NSRect(x: titleLeft, y: top, width: max(0, titleWidth), height: lineHeight)
-    worktree.frame = NSRect(x: worktreeRight - 12, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
-    bookmark.frame = NSRect(x: badgeRight - 12, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     top += title.frame.height + 2
 
     for (label, count) in zip([prompt, preview], counts.dropFirst()) {
@@ -255,6 +267,7 @@ final class SidebarCell: NSTableCellView {
 
     worktree.isHidden = session.worktree == nil
     worktree.toolTip = session.worktree.map { String(localized: .sidebarWorktreeNamed(name: $0)) }
+    fork.isHidden = !session.isFork
 
     prompt.font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
     prompt.stringValue = lastPrompt

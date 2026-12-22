@@ -78,6 +78,13 @@ final class Launcher {
     }, authorize: authorize)
     session.forkedFrom = source
     forkedSession(source.id, session.id)
+
+    do {
+      try records.markFork(session, of: source)
+    } catch {
+      log.error("Fork \(session.id, privacy: .public) not recorded: \(error.localizedDescription, privacy: .public)")
+    }
+
     history.seed(session, with: carried)
     session.live?.seedTasks()
     return session

@@ -19,6 +19,7 @@ final class RecordStore {
     var turnEndedAt: Date?
     var branch: String?
     var transcriptLevel: Int?
+    var forkedFrom: String?
   }
 
   private var records: StoredValue<[String: Record]>
@@ -61,6 +62,7 @@ final class RecordStore {
     session.turnEndedAt = record?.turnEndedAt
     session.branch = record?.branch
     session.transcriptLevel = record?.transcriptLevel
+    session.isFork = record?.forkedFrom != nil
   }
 
   /// Gives the project the folders saved for it.
@@ -110,6 +112,11 @@ final class RecordStore {
   func setBranch(_ promptId: String?, of session: Session) throws {
     try update(session.id) { $0.branch = promptId }
     session.branch = promptId
+  }
+
+  func markFork(_ session: Session, of source: Session) throws {
+    try update(session.id) { $0.forkedFrom = source.id }
+    session.isFork = true
   }
 
   func setTranscriptLevel(_ level: Int?, of session: Session) throws {
