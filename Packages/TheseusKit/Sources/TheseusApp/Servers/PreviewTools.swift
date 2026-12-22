@@ -45,7 +45,7 @@ enum PreviewTools {
     case .start:
       return try await start(input, in: conversation, servers: servers)
     case .stop:
-      let server = try servers.server(try input.text("serverId"), in: conversation.folder)
+      let server = try servers.server(try input.string("serverId"), in: conversation.folder)
 
       servers.stop(server)
       return "Stopped \(server.name)."
@@ -68,7 +68,7 @@ enum PreviewTools {
 
       return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\n" + offered)
     case .logs:
-      let server = try servers.server(try input.text("serverId"), in: conversation.folder)
+      let server = try servers.server(try input.string("serverId"), in: conversation.folder)
       // checkCounts has turned away a count below zero.
       guard let lines = (input["lines"] ?? 50).int else { throw ToolFailure("lines must be a nonnegative integer.") }
 
@@ -91,7 +91,7 @@ enum PreviewTools {
       started = "\(configuration) is running as \(server.id). "
       address = url.absoluteString
     } else {
-      address = try input.text("url")
+      address = try input.string("url")
     }
 
     // A page of the same site is loaded where that site shows; anything else gets a tab of its own unless the one in front is blank.

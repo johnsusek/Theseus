@@ -19,7 +19,7 @@ enum PageTools {
 
       return HostToolResult("\(page.heading)\n\(tree.text)\(tree.isCut ? "\n(cut at \(limit) characters; read a part with ref_id or raise max_chars)" : "")")
     case .find:
-      let query = try input.text("query")
+      let query = try input.string("query")
       let lines = try await page.find(query)
       guard !lines.isEmpty else { return HostToolResult("\(page.wording.unmatched) is named \"\(query)\".") }
 
@@ -44,7 +44,7 @@ enum PageTools {
   }
 
   private static func computer(_ input: JSONValue, on page: some ToolPage) async throws -> HostToolResult {
-    let action = try input.text("action")
+    let action = try input.string("action")
 
     switch action {
     case "left_click", "double_click", "triple_click", "right_click":
@@ -68,14 +68,14 @@ enum PageTools {
         }
       })
     case "type":
-      let text = try input.text("text")
+      let text = try input.string("text")
 
       return HostToolResult(try await page.acting {
         try await page.press(text.map(BrowserKeys.stroke(typing:)))
         return "Typed \(text.count) characters."
       })
     case "key":
-      let text = try input.text("text")
+      let text = try input.string("text")
       let strokes = try text.split(separator: " ").map { try BrowserKeys.stroke(named: String($0)) }
       let times = max(1, min(input["repeat"]?.int ?? 1, 100))
 
@@ -162,14 +162,5 @@ enum PageTools {
     guard let data = bitmap.representation(using: .png, properties: [:]) else { throw ToolFailure("The picture could not be made a PNG.") }
 
     return (HostToolImage(data: data, mimeType: "image/png"), picture.size, fitted)
-  }
-}
-
-extension JSONValue {
-  /// A required string argument.
-  func text(_ key: String) throws -> String {
-    guard let value = self[key]?.string else { throw ToolFailure("\(key) is required.") }
-
-    return value
   }
 }

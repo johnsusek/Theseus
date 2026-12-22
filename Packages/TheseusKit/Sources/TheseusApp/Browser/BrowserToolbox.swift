@@ -85,13 +85,13 @@ final class BrowserToolbox {
 
       if isFirst { viewer.show() }
 
-      return HostToolResult(try await Self.load(try input.text("url"), in: tab, viewer: viewer))
+      return HostToolResult(try await Self.load(try input.string("url"), in: tab, viewer: viewer))
     case .javascriptTool:
       let tab = try drivenPage()
       tab.driving += 1
       defer { tab.driving -= 1 }
 
-      return HostToolResult(([try await tab.run(try input.text("text"))] + tab.takeDialogNotes()).joined(separator: "\n"))
+      return HostToolResult(([try await tab.run(try input.string("text"))] + tab.takeDialogNotes()).joined(separator: "\n"))
     case .readNetworkRequests:
       let tab = try drivenPage()
       let requestId = input["requestId"].map { $0.int ?? Int($0.string ?? "") ?? -1 }

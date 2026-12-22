@@ -188,7 +188,7 @@ public final class LiveSession {
 
   /// Takes a prompt queued behind the running turn back out of the CLI's queue. Returns false when the turn has already taken it in.
   public func cancelQueued(_ uuid: String) async throws -> Bool {
-    try await engine.request("cancel_async_message", ["message_uuid": .string(uuid)])["cancelled"]?.bool == true
+    try await engine.cancelQueued(uuid)
   }
 
   public func interrupt() async throws {
