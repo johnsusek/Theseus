@@ -72,6 +72,27 @@ extension NSScrollView {
   }
 }
 
+/// A file's identity, size and modification date, which a change to its content moves and a change to its attributes alone does not.
+private struct FileStamp: Equatable {
+  let number: Int
+  let size: Int
+  let modified: Date
+
+  /// Nil when the file is gone.
+  init?(_ url: URL) {
+    do {
+      let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+      guard let number = attributes[.systemFileNumber] as? Int, let size = attributes[.size] as? Int, let modified = attributes[.modificationDate] as? Date else { return nil }
+
+      self.number = number
+      self.size = size
+      self.modified = modified
+    } catch {
+      return nil
+    }
+  }
+}
+
 /// One file's draft and the editor that shows it. Other Viewers can share the draft, so the editor notes the revision it last wrote or
 /// took in, and the unsaved and conflict state it last reported.
 @MainActor final class ViewerFileEditor {
@@ -129,6 +150,8 @@ package final class ViewerFileView: NSView {
   private let placeholder = ViewerPlaceholder()
   private lazy var conflict = conflictLabel()
   private var watch: DispatchSourceFileSystemObject?
+  /// The watched file as its watch began, nil while the watch is on its folder.
+  private var stamp: FileStamp?
   private var reloading: Task<Void, Never>?
   private var diffing: Task<Void, Never>?
   private var isMissing = false
@@ -520,10 +543,12 @@ package final class ViewerFileView: NSView {
   private func watchFile() {
     watch?.cancel()
     watch = nil
+    stamp = nil
     guard let url else { return }
 
     let fileDescriptor = open(url.path, O_EVTONLY | O_NONBLOCK)
     let isFolder = fileDescriptor < 0
+    if !isFolder { stamp = FileStamp(url) }
     let descriptor = isFolder ? open(url.deletingLastPathComponent().path, O_EVTONLY) : fileDescriptor
     guard descriptor >= 0 else { return }
 
@@ -555,6 +580,9 @@ package final class ViewerFileView: NSView {
       }
 
       guard let self, !Task.isCancelled, let url else { return }
+
+      // Reading the file, as Quick Look does on each refresh, fires the watch without touching the content, so a reload here loops.
+      if fromWatcher, let stamp, FileStamp(url) == stamp { return }
 
       watchFile()
       await load(url, keepingScroll: keepingScroll)
