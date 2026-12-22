@@ -7,7 +7,7 @@ import Testing
 struct TurnDetailTests {
   func transcript(_ frames: [JSONValue]) throws -> Transcript {
     var transcript = Transcript()
-    for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    for frame in frames { transcript.apply(try frame.decode(Message.self)) }
     return transcript
   }
 
@@ -20,9 +20,9 @@ struct TurnDetailTests {
     let whole: JSONValue = ["type": "user", "timestamp": "2026-11-20T17:42:40Z", "message": ["content": "hi"]]
     let undated: JSONValue = ["type": "system", "subtype": "status"]
 
-    #expect(try Message.decode(dated, from: dated.encoded()).timestamp == date("2026-11-20T17:42:40.375Z"))
-    #expect(try Message.decode(whole, from: whole.encoded()).timestamp == date("2026-11-20T17:42:40.000Z"))
-    #expect(try Message.decode(undated, from: undated.encoded()).timestamp == nil)
+    #expect(try dated.decode(Message.self).timestamp == date("2026-11-20T17:42:40.375Z"))
+    #expect(try whole.decode(Message.self).timestamp == date("2026-11-20T17:42:40.000Z"))
+    #expect(try undated.decode(Message.self).timestamp == nil)
   }
 
   @Test func recordedTurnHasStartAndResultDuration() throws {
@@ -204,7 +204,7 @@ struct TurnDetailTests {
 
     let again: JSONValue = ["type": "user", "isReplay": true, "message": ["content": "Again"], "parent_tool_use_id": nil]
     transcript.endTurn()
-    transcript.apply(try Message.decode(again, from: try again.encoded()))
+    transcript.apply(try again.decode(Message.self))
 
     #expect(transcript.turns.map(\.status) == [.ended, .running])
     #expect(transcript.turns.map { $0.prompt?.text } == ["Go", "Again"])

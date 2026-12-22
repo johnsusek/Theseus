@@ -290,13 +290,13 @@ public final class LiveSession {
       // Both reducers change in one main-actor step, so an observer never sees a block in both or in neither.
       if case .streamEvent(let stream) = message.kind {
         // The task summary describes the last tool call, so it is out of date once the answer starts.
-        if stream.parentToolUseId == nil, case .contentBlockStart(_, .text) = stream.event { activity = nil }
+        if message.parentToolUseId == nil, case .contentBlockStart(_, .text) = stream.event { activity = nil }
         applyStreaming(message)
         return
       }
 
       // The mod surface's pushes are not part of the conversation, and the CLI does not save them.
-      if case .system(let subtype) = message.kind, subtype.hasPrefix("ui_") { return mods.handle(subtype, message.raw) }
+      if case .system(let subtype) = message.kind, subtype.hasPrefix("ui_") { return mods.handle(subtype, message.fields ?? .null) }
 
       session?.transcript.apply(message)
       taskList.apply(message)
@@ -318,7 +318,7 @@ public final class LiveSession {
       switch message.kind {
       case .taskSummary(let detail):
         activity = detail
-      case .assistant(let assistant) where assistant.parentToolUseId == nil && assistant.message.content.contains(where: { if case .text = $0 { true } else { false } }):
+      case .assistant(let assistant) where message.parentToolUseId == nil && assistant.message.content.contains(where: { if case .text = $0 { true } else { false } }):
         activity = nil
       case .status(let status):
         if let mode = status.permissionMode { follow(mode) }
@@ -326,7 +326,7 @@ public final class LiveSession {
         session?.customTitle = title.isEmpty ? nil : title
       case .system("commands_changed"):
         do {
-          if let changed = try message.raw["commands"]?.decode([SlashCommand].self) { commands = changed }
+          if let changed = try message.fields?["commands"]?.decode([SlashCommand].self) { commands = changed }
         } catch {
           issues.append("Could not read the changed commands: \(error.localizedDescription)")
         }
@@ -339,7 +339,7 @@ public final class LiveSession {
         if applied.model != info.model { applied.model = info.model }
 
         follow(info.permissionMode)
-      case .result where message.raw["parent_tool_use_id"]?.string == nil:
+      case .result where message.parentToolUseId == nil:
         activity = nil
 
         if let session {

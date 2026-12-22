@@ -53,7 +53,7 @@ struct EnglishMarkersTests {
 }
 
 struct NonExecutionTests {
-  func decode(_ frame: JSONValue) throws -> Message { try Message.decode(frame, from: try frame.encoded()) }
+  func decode(_ frame: JSONValue) throws -> Message { try frame.decode(Message.self) }
 
   @Test func haltFollowsTheKind() throws {
     let stopped = "The user doesn't want to proceed with this tool use. Correction to the text above: this call was stopped while running, not refused before it ran."

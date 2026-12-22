@@ -7,7 +7,7 @@ import Foundation
 public func activityLine(summary: String?, isWaiting: Bool, isStreaming: Bool = false, transcript: Transcript) -> String {
   if isWaiting { return String(localized: .activityWaitingForApproval) }
 
-  if !isStreaming, let last = transcript.messages.last, last.raw["subtype"]?.string == "api_retry", let attempt = last.raw["attempt"]?.int, let limit = last.raw["max_retries"]?.int {
+  if !isStreaming, let last = transcript.messages.last, case .system("api_retry") = last.kind, let attempt = last.fields?["attempt"]?.int, let limit = last.fields?["max_retries"]?.int {
     return String(localized: .activityRetrying(attempt: attempt, limit: limit))
   }
 

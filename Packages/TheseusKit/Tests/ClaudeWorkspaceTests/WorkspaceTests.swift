@@ -465,7 +465,7 @@ struct WorkspaceTests {
 
     func assistant(_ content: [JSONValue], replyingTo agent: String? = nil) throws -> Message {
       let frame: JSONValue = ["type": "assistant", "parent_tool_use_id": agent.map(JSONValue.string) ?? .null, "message": ["id": .string(UUID().uuidString), "role": "assistant", "model": "claude", "content": .array(content)]]
-      return try Message.decode(frame, from: frame.encoded())
+      return try frame.decode(Message.self)
     }
 
     parent.transcript.apply(try assistant([agentCall("primary"), agentCall("sibling")]))
@@ -485,7 +485,7 @@ struct WorkspaceTests {
     #expect(primary.transcript.task("nested")?.messages.count == 1)
 
     let result: JSONValue = ["type": "user", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "primary", "content": "Done"]]]]
-    parent.transcript.apply(try Message.decode(result, from: result.encoded()))
+    parent.transcript.apply(try result.decode(Message.self))
     #expect(primary.transcript.turns.first?.status == .ended)
   }
 

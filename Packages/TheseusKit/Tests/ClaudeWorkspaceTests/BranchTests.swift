@@ -126,7 +126,7 @@ struct BranchTests {
 
     transcript.replacedPrompts = [Lines.p2, Lines.p3]
     let echo: JSONValue = ["type": "user", "uuid": .string(Lines.p4), "isReplay": true, "parent_tool_use_id": .null, "session_id": "session", "message": ["role": "user", "content": "Fourth"]]
-    transcript.apply(try Message.decode(echo, from: try echo.encoded()))
+    transcript.apply(try echo.decode(Message.self))
     #expect(transcript.turns.last?.promptId == Lines.p4)
     #expect(transcript.versions(of: 1)?.ids == [Lines.p2, Lines.p3, Lines.p4])
     #expect(transcript.versions(of: 1)?.index == 2)
