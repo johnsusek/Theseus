@@ -70,7 +70,7 @@ package func artifactRows(_ all: [ListedArtifact], matching query: String, order
     switch order.column {
     case .name: return left.name.localizedStandardCompare(right.name)
     case .project: return (left.projectName ?? "").localizedStandardCompare(right.projectName ?? "")
-    case .kind: return left.artifact.isNative == right.artifact.isNative ? .orderedSame : left.artifact.isNative ? .orderedAscending : .orderedDescending
+    case .kind: return left.artifact.isApplet == right.artifact.isApplet ? .orderedSame : left.artifact.isApplet ? .orderedAscending : .orderedDescending
     case .updated:
       let leftDate = updated[left.key] ?? .distantPast
       let rightDate = updated[right.key] ?? .distantPast

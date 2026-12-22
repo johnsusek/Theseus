@@ -10,7 +10,7 @@ The Activity panel lists each turn's prompts, edits and pages, and the Memories 
 
 ![A conversation waiting on a question about rounding, with the Activity panel listing recent edits and the Memories sidebar](docs/screenshots/activity.png)
 
-Artifacts written in Swift run as native views in the Viewer or the sidebar, and the Artifacts sidebar lists every artifact in the project.
+Applets written in Swift run as native views in the Viewer or the sidebar, and the Artifacts sidebar lists every applet and web artifact in the project.
 
 ![The Artifacts sidebar with Recipe Scaler selected, and its servings stepper and scaled ingredient list in the Viewer](docs/screenshots/artifacts.png)
 
@@ -70,8 +70,8 @@ These additional packages were written to support Theseus.
 | Theseus.app | `App/` | App delegate and app-wide strings over the TheseusApp library |
 | TheseusAgent | `Agent/` | Launch agent that runs triggers, collects stats and probes usage |
 | TheseusWidgets | `DesktopWidgets/` | Desktop widgets drawn from `StatsSnapshot` |
-| TheseusRunner1 to 8 | `Runner/` | Sandboxed processes for native artifacts, one artifact each |
-| TheseusExtensionKit | `Packages/TheseusKit/Sources/TheseusExtensionKit/` | Framework that native artifacts import |
+| TheseusRunner1 to 8 | `Runner/` | Sandboxed processes for applets, one applet each |
+| TheseusAppletKit | `Packages/TheseusKit/Sources/TheseusAppletKit/` | Framework that applets import |
 | TheseusKit | `Packages/TheseusKit/` | Libraries tested with `swift test`: TheseusApp (windows, transcript, Viewer, sidebar, prompt, search, mods), TheseusUI (shared views), WidgetViews and the AppKit-free core |
 ## License
 

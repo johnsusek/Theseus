@@ -69,7 +69,7 @@ public final class Triggers {
     }
   }
 
-  /// launchd keeps a registered agent's old plist, so after the bundled plist changes, such as gaining the apps' Mach services, the
+  /// launchd keeps a registered agent's old plist, so after the bundled plist changes, such as gaining the applets' Mach services, the
   /// agent is unregistered before it registers again.
   private func registerAgent() async {
     let plist = Bundle.main.bundleURL.appending(path: "Contents/Library/LaunchAgents/net.johnsolo.Theseus.agent.plist")

@@ -1,17 +1,17 @@
 import Foundation
 import TheseusCore
 
-/// Which list a project window's sidebar shows: a built-in one, or a native artifact's by its address.
+/// Which list a project window's sidebar shows: a built-in one, or an applet's by its address.
 enum SidebarKind: Hashable {
   case sessions, files, run, triggers, artifacts, search, memories, skills
-  case nativeList(MountAddress)
+  case appletList(MountAddress)
 
   /// The built-in lists in picker order. View menu items tag each by its index here.
   static let builtIns: [SidebarKind] = [.sessions, .files, .run, .triggers, .artifacts, .search, .memories, .skills]
 
-  /// What saves the kind: a built-in's case name, or a native artifact list's address.
+  /// What saves the kind: a built-in's case name, or an applet list's address.
   var key: String {
-    guard case .nativeList(let address) = self else { return "\(self)" }
+    guard case .appletList(let address) = self else { return "\(self)" }
 
     return address.url.absoluteString
   }
@@ -24,10 +24,10 @@ enum SidebarKind: Hashable {
 
     guard let address = MountAddress(key) else { return nil }
 
-    self = .nativeList(address)
+    self = .appletList(address)
   }
 
-  /// A built-in's View menu tag, -1 for a native artifact list, which has no menu item.
+  /// A built-in's View menu tag, -1 for an applet list, which has no menu item.
   var tag: Int { Self.builtIns.firstIndex(of: self) ?? -1 }
 
   var symbol: String {
@@ -40,7 +40,7 @@ enum SidebarKind: Hashable {
     case .search: "magnifyingglass"
     case .memories: "brain"
     case .skills: "graduationcap"
-    case .nativeList: "puzzlepiece.extension"
+    case .appletList: "puzzlepiece.extension"
     }
   }
 
@@ -54,7 +54,7 @@ enum SidebarKind: Hashable {
     case .run: String(localized: .sidebarRun)
     case .search: String(localized: .sidebarSearch)
     case .skills: String(localized: .sidebarSkills)
-    case .nativeList(let address): address.mount
+    case .appletList(let address): address.mount
     }
   }
 }

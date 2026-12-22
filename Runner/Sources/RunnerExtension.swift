@@ -1,16 +1,16 @@
 import ExtensionFoundation
 import ExtensionKit
 import SwiftUI
-@_spi(Host) import TheseusExtensionKit
+@_spi(Host) import TheseusAppletKit
 
-/// One sandboxed artifact runner. Theseus connects to it to load builds and show the artifact's tabs and lists as remote scenes.
+/// One sandboxed applet runner. Theseus connects to it to load builds and show the applet's tabs and lists as remote scenes.
 @main
 struct RunnerExtension: AppExtension {
   var configuration: AppExtensionSceneConfiguration {
     AppExtensionSceneConfiguration(TabScenes(), configuration: ConnectionHandler(onConnection: { connection in
-      connection.exportedInterface = NSXPCInterface(with: ArtifactRunnerProtocol.self)
+      connection.exportedInterface = NSXPCInterface(with: AppletRunnerProtocol.self)
       connection.exportedObject = RunnerService()
-      connection.remoteObjectInterface = NSXPCInterface(with: ArtifactRunnerHostProtocol.self)
+      connection.remoteObjectInterface = NSXPCInterface(with: AppletRunnerHostProtocol.self)
       connection.resume()
       // NSXPCConnection is thread safe but not marked Sendable.
       nonisolated(unsafe) let host = connection
@@ -20,7 +20,7 @@ struct RunnerExtension: AppExtension {
   }
 }
 
-/// A scene for every id Theseus names, since an id carries the artifact and the tab or list it shows. Declared scenes have fixed ids, so this makes
+/// A scene for every id Theseus names, since an id carries the applet and the tab or list it shows. Declared scenes have fixed ids, so this makes
 /// them through `_makeScene(with:)`, the one requirement that sees the id.
 struct TabScenes: AppExtensionScene {
   var body: Never { fatalError("TabScenes makes its scenes by id") }
@@ -32,7 +32,7 @@ struct TabScenes: AppExtensionScene {
   }
 }
 
-/// The newest build's view for one tab or list, with the artifact's context in its window, which an artifact that has not loaded yet
+/// The newest build's view for one tab or list, with the applet's context in its window, which an applet that has not loaded yet
 /// leaves empty.
 struct TabRoot: View {
   let scene: RunnerScene
@@ -43,8 +43,8 @@ struct TabRoot: View {
   }
 
   @ViewBuilder private var view: some View {
-    if let running = Runner.shared.artifacts[scene.artifact], let content = running.content(for: scene) {
-      let context = Runner.shared.context(for: scene.artifact, window: scene.window)
+    if let running = Runner.shared.applets[scene.applet], let content = running.content(for: scene) {
+      let context = Runner.shared.context(for: scene.applet, window: scene.window)
 
       // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.
       content
@@ -56,7 +56,7 @@ struct TabRoot: View {
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottomTrailing) {
-          ArtifactSaveStatus(data: Runner.shared.data(for: scene.artifact))
+          AppletSaveStatus(data: Runner.shared.data(for: scene.applet))
         }
     }
   }

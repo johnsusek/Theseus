@@ -358,7 +358,7 @@ final class SceneTools {
     return NSEvent.mouseEvent(with: type, location: location, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: isUp ? 0 : 1)
   }
 
-  /// Hands mouse events to their windows. The app drops events it dispatches itself to a scene's window, so each goes to its window
+  /// Hands mouse events to their windows. AppKit drops events it dispatches itself to a scene's window, so each goes to its window
   /// directly; those after a press wait in the queue first, where a control that tracks the mouse from its press reads them.
   private static func deliver(_ events: [NSEvent]) {
     var waiting = events

@@ -1,18 +1,18 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "app.version.edits": {
+    "applet.version.edits": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edits in the app"
+            "value": "Edits in the applet"
           }
         }
       }
     },
-    "app.version.beforeRestore": {
+    "applet.version.beforeRestore": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -23,7 +23,7 @@
         }
       }
     },
-    "extension.registry.read": {
+    "applet.registry.read": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -34,7 +34,7 @@
         }
       }
     },
-    "extension.registry.save": {
+    "applet.registry.save": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -45,7 +45,7 @@
         }
       }
     },
-    "extension.registry.stop": {
+    "applet.registry.stop": {
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -24,7 +24,7 @@ public enum ArtifactRoutes {
 
   public static func dataFolder(of folder: URL) -> URL { folder.appending(path: dataFolderName, directoryHint: .isDirectory) }
 
-  /// The largest data file a native artifact reads or writes, and all its data files together.
+  /// The largest data file an applet reads or writes, and all its data files together.
   public static let fileLimit = 1 << 20
   public static let folderLimit = 10 << 20
   /// Why a data file is not held once the artifact's data files together pass `folderLimit`.
@@ -68,7 +68,7 @@ public enum ArtifactRoutes {
 
     let suffix = [".json", ".md"].first { name.hasSuffix($0) } ?? ""
     let stem = name.dropLast(suffix.count)
-    guard name.caseInsensitiveCompare(LocalArtifact.manifestFilename) != .orderedSame,
+    guard ![LocalArtifact.pageManifest, LocalArtifact.appletManifest].contains(where: { name.caseInsensitiveCompare($0) == .orderedSame }),
           !suffix.isEmpty, !stem.isEmpty, stem.allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
 
     return dataFolder(of: folder).appending(path: name)

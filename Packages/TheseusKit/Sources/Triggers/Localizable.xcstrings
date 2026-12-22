@@ -56,24 +56,24 @@
         }
       }
     },
-    "trigger.problem.appKey": {
+    "trigger.problem.appletKey": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(key)@ is not allowed in an app trigger"
+            "value": "%(key)@ is not allowed in an applet trigger"
           }
         }
       }
     },
-    "trigger.problem.attachmentsOutsideApp": {
+    "trigger.problem.attachmentsOutsideApplet": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "on: attachments works only in an app"
+            "value": "on: attachments works only in an applet"
           }
         }
       }

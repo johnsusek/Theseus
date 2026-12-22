@@ -171,9 +171,9 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Artifact Selected" } } }
     },
-    "projects.artifacts.appNote": {
+    "projects.artifacts.appletNote": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Apps Run in a Project Window" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Applets Run in a Project Window" } } }
     },
     "projects.artifacts.open": {
       "extractionState": "manual",
@@ -191,9 +191,9 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Kind" } } }
     },
-    "projects.artifacts.kind.app": {
+    "projects.artifacts.kind.applet": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "App" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Applet" } } }
     },
     "projects.artifacts.kind.page": {
       "extractionState": "manual",
@@ -1022,7 +1022,7 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Doctor" } } }
     },
-    "artifact.approval.sidebarKnown": {
+    "applet.approval.sidebarKnown": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1033,7 +1033,7 @@
         }
       }
     },
-    "artifact.approval.sidebarTitle": {
+    "applet.approval.sidebarTitle": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1044,7 +1044,7 @@
         }
       }
     },
-    "artifact.approval.notSaved": {
+    "applet.approval.notSaved": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1055,7 +1055,7 @@
         }
       }
     },
-    "artifact.approval.sidebarMayAdd": {
+    "applet.approval.sidebarMayAdd": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1176,7 +1176,7 @@
         }
       }
     },
-    "artifact.restart": {
+    "applet.restart": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1187,7 +1187,7 @@
         }
       }
     },
-    "artifact.watchFailed": {
+    "applet.watchFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2188,40 +2188,40 @@
         }
       }
     },
-    "menu.file.newTheseusApp": {
+    "menu.file.newTheseusApplet": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Theseus App…"
+            "value": "New Theseus Applet…"
           }
         }
       }
     },
-    "menu.file.openApp": {
+    "menu.file.openApplet": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open App"
+            "value": "Open Theseus Applet"
           }
         }
       }
     },
-    "menu.file.openApp.none": {
+    "menu.file.openApplet.none": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Apps"
+            "value": "No Applets"
           }
         }
       }
     },
-    "app.panel.placeholder": {
+    "applet.panel.placeholder": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2232,7 +2232,7 @@
         }
       }
     },
-    "app.grant.allow": {
+    "applet.grant.allow": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2243,18 +2243,18 @@
         }
       }
     },
-    "app.new.title": {
+    "applet.new.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Theseus App"
+            "value": "New Theseus Applet"
           }
         }
       }
     },
-    "app.new.name": {
+    "applet.new.name": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2265,7 +2265,7 @@
         }
       }
     },
-    "app.new.create": {
+    "applet.new.create": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2276,62 +2276,62 @@
         }
       }
     },
-    "app.keep.menu": {
+    "applet.dock.menu": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep as App"
+            "value": "Add to Dock"
           }
         }
       }
     },
-    "app.keep.failed": {
+    "applet.dock.failed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The artifact could not be kept as an app."
+            "value": "The applet could not be added to the Dock."
           }
         }
       }
     },
-    "app.keep.conversationFailed": {
+    "applet.dock.conversationFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The app was kept, but its conversation could not start."
+            "value": "The applet was added to the Dock, but its conversation could not start."
           }
         }
       }
     },
-    "app.keep.prompt": {
+    "applet.dock.prompt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This artifact is now an app. Write CLAUDE.md in the app's folder for later conversations: what the app is for, its data files and collections with their fields, and the choices made so far."
+            "value": "This applet is now in the Dock. Write CLAUDE.md in the applet's folder for later conversations: what the applet is for, its data files and collections with their fields, and the choices made so far."
           }
         }
       }
     },
-    "app.new.failed": {
+    "applet.new.failed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The app could not be made."
+            "value": "The applet could not be made."
           }
         }
       }
     },
-    "app.open.failed": {
+    "applet.open.failed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2342,7 +2342,7 @@
         }
       }
     },
-    "app.trash.failed": {
+    "applet.trash.failed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2353,13 +2353,13 @@
         }
       }
     },
-    "app.bundle.theseusMissing": {
+    "applet.bundle.theseusMissing": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Theseus is not at %(path)@. Open Theseus and choose this app from File > Open App."
+            "value": "Theseus is not at %(path)@. Open Theseus and choose this applet from File > Open Theseus Applet."
           }
         }
       }
@@ -5280,12 +5280,12 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Runs on files added to the app"
+            "value": "Runs on files added to the applet"
           }
         }
       }
     },
-    "app.trigger.waiting": {
+    "applet.trigger.waiting": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6253,18 +6253,18 @@
         }
       }
     },
-    "extension.label": {
+    "applet.label": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Artifact"
+            "value": "Applet"
           }
         }
       }
     },
-    "extension.buildFailed": {
+    "applet.buildFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6275,40 +6275,40 @@
         }
       }
     },
-    "extension.cannotBuild": {
+    "applet.cannotBuild": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Artifact Cannot Be Built"
+            "value": "The Applet Cannot Be Built"
           }
         }
       }
     },
-    "extension.cannotRun": {
+    "applet.cannotRun": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Artifact Cannot Run"
+            "value": "The Applet Cannot Run"
           }
         }
       }
     },
-    "extension.runnersBusy": {
+    "applet.runnersBusy": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All artifact runners are in use"
+            "value": "All applet runners are in use"
           }
         }
       }
     },
-    "extension.firstBuild": {
+    "applet.firstBuild": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6319,18 +6319,18 @@
         }
       }
     },
-    "extension.runnersBusyDetail": {
+    "applet.runnersBusyDetail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch away from another artifact and select this tab or list again."
+            "value": "Switch away from another applet and select this tab or list again."
           }
         }
       }
     },
-    "extension.crashed.notice": {
+    "applet.crashed.notice": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6341,7 +6341,7 @@
         }
       }
     },
-    "extension.turnOn": {
+    "applet.turnOn": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6352,7 +6352,7 @@
         }
       }
     },
-    "extension.state.off": {
+    "applet.state.off": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6363,7 +6363,7 @@
         }
       }
     },
-    "extension.state.idle": {
+    "applet.state.idle": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6374,7 +6374,7 @@
         }
       }
     },
-    "extension.state.unapproved": {
+    "applet.state.unapproved": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6385,7 +6385,7 @@
         }
       }
     },
-    "artifact.approval.title": {
+    "applet.approval.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6396,7 +6396,7 @@
         }
       }
     },
-    "artifact.approval.reason": {
+    "applet.approval.reason": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6407,18 +6407,18 @@
         }
       }
     },
-    "artifact.approval.reasonChanged": {
+    "applet.approval.reasonChanged": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its artifact.json changed since it last ran."
+            "value": "Its applet.json changed since it last ran."
           }
         }
       }
     },
-    "artifact.approval.nothing": {
+    "applet.approval.nothing": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6429,7 +6429,7 @@
         }
       }
     },
-    "artifact.approval.new": {
+    "applet.approval.new": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6440,7 +6440,7 @@
         }
       }
     },
-    "artifact.approval.conversations": {
+    "applet.approval.conversations": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6451,7 +6451,7 @@
         }
       }
     },
-    "artifact.approval.newer": {
+    "applet.approval.newer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6462,7 +6462,7 @@
         }
       }
     },
-    "artifact.approval.open": {
+    "applet.approval.open": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6473,7 +6473,7 @@
         }
       }
     },
-    "artifact.approval.links": {
+    "applet.approval.links": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6484,7 +6484,7 @@
         }
       }
     },
-    "artifact.link.question": {
+    "applet.link.question": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6495,7 +6495,7 @@
         }
       }
     },
-    "app.send.question": {
+    "applet.send.question": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6506,7 +6506,7 @@
         }
       }
     },
-    "app.send.questionText": {
+    "applet.send.questionText": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6517,7 +6517,7 @@
         }
       }
     },
-    "app.send.confirm": {
+    "applet.send.confirm": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6528,18 +6528,18 @@
         }
       }
     },
-    "app.send.changedSince": {
+    "applet.send.changedSince": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The app's data changed after it was sent, so the send can't be undone."
+            "value": "The applet's data changed after it was sent, so the send can't be undone."
           }
         }
       }
     },
-    "app.send.undoFailed": {
+    "applet.send.undoFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6550,18 +6550,18 @@
         }
       }
     },
-    "app.send.dataUnreadable": {
+    "applet.send.dataUnreadable": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The app’s data couldn’t be read."
+            "value": "The applet’s data couldn’t be read."
           }
         }
       }
     },
-    "app.edit.question": {
+    "applet.edit.question": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6572,7 +6572,7 @@
         }
       }
     },
-    "app.edit.confirm": {
+    "applet.edit.confirm": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6583,7 +6583,7 @@
         }
       }
     },
-    "artifact.menu.undoSend": {
+    "applet.menu.undoSend": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6594,18 +6594,18 @@
         }
       }
     },
-    "artifact.approval.vouch": {
+    "applet.approval.vouch": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Let Claude read and control this app"
+            "value": "Let Claude read and control this applet"
           }
         }
       }
     },
-    "artifact.vouch.stale": {
+    "applet.vouch.stale": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6616,7 +6616,7 @@
         }
       }
     },
-    "artifact.vouch.allow": {
+    "applet.vouch.allow": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6627,7 +6627,7 @@
         }
       }
     },
-    "artifact.vouch.failed": {
+    "applet.vouch.failed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6638,7 +6638,7 @@
         }
       }
     },
-    "artifact.approval.ask": {
+    "applet.approval.ask": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6649,7 +6649,7 @@
         }
       }
     },
-    "artifact.approval.fetch": {
+    "applet.approval.fetch": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6660,7 +6660,7 @@
         }
       }
     },
-    "extension.state.crashed": {
+    "applet.state.crashed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6671,7 +6671,7 @@
         }
       }
     },
-    "extension.state.building": {
+    "applet.state.building": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6682,7 +6682,7 @@
         }
       }
     },
-    "extension.state.running": {
+    "applet.state.running": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6693,7 +6693,7 @@
         }
       }
     },
-    "extension.column.on": {
+    "applet.column.on": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6704,7 +6704,7 @@
         }
       }
     },
-    "extension.column.state": {
+    "applet.column.state": {
       "extractionState": "manual",
       "localizations": {
         "en": {

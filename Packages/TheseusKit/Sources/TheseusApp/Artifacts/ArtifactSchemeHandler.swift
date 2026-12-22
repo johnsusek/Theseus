@@ -7,12 +7,12 @@ import WebKit
 @MainActor
 final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
   nonisolated private static let fileQueue = DispatchQueue(label: "Theseus.ArtifactFiles", qos: .utility, attributes: .concurrent)
-  private let runtime: ArtifactRuntime
+  private let runtime: AppletRuntime
   private var loads: [ObjectIdentifier: Task<Void, Never>] = [:]
   private var streams: [ObjectIdentifier: (folder: String, task: any WKURLSchemeTask)] = [:]
   private var watches: [String: Task<Void, Never>] = [:]
 
-  init(runtime: ArtifactRuntime) { self.runtime = runtime }
+  init(runtime: AppletRuntime) { self.runtime = runtime }
 
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
     guard let url = task.request.url, let host = url.host(), let access = runtime.trust.webArtifactAccess(id: host) else { return send(.status(404), to: task) }

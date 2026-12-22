@@ -82,9 +82,9 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     set { history.isShown = newValue }
   }
 
-  /// A new conversation's placeholder; in the panel of an app with no Swift files yet, the question that starts it.
+  /// A new conversation's placeholder; in the panel of an applet with no Swift files yet, the question that starts it.
   private var newPlaceholder: String {
-    if case .appPanel = host.style, ArtifactSources.files(in: project).isEmpty { return String(localized: .appPanelPlaceholder) }
+    if case .appletPanel = host.style, AppletSources.files(in: project).isEmpty { return String(localized: .appletPanelPlaceholder) }
 
     return String(localized: .conversationPlaceholderNew)
   }
@@ -655,10 +655,10 @@ final class ConversationController: NSObject, NSMenuItemValidation {
   /// all come through here. A `preview` file takes the Viewer's preview tab.
   func showInViewer(_ target: ViewerTarget, preview: Bool = false) { viewer.show(target, preview: preview) }
 
-  /// Loads a native artifact and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
+  /// Loads an applet and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
   @discardableResult
-  func showNative(_ folder: URL) async throws -> (loaded: NativeArtifact, errors: [CompilerDiagnostic]) {
-    let runtime = services.artifacts
+  func showApplet(_ folder: URL) async throws -> (loaded: LoadedApplet, errors: [CompilerDiagnostic]) {
+    let runtime = services.applets
 
     // Showing an artifact again after an edit restarts one that crashed.
     if runtime.trust.approval(of: folder) == .crashed { runtime.trust.setEnabled(true, folder, window: host.window) }
@@ -669,9 +669,9 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     if loaded.contents?.tabs.isEmpty != true { viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name) }
 
     return try await runtime.withSettled(loaded) { errors in
-      guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
+      guard let contents = loaded.contents else { throw ToolFailure("The applet did not load.") }
 
-      if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.nativeList(runtime.address(of: loaded.folder, list: first.id))) }
+      if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.appletList(runtime.address(of: loaded.folder, list: first.id))) }
 
       return (loaded, errors)
     }

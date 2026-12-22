@@ -21,8 +21,8 @@ public enum HostTools {
   static let serverName = "theseus"
 
   public static func servers(for session: Session, services: AppServices) -> [HostServer] {
-    // An app's conversation is confined to its folder and gets only the app's own tools.
-    if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppTools.server(for: session, services: services)] }
+    // An applet's conversation is confined to its folder and gets only the applet's own tools.
+    if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppletTools.server(for: session, services: services)] }
 
     let tools = ViewerTools.tools(for: session, services: services) + ArtifactTools.tools(for: session, services: services) + SessionTools.tools(for: session, services: services)
 

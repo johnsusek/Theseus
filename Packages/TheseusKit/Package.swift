@@ -55,14 +55,14 @@ let package = Package(
         .product(name: "FolderKit", package: "FolderKit"), .product(name: "SwiftTerm", package: "SwiftTerm"), .product(name: "TabKit", package: "TabKit")
       ],
       resources: [
-        .process("Localizable.xcstrings"), .process("Browser/page-main.js"), .process("Browser/page-content.js"), .process("Apps/AppGuide.md"), .process("Apps/AppTemplate.icns"),
+        .process("Localizable.xcstrings"), .process("Browser/page-main.js"), .process("Browser/page-content.js"), .process("Applets/AppletGuide.md"), .process("Applets/Dock/AppletTemplate.icns"),
         .process("Widget/widget-guide.md"), .process("Widget/widget-host.css")
       ]
     ),
     // The views of the desktop widgets, which the widget extension links.
     .target(name: "WidgetViews", dependencies: ["StatsSnapshot"], resources: [.process("Widgets.xcstrings")]),
-    // The extension kit's sources, built here only for its tests; Theseus.app embeds the framework project.yml builds from the same folder.
-    .target(name: "TheseusExtensionKit", dependencies: ["TheseusCore"], resources: [.process("Resources/Kit.xcstrings")]),
+    // The applet kit's sources, built here only for its tests; Theseus.app embeds the framework project.yml builds from the same folder.
+    .target(name: "TheseusAppletKit", dependencies: ["TheseusCore"], resources: [.process("Resources/Kit.xcstrings")]),
     // Transcript frames and builders the test targets share.
     .target(name: "TestSupport", dependencies: ["ClaudeWorkspace", "TheseusCore", .product(name: "ClaudeEngine", package: "ClaudeEngine")], path: "Tests/TestSupport"),
     .testTarget(name: "TheseusStorageTests", dependencies: ["TheseusStorage"]),
@@ -73,7 +73,7 @@ let package = Package(
     .testTarget(name: "UsageTests", dependencies: ["ClaudeWorkspace", "Usage"]),
     .testTarget(name: "TheseusUITests", dependencies: ["TestSupport", "TheseusUI"]),
     .testTarget(name: "TheseusAppTests", dependencies: ["TheseusApp"], exclude: ["Fixtures"]),
-    .testTarget(name: "TheseusExtensionKitTests", dependencies: ["TheseusApp", "TheseusExtensionKit"]),
+    .testTarget(name: "TheseusAppletKitTests", dependencies: ["TheseusApp", "TheseusAppletKit"]),
     .testTarget(name: "WidgetViewsTests", dependencies: ["WidgetViews"])
   ],
   swiftLanguageModes: [.v6]

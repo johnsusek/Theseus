@@ -215,7 +215,7 @@ import TheseusCore
   @Test func anItemsKindComesFromItsAddressOrItsFileId() {
     let addresses = ["https://example.com/", "", "file:///work/app/index.html", "artifact://abc/index.html", "mount://abc/", "mod://plugin/pane"]
 
-    #expect(addresses.map(ViewerItem.Kind.init(pageAddress:)) == [.web, .web, .web, .webArtifact, .native, .mod])
+    #expect(addresses.map(ViewerItem.Kind.init(pageAddress:)) == [.web, .web, .web, .webArtifact, .applet, .mod])
     #expect(addresses.map(ViewerItem.Kind.init(pageAddress:)).map(\.isInternal) == [false, false, false, true, true, true])
     #expect(ViewerItem(id: "file:/work/app/a.md", origin: .opened, address: "/work/app/a.md").kind == .file)
   }
@@ -230,7 +230,7 @@ import TheseusCore
     #expect(!item.kind.canOpenInBrowser)
   }
 
-  @Test func aNativeTabOrModPaneIsItsWholeAddress() {
+  @Test func anAppletTabOrModPaneIsItsWholeAddress() {
     #expect(ViewerItems.pageId(URL(string: "mount://abc/notes")!) == "page:mount://abc/notes")
     #expect(ViewerItems.pageId(URL(string: "mod://plugin/pane")!) == "page:mod://plugin/pane")
     #expect(ViewerItems.pageId(URL(string: "artifact://abc/index.html")!) == "page:abc")

@@ -114,7 +114,7 @@ private func readArtifacts(in folders: some Sequence<URL>) -> [LocalArtifact] {
     do {
       return try LocalArtifact.read(folder)
     } catch {
-      log.error("Unreadable artifact.json in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      log.error("Unreadable manifest in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return nil
     }
   }
@@ -134,7 +134,7 @@ public func artifactChanges(in project: URL) -> AsyncStream<Void> {
 
 func affectsArtifactDiscovery(_ path: Substring, flags: FSEventStreamEventFlags) -> Bool {
   let components = path.split(separator: "/")
-  let isManifest = components.last?.caseInsensitiveCompare(LocalArtifact.manifestFilename) == .orderedSame
+  let isManifest = components.last.map { last in [LocalArtifact.pageManifest, LocalArtifact.appletManifest].contains { last.caseInsensitiveCompare($0) == .orderedSame } } ?? false
   let folders = isManifest ? components.dropLast() : components[...]
   guard folders.allSatisfy({ !$0.hasPrefix(".") && !skippedFolders.contains(String($0)) }) else { return false }
 

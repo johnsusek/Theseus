@@ -2,21 +2,21 @@ import Foundation
 import TheseusStorage
 
 /// The artifact folders opened so far, kept across launches so an `artifact://` or `mount://` address finds its folder again, and the
-/// library of artifacts every project sees.
+/// library of applets every project sees.
 @MainActor
 public final class LocalArtifacts {
   private let defaultsKey = "localArtifactFolders"
 
-  /// The artifacts that belong to the user rather than one project, each in `<id>/app/`. Theseus keeps its records of artifacts here
-  /// too, outside every project.
-  nonisolated public static let library = AppPaths.support.appending(path: "Apps", directoryHint: .isDirectory)
+  /// The applets that belong to the user rather than one project, each in `<id>/applet/`. Theseus keeps its records of artifacts and
+  /// applets here too, outside every project.
+  nonisolated public static let library = AppPaths.support.appending(path: "Applets", directoryHint: .isDirectory)
 
   private var registered: Set<String> = []
   private var byId: [String: URL] = [:]
 
-  /// Registers a folder, writing its manifest when it has none.
-  public func open(_ folder: URL) throws -> LocalArtifact {
-    register(try LocalArtifact.adopt(LocalArtifact.canonicalFolder(folder)))
+  /// Registers a folder as an applet or a web artifact, writing its manifest when it has none.
+  public func open(_ folder: URL, applet: Bool) throws -> LocalArtifact {
+    register(try LocalArtifact.adopt(LocalArtifact.canonicalFolder(folder), applet: applet))
   }
 
   /// Registers an existing artifact without writing its manifest.
@@ -45,9 +45,9 @@ public final class LocalArtifacts {
 
   private func saveRegistered() { UserDefaults.standard.set(registered.sorted(), forKey: defaultsKey) }
 
-  /// The library's artifact folders, sorted by their entry's name.
+  /// The library's applet folders, sorted by their entry's name.
   public static func libraryFolders() -> [URL] {
-    ArtifactSources.folders(in: library).map { $0.appending(path: "app", directoryHint: .isDirectory).standardizedFileURL }.filter { FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: $0).path) }
+    AppletSources.folders(in: library).map { $0.appending(path: "applet", directoryHint: .isDirectory).standardizedFileURL }.filter(LocalArtifact.isApplet)
   }
 
   nonisolated public static func isInLibrary(_ folder: URL) -> Bool { folder.standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/") }

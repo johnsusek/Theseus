@@ -26,14 +26,14 @@ public final class AppServices {
   public let sessionStores: SessionStores
   private(set) lazy var bookmarkStore = BookmarkStore(directory: AppPaths.support)
   public private(set) lazy var projectStates = ProjectStates(directory: AppPaths.support)
-  public private(set) lazy var artifacts = ArtifactRuntime(services: self)
-  private(set) lazy var artifactScheme = ArtifactSchemeHandler(runtime: artifacts)
-  public private(set) lazy var appHost = AppHost(runtime: artifacts)
+  public private(set) lazy var applets = AppletRuntime(services: self)
+  private(set) lazy var artifactScheme = ArtifactSchemeHandler(runtime: applets)
+  public private(set) lazy var appletProcesses = AppletProcesses(runtime: applets)
   public private(set) lazy var search = Search(services: self)
-  private(set) lazy var appPanels = AppPanels(services: self)
-  public private(set) lazy var appSessions = AppSessions(services: self)
-  private(set) lazy var appHistory = AppHistory(services: self)
-  private(set) lazy var appTriggers = AppTriggers(services: self)
+  private(set) lazy var appletPanels = AppletPanels(services: self)
+  public private(set) lazy var appletSessions = AppletSessions(services: self)
+  private(set) lazy var appletHistory = AppletHistory(services: self)
+  private(set) lazy var appletTriggers = AppletTriggers(services: self)
   private var projectFiles: [String: ProjectFiles] = [:]
 
   /// `modelServers` is the catalog `workspace` was made with.
@@ -54,9 +54,9 @@ public final class AppServices {
     return files
   }
 
-  /// Follows the files of the projects with a window open and of the apps that run, whose trigger files their File > Triggers lists.
+  /// Follows the files of the projects with a window open and of the applets that run, whose trigger files their File > Triggers lists.
   func watchProjectFiles() {
-    let open = Set((windows.openProjects + appHost.connectedFolders).map { $0.standardizedFileURL.path })
+    let open = Set((windows.openProjects + appletProcesses.connectedFolders).map { $0.standardizedFileURL.path })
 
     for (path, files) in projectFiles { files.setWatched(open.contains(path)) }
   }

@@ -98,7 +98,7 @@ private final class Record: Sendable {
     runnerHost.post(try message(HostPost.log("line")))
     try await settle()
 
-    #expect(record.replies.withLock { $0 } == ["The artifact's runner has stopped."])
+    #expect(record.replies.withLock { $0 } == ["The applet's runner has stopped."])
     #expect(record.callCount == 0)
   }
 

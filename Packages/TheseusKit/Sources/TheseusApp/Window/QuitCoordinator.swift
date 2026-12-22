@@ -67,10 +67,10 @@ public final class QuitCoordinator {
       await servers
       await services.sessionStores.flush()
       await services.projectStates.flush()
-      // Apps run only while Theseus does, and quit before it so none asks the agent to start it again.
-      let apps = services.appHost.connectedFolders
-      await services.appHost.quitAll()
-      await services.appHistory.commitAll(apps)
+      // Dock applets run only while Theseus does, and quit before it so none asks the agent to start it again.
+      let applets = services.appletProcesses.connectedFolders
+      await services.appletProcesses.quitAll()
+      await services.appletHistory.commitAll(applets)
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
       sender.reply(toApplicationShouldTerminate: true)
@@ -83,12 +83,12 @@ public final class QuitCoordinator {
 
   private func runningLive() -> [LiveSession] { services.workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning) }
 
-  /// Closes the windows' terminals and stops the artifact runners as the app exits.
+  /// Closes the windows' terminals and stops the applet runners as the app exits.
   public func willTerminate() {
     for window in services.windows.all { window.closeTerminals() }
 
     services.windows.quick?.closeTerminals()
-    services.artifacts.quit()
+    services.applets.quit()
   }
 
   /// Continues the turns that quitting cut off once `firstScan` has found them, with the prompt and origin the desktop app sends, so the

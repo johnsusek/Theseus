@@ -3,8 +3,8 @@ import TheseusCore
 import TheseusStorage
 import TheseusUI
 
-/// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page. A native artifact
-/// of the library or an open project has an On checkbox and a state, and an app moves to the Trash from its context menu.
+/// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page. An applet
+/// of the library or an open project has an On checkbox and a state, and a Dock applet moves to the Trash from its context menu.
 final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
   private let services: AppServices
   private let listing: ArtifactsListing
@@ -21,7 +21,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
     self.services = services
     self.listing = listing
     self.order = order
-    table = PaneTable.artifacts(order: order, updated: { listing.updated[$0.key] }, native: { listing.natives[$0.key] })
+    table = PaneTable.artifacts(order: order, updated: { listing.updated[$0.key] }, applet: { listing.applets[$0.key] })
     page = ArtifactPage(services: services)
     super.init(nibName: nil, bundle: nil)
     stack(table, over: page, autosaveName: "ProjectsArtifacts")
@@ -43,7 +43,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
     keepCurrent(self) { pane in pane.relist() }
     // The On and State columns follow the runtime.
     keepCurrent(self) { pane in
-      _ = pane.listing.natives
+      _ = pane.listing.applets
       pane.table.refreshCells()
     }
     clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -90,14 +90,14 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
 
   /// Enable or Disable for a row with a checkbox, Open, then Reveal in Finder and Move to Trash, acting on the row clicked.
   private func menuItems(_ listed: ListedArtifact) -> [NSMenuItem] {
-    let native = listing.natives[listed.key]
+    let applet = listing.applets[listed.key]
     let open = NSMenuItem(title: String(localized: .projectsArtifactsOpen), action: #selector(openItem(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealItem(_:)), keyEquivalent: "")
-    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: native?.isApp == true ? #selector(trashItem(_:)) : nil, keyEquivalent: "")
+    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: applet?.isDocked == true ? #selector(trashItem(_:)) : nil, keyEquivalent: "")
     var items = [open, .separator(), reveal, trash]
 
-    if let native {
-      let toggle = NSMenuItem(title: String(localized: native.isOn ? .projectsConfigDisable : .projectsConfigEnable), action: native.state == .unapproved ? nil : #selector(toggleItem(_:)), keyEquivalent: "")
+    if let applet {
+      let toggle = NSMenuItem(title: String(localized: applet.isOn ? .projectsConfigDisable : .projectsConfigEnable), action: applet.state == .unapproved ? nil : #selector(toggleItem(_:)), keyEquivalent: "")
       items = [toggle, .separator()] + items
     }
 
@@ -113,22 +113,22 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
     if let listed = sender.representedObject as? ListedArtifact { toggle(listed) }
   }
 
-  /// Turns a native artifact on or off, as its checkbox does; one waiting for approval is opened from its tab or list instead.
+  /// Turns an applet on or off, as its checkbox does; one waiting for approval is opened from its tab or list instead.
   private func toggle(_ listed: ListedArtifact) {
-    guard let native = listing.natives[listed.key], native.state != .unapproved else { return }
+    guard let applet = listing.applets[listed.key], applet.state != .unapproved else { return }
 
-    services.artifacts.trust.setEnabled(!native.isOn, native.folder, window: view.window)
+    services.applets.trust.setEnabled(!applet.isOn, applet.folder, window: view.window)
   }
 
-  /// Quits the app and moves its bundle and library entry to the Trash together.
+  /// Quits the applet and moves its bundle and library entry to the Trash together.
   @objc private func trashItem(_ sender: NSMenuItem) {
-    guard let listed = sender.representedObject as? ListedArtifact, let native = listing.natives[listed.key], native.isApp else { return }
+    guard let listed = sender.representedObject as? ListedArtifact, let applet = listing.applets[listed.key], applet.isDocked else { return }
 
     Task { [weak self, services] in
       do {
-        try await services.appHost.trash(native.folder)
+        try await services.appletProcesses.trash(applet.folder)
       } catch {
-        showError(error, as: String(localized: .appTrashFailed(name: native.name)), on: self?.view.window)
+        showError(error, as: String(localized: .appletTrashFailed(name: applet.name)), on: self?.view.window)
       }
     }
   }

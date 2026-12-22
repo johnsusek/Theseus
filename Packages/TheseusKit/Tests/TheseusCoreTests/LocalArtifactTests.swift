@@ -43,8 +43,8 @@ import Testing
     let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","symbol":"star","tint":"chartreuse"}"#.utf8))
 
     #expect(manifest.tint == "chartreuse")
-    #expect(AppTint(rawValue: "chartreuse") == nil)
-    #expect(AppTint(rawValue: "indigo") == .indigo)
+    #expect(AppletTint(rawValue: "chartreuse") == nil)
+    #expect(AppletTint(rawValue: "indigo") == .indigo)
   }
 
   @Test func servesFilesAndIndex() throws {
@@ -160,19 +160,22 @@ import Testing
     #expect(try manager.contentsOfDirectory(atPath: elsewhere.path) == ["notes.json"])
   }
 
-  @Test func aSwiftFolderWithoutAPageIsNative() throws {
+  @Test func onlyAnAppletManifestMakesAnApplet() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    #expect(!LocalArtifact.isNative(folder))
-    try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
-    #expect(!LocalArtifact.isNative(folder))
     try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
-    #expect(LocalArtifact.isNative(folder))
-    #expect(try LocalArtifact.adopt(folder).isNative)
+    try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
+    try Data(#"{"name":"Fixture"}"#.utf8).write(to: folder.appending(path: "artifact.json"))
+    #expect(!LocalArtifact.isApplet(folder))
+    #expect(try !LocalArtifact.read(folder).isApplet)
+
+    let applet = try LocalArtifact.adopt(folder, applet: true)
+    #expect(applet.isApplet)
+    #expect(LocalArtifact.manifestFile(in: folder).lastPathComponent == "applet.json")
   }
 
-  @Test func nativeDataFilesAreNamedJSON() throws {
+  @Test func appletDataFilesAreNamedJSON() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
@@ -191,7 +194,7 @@ import Testing
     let file = LocalArtifact.manifestFile(in: folder)
     try manifest.write(to: file)
 
-    for name in ["artifact.json", "ARTIFACT.json"] {
+    for name in ["artifact.json", "ARTIFACT.json", "applet.json"] {
       #expect(ArtifactRoutes.dataFile(name, in: folder) == nil)
       #expect(throws: ToolFailure.self) { try ArtifactRoutes.readData(name, in: folder) }
       #expect(throws: ToolFailure.self) { try ArtifactRoutes.saveData(name, Data("{}".utf8), replacing: manifest, in: folder) }
@@ -203,7 +206,7 @@ import Testing
     #expect(try Data(contentsOf: file) == manifest)
   }
 
-  @Test func unreadableNativeDataSurvivesAnEdit() throws {
+  @Test func unreadableAppletDataSurvivesAnEdit() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
@@ -275,7 +278,7 @@ import Testing
     #expect(files["a.json"] == first && files["c.json"] == nil)
   }
 
-  @Test func aNativeSaveCanRetryAfterWritePermissionReturns() throws {
+  @Test func anAppletSaveCanRetryAfterWritePermissionReturns() throws {
     let folder = try folder()
     let dataFolder = ArtifactRoutes.dataFolder(of: folder)
     defer {
@@ -300,10 +303,10 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let artifact = try LocalArtifact.adopt(folder)
+    let artifact = try LocalArtifact.adopt(folder, applet: false)
     #expect(artifact.manifest.name == folder.lastPathComponent)
     #expect(FileManager.default.fileExists(atPath: folder.appending(path: "artifact.json").path))
-    #expect(try LocalArtifact.adopt(folder) == artifact)
+    #expect(try LocalArtifact.adopt(folder, applet: false) == artifact)
   }
 
   private func decode(name: String) throws -> LocalArtifact.Manifest {
@@ -322,12 +325,12 @@ import Testing
   @Test func aManifestNameIsShortAndPlain() throws {
     #expect(try decode(name: String(repeating: "é", count: 64)).name.count == 64)
     #expect(try decode(name: "Tip Calc 🧮").name == "Tip Calc 🧮")
-    #expect(failure(name: String(repeating: "a", count: 65)) == "The name in artifact.json is longer than 64 characters.")
-    #expect(failure(name: "Tip\nCalc") == "The name in artifact.json holds a line break (U+000A).")
-    #expect(failure(name: "Tip\u{2028}Calc") == "The name in artifact.json holds a line break (U+2028).")
-    #expect(failure(name: "Tip\u{0007}Calc") == "The name in artifact.json holds a control or format character (U+0007).")
-    #expect(failure(name: "Tip\u{202E}Calc") == "The name in artifact.json holds a control or format character (U+202E).")
-    #expect(failure(name: "Tip\u{200B}Calc") == "The name in artifact.json holds a control or format character (U+200B).")
+    #expect(failure(name: String(repeating: "a", count: 65)) == "The manifest's name is longer than 64 characters.")
+    #expect(failure(name: "Tip\nCalc") == "The manifest's name holds a line break (U+000A).")
+    #expect(failure(name: "Tip\u{2028}Calc") == "The manifest's name holds a line break (U+2028).")
+    #expect(failure(name: "Tip\u{0007}Calc") == "The manifest's name holds a control or format character (U+0007).")
+    #expect(failure(name: "Tip\u{202E}Calc") == "The manifest's name holds a control or format character (U+202E).")
+    #expect(failure(name: "Tip\u{200B}Calc") == "The manifest's name holds a control or format character (U+200B).")
   }
 
   @Test func adoptNamesAnyFolderValidly() throws {
@@ -339,7 +342,7 @@ import Testing
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       try Data("<title>Page</title>".utf8).write(to: folder.appending(path: "index.html"))
 
-      #expect(try LocalArtifact.adopt(folder).manifest.name == expected)
+      #expect(try LocalArtifact.adopt(folder, applet: false).manifest.name == expected)
       #expect(try LocalArtifact.read(folder).manifest.name == expected)
     }
   }
@@ -394,7 +397,7 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let artifact = try LocalArtifact.adopt(folder)
+    let artifact = try LocalArtifact.adopt(folder, applet: false)
     #expect(artifact.url.absoluteString == "artifact://\(artifact.id)/")
     #expect(artifact.id == LocalArtifact.id(for: URL(filePath: folder.path + "/")))
     #expect(artifact.id != LocalArtifact.id(for: folder.appending(path: "other")))
@@ -406,6 +409,7 @@ import Testing
 
     #expect(affectsArtifactDiscovery("artifact.json", flags: fileEdit))
     #expect(affectsArtifactDiscovery("a/b/c/artifact.json", flags: fileEdit))
+    #expect(affectsArtifactDiscovery("a/b/c/applet.json", flags: fileEdit))
     #expect(affectsArtifactDiscovery("a/b/c", flags: directoryMove))
     #expect(affectsArtifactDiscovery("a/b/c/d/artifact.json", flags: fileEdit))
     #expect(affectsArtifactDiscovery("a/b/c/d", flags: directoryMove))

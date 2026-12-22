@@ -164,7 +164,7 @@ public struct TriggerRun: Codable, Equatable, Sendable {
   }
 
   public enum Cause: String, Codable, Sendable {
-    /// `attachments` is an app trigger's run on files dropped into the app, which Theseus runs itself.
+    /// `attachments` is an applet trigger's run on files dropped into the applet, which Theseus runs itself.
     case schedule, file, request, attachments
   }
 

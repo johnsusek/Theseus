@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// A project window's artifacts list: the folders in the project with an `artifact.json`, then the library's, narrowed by the filter
+/// A project window's artifacts list: the folders in the project with an `artifact.json` or `applet.json`, then the library's, narrowed by the filter
 /// text, the pinned artifacts first under Pinned. Picking a row shows it in the Viewer.
 final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("artifact")

@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Keep as App, Undo Send and Allow Claude for a native artifact: the one a menu item names by its tab id or
+/// Add to Dock, Undo Send and Allow Claude for an applet: the one a menu item names by its tab id or
 /// folder, or for the menu bar, the one the sidebar shows or the Viewer has selected. Menu bar items reach a conversation's commands
 /// through its window, beside its Viewer; the menus of a tab, a page and the Artifacts list target them.
 @MainActor
@@ -18,9 +18,9 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   /// The commands that apply to the artifact in `folder`, shown on the tab `tabId` when they come from one.
   func menuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
     let actions: [(LocalizedStringResource, Selector)] = [
-      (.appKeepMenu, #selector(keepAsApp(_:))),
-      (.artifactMenuUndoSend, #selector(undoSend(_:))),
-      (.artifactVouchAllow, #selector(vouchForApp(_:)))
+      (.appletDockMenu, #selector(addToDock(_:))),
+      (.appletMenuUndoSend, #selector(undoSend(_:))),
+      (.appletVouchAllow, #selector(vouchForApplet(_:)))
     ]
 
     return actions.compactMap { title, action in
@@ -35,7 +35,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     let represented = (sender as? NSMenuItem)?.representedObject
 
     if let folder = represented as? URL { return folder }
-    if let id = represented as? String { return viewer.item(id).flatMap(viewer.appFolder) }
+    if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
 
     let host = viewer.conversation.host
 
@@ -43,44 +43,44 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
       switch sidebar.visibleKind {
       case .artifacts:
         if let folder = sidebar.artifacts.selectedFolder { return folder }
-      case .nativeList(let address):
-        return services.artifacts.folder(for: address)
+      case .appletList(let address):
+        return services.applets.folder(for: address)
       default: break
       }
     }
 
-    return viewer.isVisible ? viewer.selected.flatMap(viewer.appFolder) : nil
+    return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
   }
 
-  /// The folder Keep as App would keep: the artifact of the tab the menu opened on, or of the tab selected for the menu bar.
-  private func keepFolder(_ sender: Any?) -> URL? {
+  /// The folder Add to Dock would move: the applet of the tab the menu opened on, or of the tab selected for the menu bar.
+  private func folderToDock(_ sender: Any?) -> URL? {
     let represented = (sender as? NSMenuItem)?.representedObject
 
     if let folder = represented as? URL { return folder }
-    if let id = represented as? String { return viewer.item(id).flatMap(viewer.appFolder) }
+    if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
 
-    return viewer.isVisible ? viewer.selected.flatMap(viewer.appFolder) : nil
+    return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
   }
 
-  private func canKeepAsApp(_ folder: URL) -> Bool {
-    KeepAsApp.isOffered(folder, project: viewer.conversation.host.project, isVouched: services.artifacts.trust.isVouched(folder))
+  private func canAddToDock(_ folder: URL) -> Bool {
+    AddToDock.isOffered(folder, project: viewer.conversation.host.project, isVouched: services.applets.trust.isVouched(folder))
   }
 
-  @objc func keepAsApp(_ sender: Any?) {
-    guard let folder = keepFolder(sender), canKeepAsApp(folder) else { return }
+  @objc func addToDock(_ sender: Any?) {
+    guard let folder = folderToDock(sender), canAddToDock(folder) else { return }
 
     let window = viewer.conversation.window
 
     Task {
       do {
-        try await services.keepAsApp(folder)
+        try await services.addToDock(folder)
       } catch {
-        showError(error, as: String(localized: .appKeepFailed), on: window)
+        showError(error, as: String(localized: .appletDockFailed), on: window)
       }
     }
   }
 
-  /// Puts back the data the agent's last `send_to_app` replaced.
+  /// Puts back the data the agent's last `send_to_applet` replaced.
   @objc func undoSend(_ sender: Any?) {
     guard let folder = folder(sender) else { return }
 
@@ -88,29 +88,29 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
 
     Task {
       do {
-        try await services.artifacts.changes.undoSend(folder)
+        try await services.applets.changes.undoSend(folder)
       } catch {
-        showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
+        showError(error, as: String(localized: .appletSendUndoFailed), on: conversation.window)
       }
     }
   }
 
   /// Vouches again for an artifact whose sources changed outside Claude, so Claude can read and control it.
-  @objc func vouchForApp(_ sender: Any?) {
+  @objc func vouchForApplet(_ sender: Any?) {
     guard let folder = folder(sender) else { return }
 
-    services.artifacts.trust.vouch(for: folder, window: viewer.conversation.window)
+    services.applets.trust.vouch(for: folder, window: viewer.conversation.window)
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    let runtime = services.artifacts
+    let runtime = services.applets
 
     switch menuItem.action {
-    case #selector(keepAsApp(_:)):
-      return keepFolder(menuItem).map(canKeepAsApp) == true
+    case #selector(addToDock(_:)):
+      return folderToDock(menuItem).map(canAddToDock) == true
     case #selector(undoSend(_:)):
       return folder(menuItem).map(runtime.changes.canUndoSend) == true
-    case #selector(vouchForApp(_:)):
+    case #selector(vouchForApplet(_:)):
       return folder(menuItem).map { runtime.trust.mayServe($0) && runtime.trust.vouchIsStale($0) } == true
     default:
       return true

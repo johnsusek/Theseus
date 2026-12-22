@@ -33,8 +33,8 @@ public final class WindowRegistry {
   /// The open project windows, front to back.
   private var frontToBack: [ProjectWindowController] { all.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) } }
 
-  /// Every conversation open in a project window, the quick conversation or an app's panel.
-  var conversations: [ConversationController] { (all + (quick.map { [$0] } ?? []) + services.appPanels.controllers).flatMap(\.conversations) }
+  /// Every conversation open in a project window, the quick conversation or an applet's panel.
+  var conversations: [ConversationController] { (all + (quick.map { [$0] } ?? []) + services.appletPanels.controllers).flatMap(\.conversations) }
   /// The projects shown in a window.
   var openProjects: [URL] { all.map(\.project) }
 
@@ -141,13 +141,13 @@ public final class WindowRegistry {
   public func openConversation(in folder: URL) {
     let project = folder.standardizedFileURL
 
-    // A library app is no project; it opens as the app.
-    if AppBundle.isApp(project) {
+    // A library applet is no project; it opens in its own process.
+    if AppletBundle.isDocked(project) {
       Task {
         do {
-          try await services.appHost.open(project)
+          try await services.appletProcesses.open(project)
         } catch {
-          presentAppError(error, as: String(localized: .appOpenFailed(name: services.artifacts.name(of: project))))
+          presentAppletError(error, as: String(localized: .appletOpenFailed(name: services.applets.name(of: project))))
         }
       }
       return
@@ -199,7 +199,7 @@ public final class WindowRegistry {
     if let open = conversation(for: session) {
       open.host.navigator.show(open)
 
-      if case .appPanel = open.host.style { return services.appPanels.show(open.host.project) }
+      if case .appletPanel = open.host.style { return services.appletPanels.show(open.host.project) }
 
       open.host.window?.makeKeyAndOrderFront(nil)
       return
@@ -208,11 +208,11 @@ public final class WindowRegistry {
     let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
 
     // An app's conversations show in its panel.
-    if AppBundle.isApp(project) {
-      let panel = services.appPanels.panel(for: project)
+    if AppletBundle.isDocked(project) {
+      let panel = services.appletPanels.panel(for: project)
 
       panel.navigator.show(ConversationController(services: services, host: panel, session: session))
-      services.appPanels.show(project)
+      services.appletPanels.show(project)
       return
     }
 

@@ -5,14 +5,14 @@ import TheseusCore
 
 @Suite struct RunnerCallTests {
   @Test func everyGrantedCapabilityReachesTheRunnerByName() throws {
-    let granted = Set(TheseusCore.ArtifactCapability.allCases)
-    let post = try RunnerPost(message: RunnerPost.setCapabilities(artifact: "a", capabilities: granted.forRunner).message())
+    let granted = Set(TheseusCore.AppletCapability.allCases)
+    let post = try RunnerPost(message: RunnerPost.setCapabilities(applet: "a", capabilities: granted.forRunner).message())
     guard case .setCapabilities(_, let capabilities) = post else { Issue.record("setCapabilities did not round-trip"); return }
 
     #expect(capabilities.map(\.rawValue) == ["ask", "conversations", "fetch", "open"])
   }
 
-  @Test func eachRequestNeedsTheCapabilityTheAppChecks() throws {
+  @Test func eachRequestNeedsTheCapabilityTheAppletChecks() throws {
     let page = try #require(URL(string: "https://example.com"))
 
     #expect(ContextRequest.insertIntoPrompt("a").capability == .conversations)
@@ -89,16 +89,16 @@ import TheseusCore
   }
 
   @Test func eachCallHasItsTimeoutAndReplyLimit() {
-    let load = RunnerCall.load(RunnerLoad(artifact: "a", dylib: "d", symbol: "s", generation: 1, capabilities: [], wipe: false, files: Data()))
+    let load = RunnerCall.load(RunnerLoad(applet: "a", dylib: "d", symbol: "s", generation: 1, capabilities: [], wipe: false, files: Data()))
 
     #expect(load.timeout == .seconds(20))
-    #expect(RunnerCall.loadReport(artifact: "a").timeout == .seconds(10))
+    #expect(RunnerCall.loadReport(applet: "a").timeout == .seconds(10))
     #expect(RunnerCall.act(scene: "s", action: .read).timeout == .seconds(10))
-    #expect(load.replyLimit(.runner) == (256 << 10, "The app declared too many tabs or lists."))
-    #expect(load.replyLimit(.app) == (256 << 10, "The app declared too many tabs, lists or windows."))
-    #expect(RunnerCall.loadReport(artifact: "a").replyLimit(.app) == (1 << 20, "The load report is larger than 1 MB."))
-    #expect(RunnerCall.act(scene: "s", action: .copySelection(cut: false)).replyLimit(.app) == (512 << 10, "The clipboard reply is larger than 512 KB."))
+    #expect(load.replyLimit(.runner) == (256 << 10, "The applet declared too many tabs or lists."))
+    #expect(load.replyLimit(.applet) == (256 << 10, "The applet declared too many tabs, lists or windows."))
+    #expect(RunnerCall.loadReport(applet: "a").replyLimit(.applet) == (1 << 20, "The load report is larger than 1 MB."))
+    #expect(RunnerCall.act(scene: "s", action: .copySelection(cut: false)).replyLimit(.applet) == (512 << 10, "The clipboard reply is larger than 512 KB."))
     #expect(RunnerCall.act(scene: "s", action: .picture).replyLimit(.runner) == (32 << 20, "The runner's reply is larger than 32 MB."))
-    #expect(RunnerCall.act(scene: "s", action: .picture).replyLimit(.app) == (32 << 20, "The app's reply is larger than 32 MB."))
+    #expect(RunnerCall.act(scene: "s", action: .picture).replyLimit(.applet) == (32 << 20, "The applet's reply is larger than 32 MB."))
   }
 }

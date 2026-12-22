@@ -17,7 +17,7 @@ import Testing
   }
 
   @Test func recordNamesAreOneFolderDownInLowercase() {
-    let folder = URL(filePath: "/tmp/app", directoryHint: .isDirectory)
+    let folder = URL(filePath: "/tmp/applet", directoryHint: .isDirectory)
 
     for name in ["items/0j3k8q2a7m.json", "items/sample-1.json", "room_list/a_b.json"] {
       #expect(ArtifactRoutes.dataFile(name, in: folder) == folder.appending(path: "data/\(name)"), "\(name)")
@@ -122,22 +122,22 @@ import Testing
     #expect(reread.failures["items/r21.json"] == ArtifactRoutes.folderLimitFailure)
   }
 
-  @Test func limitsDifferForAppsAndOtherArtifacts() throws {
+  @Test func limitsDifferForDockAppletsAndOtherApplets() throws {
     let big = Data(count: 300 << 10)
-    let library = LocalArtifacts.library.appending(path: "inventory/app", directoryHint: .isDirectory)
+    let library = LocalArtifacts.library.appending(path: "inventory/applet", directoryHint: .isDirectory)
 
-    #expect(ArtifactDataLimits.of(library) == .app)
+    #expect(ArtifactDataLimits.of(library) == .library)
     #expect(ArtifactDataLimits.of(URL(filePath: "/tmp/project/pantry", directoryHint: .isDirectory)) == .artifact)
 
-    #expect(throws: ToolFailure.self) { try ArtifactDataLimits.app.check("items/a.json", big, among: [:]) }
-    try ArtifactDataLimits.app.check("notes.json", big, among: [:])
+    #expect(throws: ToolFailure.self) { try ArtifactDataLimits.library.check("items/a.json", big, among: [:]) }
+    try ArtifactDataLimits.library.check("notes.json", big, among: [:])
     try ArtifactDataLimits.artifact.check("items/a.json", big, among: [:])
 
     let full = Dictionary(uniqueKeysWithValues: (0..<40).map { ("items/\($0).json", Data(count: 256 << 10)) })
-    try ArtifactDataLimits.app.check("items/new.json", Data(count: 10), among: full)
+    try ArtifactDataLimits.library.check("items/new.json", Data(count: 10), among: full)
     #expect(throws: ToolFailure.self) { try ArtifactDataLimits.artifact.check("items/new.json", Data(count: 10), among: full) }
 
-    var small = ArtifactDataLimits.app
+    var small = ArtifactDataLimits.library
     small.records = 2
     let two = ["items/a.json": Data(), "items/b.json": Data(), "tags/a.json": Data()]
     #expect(throws: ToolFailure.self) { try small.check("items/c.json", Data(), among: two) }

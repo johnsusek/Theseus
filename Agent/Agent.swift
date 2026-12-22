@@ -124,7 +124,7 @@ actor Agent {
 
       guard unfinishedLogs[request.path] == nil else { continue }
 
-      guard !TriggerFile.isAppTrigger(request.path) else {
+      guard !TriggerFile.isAppletTrigger(request.path) else {
         skipOutdatedRequest(requestFile, id: id, path: request.path)
         continue
       }
@@ -167,7 +167,7 @@ actor Agent {
 
     for path in registry.triggers.keys.sorted() {
       // Theseus runs an app's triggers, confined like any app session; the agent never does.
-      guard !TriggerFile.isAppTrigger(path), let file = armedFile(path) else { continue }
+      guard !TriggerFile.isAppletTrigger(path), let file = armedFile(path) else { continue }
 
       let active = isActive(path)
 

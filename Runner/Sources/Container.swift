@@ -1,6 +1,6 @@
 import Foundation
 
-/// Clears a runner slot's container when the host assigns it to another artifact.
+/// Clears a runner slot's container when the host assigns it to another applet.
 enum Container {
   private static let systemLinks: Set<String> = ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures"]
   private static let systemFolders: Set<String> = ["Library", "Library/Preferences", "tmp"]
@@ -101,7 +101,7 @@ enum Container {
     let type = info.st_mode & S_IFMT
     let flags = info.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND)
 
-    // macOS points each system link out of the container to the folder of the same name; any other target is the previous artifact's.
+    // macOS points each system link out of the container to the folder of the same name; any other target is the previous applet's.
     if preserveSystemEntries, type == S_IFLNK, systemLinks.contains(relative),
        try manager.destinationOfSymbolicLink(atPath: item.path) == "../../../../\(relative)" { return }
 

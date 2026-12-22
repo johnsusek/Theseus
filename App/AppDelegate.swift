@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private let viewMenus = ViewMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private lazy var bookmarkMenus = BookmarksMenuDelegate(services: services)
-  private lazy var appMenus = OpenAppMenuDelegate(services: services)
+  private lazy var appletMenus = OpenAppletMenuDelegate(services: services)
   private lazy var settings = SettingsWindowController(services: services) { [unowned self] in projectsWindow.show($0) }
   private lazy var projectsWindow = ProjectsWindowController(services: services)
 
@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
     workspace.appendSystemPrompt = HostTools.prompt
-    workspace.confinement = AppConfinement.hook(guide: AppTools.guide)
+    workspace.confinement = AppletConfinement.hook(guide: AppletTools.guide)
     workspace.onPlanUsage = services.accountUsage.take
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     NSWindow.allowsAutomaticWindowTabbing = false
     let checkForUpdates = NSMenuItem(title: String(localized: .menuAppCheckForUpdates), action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
     checkForUpdates.target = updater
-    NSApp.mainMenu = makeMainMenu(checkForUpdates: checkForUpdates, recentMenus: self, appMenus: appMenus, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
+    NSApp.mainMenu = makeMainMenu(checkForUpdates: checkForUpdates, recentMenus: self, appletMenus: appletMenus, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
     // The delegate must be set before launch finishes, or a notification click that launched the app is dropped. Creating the
     // center checks the app's signature on the main thread, which Security flags, but a later set would lose that click.
     UNUserNotificationCenter.current().delegate = notifications
@@ -60,10 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned quit] session in quit.resumeCutOffTurn(session) }
     // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
-    workspace.onFileWritten = { [unowned services] file in services.artifacts.trust.sessionWrote(file) }
+    workspace.onFileWritten = { [unowned services] file in services.applets.trust.sessionWrote(file) }
     services.triggers.start()
-    services.appSessions.start()
-    services.appHost.start()
+    services.appletSessions.start()
+    services.appletProcesses.start()
     notifications.start()
 
     keepCurrent(services) { $0.pruneProjectFiles() }
@@ -242,9 +242,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
   @objc func togglePromptSuggestions(_ sender: Any?) { GeneralSettings.shared.promptSuggestions.toggle() }
 
-  @objc func newTheseusApp(_ sender: Any?) { services.newTheseusApp() }
+  @objc func newTheseusApplet(_ sender: Any?) { services.newTheseusApplet() }
 
-  @objc func openApp(_ sender: NSMenuItem) { services.openApp(sender) }
+  @objc func openApplet(_ sender: NSMenuItem) { services.openApplet(sender) }
 
   @objc func togglePauseAllTriggers(_ sender: Any?) { services.triggers.togglePausedAll() }
 

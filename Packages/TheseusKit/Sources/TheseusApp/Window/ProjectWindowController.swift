@@ -9,12 +9,12 @@ import TheseusUI
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 public final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
   var project: URL { projectState.project }
-  /// A project window; the quick conversation, floating over every app; or an app's Claude panel, floating over that app. The last two
+  /// A project window; the quick conversation, floating over every app; or an applet's Claude panel, floating over that applet. The last two
   /// show only the conversation.
   enum Style: Equatable {
     case project, quick
     /// The app's library id.
-    case appPanel(String)
+    case appletPanel(String)
   }
 
   /// The window's project, servers, bottom panel and conversations, with the app's services, which this window's controllers share.
@@ -86,7 +86,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let isProject = style == .project
     showsViewer = saved?.showsViewer == true
     let servers = WindowServers(runner: services.previewServers)
-    let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore, runtime: services.artifacts)
+    let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore, runtime: services.applets)
     split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true)
     let window: NSWindow
 
@@ -95,8 +95,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: ProjectWindowController.styleMask, backing: .buffered, defer: false)
     case .quick:
       window = QuickWindow()
-    case .appPanel:
-      window = AppPanel()
+    case .appletPanel:
+      window = AppletPanel()
     }
 
     context = WindowContext(project: state.project, services: services, servers: servers, panel: split.slot.panel, navigator: ConversationNavigator(window: window, slot: split.slot))
@@ -156,7 +156,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
 
     (window as? QuickWindow)?.hidesOnEscape = hidesOnEscape
-    (window as? AppPanel)?.hidesOnEscape = hidesOnEscape
+    (window as? AppletPanel)?.hidesOnEscape = hidesOnEscape
 
     if isProject {
       keepCurrent(self) { $0.refreshSidebar() }
@@ -209,13 +209,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
-    container.artifacts.library = { [weak self] in self?.services.artifacts.libraryArtifacts ?? [] }
-    container.nativeLists.window = self
-    container.nativeLists.onGone = { [weak container] address in container?.listGone(address) }
+    container.artifacts.library = { [weak self] in self?.services.applets.libraryApplets ?? [] }
+    container.appletLists.window = self
+    container.appletLists.onGone = { [weak container] address in container?.listGone(address) }
     container.listEntries = { [weak self] in
       guard let self else { return [] }
 
-      return services.artifacts.sidebarLists(in: self)
+      return services.applets.sidebarLists(in: self)
     }
     container.memories.session = { [unowned self] id in services.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in services.windows.showConversation(session, in: self) }
@@ -265,22 +265,22 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     window.makeKeyAndOrderFront(nil)
   }
 
-  /// Puts an app's panel on screen, at its saved frame, or the first time beside `appWindow`, the app's key window, or in the middle of
-  /// the screen when the app shows none. The panel takes the keyboard while the app stays the active app.
-  func openPanel(beside appWindow: NSRect) {
-    guard let window, case .appPanel(let id) = style else { return }
+  /// Puts an applet's panel on screen, at its saved frame, or the first time beside `appletWindow`, the applet's key window, or in the middle of
+  /// the screen when the applet shows none. The panel takes the keyboard while the applet stays the active app.
+  func openPanel(beside appletWindow: NSRect) {
+    guard let window, case .appletPanel(let id) = style else { return }
 
-    let name = "App Panel \(id)"
+    let name = "Applet Panel \(id)"
 
-    if !window.isVisible, !window.setFrameUsingName(name), let visible = (NSScreen.screens.first { $0.frame.intersects(appWindow) } ?? NSScreen.main)?.visibleFrame {
+    if !window.isVisible, !window.setFrameUsingName(name), let visible = (NSScreen.screens.first { $0.frame.intersects(appletWindow) } ?? NSScreen.main)?.visibleFrame {
       var frame = window.frame
 
-      if appWindow.isEmpty {
+      if appletWindow.isEmpty {
         frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.minY + (visible.height - frame.height) * 2 / 3)
       } else {
-        let right = appWindow.maxX + 12
-        frame.origin.x = right + frame.width <= visible.maxX ? right : max(visible.minX, appWindow.minX - 12 - frame.width)
-        frame.origin.y = max(visible.minY, appWindow.maxY - frame.height)
+        let right = appletWindow.maxX + 12
+        frame.origin.x = right + frame.width <= visible.maxX ? right : max(visible.minX, appletWindow.minX - 12 - frame.width)
+        frame.origin.y = max(visible.minY, appletWindow.maxY - frame.height)
       }
 
       window.setFrame(frame, display: false)
@@ -610,12 +610,12 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     split.container?.search.focusField()
   }
 
-  /// View > a native artifact's sidebar list, which the View menu lists after Skills.
-  @objc func showNativeList(_ sender: NSMenuItem) {
+  /// View > an applet's sidebar list, which the View menu lists after Skills.
+  @objc func showAppletList(_ sender: NSMenuItem) {
     guard let address = sender.representedObject as? MountAddress,
-          split.container?.visibleNativeLists.contains(where: { $0.address == address }) == true else { return }
+          split.container?.visibleAppletLists.contains(where: { $0.address == address }) == true else { return }
 
-    split.showSidebar(.nativeList(address))
+    split.showSidebar(.appletList(address))
   }
 
   var showsSearchList: Bool { split.shows(.search) }
@@ -637,13 +637,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     showArtifact(folder)
   }
 
-  /// Registers the artifact so its address resolves, then shows its page, or a native artifact's first tab or list.
+  /// Registers the artifact so its address resolves, then shows its page, or an applet's first tab or list.
   func showArtifact(_ folder: URL) {
-    // An app runs only in its own process, so it opens there.
-    if AppBundle.isApp(folder) {
+    // A Dock applet runs only in its own process, so it opens there.
+    if AppletBundle.isDocked(folder) {
       Task {
         do {
-          try await services.appHost.open(folder)
+          try await services.appletProcesses.open(folder)
         } catch {
           presentError(error)
         }
@@ -654,17 +654,17 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard let current else { return }
 
     do {
-      let artifact = try services.localArtifacts.open(folder)
-      guard artifact.isNative else { return current.showInViewer(.page(artifact.url.absoluteString)) }
+      let artifact = try services.localArtifacts.open(folder, applet: LocalArtifact.isApplet(folder))
+      guard artifact.isApplet else { return current.showInViewer(.page(artifact.url.absoluteString)) }
 
-      let runtime = services.artifacts
+      let runtime = services.applets
 
       // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
       guard runtime.trust.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(runtime.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
 
       Task {
         do {
-          try await current.showNative(artifact.folder)
+          try await current.showApplet(artifact.folder)
         } catch {
           log.error("Showing \(folder.path, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -704,7 +704,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case #selector(toggleHistoryBar(_:)):
       menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
       return isProject
-    case #selector(showNativeList(_:)): menuItem.state = (menuItem.representedObject as? MountAddress).map { split.shows(.nativeList($0)) } == true ? .on : .off
+    case #selector(showAppletList(_:)): menuItem.state = (menuItem.representedObject as? MountAddress).map { split.shows(.appletList($0)) } == true ? .on : .off
     default: break
     }
 
@@ -717,8 +717,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     services.windows.saveWindows()
 
     if isProject {
-      services.artifacts.windowBecameMain(self)
-      split.container?.restoreNativeList()
+      services.applets.windowBecameMain(self)
+      split.container?.restoreAppletList()
     }
 
     current?.markReadIfShown()
@@ -771,8 +771,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case .quick:
       sender.orderOut(nil)
       return false
-    case .appPanel(let id):
-      services.appPanels.hide(id)
+    case .appletPanel(let id):
+      services.appletPanels.hide(id)
       return false
     }
 
@@ -802,13 +802,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     sidebarTicker?.invalidate()
     sidebarTicker = nil
     split.container?.setShown(false)
-    split.container?.nativeLists.keep([])
+    split.container?.appletLists.keep([])
     closeTerminals()
 
     for conversation in conversations { conversation.close() }
 
     services.windows.closed(self, state: closing)
-    services.artifacts.closeWindow(self)
+    services.applets.closeWindow(self)
     servers.close()
     navigator.close()
   }

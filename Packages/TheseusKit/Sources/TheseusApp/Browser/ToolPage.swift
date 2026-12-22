@@ -2,7 +2,7 @@ import AppKit
 import ClaudeEngine
 import TheseusUI
 
-/// A page Claude's page tools drive: a web page in the Viewer, or a native artifact's scene. It holds only what differs between
+/// A page Claude's page tools drive: a web page in the Viewer, or an applet's scene. It holds only what differs between
 /// the two; `PageTools` decodes the arguments, runs the actions and writes the replies around what the page returns.
 @MainActor
 protocol ToolPage {

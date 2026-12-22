@@ -18,7 +18,7 @@ final class Viewer: NSObject {
   /// The icons of the open and pinned files' tabs by tab id, since a file's icon is a new image each time it is read.
   private var fileIcons: [String: NSImage] = [:]
   /// Whether each open or pinned tab offers a reload button, as of the artifact runtime's `reloadRevision`, since telling it for a
-  /// native artifact reads its manifest.
+  /// applet reads its manifest.
   private var reloadable: [String: Bool] = [:]
   private var reloadRevision = -1
   private var homeObservation: HomeObservation?
@@ -26,7 +26,7 @@ final class Viewer: NSObject {
   let session: ViewerSession
   private(set) lazy var pages = ViewerPageCache(viewer: self)
   private(set) lazy var livePages = ViewerLivePages(viewer: self, services: services)
-  private(set) lazy var nativePages = ViewerNativePages(viewer: self, runtime: services.artifacts)
+  private(set) lazy var appletPages = ViewerAppletPages(viewer: self, runtime: services.applets)
   private(set) lazy var modPages = ViewerModPages(viewer: self)
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
@@ -34,7 +34,7 @@ final class Viewer: NSObject {
   let viewController: ViewerViewController
   /// The unsaved edits of the files in the tabs, and the alerts that ask about them.
   private(set) lazy var drafts = ViewerDrafts(files: viewController.fileView, viewer: self)
-  /// The commands for the native artifact a tab or the sidebar shows.
+  /// The commands for the applet a tab or the sidebar shows.
   private(set) lazy var artifactCommands = ArtifactCommands(viewer: self, services: services)
   /// The off-screen window that holds the view while the conversation's window does not.
   var shelf: NSWindow?
@@ -62,7 +62,7 @@ final class Viewer: NSObject {
   var shown: (any ViewerTabPage)? { selectedId.flatMap(pages.mostRecent(for:)) }
   /// The selected tab's live page, which the tools call the tab in front.
   var shownPage: LivePage? { shown as? LivePage }
-  var shownNativePage: NativePage? { shown as? NativePage }
+  var shownAppletPage: AppletPage? { shown as? AppletPage }
   var shownMod: ModPanePage? { shown as? ModPanePage }
   /// The open tabs of mod panes, with their addresses.
   var modTabs: [(id: String, address: ModAddress)] { tabIds.compactMap { id in item(id).flatMap { ModAddress($0.address) }.map { (id, $0) } } }
@@ -244,7 +244,7 @@ final class Viewer: NSObject {
 
     guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), isPinned: pinned) }
 
-    let runtime = services.artifacts
+    let runtime = services.applets
 
     if runtime.revision != reloadRevision {
       reloadable = [:]
@@ -475,26 +475,26 @@ final class Viewer: NSObject {
     pages.close(for: id)
   }
 
-  /// The folder of the native artifact a tab shows.
-  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(services.artifacts.folder(for:)) }
+  /// The folder of the applet a tab shows.
+  func appletFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(services.applets.folder(for:)) }
 
   func supportsReload(_ item: ViewerItem) -> Bool {
-    guard item.kind == .native else { return true }
+    guard item.kind == .applet else { return true }
 
-    let runtime = services.artifacts
-    return appFolder(item).map { runtime.trust.approval(of: $0) == .on } ?? false
+    let runtime = services.applets
+    return appletFolder(item).map { runtime.trust.approval(of: $0) == .on } ?? false
   }
 
-  /// Reloads the page, mod drawing or file, or recompiles the native artifact.
+  /// Reloads the page, mod drawing or file, or recompiles the applet.
   func reload(_ id: String) {
     guard let item = item(id), supportsReload(item) else { return }
 
-    // A native artifact builds again also while its tab is cold.
-    if item.kind == .native, pages.mostRecent(for: id) == nil { present(id) }
+    // An applet builds again also while its tab is cold.
+    if item.kind == .applet, pages.mostRecent(for: id) == nil { present(id) }
 
     if let page = pages.mostRecent(for: id) { return page.reload() }
 
-    guard id == selectedId, item.kind != .native else { return }
+    guard id == selectedId, item.kind != .applet else { return }
     guard let url = item.fileURL else { return present(id) }
 
     drafts.reloadFile(url, tab: id)
@@ -507,13 +507,13 @@ final class Viewer: NSObject {
     if let selection = tabs.selection { present(selection) }
   }
 
-  func closeArtifact(_ artifact: String) {
-    let artifactTabs = tabIds.filter { id in
-      item(id).flatMap { MountAddress($0.address) }?.artifact == artifact
+  func closeApplet(_ applet: String) {
+    let mountTabs = tabIds.filter { id in
+      item(id).flatMap { MountAddress($0.address) }?.applet == applet
     }
-    let pageIds = nativePages.loaded.filter { $0.loaded.id == artifact }.map(\.itemId)
+    let pageIds = appletPages.loaded.filter { $0.loaded.id == applet }.map(\.itemId)
 
-    for id in Set(artifactTabs + pageIds) { closeTab(id) }
+    for id in Set(mountTabs + pageIds) { closeTab(id) }
   }
 
   func closeTab(_ id: String) {
@@ -573,10 +573,10 @@ final class Viewer: NSObject {
   /// lands on is kept.
   private func open(_ url: URL, reloads: Bool) {
     switch ViewerItem.Kind(pageAddress: url.absoluteString) {
-    case .native:
+    case .applet:
       guard let address = MountAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
 
-      let runtime = services.artifacts
+      let runtime = services.applets
       let title = item(id)?.title ?? (address.mount.isEmpty ? runtime.folder(for: address).map(runtime.name(of:)) : nil) ?? address.mount
 
       session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)
@@ -621,7 +621,7 @@ final class Viewer: NSObject {
   /// A turn's end frees the pages its tools used.
   func finishDriving() { pages.finishDriving() }
 
-  /// Opens a native artifact's tab, titled with the tab's title, and brings the Viewer on screen.
+  /// Opens an applet's tab, titled with the tab's title, and brings the Viewer on screen.
   func show(_ address: MountAddress, title: String) {
     let url = address.url
     guard let id = ViewerItems.pageId(url) else { return }
@@ -683,8 +683,8 @@ final class Viewer: NSObject {
     refresh()
   }
 
-  /// The native artifact tab a tool names by its tab id, or the one in front when the tool names no tab.
-  func nativeTab(_ id: String?) -> NativePage? { id.map(nativePages.page(withId:)) ?? shownNativePage }
+  /// The applet tab a tool names by its tab id, or the one in front when the tool names no tab.
+  func appletTab(_ id: String?) -> AppletPage? { id.map(appletPages.page(withId:)) ?? shownAppletPage }
 
   func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }
 

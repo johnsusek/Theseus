@@ -3,7 +3,7 @@ import TheseusCore
 
 /// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an artifact's list, as
 /// Xcode picks its navigators, over the chosen list, over the filter bar. The choice and the filter bar are the window's own, saved with it. Each list keeps its own filter text; the
-/// Run, Search and native artifact lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
+/// Run, Search and applet lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
 /// context menu hides any list from it, in every window.
 final class SidebarContainer: NSViewController, NSMenuDelegate {
   private unowned let window: ProjectWindowState
@@ -15,19 +15,19 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let artifacts: ArtifactsSidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
-  let nativeLists: NativeSidebar
-  /// The built-in lists; every native artifact list shows in `nativeLists`.
+  let appletLists: AppletSidebar
+  /// The built-in lists; every applet list shows in `appletLists`.
   private lazy var builtIns: [SidebarKind: SidebarList] = [.sessions: sessions, .files: files, .run: servers, .triggers: triggers, .artifacts: artifacts, .search: search, .memories: memories, .skills: skills]
   private(set) var kind: SidebarKind = .sessions
-  private var savedNativeList: SidebarKind?
-  /// The native artifact lists in the window's scope. Setting it after the view loads starts following, since the placeholder read nothing
+  private var savedAppletList: SidebarKind?
+  /// The applet lists in the window's scope. Setting it after the view loads starts following, since the placeholder read nothing
   /// to observe.
-  var listEntries: () -> [NativeListEntry] = { [] } {
+  var listEntries: () -> [AppletListEntry] = { [] } {
     didSet { if isViewLoaded { keepCurrent(self) { $0.followLists() } } }
   }
   /// The kinds the picker has a segment for, in its order.
   private var segments: [SidebarKind] = []
-  private var entries: [MountAddress: NativeListEntry] = [:]
+  private var entries: [MountAddress: AppletListEntry] = [:]
   var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
   private var isShown = false
   private var activation: SidebarActivation?
@@ -39,10 +39,10 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(window: ProjectWindowState, sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, nativeLists: NativeSidebar) {
+  init(window: ProjectWindowState, sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, appletLists: AppletSidebar) {
     self.window = window
     self.sessions = sessions
-    self.nativeLists = nativeLists
+    self.appletLists = appletLists
     self.files = files
     self.triggers = triggers
     self.memories = memories
@@ -53,8 +53,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     guard let saved = window.sidebarList.flatMap(SidebarKind.init(key:)) else { return }
 
-    if case .nativeList = saved {
-      savedNativeList = saved
+    if case .appletList = saved {
+      savedAppletList = saved
     } else {
       kind = saved
     }
@@ -104,7 +104,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
 
   private func title(of kind: SidebarKind) -> String {
-    guard case .nativeList(let address) = kind, let entry = entries[address] else { return kind.title }
+    guard case .appletList(let address) = kind, let entry = entries[address] else { return kind.title }
 
     return entry.mount.title
   }
@@ -115,7 +115,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     for (index, kind) in segments.enumerated() {
       var symbol = kind.symbol
 
-      if case .nativeList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.mount.systemImage, accessibilityDescription: nil) != nil { symbol = entry.mount.systemImage }
+      if case .appletList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.mount.systemImage, accessibilityDescription: nil) != nil { symbol = entry.mount.systemImage }
 
       picker.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: title(of: kind)), forSegment: index)
       picker.setToolTip(kind.tag < 0 ? title(of: kind) : withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.tag), forSegment: index)
@@ -124,8 +124,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     picker.selectedSegment = segments.firstIndex(of: kind) ?? -1
   }
 
-  /// Every list the window has: the built-ins, then each native artifact list in scope.
-  private var allKinds: [SidebarKind] { SidebarKind.builtIns + listEntries().map { .nativeList($0.address) } }
+  /// Every list the window has: the built-ins, then each applet list in scope.
+  private var allKinds: [SidebarKind] { SidebarKind.builtIns + listEntries().map { .appletList($0.address) } }
 
   /// The lists the user has not hidden. One always stays, so the picker is never empty.
   private func visibleKinds() -> [SidebarKind] {
@@ -135,12 +135,12 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     return visible.isEmpty ? [.sessions] : visible
   }
 
-  var visibleNativeLists: [NativeListEntry] {
+  var visibleAppletLists: [AppletListEntry] {
     let hidden = SidebarSettings.shared.hiddenLists
-    return listEntries().filter { !hidden.contains(SidebarKind.nativeList($0.address).key) }
+    return listEntries().filter { !hidden.contains(SidebarKind.appletList($0.address).key) }
   }
 
-  /// Keeps the picker to the window's lists that are not hidden, and leaves a list once it is hidden. A shown native artifact list whose
+  /// Keeps the picker to the window's lists that are not hidden, and leaves a list once it is hidden. A shown applet list whose
   /// artifact has not loaded yet keeps its page and waits for its segment.
   private func followLists() {
     let listed = listEntries()
@@ -152,7 +152,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     var kept = Set(listed.map(\.address))
 
-    if case .nativeList(let address) = kind {
+    if case .appletList(let address) = kind {
       if previous[address] != nil, entries[address] == nil, let first = segments.first {
         select(first)
       } else {
@@ -160,22 +160,22 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
       }
     }
 
-    nativeLists.keep(kept)
+    appletLists.keep(kept)
 
     if SidebarSettings.shared.hiddenLists.contains(kind.key), let first = segments.first { select(first) }
   }
 
-  func removeArtifact(_ artifact: String) {
-    nativeLists.removeArtifact(artifact)
+  func removeApplet(_ applet: String) {
+    appletLists.removeApplet(applet)
 
-    if case .nativeList(let address) = savedNativeList, address.artifact == artifact {
-      savedNativeList = nil
+    if case .appletList(let address) = savedAppletList, address.applet == applet {
+      savedAppletList = nil
     }
 
-    if case .nativeList(let address) = kind, address.artifact == artifact {
+    if case .appletList(let address) = kind, address.applet == applet {
       let next = visibleKinds().first { kind in
-        guard case .nativeList(let address) = kind else { return true }
-        return address.artifact != artifact
+        guard case .appletList(let address) = kind else { return true }
+        return address.applet != applet
       }
 
       select(next ?? .sessions)
@@ -186,8 +186,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
   /// The list was removed from its artifact, so the sidebar goes to the first list left.
   func listGone(_ address: MountAddress) {
-    nativeLists.keep(Set(entries.keys).subtracting([address]))
-    guard kind == .nativeList(address), let first = segments.first(where: { $0 != kind }) else { return }
+    appletLists.keep(Set(entries.keys).subtracting([address]))
+    guard kind == .appletList(address), let first = segments.first(where: { $0 != kind }) else { return }
 
     select(first)
   }
@@ -222,7 +222,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     if SidebarSettings.shared.hiddenLists.remove(key) == nil { SidebarSettings.shared.hiddenLists.insert(key) }
   }
 
-  private func list(_ kind: SidebarKind) -> SidebarList { builtIns[kind] ?? nativeLists }
+  private func list(_ kind: SidebarKind) -> SidebarList { builtIns[kind] ?? appletLists }
 
   private func place(_ child: NSViewController) {
     addChild(child)
@@ -264,11 +264,11 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     focus()
   }
 
-  /// Restores a saved native list after the runtime registers the destination window's artifacts.
-  func restoreNativeList() {
-    guard let saved = savedNativeList else { return }
+  /// Restores a saved applet list after the runtime registers the destination window's artifacts.
+  func restoreAppletList() {
+    guard let saved = savedAppletList else { return }
 
-    savedNativeList = nil
+    savedAppletList = nil
     let available = visibleKinds()
     kind = available.contains(saved) ? saved : (available.first ?? .sessions)
 
@@ -276,7 +276,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
 
   private func select(_ kind: SidebarKind) {
-    savedNativeList = nil
+    savedAppletList = nil
     self.kind = kind
     window.sidebarList = kind.key
     guard isViewLoaded else { return }

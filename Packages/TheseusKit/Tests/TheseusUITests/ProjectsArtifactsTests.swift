@@ -54,16 +54,16 @@ struct ProjectsArtifactsTests {
     #expect(rows(.kind, false) == ["a", "b", "c"])
   }
 
-  @Test func appsSortBeforePages() throws {
+  @Test func appletsSortBeforePages() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "ProjectsArtifactsTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
-    try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
+    try Data(#"{"name":"z"}"#.utf8).write(to: folder.appending(path: "applet.json"))
 
-    let app = ListedArtifact(artifact: LocalArtifact(folder: folder, manifest: .init(name: "z")), projectPath: nil, projectName: nil)
-    let all = [listed("a", at: "/tmp/p/a"), app]
+    let applet = ListedArtifact(artifact: LocalArtifact(folder: folder, manifest: .init(name: "z")), projectPath: nil, projectName: nil)
+    let all = [listed("a", at: "/tmp/p/a"), applet]
 
-    #expect(app.artifact.isNative)
+    #expect(applet.artifact.isApplet)
     #expect(artifactRows(all, matching: "", order: ArtifactOrder(column: .kind, ascending: true), updated: [:]).map(\.name) == ["z", "a"])
     #expect(artifactRows(all, matching: "", order: ArtifactOrder(column: .kind, ascending: false), updated: [:]).map(\.name) == ["a", "z"])
   }

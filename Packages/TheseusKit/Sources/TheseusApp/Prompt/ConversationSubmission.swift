@@ -57,8 +57,8 @@ extension ConversationController {
     }, rewound: { [self] prompts in
       refresh()
 
-      if case .appPanel = host.style { try await services.appHistory.restore(host.project, before: prompts) }
-    }, importAttachments: importedIntoApp, returned: { [self] prompt, prefix, failure in
+      if case .appletPanel = host.style { try await services.appletHistory.restore(host.project, before: prompts) }
+    }, importAttachments: importedIntoApplet, returned: { [self] prompt, prefix, failure in
       restore(prompt, prefix: prefix)
 
       switch failure {
@@ -75,10 +75,10 @@ extension ConversationController {
     conversation.deliver(prompt, editing: edited, applying: code, after: starting, steps: steps)
   }
 
-  /// An app's session reads only the app's folder, so in its panel each attached file is imported into the app first and the prompt
+  /// An applet's session reads only the applet's folder, so in its panel each attached file is imported into the applet first and the prompt
   /// names the copy, and an image its preview too. Pasted images and text go as they are.
-  private func importedIntoApp(_ attachments: [PromptAttachment]) async throws -> [PromptAttachment] {
-    guard case .appPanel = host.style else { return attachments }
+  private func importedIntoApplet(_ attachments: [PromptAttachment]) async throws -> [PromptAttachment] {
+    guard case .appletPanel = host.style else { return attachments }
 
     var imported: [PromptAttachment] = []
 
@@ -88,12 +88,12 @@ extension ConversationController {
         continue
       }
 
-      let copy = try await services.artifacts.importAttachment(at: url, into: folder)
+      let copy = try await services.applets.importAttachment(at: url, into: folder)
       let file = folder.appending(path: copy.path)
 
       imported.append(PromptAttachment(pathOf: file))
 
-      if copy.isImage { imported.append(PromptAttachment(pathOf: folder.appending(path: AppAttachments.previewPath(of: copy.path)))) }
+      if copy.isImage { imported.append(PromptAttachment(pathOf: folder.appending(path: AppletAttachments.previewPath(of: copy.path)))) }
     }
 
     return imported

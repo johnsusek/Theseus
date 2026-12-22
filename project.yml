@@ -44,7 +44,7 @@ targets:
           copyFiles:
             destination: wrapper
             subpath: Contents/Library/LaunchAgents
-      # The point the extension runner plugs into, declared beside it so ExtensionKit finds the runner in the app.
+      # The point the applet runner plugs into, declared beside it so ExtensionKit finds the runner in the app.
       - path: Runner/net.johnsolo.Theseus.extension.appextensionpoint
         buildPhase:
           copyFiles:
@@ -60,28 +60,28 @@ targets:
         script: |
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
-    # Embedding strips the kit's Modules folder, so the artifact compiler finds the module here instead.
+    # Embedding strips the kit's Modules folder, so the applet compiler finds the module here instead.
     postBuildScripts:
-      - name: Copy extension SDK
+      - name: Copy applet SDK
         basedOnDependencyAnalysis: false
         script: |
           set -e
-          sdk="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ExtensionSDK"
+          sdk="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/AppletSDK"
           rm -rf "$sdk"
           mkdir -p "$sdk"
-          cp -R "$BUILT_PRODUCTS_DIR/TheseusExtensionKit.framework/Versions/A/Modules/TheseusExtensionKit.swiftmodule" "$sdk/"
+          cp -R "$BUILT_PRODUCTS_DIR/TheseusAppletKit.framework/Versions/A/Modules/TheseusAppletKit.swiftmodule" "$sdk/"
     dependencies:
       - target: TheseusAgent
         embed: true
         copy:
           destination: executables
       - target: TheseusWidgets
-      - target: TheseusExtensionKit
+      - target: TheseusAppletKit
         embed: true
-      - target: TheseusAppShell
+      - target: TheseusAppletShell
         embed: true
-      # Each app's bundle gets a copy, signed there ad hoc.
-      - target: AppStub
+      # Each applet's bundle gets a copy, signed there ad hoc.
+      - target: AppletStub
         embed: true
         copy:
           destination: resources
@@ -143,7 +143,7 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared/AppRendezvousProtocol.swift
+      - path: Packages/TheseusKit/Sources/TheseusApp/Applets/RunnerShared/AppletRendezvousProtocol.swift
     dependencies:
       - package: TheseusKit
         product: ClaudeWorkspace
@@ -167,56 +167,56 @@ targets:
         PRODUCT_NAME: TheseusAgent
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.agent
         SKIP_INSTALL: YES
-  # What artifacts compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
+  # What applets compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
   # it depends on no app package, so no module is linked into the app twice.
-  TheseusExtensionKit:
+  TheseusAppletKit:
     type: framework
     platform: macOS
     sources:
       # The package builds the same folder as a module of its own, only for its tests.
-      - path: Packages/TheseusKit/Sources/TheseusExtensionKit
+      - path: Packages/TheseusKit/Sources/TheseusAppletKit
       # The types TheseusCore shares with the kit, compiled here too; under SPI here, as TheseusCore cannot import the kit.
-      - path: Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/KitShared
+      - path: Packages/TheseusKit/Sources/TheseusCore/Applets/KitShared
     settings:
       base:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.ExtensionKit
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppletKit
         SKIP_INSTALL: YES
-  # An app bundle's executable. It loads the shell from the Theseus named in its Info.plist and depends on nothing else.
-  AppStub:
+  # An applet bundle's executable. It loads the shell from the Theseus named in its Info.plist and depends on nothing else.
+  AppletStub:
     type: tool
     platform: macOS
-    sources: [AppStub]
+    sources: [AppletStub]
     settings:
       base:
-        PRODUCT_NAME: AppStub
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppStub
+        PRODUCT_NAME: AppletStub
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppletStub
         SKIP_INSTALL: YES
-  # Runs an app in its own process, loaded by the stub. It is the runner with windows and a menu bar in place of ExtensionKit scenes, and
+  # Runs an applet in its own process, loaded by the stub. It is the runner with windows and a menu bar in place of ExtensionKit scenes, and
   # finds the kit beside it in Theseus's Frameworks folder.
-  TheseusAppShell:
+  TheseusAppletShell:
     type: framework
     platform: macOS
     sources:
-      - path: AppShell
+      - path: AppletShell
       - path: Runner/Sources/Runner.swift
       - path: Runner/Sources/Container.swift
-      - path: Runner/Sources/ArtifactSaveStatus.swift
+      - path: Runner/Sources/AppletSaveStatus.swift
       - path: Runner/Sources/Tools
-      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared
+      - path: Packages/TheseusKit/Sources/TheseusApp/Applets/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:
-      - target: TheseusExtensionKit
+      - target: TheseusAppletKit
         embed: false
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppShell
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppletShell
         LD_RUNPATH_SEARCH_PATHS: "@loader_path/../../.."
         SKIP_INSTALL: YES
-  # Eight copies of the runner, so each artifact runs in a process of its own. Bundled appexes register with no step from the user.
+  # Eight copies of the runner, so each applet runs in a process of its own. Bundled appexes register with no step from the user.
   TheseusRunner1: { templates: [Runner], templateAttributes: { slot: "1" } }
   TheseusRunner2: { templates: [Runner], templateAttributes: { slot: "2" } }
   TheseusRunner3: { templates: [Runner], templateAttributes: { slot: "3" } }
@@ -260,23 +260,23 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.widgets
         SKIP_INSTALL: YES
 targetTemplates:
-  # The sandboxed process an artifact runs in. It loads builds Theseus compiled on this Mac, which the linker signs ad hoc and
+  # The sandboxed process an applet runs in. It loads builds Theseus compiled on this Mac, which the linker signs ad hoc and
   # library validation refuses. Each runner reads only the builds staged for its slot.
   Runner:
     type: extensionkit-extension
     platform: macOS
     sources:
       - path: Runner/Sources
-      - path: Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerShared
+      - path: Packages/TheseusKit/Sources/TheseusApp/Applets/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:
-      - target: TheseusExtensionKit
+      - target: TheseusAppletKit
         embed: false
     info:
       path: Runner/Info.plist
       properties:
-        CFBundleDisplayName: Theseus Artifacts
+        CFBundleDisplayName: Theseus Applets
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         EXAppExtensionAttributes:
@@ -287,8 +287,8 @@ targetTemplates:
         com.apple.security.app-sandbox: true
         com.apple.security.cs.disable-library-validation: true
         com.apple.security.temporary-exception.files.home-relative-path.read-only:
-          - /Library/Caches/net.johnsolo.Theseus/Extensions/slot-${slot}/
-        # App code opens URLs and starts processes only through Theseus. These rules need the team signature; ad hoc, the runner does not launch.
+          - /Library/Caches/net.johnsolo.Theseus/Applets/slot-${slot}/
+        # Applet code opens URLs and starts processes only through Theseus. These rules need the team signature; ad hoc, the runner does not launch.
         com.apple.security.temporary-exception.sbpl:
           - (deny lsopen)
           - (deny process-fork)
@@ -300,7 +300,7 @@ targetTemplates:
           - (deny mach-lookup (global-name "com.apple.distributed_notifications@Uv3") (global-name "com.apple.distributed_notifications@1v3"))
           # Without TCC a runner gets no screen pixels, even when Theseus holds a Screen Recording grant.
           - (deny mach-lookup (global-name "com.apple.tccd") (global-name "com.apple.tccd.system"))
-          # Services no artifact needs.
+          # Services no applet needs.
           - (deny mach-lookup (global-name "com.apple.mediaremoted.xpc") (global-name "com.apple.quicklook.ThumbnailsAgent") (global-name "com.apple.AuthenticationServicesCore.AuthenticationServicesAgent") (global-name "com.apple.FSEvents") (global-name "com.apple.SystemConfiguration.configd") (global-name "com.apple.trustd.agent"))
     settings:
       base:

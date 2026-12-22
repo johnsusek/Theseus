@@ -16,7 +16,7 @@ import TheseusUI
   /// The files whose commands the CLI and Theseus run, which the sheet names when the folder has them.
   private static let commandFiles = [".claude/settings.json", ".claude/settings.local.json", ".mcp.json", ".claude/launch.json"]
 
-  /// Sessions in the library load no settings and no MCP servers (`AppConfinement`), so their folders have nothing to trust.
+  /// Sessions in the library load no settings and no MCP servers (`AppletConfinement`), so their folders have nothing to trust.
   public static func require(_ folder: URL) throws {
     if LocalArtifacts.isInLibrary(folder) { return }
     guard try WorkspaceTrust.isTrusted(folder) else { throw Required(folder: folder) }

@@ -10,7 +10,7 @@ public struct TriggerFile: Equatable, Sendable {
     case file(URL)
     /// Only Run Now and Shortcuts start it.
     case manual
-    /// Files the person dropped into an app. Only an app's triggers take it.
+    /// Files the person dropped into an applet. Only an applet's triggers take it.
     case attachments
   }
 
@@ -19,18 +19,18 @@ public struct TriggerFile: Equatable, Sendable {
     case unreadable
     case missingKey(String)
     case badValue(key: String, value: String)
-    /// A key an app trigger may not carry, since Theseus runs it confined like any app session.
-    case appKey(String)
-    case attachmentsOutsideApp
+    /// A key an applet trigger may not carry, since Theseus runs it confined like any applet session.
+    case appletKey(String)
+    case attachmentsOutsideApplet
   }
 
-  /// The folder of the apps' library, which Theseus's `LocalArtifacts.library` names too.
-  public static let library = AppPaths.support.appending(path: "Apps", directoryHint: .isDirectory)
-  /// The keys an app trigger may not carry, since each widens what a run may do.
-  static let appForbiddenKeys = ["gate", "allow", "permission-mode", "path"]
+  /// The folder of the applets' library, which Theseus's `LocalArtifacts.library` names too.
+  public static let library = AppPaths.support.appending(path: "Applets", directoryHint: .isDirectory)
+  /// The keys an applet trigger may not carry, since each widens what a run may do.
+  static let appletForbiddenKeys = ["gate", "allow", "permission-mode", "path"]
 
-  /// Whether the file at `path` is inside the library, so it is an app's trigger.
-  public static func isAppTrigger(_ path: String, library: URL = TriggerFile.library) -> Bool {
+  /// Whether the file at `path` is inside the library, so it is an applet's trigger.
+  public static func isAppletTrigger(_ path: String, library: URL = TriggerFile.library) -> Bool {
     URL(filePath: path).standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/")
   }
 
@@ -140,14 +140,14 @@ public struct TriggerFile: Equatable, Sendable {
     }
 
     let project = URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    let inApp = isAppTrigger(path, library: library)
+    let inApplet = isAppletTrigger(path, library: library)
     let event: Event
 
-    if inApp, let key = appForbiddenKeys.first(where: { !(keys[$0] ?? "").isEmpty }) { throw Problem.appKey(key) }
+    if inApplet, let key = appletForbiddenKeys.first(where: { !(keys[$0] ?? "").isEmpty }) { throw Problem.appletKey(key) }
 
     switch keys["on"] {
     case "attachments":
-      guard inApp else { throw Problem.attachmentsOutsideApp }
+      guard inApplet else { throw Problem.attachmentsOutsideApplet }
 
       event = .attachments
     case "schedule": event = .schedule(try Schedule(keys))
@@ -189,8 +189,8 @@ extension TriggerFile.Problem: LocalizedError {
     case .unreadable: String(localized: .triggerProblemUnreadable)
     case .missingKey(let key): String(localized: .triggerProblemMissingKey(key: key))
     case .badValue(let key, let value): String(localized: .triggerProblemBadValue(key: key, value: value))
-    case .appKey(let key): String(localized: .triggerProblemAppKey(key: key))
-    case .attachmentsOutsideApp: String(localized: .triggerProblemAttachmentsOutsideApp)
+    case .appletKey(let key): String(localized: .triggerProblemAppletKey(key: key))
+    case .attachmentsOutsideApplet: String(localized: .triggerProblemAttachmentsOutsideApplet)
     }
   }
 }

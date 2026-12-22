@@ -11,7 +11,7 @@ enum ViewerPageLayout {
   case belowToolbar
 }
 
-/// What the Viewer asks of the page a tab shows: a web page, a native artifact's tab or a mod's pane. The pages it keeps know it by
+/// What the Viewer asks of the page a tab shows: a web page, an applet's tab or a mod's pane. The pages it keeps know it by
 /// its `ViewerPage` identity. What depends only on the address, such as the tab's icon or whether it can be edited, is on the item's
 /// kind, since a cold tab has no page.
 @MainActor

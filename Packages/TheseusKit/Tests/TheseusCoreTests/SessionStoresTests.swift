@@ -75,8 +75,8 @@ struct SessionStoresTests {
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
 
-    let shown = ShownArtifacts(defaults: defaults)
-    let state = SessionStores(directory: stateDirectory, workspace: try makeWorkspace(), shownArtifacts: shown)
+    let shown = ShownApplets(defaults: defaults)
+    let state = SessionStores(directory: stateDirectory, workspace: try makeWorkspace(), shownApplets: shown)
     shown.record(project.appending(path: "Gone"), session: "gone")
     shown.record(project.appending(path: "Kept"), session: "kept")
     #expect(state.sessionIds == ["gone", "kept"])

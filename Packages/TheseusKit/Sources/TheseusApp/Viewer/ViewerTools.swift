@@ -26,9 +26,9 @@ enum ViewerTools {
 
         if item.kind == .file { return "The Viewer is \(state), showing the file \(item.address)." }
 
-        if let mount = MountAddress(item.address), let runtime = services?.artifacts,
+        if let mount = MountAddress(item.address), let runtime = services?.applets,
            let folder = runtime.folder(for: mount), !runtime.trust.isVouched(folder) {
-          return HostToolResult("The Viewer is \(state), showing app \(mount.artifact).")
+          return HostToolResult("The Viewer is \(state), showing applet \(mount.applet).")
         }
 
         let address = viewer.shownPage?.url?.absoluteString ?? item.address

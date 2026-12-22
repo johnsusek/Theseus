@@ -9,23 +9,23 @@ public final class SessionStores: SessionStateStore {
   public let viewer: ViewerStore
   public let drafts: Drafts
   public let attachedPaths: AttachedPaths
-  public let shownArtifacts: ShownArtifacts
+  public let shownApplets: ShownApplets
 
-  public init(directory: URL, workspace: Workspace, shownArtifacts: ShownArtifacts = ShownArtifacts()) {
+  public init(directory: URL, workspace: Workspace, shownApplets: ShownApplets = ShownApplets()) {
     viewer = ViewerStore(directory: directory)
     drafts = Drafts(directory: directory)
     attachedPaths = AttachedPaths(directory: directory)
-    self.shownArtifacts = shownArtifacts
+    self.shownApplets = shownApplets
     workspace.sessionStores = self
   }
 
-  public var sessionIds: Set<String> { viewer.sessionIds.union(drafts.sessionIds).union(attachedPaths.sessionIds).union(shownArtifacts.sessionIds) }
+  public var sessionIds: Set<String> { viewer.sessionIds.union(drafts.sessionIds).union(attachedPaths.sessionIds).union(shownApplets.sessionIds) }
 
   public func forget(_ sessions: Set<String>) {
     viewer.forget(sessions)
     drafts.forget(sessions)
     attachedPaths.forget(sessions)
-    shownArtifacts.forget(sessions: sessions)
+    shownApplets.forget(sessions: sessions)
   }
 
   public func forked(_ source: String, as fork: String) { attachedPaths.copy(from: source, to: fork) }

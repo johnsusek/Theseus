@@ -16,9 +16,9 @@
   <true/>
   <key>MachServices</key>
   <dict>
-    <key>net.johnsolo.Theseus.apps</key>
+    <key>net.johnsolo.Theseus.applets</key>
     <true/>
-    <key>net.johnsolo.Theseus.apps.host</key>
+    <key>net.johnsolo.Theseus.applets.host</key>
     <true/>
   </dict>
 </dict>

@@ -107,8 +107,8 @@ final class TriggerApproval: NSObject {
 
     let model = String(localized: .triggerApproveModel(model: file.model ?? String(localized: .triggerApproveDefault)))
 
-    // An app's trigger runs confined like every conversation in the app, so it has no permissions, tools or gate of its own.
-    if TriggerFile.isAppTrigger(file.path) { return [when, model].joined(separator: "\n") }
+    // An applet's trigger runs confined like every conversation in the applet, so it has no permissions, tools or gate of its own.
+    if TriggerFile.isAppletTrigger(file.path) { return [when, model].joined(separator: "\n") }
 
     return [
       when,

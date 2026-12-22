@@ -384,7 +384,7 @@ extension ViewerViewController: LinkSource {
     guard let viewer, let item = viewer.selected else { return [] }
 
     let host = viewer.conversation.host
-    let runtime = services.artifacts
+    let runtime = services.applets
     let folder: URL?
 
     switch item.kind {
@@ -397,7 +397,7 @@ extension ViewerViewController: LinkSource {
       return [ItemLink(.page, project: host.project, key: item.address, title: item.label)]
     case .mod:
       return []
-    case .native:
+    case .applet:
       folder = MountAddress(item.address).flatMap(runtime.folder(for:))
     case .webArtifact:
       folder = URL(string: item.address)?.host().flatMap(services.localArtifacts.folder(id:))

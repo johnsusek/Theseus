@@ -50,8 +50,8 @@ public struct ViewerItem: Equatable, Identifiable {
     case web
     /// A page an artifact serves at an `artifact://` address, in a web view.
     case webArtifact
-    /// A native artifact's tab, at a `mount://` address.
-    case native
+    /// An applet's tab, at a `mount://` address.
+    case applet
     /// A mod's pane, at a `mod://` address.
     case mod
     /// A file, by its path.
@@ -61,14 +61,14 @@ public struct ViewerItem: Equatable, Identifiable {
     public init(pageAddress: String) {
       switch URLComponents(string: pageAddress)?.scheme {
       case LocalArtifact.scheme: self = .webArtifact
-      case MountAddress.scheme: self = .native
+      case MountAddress.scheme: self = .applet
       case ModAddress.scheme: self = .mod
       default: self = .web
       }
     }
 
     /// The address resolves only inside the app, so its tab offers no address field.
-    public var isInternal: Bool { [.webArtifact, .native, .mod].contains(self) }
+    public var isInternal: Bool { [.webArtifact, .applet, .mod].contains(self) }
 
     public var canOpenInBrowser: Bool { self == .web }
 
@@ -76,7 +76,7 @@ public struct ViewerItem: Equatable, Identifiable {
     public var symbolName: String {
       switch self {
       case .web, .webArtifact: "globe"
-      case .native, .mod: "puzzlepiece.extension"
+      case .applet, .mod: "puzzlepiece.extension"
       case .file: "doc"
       }
     }
@@ -192,12 +192,12 @@ public enum ViewerTarget: Equatable {
 
 /// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
 public enum ViewerItems {
-  /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of a native artifact's
+  /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of an applet's
   /// tab or a mod's pane. A blank page has none.
   public static func pageId(_ url: URL) -> String? {
     if url.isFileURL { return "page:" + url.standardizedFileURL.path }
 
-    if [.native, .mod].contains(ViewerItem.Kind(pageAddress: url.absoluteString)) { return "page:" + url.absoluteString }
+    if [.applet, .mod].contains(ViewerItem.Kind(pageAddress: url.absoluteString)) { return "page:" + url.absoluteString }
 
     guard let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
 

@@ -33,7 +33,7 @@ private final class PresenceView: NSView {
 }
 
 /// Under the Artifacts table: the selected web artifact's page, in a web view set up as the Viewer's and served by its `artifact://`
-/// handler, so the same approval and folder checks decide what loads. A native artifact runs only in a project window, which Open
+/// handler, so the same approval and folder checks decide what loads. An applet runs only in a project window, which Open
 /// brings forward. A page loads only while the pane is on screen, so a hidden pane or a closed window runs no artifact's scripts.
 final class ArtifactPage: NSViewController, WKNavigationDelegate {
   private let services: AppServices
@@ -96,7 +96,7 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
     onOpen(shown)
   }
 
-  /// Shows the web artifact's page while the pane is on screen and lets it go otherwise; a native artifact or none shows a note.
+  /// Shows the web artifact's page while the pane is on screen and lets it go otherwise; an applet or none shows a note.
   private func refresh() {
     guard isViewLoaded else { return }
 
@@ -105,10 +105,10 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
     if present, !wasPresent { onAppear() }
 
     wasPresent = present
-    note.stringValue = shown == nil ? String(localized: .projectsArtifactsNone) : String(localized: .projectsArtifactsAppNote)
+    note.stringValue = shown == nil ? String(localized: .projectsArtifactsNone) : String(localized: .projectsArtifactsAppletNote)
     open.isHidden = shown == nil
 
-    guard present, let page = shown, !page.artifact.isNative else { return close() }
+    guard present, let page = shown, !page.artifact.isApplet else { return close() }
 
     load(page)
   }

@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "artifact.save.readFailed": {
+    "applet.save.readFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -12,7 +12,7 @@
         }
       }
     },
-    "artifact.save.decodeFailed": {
+    "applet.save.decodeFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -23,7 +23,7 @@
         }
       }
     },
-    "artifact.save.discardDetail": {
+    "applet.save.discardDetail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -34,7 +34,7 @@
         }
       }
     },
-    "artifact.save.discardConfirm": {
+    "applet.save.discardConfirm": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -45,7 +45,7 @@
         }
       }
     },
-    "artifact.save.discardRequest": {
+    "applet.save.discardRequest": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -56,7 +56,7 @@
         }
       }
     },
-    "artifact.save.cancel": {
+    "applet.save.cancel": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -67,7 +67,7 @@
         }
       }
     },
-    "artifact.save.saveFailed": {
+    "applet.save.saveFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -78,7 +78,7 @@
         }
       }
     },
-    "artifact.save.retry": {
+    "applet.save.retry": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -89,7 +89,7 @@
         }
       }
     },
-    "artifact.save.discardEdit": {
+    "applet.save.discardEdit": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -100,24 +100,24 @@
         }
       }
     },
-    "artifact.save.hideIssues": {
+    "applet.save.hideIssues": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Artifact Data Issues"
+            "value": "Hide Applet Data Issues"
           }
         }
       }
     },
-    "artifact.save.showIssues": {
+    "applet.save.showIssues": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Artifact Data Issues"
+            "value": "Show Applet Data Issues"
           }
         }
       }
