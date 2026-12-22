@@ -94,19 +94,13 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     window.delegate = self
 
     for section in ProjectsSection.allCases {
-      guard let pane = makePane(section) else { continue }
-
+      let pane = makePane(section)
       panes[section] = pane
       pane.filterBar?.restore(style.filters[section.rawValue] ?? [:])
       pane.filterBar?.onStore = { [unowned self] in style.filters[section.rawValue] = $0 }
     }
 
-    sidebar.badge = { [unowned self] section in
-      guard section == .bookmarks else { return panes[section]?.badge }
-
-      let count = bookmarkedSessions.count
-      return count == 0 ? nil : count
-    }
+    sidebar.badge = { [unowned self] in panes[$0]?.badge }
     sidebar.onPick = { [unowned self] in
       recordPlace()
       showPick()
@@ -142,7 +136,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   /// The pane of the section picked, nil while the conversations show.
   var pane: ProjectsPane? { sidebar.section.flatMap { panes[$0] } }
 
-  /// Shows the picked section's pane in place of the conversations, which show for Conversations, a project and Bookmarks. A pane's
+  /// Shows the picked section's pane in place of the conversations, which show for Conversations and a project. A pane's
   /// view loads the first time it shows, and the pane matches the field's text.
   private func showPick() {
     let shown = pane
@@ -173,15 +167,6 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
 
     pane.find(text)
   }
-
-  /// Every listed conversation the Bookmarks row holds, subagents included. Reading it inside `keepCurrent` follows the bookmarks.
-  private var bookmarkedSessions: [Session] {
-    let ids = bookmarkedIds
-    return (layout.projects.flatMap(\.sessions) + layout.children.values.joined()).filter { ids.contains($0.id) }
-  }
-
-  /// The session ids of the bookmarked conversations.
-  private var bookmarkedIds: Set<String> { Set(services.bookmarkStore.bookmarks.filter { $0.kind == .conversation }.map(\.key)) }
 
   private func embed(_ child: NSViewController, in parent: NSViewController) {
     parent.addChild(child)
@@ -232,8 +217,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       let style = controller.style
       let layout = projectsLayout(controller.services.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
       let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
-      let bookmarks = controller.sidebar.section == .bookmarks ? controller.bookmarkedIds : nil
-      let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, only: { bookmarks?.contains($0.id) ?? true }, now: .now)
+      let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, now: .now)
       // Outside this observation, so the cells it configures are not observed with the rows.
       Task { @MainActor [weak controller] in
         guard let controller, controller.rowsWatch == generation else { return }
@@ -281,8 +265,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       top = shown
     }
 
-    let listed = sidebar.section == .bookmarks ? ProjectsSection.bookmarks.rawValue : scope?.path ?? ""
-    table.show(top, nested: nested, listing: "\(listed)|\(style.grouping)")
+    table.show(top, nested: nested, listing: "\(scope?.path ?? "")|\(style.grouping)")
     table.show(style, spansProjects: scope == nil)
 
     if let wanted = wantedSession {
@@ -302,9 +285,9 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     }
 
     let scope = sidebar.scope
-    let sessions = sidebar.section == .bookmarks ? bookmarkedSessions : scope?.sessions ?? layout.projects.flatMap { $0.sessions }
+    let sessions = scope?.sessions ?? layout.projects.flatMap { $0.sessions }
 
-    window?.title = sidebar.section?.title ?? scope?.project.name ?? String(localized: .projectsConversations)
+    window?.title = scope?.project.name ?? String(localized: .projectsConversations)
     window?.subtitle = ConversationTally(sessions).text
   }
 

@@ -8,6 +8,18 @@ extension ItemLink {
   @MainActor static func conversation(_ session: Session) -> ItemLink {
     ItemLink(.conversation, project: (session.agentRoot ?? session).project?.path ?? session.workingDirectory, key: session.id, title: session.rowTitle)
   }
+
+  /// The symbol a bookmark shows where a file has no icon of its own.
+  var symbol: String {
+    switch kind {
+    case .conversation: SidebarKind.sessions.symbol
+    case .file: "doc"
+    case .artifact: SidebarKind.artifacts.symbol
+    case .trigger: SidebarKind.triggers.symbol
+    case .page: "globe"
+    case .server, .task, .tab: SidebarKind.run.symbol
+    }
+  }
 }
 
 extension AppServices {
@@ -24,6 +36,15 @@ extension AppServices {
     }
 
     windows.showProject(at: URL(filePath: link.project), preferring: front).open(link)
+  }
+
+  /// A bookmark's name: a conversation's title now, a file's or trigger's name where it is now (`path`), else the name it was saved with.
+  func title(of link: ItemLink, path: String?) -> String {
+    switch link.kind {
+    case .conversation: workspace.session(link.key)?.rowTitle ?? link.title
+    case .file, .trigger: path.map { URL(filePath: $0).lastPathComponent } ?? link.title
+    default: link.title
+    }
   }
 
   /// Whether a bookmark's thing is gone: its project folder, its conversation, its file, or its name in launch.json or tasks.json.

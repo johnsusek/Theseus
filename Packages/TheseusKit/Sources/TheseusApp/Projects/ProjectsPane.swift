@@ -1,6 +1,6 @@
 import AppKit
 
-/// The sidebar rows under Conversations. Bookmarks narrows the conversations; every other row shows its own pane in their place.
+/// The sidebar rows under Conversations, each showing its own pane in their place.
 enum ProjectsSection: String, CaseIterable {
   case bookmarks, search, artifacts, servers, triggers, skills, agents, memories, instructions, plugins, mcpServers, hooks, permissions, doctor
 
@@ -71,10 +71,9 @@ extension ProjectsPane {
 }
 
 extension ProjectsWindowController {
-  /// The pane for `section`, nil for Bookmarks, which shows the conversations.
-  func makePane(_ section: ProjectsSection) -> ProjectsPane? {
+  func makePane(_ section: ProjectsSection) -> ProjectsPane {
     switch section {
-    case .bookmarks: return nil
+    case .bookmarks: return ProjectsBookmarksPane(services: services)
     case .search: return ProjectsSearchPane(services: services)
     case .artifacts: return ProjectsArtifactsPane(services: services)
     case .servers: return ProjectsServersPane(services: services)

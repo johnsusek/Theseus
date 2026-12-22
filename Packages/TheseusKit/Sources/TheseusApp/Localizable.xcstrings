@@ -254,6 +254,18 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld triggers" } } }
     },
+    "projects.bookmarks.one": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "1 bookmark" } } }
+    },
+    "projects.bookmarks.many": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld bookmarks" } } }
+    },
+    "bookmarks.empty": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Bookmarks" } } }
+    },
     "projects.triggers.noSelection": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Trigger Selected" } } }

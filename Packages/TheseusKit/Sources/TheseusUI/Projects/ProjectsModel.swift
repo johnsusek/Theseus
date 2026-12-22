@@ -126,11 +126,11 @@ func projectsOrder(_ sessions: [Session], _ style: ProjectsStyle) -> [Session] {
   return run.filter(\.isPinned) + run.filter { !$0.isPinned }
 }
 
-/// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it, `only` takes
-/// it and its title or project name holds `search`, or while any subagent under it stays. Project groups list only across projects
-/// and follow the order by their conversations; status and date groups keep their own order.
+/// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it and its title
+/// or project name holds `search`, or while any subagent under it stays. Project groups list only across projects and follow the
+/// order by their conversations; status and date groups keep their own order.
 @MainActor
-package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, search: String = "", only: (Session) -> Bool = { _ in true }, now: Date, calendar: Calendar = .current) -> ProjectsTable {
+package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, search: String = "", now: Date, calendar: Calendar = .current) -> ProjectsTable {
   var children: [ObjectIdentifier: [Session]] = [:]
   // A conversation the filter keeps only for a subagent under it groups by that subagent's status, as the project sidebar does.
   var statuses: [ObjectIdentifier: SidebarStatus] = [:]
@@ -141,13 +141,12 @@ package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: Project
   }
 
   func kept(_ session: Session) -> Bool {
-    let shown = (layout.children[ObjectIdentifier(session)] ?? []).filter(kept)
-
     let id = ObjectIdentifier(session)
+    let shown = (layout.children[id] ?? []).filter(kept)
 
     if !shown.isEmpty { children[id] = shown }
 
-    if style.filter.keeps(session) && only(session) && matches(session) {
+    if style.filter.keeps(session) && matches(session) {
       statuses[id] = SidebarStatus(session)
       return true
     }

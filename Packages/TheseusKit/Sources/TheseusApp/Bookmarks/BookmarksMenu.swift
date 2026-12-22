@@ -32,14 +32,8 @@ public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
 
   /// A bookmark's title, icon and tooltip, as the menu and Settings show it: a missing thing has a warning icon.
   static func item(_ link: ItemLink, path: String?, services: AppServices) -> NSMenuItem {
-    let session = link.kind == .conversation ? services.workspace.session(link.key) : nil
     let isMissing = services.isMissing(link, path: path)
-    let title = switch link.kind {
-    case .conversation: session?.rowTitle ?? link.title
-    case .file, .trigger: path.map { URL(filePath: $0).lastPathComponent } ?? link.title
-    default: link.title
-    }
-    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+    let item = NSMenuItem(title: services.title(of: link, path: path), action: nil, keyEquivalent: "")
     item.representedObject = BookmarkChoice(link: link, path: path)
     item.toolTip = path ?? link.key
     let icon = isMissing ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil) : image(link, path: path)
@@ -51,15 +45,7 @@ public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
   private static func image(_ link: ItemLink, path: String?) -> NSImage? {
     if link.kind == .file, let path { return NSWorkspace.shared.icon(forFile: path).copy() as? NSImage }
 
-    let symbol = switch link.kind {
-    case .conversation: SidebarKind.sessions.symbol
-    case .artifact: SidebarKind.artifacts.symbol
-    case .trigger: SidebarKind.triggers.symbol
-    case .page: "globe"
-    default: SidebarKind.run.symbol
-    }
-
-    return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+    return NSImage(systemSymbolName: link.symbol, accessibilityDescription: nil)
   }
 
   @objc private func openBookmark(_ sender: NSMenuItem) {
