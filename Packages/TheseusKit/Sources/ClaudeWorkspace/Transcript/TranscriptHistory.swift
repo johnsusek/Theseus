@@ -26,16 +26,21 @@ extension Transcript {
     type == "user" && (marksTurns ? hasTurnPosition : origin != nil)
   }
 
-  /// Parses and decodes a transcript's lines in parallel, which is pure per line, and returns the messages in file order.
+  /// Parses and decodes a transcript's lines, which is pure per line, and returns the messages in file order. A read someone waits
+  /// on runs across every core; one at utility priority or below, such as search indexing, runs on its own thread, because Spotlight
+  /// can ask for thousands of transcripts again at once and a parallel parse of each kept every core busy for minutes.
   static func historyMessages(_ data: Data, file: URL, firstLine: Int, parentToolUseId: String?, marksTurns: Bool) throws -> [HistoryEntry] {
     let data = Data(data)
     let lines = lineRanges(data)
     var results = [Result<HistoryEntry?, any Error>](repeating: .success(nil), count: lines.count)
+    let parse = { (index: Int) in Result { try historyMessage(data[lines[index].range], parentToolUseId: parentToolUseId, marksTurns: marksTurns) } }
 
-    results.withUnsafeMutableBufferPointer { buffer in
-      nonisolated(unsafe) let buffer = buffer
-      DispatchQueue.concurrentPerform(iterations: lines.count) { index in
-        buffer[index] = Result { try historyMessage(data[lines[index].range], parentToolUseId: parentToolUseId, marksTurns: marksTurns) }
+    if Task.currentPriority <= .utility {
+      for index in lines.indices { results[index] = parse(index) }
+    } else {
+      results.withUnsafeMutableBufferPointer { buffer in
+        nonisolated(unsafe) let buffer = buffer
+        DispatchQueue.concurrentPerform(iterations: lines.count) { index in buffer[index] = parse(index) }
       }
     }
 
