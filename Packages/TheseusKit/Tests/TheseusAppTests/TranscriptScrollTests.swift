@@ -73,6 +73,78 @@ struct TranscriptScrollTests {
     withExtendedLifetime(window) {}
   }
 
+  @Test func holdsTheReadingLineWhileThinkingStreams() async throws {
+    var frames: [JSONValue] = []
+
+    for turn in 0..<8 {
+      frames += [prompt("Question \(turn)", at: String(format: "10:%02d:00", turn)), said((0..<12).map { "Line \($0) of the answer to question \(turn), long enough to wrap in the column." }.joined(separator: "\n\n")), finished()]
+    }
+
+    frames += [prompt("Question 8", at: "10:08:00"), call("list", "Bash", ["command": "ls"], at: "10:08:01"), returned("list", "a\nb", at: "10:08:02")]
+    var input = TranscriptInput(transcript: try transcript(frames), isLive: true)
+    input.activity = Activity(text: "Thinking", since: .now)
+    let view = TranscriptView()
+    let window = makeWindow(view)
+    view.show(input, requests: [], projectName: "Test")
+    let storage = try #require(view.textView.textStorage)
+    var group: String?
+
+    storage.enumerateAttribute(.toggle, in: NSRange(location: 0, length: storage.length), options: .reverse) { value, range, stop in
+      guard let id = value as? String, (storage.string as NSString).substring(with: range).contains("Thinking") else { return }
+
+      group = id
+      stop.pointee = true
+    }
+
+    view.textView.onToggle(try #require(group))
+    let scroll = try scroll(view)
+    var thought = ""
+    var lines: Set<String> = []
+
+    for step in 0..<40 {
+      thought += "More thinking in step \(step), which runs long enough to wrap onto a second line of the column now and then. "
+      if step % 6 == 5 { thought += "\n\n" }
+      view.showStreaming([.thinking(thought)])
+      try await Task.sleep(for: .milliseconds(5))
+
+      if step == 10 {
+        var proposed = scroll.contentView.bounds
+        proposed.origin.y -= 80
+        scroll.contentView.scroll(to: scroll.contentView.constrainBoundsRect(proposed).origin)
+        scroll.reflectScrolledClipView(scroll.contentView)
+      }
+
+      if step >= 10, case .line(let offset, let below) = scroll.position { lines.insert("\(offset)+\(Int(below))") }
+    }
+
+    #expect(lines.count == 1, "the line at the top moved: \(lines)")
+    withExtendedLifetime(window) {}
+  }
+
+  @Test func shortTextRestsOnTheBottomAsThinkingOpensAndStreams() throws {
+    var input = TranscriptInput(transcript: try transcript([prompt("Question 0", at: "10:00:00"), said("Answer"), finished(), prompt("Question 1", at: "10:01:00"), call("list", "Bash", ["command": "ls"], at: "10:01:01"), returned("list", "a\nb", at: "10:01:02")]), isLive: true)
+    input.activity = Activity(text: "Thinking", since: .now)
+    let view = TranscriptView()
+    let window = makeWindow(view, height: 1200)
+    view.show(input, requests: [], projectName: "Test")
+    let storage = try #require(view.textView.textStorage)
+    var group: String?
+
+    storage.enumerateAttribute(.toggle, in: NSRange(location: 0, length: storage.length), options: .reverse) { value, range, stop in
+      guard let id = value as? String, (storage.string as NSString).substring(with: range).contains("Thinking") else { return }
+
+      group = id
+      stop.pointee = true
+    }
+
+    view.textView.onToggle(try #require(group))
+    view.showStreaming([.thinking((0..<6).map { "Thought \($0), which runs long enough to wrap onto a second line of the column." }.joined(separator: "\n\n"))])
+    let clip = try scroll(view).contentView
+
+    #expect(abs(clip.bounds.minY - clip.constrainBoundsRect(clip.bounds).minY) < 1)
+    withExtendedLifetime(window) {}
+  }
+
   @Test func loadsEarlierTurnsUntilTheViewIsFull() async throws {
     let view = TranscriptView()
     let window = makeWindow(view, height: 1400)

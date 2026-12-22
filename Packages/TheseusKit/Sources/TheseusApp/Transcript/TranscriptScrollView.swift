@@ -160,11 +160,12 @@ final class TranscriptScrollView: NSScrollView {
   func beginPreservingPosition() { isPinned = false }
 
   func endPreservingPosition() {
+    settleClip()
     isPinned = !hasLaterTurns && clip.isAtBottom
   }
 
   func contentChanged(wasEmpty: Bool) {
-    guard isPinned else { return }
+    guard isPinned else { return settleClip() }
 
     if wasEmpty {
       followBottom()
@@ -187,6 +188,15 @@ final class TranscriptScrollView: NSScrollView {
       textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
       guard abs(clip.bounds.minY - top) > 0.5 || abs(clip.bounds.minY - clip.bottomOrigin) > 0.5 else { return }
     }
+  }
+
+  /// Text shorter than the view rests on its bottom, so a change in its length moves the one place the clip may rest, while the text
+  /// view's frame, as tall as the view, stays the same and nothing moves the clip. Left there, AppKit's wheel animation creeps it back
+  /// a few points on every wheel event, whichever way the wheel turns.
+  private func settleClip() {
+    let origin = clip.constrainBoundsRect(clip.bounds).minY
+
+    if abs(origin - clip.bounds.minY) > 0.5 { scrollClip(to: origin) }
   }
 
   @objc private func jumpToBottom(_ sender: Any?) { onJumpToBottom() }
