@@ -41,7 +41,7 @@ final class TranscriptView: NSView {
     didSet {
       guard bottomInset != oldValue else { return }
 
-      scrollView.setBottomInset(bottomInset)
+      scrollView.setInsets(bottom: bottomInset)
     }
   }
 
@@ -203,10 +203,7 @@ final class TranscriptView: NSView {
     let gap = scrollView.isFindBarVisible ? 0 : Self.topGap
     let top = safeAreaInsets.top + gap
 
-    if scrollView.contentInsets.top != top {
-      scrollView.contentInsets.top = top
-      scrollView.scrollerInsets.top = -gap
-    }
+    if scrollView.contentInsets.top != top { scrollView.setInsets(top: top, scrollerTop: -gap) }
 
     let inset = NSSize(width: max(TranscriptStyle.columnMargin, floor((scrollView.contentSize.width - TranscriptStyle.columnWidth) / 2)), height: 20)
 
@@ -287,6 +284,9 @@ final class TranscriptView: NSView {
     if let arrived, scrollView.isPinned { reveal(TranscriptAttachments.elementId(ofRequest: arrived.requestId)) }
 
     keepPromptActions()
+
+    // The first turns loaded may not fill the view, which leaves its top blank until a scroll asks for more.
+    if scrollView.isNearTop || pager.hasLater && scrollView.isNearBottom { scheduleBackfill() }
   }
 
   func showStreaming(_ blocks: [StreamingMessage.Block]) {
@@ -341,8 +341,14 @@ final class TranscriptView: NSView {
       guard let self, !Task.isCancelled else { return }
 
       backfill = nil
+      let earlier = pager.builder.unloadedTurnCount
+      let later = pager.lastTurn
+
       if scrollView.isNearTop, pager.hasEarlier { prependHistory() }
       if scrollView.isNearBottom, pager.hasLater { loadLater() }
+
+      // Turns shorter than the view leave it at the edge, where no scroll can move it to ask for the next batch.
+      if pager.builder.unloadedTurnCount != earlier || pager.lastTurn != later { scheduleBackfill() }
     }
   }
 

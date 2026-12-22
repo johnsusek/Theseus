@@ -72,7 +72,7 @@ let package = Package(
     .testTarget(name: "TriggersTests", dependencies: ["Triggers"]),
     .testTarget(name: "UsageTests", dependencies: ["ClaudeWorkspace", "Usage"]),
     .testTarget(name: "TheseusUITests", dependencies: ["TestSupport", "TheseusUI"]),
-    .testTarget(name: "TheseusAppTests", dependencies: ["TheseusApp"], exclude: ["Fixtures"]),
+    .testTarget(name: "TheseusAppTests", dependencies: ["TestSupport", "TheseusApp"], exclude: ["Fixtures"]),
     .testTarget(name: "TheseusAppletKitTests", dependencies: ["TheseusApp", "TheseusAppletKit"]),
     .testTarget(name: "WidgetViewsTests", dependencies: ["WidgetViews"])
   ],

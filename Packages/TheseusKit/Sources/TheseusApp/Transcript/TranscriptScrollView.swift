@@ -28,8 +28,9 @@ final class TranscriptScrollView: NSScrollView {
       showJumpButton()
     }
   }
-  var isNearTop: Bool { clip.bounds.minY + contentInsets.top < clip.bounds.height / 2 }
-  var isNearBottom: Bool { clip.bottomOrigin - clip.bounds.minY < clip.bounds.height / 2 }
+  /// Neither holds before the view has a height, or a backfill would load every turn into it.
+  var isNearTop: Bool { clip.bounds.height > 0 && clip.bounds.minY + contentInsets.top < clip.bounds.height / 2 }
+  var isNearBottom: Bool { clip.bounds.height > 0 && clip.bottomOrigin - clip.bounds.minY < clip.bounds.height / 2 }
 
   init(textView: TranscriptTextView) {
     self.textView = textView
@@ -90,11 +91,16 @@ final class TranscriptScrollView: NSScrollView {
     }
   }
 
-  func setBottomInset(_ inset: CGFloat) {
-    contentInsets.bottom = inset
-    tile()
+  /// AppKit moves the clip to hold the text still when an inset changes, which is not the reader scrolling.
+  func setInsets(top: CGFloat? = nil, scrollerTop: CGFloat? = nil, bottom: CGFloat? = nil) {
+    placing {
+      if let top { contentInsets.top = top }
+      if let scrollerTop { scrollerInsets.top = scrollerTop }
+      if let bottom { contentInsets.bottom = bottom }
+      tile()
+    }
 
-    if isPinned { scrollToBottom() }
+    if isPinned { followBottom() }
   }
 
   /// The line at the top of the view, below the toolbar, or the end while following it.
@@ -169,14 +175,17 @@ final class TranscriptScrollView: NSScrollView {
 
   /// TextKit 2 estimates the height of text it has not laid out, so the end moves down once the last screen is laid out.
   /// Scroll and lay out again until the end holds still.
+  /// Laying out the viewport can grow the text, which moves the clip to the new end from inside the layout, so the loop ends
+  /// only once a layout leaves the clip where it was. It lays out at least once, since the clip may have moved there earlier.
   func followBottom() {
     isPinned = true
 
     for _ in 0..<8 {
-      guard abs(clip.bounds.minY - clip.bottomOrigin) > 0.5 else { return }
+      if abs(clip.bounds.minY - clip.bottomOrigin) > 0.5 { scrollClip(to: clip.bottomOrigin) }
 
-      scrollClip(to: clip.bottomOrigin)
+      let top = clip.bounds.minY
       textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
+      guard abs(clip.bounds.minY - top) > 0.5 || abs(clip.bounds.minY - clip.bottomOrigin) > 0.5 else { return }
     }
   }
 
@@ -282,6 +291,9 @@ final class TranscriptScrollView: NSScrollView {
       clipSize = clip.bounds.size
 
       if isPinned { scrollToBottom() }
+
+      // A taller view can uncover the end of the turns loaded, where no scroll can move it to ask for more.
+      if isNearTop || hasLaterTurns && isNearBottom { onApproachEdge() }
     } else if !isPlacing, window != nil {
       isPinned = !hasLaterTurns && clip.isAtBottom && !movedUp
 
