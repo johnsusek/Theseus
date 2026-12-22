@@ -124,11 +124,6 @@ targets:
           NSAllowsLocalNetworking: true
         # The CLI's requests to a model server on the local network are attributed to Theseus, as is the Models pane's model list fetch.
         NSLocalNetworkUsageDescription: Theseus connects to model servers on your local network, such as LM Studio.
-        # theseus://github.com/<owner>/<repo>/<path> links open a shared app's approval page.
-        CFBundleURLTypes:
-          - CFBundleURLName: net.johnsolo.Theseus.app-link
-            CFBundleURLSchemes:
-              - theseus
         CFBundleDocumentTypes:
           - CFBundleTypeName: Folder
             CFBundleTypeRole: Viewer

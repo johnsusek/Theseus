@@ -154,18 +154,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     return false
   }
 
-  /// App links install or open an app once the first scan is done; folders open a conversation.
+  /// Folders open a conversation.
   func application(_ application: NSApplication, open urls: [URL]) {
-    let links = urls.filter { $0.scheme == AppLink.scheme }
-
-    if !links.isEmpty {
-      Task {
-        await firstScan.value
-
-        for link in links { await services.appInstaller.open(link) }
-      }
-    }
-
     let folders = urls.filter { $0.isFileURL && $0.hasDirectoryPath }
     guard !folders.isEmpty else { return }
 

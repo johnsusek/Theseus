@@ -133,8 +133,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.filesMoveToTrash, #selector(FileActions.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
       item(.artifactVouchAllow, #selector(ArtifactCommands.vouchForApp(_:))),
-      item(.artifactMenuShowSource, #selector(ArtifactCommands.showAppSource(_:))),
-      item(.artifactMenuRemove, #selector(ArtifactCommands.removeApp(_:))),
       .separator(),
       item(.menuFileClose, #selector(AppActions.closeTabOrWindow(_:)), "w")
     ]),

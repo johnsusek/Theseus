@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Keep as App, Undo Send, Allow Claude, Show Source and Remove for a native artifact: the one a menu item names by its tab id or
+/// Keep as App, Undo Send and Allow Claude for a native artifact: the one a menu item names by its tab id or
 /// folder, or for the menu bar, the one the sidebar shows or the Viewer has selected. Menu bar items reach a conversation's commands
 /// through its window, beside its Viewer; the menus of a tab, a page and the Artifacts list target them.
 @MainActor
@@ -20,9 +20,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     let actions: [(LocalizedStringResource, Selector)] = [
       (.appKeepMenu, #selector(keepAsApp(_:))),
       (.artifactMenuUndoSend, #selector(undoSend(_:))),
-      (.artifactVouchAllow, #selector(vouchForApp(_:))),
-      (.artifactMenuShowSource, #selector(showAppSource(_:))),
-      (.artifactMenuRemove, #selector(removeApp(_:)))
+      (.artifactVouchAllow, #selector(vouchForApp(_:)))
     ]
 
     return actions.compactMap { title, action in
@@ -104,40 +102,6 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     services.artifacts.trust.vouch(for: folder, window: viewer.conversation.window)
   }
 
-  private func linkedApp(_ folder: URL) -> AppSource? {
-    do {
-      return try AppSource.read(appFolder: folder)
-    } catch {
-      log.error("Source of \(folder.path, privacy: .public) unreadable: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
-  /// Opens the app's folder on GitHub at the commit it came from.
-  @objc func showAppSource(_ sender: Any?) {
-    guard let source = folder(sender).flatMap(linkedApp), let link = URL(string: source.address).flatMap(AppLink.init) else { return }
-
-    let tree = link.path.isEmpty ? "" : "/" + link.path
-    viewer.conversation.showInViewer(.page("https://github.com/\(link.owner)/\(link.repo)/tree/\(source.commit)\(tree)"))
-  }
-
-  @objc func removeApp(_ sender: Any?) {
-    guard let folder = folder(sender), linkedApp(folder) != nil else { return }
-
-    do {
-      try services.appInstaller.removeLinkedApp(folder)
-
-      let artifact = LocalArtifact.id(for: folder)
-      let conversations = services.windows.conversations
-      let windows = Set(services.windows.all + conversations.map(\.host))
-
-      for conversation in conversations { conversation.viewer.closeArtifact(artifact) }
-      for window in windows { window.split.container?.removeArtifact(artifact) }
-    } catch {
-      showError(error, as: String(localized: .appLinkFailed), on: viewer.conversation.window)
-    }
-  }
-
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let runtime = services.artifacts
 
@@ -148,8 +112,6 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
       return folder(menuItem).map(runtime.changes.canUndoSend) == true
     case #selector(vouchForApp(_:)):
       return folder(menuItem).map { runtime.trust.mayServe($0) && runtime.trust.vouchIsStale($0) } == true
-    case #selector(showAppSource(_:)), #selector(removeApp(_:)):
-      return folder(menuItem).flatMap(linkedApp) != nil
     default:
       return true
     }

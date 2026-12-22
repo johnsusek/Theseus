@@ -9,7 +9,6 @@ An artifact is a folder with an `artifact.json` that names it. A folder with an 
 - A sidebar list adds a segment to the picker above the sidebar. Right-click the picker to hide any segment, which also takes that list out of the View menu.
 - Saving a file recompiles a native artifact in about two seconds and swaps the running views, which resets their `@State`.
 - An artifact's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
-- A `theseus://` link opens an app someone published on GitHub, after you approve what it asks for.
 
 ### With Claude
 
@@ -20,9 +19,9 @@ Ask in plain words: "Make an artifact that scales this recipe to any number of s
 - It reads the lines the artifact writes with `theseus.log`.
 - After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
 - `send_to_app` turns files or text into an app's data: "add these recipes to this app". A separate Claude turn sees only what is sent and the app's data files, and writes the new data. Undo Send on the tab's menu puts the old data back.
-- `edit_app` changes an app's code through a separate Claude run that can read and write only the app's folder. Use it for apps you didn't write, such as one from a link. Each edit asks for your permission first, as `send_to_app` does.
+- `edit_app` changes an app's code through a separate Claude run that can read and write only the app's folder. Use it for apps you didn't write, such as one in a cloned repository. Each edit asks for your permission first, as `send_to_app` does.
 
-Claude's page tools and `show_artifact` read and open only an app you let Claude read and control. Any other app, such as one from a cloned repository or a link, stays yours: `send_to_app` and `edit_app` tell Claude only which data files changed or whether the build passed, so text in the app's files never reaches your conversation.
+Claude's page tools and `show_artifact` read and open only an app you let Claude read and control. Any other app, such as one from a cloned repository, stays yours: `send_to_app` and `edit_app` tell Claude only which data files changed or whether the build passed, so text in the app's files never reaches your conversation.
 
 ### Creating a native artifact
 
@@ -87,7 +86,7 @@ An artifact can use its own folder, its console, its own tabs and lists, and `co
 | Capability | What it allows |
 | --- | --- |
 | `conversations` | `project`, `conversations`, `currentConversation`, `transcript(of:)`, `events`, `send(_:to:)`, `startConversation(prompt:)`, `insertIntoPrompt(_:)`, and `open(_:)` for the project's files. |
-| `open` | `open(_:)` for http and https pages. An app from a link shows the full address and asks before each one opens. |
+| `open` | `open(_:)` for http and https pages. An app you have not let Claude read and control shows the full address and asks before each one opens. |
 | `fetch` | `fetch(_:)` to the hosts listed as `"fetch": {"hosts": ["api.example.com", "*.example.org"]}`. A leading `*.` matches subdomains. |
 | `ask` | `ask(_:)`, which asks Claude a question, 50 times a day. |
 
@@ -138,7 +137,7 @@ struct Recent: View {
 
 ### Approval
 
-Every native artifact Theseus has not seen before opens on an approval page in its tab or list, whoever wrote it and however it was opened: its name, a line for each capability, a checkbox "Let Claude read and control this app" (off at first), and Open. Nothing in the folder compiles until you click Open. Theseus records the approval, and the checkbox decides whether Claude may read the app's tabs and lists, drive them and open it with `show_artifact`. An app from a link never offers the checkbox.
+Every native artifact Theseus has not seen before opens on an approval page in its tab or list, whoever wrote it and however it was opened: its name, a line for each capability, a checkbox "Let Claude read and control this app" (off at first), and Open. Nothing in the folder compiles until you click Open. Theseus records the approval, and the checkbox decides whether Claude may read the app's tabs and lists, drive them and open it with `show_artifact`.
 
 Editing `artifact.json` outside Theseus, by hand or with `git pull`, stops the artifact and shows the page again, because the new manifest may ask for more. The page marks each capability the new manifest adds. Edits to the Swift files and data files run without a question.
 
@@ -146,25 +145,7 @@ Letting Claude in covers the Swift files and `artifact.json` as they were when y
 
 Theseus keys each record by the folder's real path, so a symlink or another letter case reaches the same record.
 
-Native code runs in a sandbox that can't read your files, use the network, read the clipboard, open URLs or start other programs. The compiler runs in a sandbox too, with no network and no access to your files outside the app's folder. An app can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes, so open only code you asked for or have read. [Artifact security](artifact-security.md) lists each layer and what it leaves open.
-
-### Apps from links
-
-An address such as `theseus://github.com/owner/repo/path?ref=main` names a folder in a public GitHub repository. Set `ref` to a branch or tag, or omit it to use the repository's default branch.
-
-Put this `artifact.json` in the same folder as the Swift files. The app can read and write its data files. Linked apps cannot request the `conversations` capability.
-
-```json
-{
-  "name": "Tip Calculator"
-}
-```
-
-Review the requested capabilities and the GitHub address pinned to the commit. Click Open to add the app to your Library. Cancel discards the download. Opening the link again after a new commit offers an update. Your data files stay in the Library. Theseus skips updates after `edit_app` changes an app.
-
-Theseus imports `.swift`, `.json` and `.md` files and skips hidden files and folders. The import limit is 200 files and 5 MiB total. The compressed archive and the unpacked app subtree each have a 50 MiB limit. The archive listing has an 8 MiB limit. The app subtree can have up to 800 entries. That count includes directories and every file in the subtree. Theseus rejects symbolic links, hard links and special files in the app subtree.
-
-The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove App, which trashes the Library copy.
+Native code runs in a sandbox that can't read your files, use the network, read the clipboard, open URLs or start other programs. The compiler runs in a sandbox too, with no network and no access to your files outside the app's folder. An app can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes, so open only code you asked for or have read. [Artifact security](#artifact-security) lists each layer and what it leaves open.
 
 ### Crashes
 
@@ -176,17 +157,15 @@ Xcode or the Command Line Tools must be installed, because native artifacts are 
 
 # Artifact security
 
-A native artifact is Swift source that Theseus compiles and runs on your Mac. One opened from a `theseus://` link, or found in a repository you cloned, was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the Theseus app’s own process.
+A native artifact is Swift source that Theseus compiles and runs on your Mac. One found in a repository you cloned was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the Theseus app’s own process.
 
 ### Before any code runs
 
-- A link names a folder in a public GitHub repository. Its branch or tag is resolved to a commit through GitHub’s API and the download is that commit’s tarball, so an approval covers one SHA.
-- The archive’s listing is checked before anything is unpacked: at most 50 MiB and 800 entries, with no symbolic links, hard links or special files under the artifact’s folder. Only regular `.swift`, `.json` and `.md` files are copied in, at most 200 files and 5 MiB. Hidden files and folders are skipped, so `.claude/`, `.mcp.json` and the like never reach the library copy.
-- The host draws the approval prompt: the source address, the commit, and one line for each capability `artifact.json` asks for. Nothing compiles until you click Open.
+- The host draws the approval page, with one line for each capability `artifact.json` asks for. Nothing compiles until you click Open.
 - The host refuses an `artifact.json` over 64 KB, and a name longer than 64 characters or holding a line break, control or format character, because it prints the name in its own prompts.
-- On the four consent sheets (link install or update, `open`, send and edit), Return does not confirm, and the confirming button stays disabled for the first half second.
+- On the three consent sheets (`open`, send and edit), Return does not confirm, and the confirming button stays disabled for the first half second.
 - Every native artifact folder the registry has not recorded opens on the approval page, whoever wrote it and however it was opened; `show_artifact` compiles nothing for it.
-- An approval is the SHA-256 of `artifact.json`, kept in `~/Library/Application Support/Theseus/Apps/registry.json`, outside every project, keyed by the folder’s real path (symlinks resolved, letter case as the volume keeps it). If the manifest changes, by `git pull` or by hand, the artifact does not run until you approve it again, and the approval page marks each capability the new manifest adds. A newer commit is offered as an update and installs only when you accept it.
+- An approval is the SHA-256 of `artifact.json`, kept in `~/Library/Application Support/Theseus/Apps/registry.json`, outside every project, keyed by the folder’s real path (symlinks resolved, letter case as the volume keeps it). If the manifest changes, by `git pull` or by hand, the artifact does not run until you approve it again, and the approval page marks each capability the new manifest adds.
 
 ### Compiling
 
@@ -221,7 +200,7 @@ Everything else is declared in `artifact.json` and listed on the approval prompt
 | `fetch` | HTTPS requests to the hosts the manifest lists, under the network rules below. |
 | `ask` | Questions to Claude with no tools, up to 64 KB each, 50 a day. |
 | `open` | Opening an http or https page of at most 2,048 bytes in the Viewer. A sheet shows the full address and asks each time, and only within a second of a click or key press. |
-| `conversations` | Reading the project's conversations and sending prompts, at most one every 30 seconds and three every 10 minutes, and none while you are editing an earlier prompt in that conversation. Refused for an artifact from a link. |
+| `conversations` | Reading the project's conversations and sending prompts, at most one every 30 seconds and three every 10 minutes, and none while you are editing an earlier prompt in that conversation. |
 
 ### Network
 
@@ -236,9 +215,9 @@ The host makes every `fetch` request, since the artifact's process has no networ
 ### Claude
 
 - `ask` starts a separate Haiku session in an empty temporary folder, with no tools, MCP servers, settings files, project instructions, memory or saved transcript. An artifact gets 50 calls a day, one at a time.
-- Claude in your conversation reads and drives only an artifact you vouched for, with the checkbox "Let Claude read and control this app" on its approval page. Its page tools (read, screenshot, click) and `show_artifact` refuse any other artifact's tabs, so text it shows does not reach a session that has your tools; links it opens show their address first, and its sends and edits ask as for an app from a link. An app from a link can never be vouched for.
+- Claude in your conversation reads and drives only an artifact you vouched for, with the checkbox "Let Claude read and control this app" on its approval page. Its page tools (read, screenshot, click) and `show_artifact` refuse any other artifact's tabs, so text it shows does not reach a session that has your tools. Links it opens show their address first.
 - A vouch covers the artifact's sources as they were: the hash of `artifact.json` and of each compiled Swift file, kept in the registry. When a source no longer matches, the artifact keeps running but counts as not vouched for until you click Allow Claude on its tab. The host keeps the vouch current for the files Claude's own Write, Edit, MultiEdit and NotebookEdit calls save, as their tool results arrive; any other change is an outside edit.
-- `send_to_app` and `edit_app` hand the work to a confined session and return a fixed status line, never that session's text. The edit session gets Read, Write and Edit, limited to the artifact's folder. Each send or edit asks for your permission first in the conversation's permission card. For an artifact with `fetch`, a sheet that names what is sent and the artifact's hosts follows, in every permission mode.
+- `send_to_app` and `edit_app` hand the work to a confined session and return a fixed status line, never that session's text. The edit session gets Read, Write and Edit, limited to the artifact's folder. Each send or edit asks for your permission first in the conversation's permission card. For an artifact with `fetch` that you did not vouch for, a sheet that names what is sent and the artifact's hosts follows, in every permission mode.
 
 ### Known gaps
 
@@ -271,11 +250,10 @@ The source for each layer:
 
 - Runner entitlements: the `Runner` template in [project.yml](../project.yml)
 - Compile profile: `compileProfile` in [ArtifactSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ArtifactSources.swift)
-- Link download and import: [AppDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppDownload.swift) and [AppImport.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppImport.swift)
 - Approval: [ArtifactRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/ArtifactRegistry.swift)
 - Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/RunnerPool.swift) and [PoolRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/PoolRunner.swift)
 - Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/ContextService.swift)
-- Network rules: [AppFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/SharedApps/AppFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
+- Network rules: [AppFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/Native/AppFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
 - Confined Claude sessions: [AppAsk.swift](../Packages/TheseusKit/Sources/TheseusApp/Artifacts/Native/AppAsk.swift)
 
 ### Other ways of running unread code
@@ -287,11 +265,11 @@ The source for each layer:
 | `npm install` | Before [npm 12](https://github.blog/changelog/2026-06-24-upcoming-breaking-changes-for-npm-v12/), every dependency’s install script ran with your account’s access. Version 12 skips those scripts unless you allow them. The package’s code still gets that access the first time you import it or run its command. | The lockfile, when there is one. |
 | `pip install` | A source distribution runs its build code with your account’s access during the install. A wheel runs nothing until it is imported, and then gets the same access. | Version pins and hashes, if you wrote them. |
 | `cargo build` | Every dependency’s `build.rs` and procedural macros run with your account’s access during the build. | `Cargo.lock`, when there is one. |
-| A shared native artifact | Its own data files and the capabilities you approved. Every step is sandboxed, the compile included. | One commit and the SHA-256 of its manifest. |
+| A native artifact in a cloned repository | Its own data files and the capabilities you approved. Every step is sandboxed, the compile included. | The commit you cloned and the SHA-256 of its manifest. |
 
-#### Eight things the other methods can reach and a shared artifact cannot
+#### Eight things the other methods can reach and an artifact cannot
 
-An artifact from a link has less access to your Mac than every other method, **because no step runs its code outside a sandbox**. The other rows can access everything in this list, and the artifact cannot reach any of it:
+An artifact has less access to your Mac than every other method, **because no step runs its code outside a sandbox**. The other rows can access everything in this list, and the artifact cannot reach any of it:
 
 1. Files in your home folder: SSH keys in `~/.ssh`, cloud credentials such as `~/.aws`, etc.
 2. Startup items. It cannot write outside its container, so it cannot add a launch agent, a login item or a line to your shell profile.
@@ -299,11 +277,11 @@ An artifact from a link has less access to your Mac than every other method, **b
 4. Other programs. It cannot start a shell, `osascript`, `curl`, `git`, `ssh` or `sudo`, and it cannot open a URL or another app.
 5. What is on the clipboard, unless you paste it into one of the artifact’s text fields.
 6. Camera, microphone, contacts, calendars, photos and location. The runner has no entitlement for any of them, while a script in a terminal gets whatever that terminal was granted, up to Full Disk Access.
-7. Your Claude sessions in `~/.claude/`: its tools, its connectors, the project’s files and, for an artifact from a link, its conversations. Claude never reads what an artifact from a link shows.
+7. Your Claude sessions in `~/.claude/`: its tools, its connectors, the project’s files and, unless you approve `conversations`, its conversations. Claude reads what an artifact shows only after you vouch for it.
 8. Other artifacts: their processes, containers and data files.
 
 An artifact is behind the other rows in three ways:
 
-- Nobody reviews or signs it. Its only reputation is the GitHub account it came from.
+- Nobody reviews or signs it. Its only reputation is the repository it came from.
 - The sandbox around it is young. Apple wrote the App Sandbox, but the deny rules, the XPC connection’s checks and the `fetch` rules first shipped in December 2026 and no one outside the project has attacked them, whereas browser sandboxes have had bug bounties on them since about 2010. The compile step also depends on `sandbox-exec`, which Apple marks deprecated.
 - The comparison is unfair to the tools above. They install software that works on your files, and an artifact cannot: no capability gives it a file or a folder. A file’s contents reach it only when you ask Claude to send them with `send_to_app`, which copies text into the artifact’s data files. A tool that has to read or change your files cannot be an artifact.

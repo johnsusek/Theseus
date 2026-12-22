@@ -39,8 +39,6 @@ enum ArtifactTools {
         let artifact = try services.localArtifacts.open(folder)
 
         guard artifact.isNative else {
-          guard try AppSource.read(appFolder: artifact.folder) == nil else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
-
           conversation.showInViewer(.page(artifact.url.absoluteString))
           return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
         }

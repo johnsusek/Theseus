@@ -8,7 +8,7 @@ extension ArtifactRegistry {
     guard let manifest else { return approval(of: folder, check: nil) }
 
     do {
-      return approval(of: folder, check: try ManifestCheck(data: manifest, folder: folder))
+      return approval(of: folder, check: try ManifestCheck(data: manifest))
     } catch {
       return approval(of: folder, check: nil)
     }
@@ -72,15 +72,15 @@ extension ArtifactRegistry {
     let grants = AppGrants(declared: [:])
     var registry = ArtifactRegistry()
 
-    #expect(!registry.isVouched(folder, library: parent))
+    #expect(!registry.isVouched(folder))
 
     registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), grants: grants, vouch: nil)
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
-    #expect(!registry.isVouched(folder, library: parent))
-    #expect(!registry.vouchIsStale(folder, library: parent))
+    #expect(!registry.isVouched(folder))
+    #expect(!registry.vouchIsStale(folder))
 
     registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), grants: grants, vouch: try LocalArtifact.sourceHashes(in: folder))
-    #expect(registry.isVouched(folder, library: parent))
+    #expect(registry.isVouched(folder))
     #expect(registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "artifact.json"])
   }
 
@@ -92,14 +92,14 @@ extension ArtifactRegistry {
     registry.recordApproval(of: folder, manifestHash: "hash", grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
 
     try Data("struct Main { var changed = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
-    #expect(!registry.isVouched(folder, library: parent))
-    #expect(registry.vouchIsStale(folder, library: parent))
+    #expect(!registry.isVouched(folder))
+    #expect(registry.vouchIsStale(folder))
 
     registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch = try LocalArtifact.sourceHashes(in: folder)
-    #expect(registry.isVouched(folder, library: parent))
+    #expect(registry.isVouched(folder))
 
     try Data("struct Added {}".utf8).write(to: folder.appending(path: "Views/Added.swift"))
-    #expect(!registry.isVouched(folder, library: parent))
+    #expect(!registry.isVouched(folder))
   }
 
   @Test func aWriteByClaudeKeepsTheVouchCurrent() throws {
@@ -112,7 +112,7 @@ extension ArtifactRegistry {
     let added = folder.appending(path: "Views/Added.swift")
     try Data("struct Added {}".utf8).write(to: added)
     #expect(registry.vouchForWrite(of: added) == [ArtifactRegistry.key(for: folder)])
-    #expect(registry.isVouched(folder, library: parent))
+    #expect(registry.isVouched(folder))
 
     // A data file and an outside edit to another source are not Claude's write of a source.
     try Data("[]".utf8).write(to: folder.appending(path: "notes.json"))
@@ -120,7 +120,7 @@ extension ArtifactRegistry {
     try Data("struct Main { var outside = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
     try Data("struct Added { var mine = 1 }".utf8).write(to: added)
     registry.vouchForWrite(of: added)
-    #expect(!registry.isVouched(folder, library: parent))
+    #expect(!registry.isVouched(folder))
 
     var unvouched = ArtifactRegistry()
     unvouched.recordApproval(of: folder, manifestHash: "hash", grants: AppGrants(declared: [:]), vouch: nil)
@@ -147,7 +147,7 @@ extension ArtifactRegistry {
     for spelling in spellings {
       #expect(ArtifactRegistry.key(for: spelling) == LocalArtifact.canonicalFolder(folder).path)
       #expect(registry.approval(of: spelling, manifest: manifest) == .on)
-      #expect(registry.isVouched(spelling, library: parent))
+      #expect(registry.isVouched(spelling))
       #expect(LocalArtifact.id(for: spelling) == LocalArtifact.id(for: folder))
     }
   }
@@ -180,43 +180,6 @@ extension ArtifactRegistry {
     #expect(approved.added(in: AppGrants(declared: ["fetch": .init(hosts: ["api.example.com", "evil.example"])])) == [.fetch])
     #expect(approved.added(in: AppGrants(declared: ["open": .init(), "ask": .init(), "conversations": .init()])) == [.ask, .conversations])
     #expect(ArtifactRegistry.Approved(AppGrants(declared: [:])).added(in: AppGrants(declared: ["fetch": .init(hosts: ["api.example.com"])])) == [.fetch])
-  }
-
-  @Test func aLinkedAppIsNeverVouchedFor() throws {
-    let library = temporaryFolder()
-    let entry = library.appending(path: "pantry", directoryHint: .isDirectory)
-    let folder = entry.appending(path: "app", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
-
-    try Data(#"{"name": "Pantry"}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
-    var registry = ArtifactRegistry()
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
-    #expect(registry.isVouched(folder, library: library))
-
-    try AppSource(address: "theseus://github.com/someone/apps/pantry", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
-    #expect(!registry.isVouched(folder, library: library))
-  }
-
-  @Test @MainActor func anOldApprovalCannotGiveALinkedAppConversations() throws {
-    let library = temporaryFolder()
-    let entry = library.appending(path: "pantry", directoryHint: .isDirectory)
-    let folder = entry.appending(path: "app", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
-
-    let manifest = Data(#"{"name":"Pantry","capabilities":{"conversations":{}}}"#.utf8)
-    try manifest.write(to: LocalArtifact.manifestFile(in: folder))
-    try ArtifactRegistry.file(in: library).write(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
-    let decisions = ArtifactDecisions(library: library)
-    #expect(decisions.approval(of: folder) == .on)
-    #expect(decisions.mayServe(folder))
-
-    try AppSource(address: "theseus://github.com/someone/apps/pantry", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
-
-    #expect(decisions.approval(of: folder) == .unapproved)
-    #expect(!decisions.mayServe(folder, check: try ManifestCheck(data: manifest, folder: folder, library: library)))
-    #expect(!decisions.mayServe(folder))
   }
 
   @Test func fetchGrantsItsHosts() throws {
@@ -301,7 +264,7 @@ extension ArtifactRegistry {
 
     let decisions = ArtifactDecisions(library: library)
     #expect(decisions.mayServe(folder))
-    #expect(decisions.readable?.isVouched(folder, library: library) == true)
+    #expect(decisions.readable?.isVouched(folder) == true)
 
     try Data("{ broken".utf8).write(to: file.url)
     #expect(!decisions.refresh())
@@ -333,34 +296,19 @@ extension ArtifactRegistry {
     let link = parent.appending(path: "link", directoryHint: .isDirectory)
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
 
-    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: parent) == folder.resolvingSymlinksInPath().standardizedFileURL)
-    #expect(ArtifactRegistry().mayServe(link, as: .page, library: parent) == folder.resolvingSymlinksInPath().standardizedFileURL)
+    #expect(ArtifactRegistry().mayServe(folder, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
+    #expect(ArtifactRegistry().mayServe(link, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
 
     let (asking, askingFolder) = try pageFolder(manifest: #"{"name": "Board", "capabilities": {"open": {}}}"#)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: asking) } }
-    #expect(ArtifactRegistry().mayServe(askingFolder, as: .page, library: asking) == nil)
+    #expect(ArtifactRegistry().mayServe(askingFolder, as: .page) == nil)
 
     // An index.html that points outside the folder is not the folder's page.
     let outside = parent.appending(path: "outside.html")
     try Data("<p>Outside</p>".utf8).write(to: outside)
     try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
     try FileManager.default.createSymbolicLink(at: folder.appending(path: "index.html"), withDestinationURL: outside)
-    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: parent) == nil)
-  }
-
-  @Test func aLinkedAppsPageIsNeverServed() throws {
-    let library = temporaryFolder()
-    let entry = library.appending(path: "board", directoryHint: .isDirectory)
-    let folder = entry.appending(path: "app", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
-
-    try Data(#"{"name": "Board"}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
-    try Data("<p>Board</p>".utf8).write(to: folder.appending(path: "index.html"))
-    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: library) != nil)
-
-    try AppSource(address: "theseus://github.com/someone/apps/board", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
-    #expect(ArtifactRegistry().mayServe(folder, as: .page, library: library) == nil)
+    #expect(ArtifactRegistry().mayServe(folder, as: .page) == nil)
   }
 
   /// A folder recorded as a native artifact is the user's, so its page needs the user's vouch and an approval that is on.
@@ -371,13 +319,13 @@ extension ArtifactRegistry {
     let hash = LocalArtifact.hash(try LocalArtifact.manifestData(in: folder))
     var registry = ArtifactRegistry()
     registry.recordApproval(of: folder, manifestHash: hash, grants: AppGrants(declared: [:]), vouch: nil)
-    #expect(registry.mayServe(folder, as: .page, library: parent) == nil)
+    #expect(registry.mayServe(folder, as: .page) == nil)
 
     registry.recordApproval(of: folder, manifestHash: hash, grants: AppGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
-    #expect(registry.mayServe(folder, as: .page, library: parent) != nil)
+    #expect(registry.mayServe(folder, as: .page) != nil)
 
     registry.artifacts[ArtifactRegistry.key(for: folder)]?.enabled = false
-    #expect(registry.mayServe(folder, as: .page, library: parent) == nil)
+    #expect(registry.mayServe(folder, as: .page) == nil)
   }
 
   @Test func askAllowsFiftyCallsAnArtifactADay() {

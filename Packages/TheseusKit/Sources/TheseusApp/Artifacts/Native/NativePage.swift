@@ -170,31 +170,23 @@ final class NativePage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   /// What the manifest declares, or why it cannot open.
   private var approvalStatus: NativePageView.Status {
     let check: ManifestCheck
-    let source: AppSource?
 
     do {
       check = try ManifestCheck(folder: loaded.folder)
-      source = try check.source()
     } catch {
       return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
     }
 
     let name = check.manifest.name
-    let from = source.map { [$0.approvalDescription] } ?? []
     let reason = runtime.trust.approved(loaded.folder) == nil ? String(localized: .artifactApprovalReason) : String(localized: .artifactApprovalReasonChanged)
 
-    // An app from a link can never be vouched for, so its page has no checkbox. Another starts checked only while it is vouched for.
-    let vouch = source == nil ? runtime.trust.isVouched(loaded.folder) : nil
-
-    switch check.refusal(source: source) {
-    case .linkedConversations:
-      return .approval(name: name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
-    case .unknown:
-      return .approval(name: name, lines: from + [String(localized: .artifactApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
-    case nil:
-      let lines = runtime.trust.approvalLines(for: loaded.folder, grants: check.grants) + [runtime.trust.sidebarApprovalLine(for: loaded.folder)]
-      return .approval(name: name, lines: from + lines, reason: reason, folder: loaded.folder.path, manifestHash: check.hash, vouch: vouch)
+    guard check.grants.unknown.isEmpty else {
+      return .approval(name: name, lines: [String(localized: .artifactApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
     }
+
+    // The checkbox starts checked only while the artifact is vouched for.
+    let lines = runtime.trust.approvalLines(for: loaded.folder, grants: check.grants) + [runtime.trust.sidebarApprovalLine(for: loaded.folder)]
+    return .approval(name: name, lines: lines, reason: reason, folder: loaded.folder.path, manifestHash: check.hash, vouch: runtime.trust.isVouched(loaded.folder))
   }
 
   /// Records the manifest as approved, and the user's vouch when the checkbox is on. The artifact's first tab then shows its first list

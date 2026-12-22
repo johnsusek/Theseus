@@ -3,8 +3,7 @@ import TheseusStorage
 
 /// What the user decided about each artifact folder, by its real path: whether it may run and with what grants, whether it is on,
 /// what it last declared, whether the user lets Claude read and drive it, and how many questions it asked today. It lives in one
-/// file outside projects, so a cloned repo cannot edit it. Where an app came from is not kept here: its source.json beside the app
-/// folder in the library says so, and an entry that is forgotten or never written cannot make a linked app look made here.
+/// file outside projects, so a cloned repo cannot edit it.
 public struct ArtifactRegistry: Codable, Equatable, Sendable {
   /// What Theseus serves from an artifact folder: a web page through `artifact://`, or a native artifact's builds, data and answers.
   public enum Kind: Sendable {
@@ -92,13 +91,13 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
 
   /// The folder Theseus may serve the artifact from, nil when it may not. Every check reads the folder as it is now.
   ///
-  /// A page is served from the folder's real path when its index.html is a file inside it, its manifest declares no capabilities and
-  /// it did not come from a link. A folder recorded here as a native artifact is the user's: its page is served only while the user
-  /// vouches for it and its approval is on.
+  /// A page is served from the folder's real path when its index.html is a file inside it and its manifest declares no
+  /// capabilities. A folder recorded here as a native artifact is the user's: its page is served only while the user vouches for it
+  /// and its approval is on.
   ///
   /// A native artifact is served while its manifest reads and its approval is on: the approved manifest for an artifact, or any
   /// manifest for an app in its own process.
-  public func mayServe(_ folder: URL, as kind: Kind, library: URL = LocalArtifacts.library) -> URL? {
+  public func mayServe(_ folder: URL, as kind: Kind) -> URL? {
     switch kind {
     case .page:
       let resolved = folder.resolvingSymlinksInPath().standardizedFileURL
@@ -108,13 +107,12 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
       do {
         let recorded = artifacts[Self.key(for: resolved)] != nil
         // A folder recorded as a native artifact the user did not vouch for stays the user's, so it is not served to Claude's browser.
-        guard !recorded || isVouched(resolved, library: library),
+        guard !recorded || isVouched(resolved),
               indexPath.hasPrefix(resolved.path + "/"),
               try index.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
 
-        // AppSource resolves symlinks first, so the check's source covers every spelling of the folder.
-        let check = try ManifestCheck(folder: resolved, library: library)
-        guard check.grants.capabilities.isEmpty, check.grants.unknown.isEmpty, try check.source() == nil else { return nil }
+        let check = try ManifestCheck(folder: resolved)
+        guard check.grants.capabilities.isEmpty, check.grants.unknown.isEmpty else { return nil }
         guard !recorded || approval(of: resolved, check: check) == .on else { return nil }
 
         return resolved
@@ -122,12 +120,12 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
         return nil
       }
     case .native:
-      return approval(of: folder, library: library) == .on ? LocalArtifact.canonicalFolder(folder) : nil
+      return approval(of: folder) == .on ? LocalArtifact.canonicalFolder(folder) : nil
     }
   }
 
   /// Whether the artifact in `folder` may run, reading its manifest now, so one changed outside Theseus takes effect at once.
-  public func approval(of folder: URL, library: URL = LocalArtifacts.library) -> ArtifactApproval {
+  public func approval(of folder: URL) -> ArtifactApproval {
     let manifest: Data
 
     do {
@@ -138,7 +136,7 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     }
 
     do {
-      return approval(of: folder, check: try ManifestCheck(data: manifest, folder: folder, library: library))
+      return approval(of: folder, check: try ManifestCheck(data: manifest))
     } catch {
       return approval(of: folder, check: nil)
     }
@@ -167,15 +165,13 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     artifacts[key]?.vouch = vouch
   }
 
-  /// Whether Claude may read and drive the artifact: the user vouched for it and every source still matches. An app from a link never
-  /// counts, and neither does a folder whose sources do not read.
-  public func isVouched(_ folder: URL, library: URL = LocalArtifacts.library) -> Bool {
+  /// Whether Claude may read and drive the artifact: the user vouched for it and every source still matches. A folder whose sources
+  /// do not read never counts.
+  public func isVouched(_ folder: URL) -> Bool {
     let folder = LocalArtifact.canonicalFolder(folder)
     guard let vouch = artifacts[folder.path]?.vouch else { return false }
 
     do {
-      guard try AppSource.read(appFolder: folder, library: library) == nil else { return false }
-
       return try LocalArtifact.sourceHashes(in: folder) == vouch
     } catch {
       log.error("Sources of \(folder.path, privacy: .public) not checked: \(error.localizedDescription, privacy: .public)")
@@ -184,9 +180,7 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
   }
 
   /// Whether the user vouched for the artifact and a source changed since outside Claude, so only the user can vouch for it again.
-  public func vouchIsStale(_ folder: URL, library: URL = LocalArtifacts.library) -> Bool {
-    artifacts[Self.key(for: folder)]?.vouch != nil && !isVouched(folder, library: library)
-  }
+  public func vouchIsStale(_ folder: URL) -> Bool { artifacts[Self.key(for: folder)]?.vouch != nil && !isVouched(folder) }
 
   /// Keeps each vouch current after a Theseus session wrote `file`: when it is a source of an artifact the user vouched for, its hash
   /// joins the vouch. Returns the folders whose vouch changed.
@@ -217,13 +211,7 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
 
     // An app keeps running through any change to its manifest; what the change asks for waits in `pendingGrants`.
     if entry.granted == nil {
-      guard entry.manifestHash == check.hash else { return .unapproved }
-
-      do {
-        guard try check.refusal() == nil else { return .unapproved }
-      } catch {
-        return .unapproved
-      }
+      guard entry.manifestHash == check.hash, check.grants.unknown.isEmpty else { return .unapproved }
     }
 
     if entry.crashed { return .crashed }

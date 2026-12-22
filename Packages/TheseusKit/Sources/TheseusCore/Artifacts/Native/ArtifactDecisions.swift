@@ -5,13 +5,11 @@ import TheseusStorage
 /// again. A failed stop remains in force for this launch and is included in the next save.
 @MainActor
 public final class ArtifactDecisions {
-  private let library: URL
   private var stored: StoredValue<ArtifactRegistry>
   private var pendingStops: [String: Bool] = [:]
   public private(set) var failure: String?
 
   public init(library: URL) {
-    self.library = library
     stored = StoredValue(ArtifactRegistry.file(in: library), default: ArtifactRegistry())
     noteRead(wasUnreadable: false)
   }
@@ -26,11 +24,11 @@ public final class ArtifactDecisions {
   public func approval(of folder: URL) -> ArtifactApproval {
     if let crashed = pendingStops[ArtifactRegistry.key(for: folder)] { return crashed ? .crashed : .off }
 
-    return readable?.approval(of: folder, library: library) ?? .off
+    return readable?.approval(of: folder) ?? .off
   }
 
   /// Whether a native artifact may run now: not stopped in this launch, a registry that reads, and `ArtifactRegistry.mayServe`.
-  public func mayServe(_ folder: URL) -> Bool { registry(for: folder)?.mayServe(folder, as: .native, library: library) != nil }
+  public func mayServe(_ folder: URL) -> Bool { registry(for: folder)?.mayServe(folder, as: .native) != nil }
 
   /// The same, judged on a manifest the caller read and goes on to use, so the decision and the use see the same bytes.
   public func mayServe(_ folder: URL, check: ManifestCheck) -> Bool { registry(for: folder)?.approval(of: folder, check: check) == .on }

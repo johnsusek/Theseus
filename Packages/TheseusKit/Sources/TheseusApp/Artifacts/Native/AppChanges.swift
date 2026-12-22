@@ -4,8 +4,7 @@ import TheseusCore
 
 /// Claude changing an app. `send_to_app`: files and text the user's agent hands an app become its data through Convert, a confined
 /// turn whose text never returns to the agent, and the data each send replaced is kept for one Undo Send. `edit_app`: a Claude run
-/// confined to the app's folder changes its code, and the save rebuilds it; an app from a link is marked edited, so it stops taking
-/// updates from its source.
+/// confined to the app's folder changes its code, and the save rebuilds it.
 @MainActor
 final class AppChanges {
   /// The largest file sent, in bytes.
@@ -134,12 +133,6 @@ final class AppChanges {
     // The instruction can carry conversation text into code that runs with the fetch grant, so it is asked like a send.
     let asked = try await askIfItCanFetch(loaded, work: "edit", detail: instruction, confirm: String(localized: .appEditConfirm), in: window) { String(localized: .appEditQuestion(name: $0, hosts: $1)) }
     guard asked != nil else { return "The user did not allow the edit." }
-
-    // Marked before the run writes anything, so a failed run still keeps its changes and a link update can't replace the entry.
-    if var source = try AppSource.read(appFolder: folder), !source.edited {
-      source.edited = true
-      try source.write(in: folder.deletingLastPathComponent())
-    }
 
     var options = AppAsk.confinedOptions(in: folder)
     options.tools = ["Read", "Write", "Edit"]

@@ -29,7 +29,6 @@ public final class AppServices {
   public private(set) lazy var artifacts = ArtifactRuntime(services: self)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(runtime: artifacts)
   public private(set) lazy var appHost = AppHost(runtime: artifacts)
-  public private(set) lazy var appInstaller = AppInstaller(runtime: artifacts) { [unowned self] in windows.all }
   public private(set) lazy var search = Search(services: self)
   private(set) lazy var appPanels = AppPanels(services: self)
   public private(set) lazy var appSessions = AppSessions(services: self)

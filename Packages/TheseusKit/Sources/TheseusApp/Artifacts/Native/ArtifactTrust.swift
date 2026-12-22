@@ -149,22 +149,17 @@ public final class ArtifactTrust {
   }
 
   /// Records the user's approval of the manifest of `expectedHash`, so the artifact runs with what it declares until the manifest
-  /// changes, and with `vouch` the user's vouch for its sources as they are now. A capability this Theseus does not know refuses it,
-  /// and an app from a link is never vouched for.
+  /// changes, and with `vouch` the user's vouch for its sources as they are now. A capability this Theseus does not know refuses it.
   func approve(_ folder: URL, expectedHash: String, vouch: Bool) throws {
     let folder = LocalArtifact.canonicalFolder(folder)
     let check = try ManifestCheck(folder: folder)
     guard expectedHash == check.hash else { throw ManifestChanged() }
 
-    let source = try check.source()
-
-    switch check.refusal(source: source) {
-    case .linkedConversations: throw ToolFailure(String(localized: .artifactApprovalLinkedConversations))
-    case .unknown(let names): throw ToolFailure("\(runtime.name(of: folder)) declares \(names.joined(separator: ", ")), which this Theseus does not know.")
-    case nil: break
+    guard check.grants.unknown.isEmpty else {
+      throw ToolFailure("\(runtime.name(of: folder)) declares \(check.grants.unknown.joined(separator: ", ")), which this Theseus does not know.")
     }
 
-    let sources = vouch && source == nil ? try LocalArtifact.sourceHashes(in: folder) : nil
+    let sources = vouch ? try LocalArtifact.sourceHashes(in: folder) : nil
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
     runtime.runner(of: folder)?.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
@@ -267,9 +262,6 @@ public final class ArtifactTrust {
 
   /// Turns off a library entry moved to the Trash and forgets its record.
   func forgetEntry(at path: String) { editRegistry(stopping: (path, false)) { $0.artifacts[path] = nil } }
-
-  /// Turns off a linked app and forgets its approval before a reinstall that needs the user's approval again.
-  func removeEntryForReinstall(at path: String) -> Bool { editRegistry(stopping: (path, false)) { $0.artifacts[path] = nil } }
 
   /// Saves an edit of the registry, with `stop` turning one artifact off even when the save fails.
   @discardableResult

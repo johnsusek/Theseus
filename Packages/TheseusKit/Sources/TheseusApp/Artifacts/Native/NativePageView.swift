@@ -13,7 +13,7 @@ final class NativePageView: NSView, NSMenuItemValidation {
     /// A native artifact crashed the runner, and the notice offers to restart it.
     case crashed(detail: String)
     /// The approval page of an artifact the user has not approved: a line per capability, then why it asks. `vouch` is how the
-    /// checkbox that lets Claude read and control the artifact starts, nil for an app that can never be vouched for.
+    /// checkbox that lets Claude read and control the artifact starts, nil for a manifest that cannot be approved.
     case approval(name: String, lines: [String], reason: String, folder: String, manifestHash: String?, vouch: Bool?)
   }
 

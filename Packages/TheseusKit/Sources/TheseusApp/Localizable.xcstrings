@@ -1055,39 +1055,6 @@
         }
       }
     },
-    "app.link.oldApprovalNotRemoved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The old approval could not be removed."
-          }
-        }
-      }
-    },
-    "app.link.installedChanged": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The installed app changed while this link was opening."
-          }
-        }
-      }
-    },
-    "app.link.sourceMismatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Library entry belongs to a different app or has no source record."
-          }
-        }
-      }
-    },
     "artifact.approval.sidebarMayAdd": {
       "extractionState": "manual",
       "localizations": {
@@ -6671,72 +6638,6 @@
         }
       }
     },
-    "app.link.invalid": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(address)@ is not a link to an app on GitHub."
-          }
-        }
-      }
-    },
-    "app.link.noWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open a project, then open the link again."
-          }
-        }
-      }
-    },
-    "app.link.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The App Could Not Be Opened"
-          }
-        }
-      }
-    },
-    "app.link.update.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update %(name)@?"
-          }
-        }
-      }
-    },
-    "app.link.update.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your data files will be kept."
-          }
-        }
-      }
-    },
-    "app.link.update": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update"
-          }
-        }
-      }
-    },
     "artifact.approval.ask": {
       "extractionState": "manual",
       "localizations": {
@@ -6755,83 +6656,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sends and receives data from %(hosts)@."
-          }
-        }
-      }
-    },
-    "artifact.approval.source": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From %(address)@ at commit %(commit)@."
-          }
-        }
-      }
-    },
-    "artifact.approval.linkedConversations": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apps installed from links cannot access conversations."
-          }
-        }
-      }
-    },
-    "artifact.approval.defaultRef": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Default branch %(ref)@"
-          }
-        }
-      }
-    },
-    "artifact.approval.otherRef": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non-default ref %(ref)@"
-          }
-        }
-      }
-    },
-    "artifact.approval.unverifiedRef": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ref %(ref)@ (unverified)"
-          }
-        }
-      }
-    },
-    "artifact.menu.showSource": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Source"
-          }
-        }
-      }
-    },
-    "artifact.menu.remove": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove App"
           }
         }
       }
