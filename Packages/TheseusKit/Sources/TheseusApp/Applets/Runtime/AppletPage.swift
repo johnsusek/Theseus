@@ -170,22 +170,25 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   /// What the manifest declares, or why it cannot open.
   private var approvalStatus: AppletPageView.Status {
     let check: ManifestCheck
+    let source: AppletSource?
 
     do {
       check = try ManifestCheck(folder: loaded.folder)
+      source = try AppletSource.read(appletFolder: loaded.folder)
     } catch {
       return .stopped(title: String(localized: .appletCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
     }
 
     let name = check.manifest.name
+    let from = source.map { [$0.approvalDescription] } ?? []
     let reason = runtime.trust.approved(loaded.folder) == nil ? String(localized: .appletApprovalReason) : String(localized: .appletApprovalReasonChanged)
 
     guard check.grants.unknown.isEmpty else {
-      return .approval(name: name, lines: [String(localized: .appletApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
+      return .approval(name: name, lines: from + [String(localized: .appletApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
     }
 
     // The checkbox starts checked only while the applet is vouched for.
-    let lines = runtime.trust.approvalLines(for: loaded.folder, grants: check.grants) + [runtime.trust.sidebarApprovalLine(for: loaded.folder)]
+    let lines = from + runtime.trust.approvalLines(for: loaded.folder, grants: check.grants) + [runtime.trust.sidebarApprovalLine(for: loaded.folder)]
     return .approval(name: name, lines: lines, reason: reason, folder: loaded.folder.path, manifestHash: check.hash, vouch: runtime.trust.isVouched(loaded.folder))
   }
 

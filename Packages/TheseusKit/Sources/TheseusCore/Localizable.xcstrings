@@ -23,6 +23,237 @@
         }
       }
     },
+    "applet.import.outside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet's folder is outside the repo."
+          }
+        }
+      }
+    },
+    "applet.import.fileCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet has more than %(count)lld importable files."
+          }
+        }
+      }
+    },
+    "applet.import.byteCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet has more than 5 MiB of importable files."
+          }
+        }
+      }
+    },
+    "applet.import.manifestMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The folder has no %(name)@."
+          }
+        }
+      }
+    },
+    "applet.import.folderMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet's folder is missing from the repo."
+          }
+        }
+      }
+    },
+    "applet.import.notFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet's path is not a folder."
+          }
+        }
+      }
+    },
+    "applet.import.noSwiftSources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet has no Swift source files."
+          }
+        }
+      }
+    },
+    "applet.import.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ could not be read."
+          }
+        }
+      }
+    },
+    "applet.import.hardLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ is a hard link."
+          }
+        }
+      }
+    },
+    "applet.import.symbolicLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ is a symbolic link."
+          }
+        }
+      }
+    },
+    "applet.import.specialFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ is not a regular file."
+          }
+        }
+      }
+    },
+    "applet.download.refInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub did not name a commit for %(address)@."
+          }
+        }
+      }
+    },
+    "applet.download.refMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub has no branch or tag named %(name)@ in %(address)@."
+          }
+        }
+      }
+    },
+    "applet.download.unpack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repo's archive did not unpack: %(reason)@"
+          }
+        }
+      }
+    },
+    "applet.download.listing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repo's archive could not be listed within the 8 MiB limit."
+          }
+        }
+      }
+    },
+    "applet.download.layout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repo's archive is not laid out as GitHub's are."
+          }
+        }
+      }
+    },
+    "applet.download.specialFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet's archive contains a link or special file."
+          }
+        }
+      }
+    },
+    "applet.download.entryCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet's archive subtree has more than 800 entries."
+          }
+        }
+      }
+    },
+    "applet.download.expandedSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet's archive subtree expands to more than 50 MiB."
+          }
+        }
+      }
+    },
+    "applet.download.http": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub answered %(status)lld for %(path)@."
+          }
+        }
+      }
+    },
+    "applet.download.downloadSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download from %(host)@ passed %(limit)lld KiB."
+          }
+        }
+      }
+    },
     "applet.registry.read": {
       "extractionState": "manual",
       "localizations": {

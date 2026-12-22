@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Add to Dock, Undo Send and Allow Claude for an applet: the one a menu item names by its tab id or
+/// Add to Dock, Undo Send, Allow Claude, Show Source and Remove for an applet: the one a menu item names by its tab id or
 /// folder, or for the menu bar, the one the sidebar shows or the Viewer has selected. Menu bar items reach a conversation's commands
 /// through its window, beside its Viewer; the menus of a tab, a page and the Artifacts list target them.
 @MainActor
@@ -20,7 +20,9 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     let actions: [(LocalizedStringResource, Selector)] = [
       (.appletDockMenu, #selector(addToDock(_:))),
       (.appletMenuUndoSend, #selector(undoSend(_:))),
-      (.appletVouchAllow, #selector(vouchForApplet(_:)))
+      (.appletVouchAllow, #selector(vouchForApplet(_:))),
+      (.appletMenuShowSource, #selector(showAppletSource(_:))),
+      (.appletMenuRemove, #selector(removeApplet(_:)))
     ]
 
     return actions.compactMap { title, action in
@@ -102,6 +104,38 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     services.applets.trust.vouch(for: folder, window: viewer.conversation.window)
   }
 
+  private func linkedApplet(_ folder: URL) -> AppletSource? {
+    do {
+      return try AppletSource.read(appletFolder: folder)
+    } catch {
+      log.error("Source of \(folder.path, privacy: .public) unreadable: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  /// Opens the applet's folder on GitHub at the commit it came from.
+  @objc func showAppletSource(_ sender: Any?) {
+    guard let source = folder(sender).flatMap(linkedApplet), let link = URL(string: source.address).flatMap(AppletLink.init) else { return }
+
+    let tree = link.path.isEmpty ? "" : "/" + link.path
+    viewer.conversation.showInViewer(.page("https://github.com/\(link.owner)/\(link.repo)/tree/\(source.commit)\(tree)"))
+  }
+
+  @objc func removeApplet(_ sender: Any?) {
+    guard let folder = folder(sender), linkedApplet(folder) != nil else { return }
+
+    do {
+      try services.appletInstaller.removeLinkedApplet(folder)
+
+      let applet = LocalArtifact.id(for: folder)
+
+      for conversation in services.windows.conversations { conversation.viewer.closeApplet(applet) }
+      for window in Set(services.windows.all + services.windows.conversations.map(\.host)) { window.split.container?.removeApplet(applet) }
+    } catch {
+      showError(error, as: String(localized: .appletLinkFailed), on: viewer.conversation.window)
+    }
+  }
+
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let runtime = services.applets
 
@@ -112,6 +146,8 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
       return folder(menuItem).map(runtime.changes.canUndoSend) == true
     case #selector(vouchForApplet(_:)):
       return folder(menuItem).map { runtime.trust.mayServe($0) && runtime.trust.vouchIsStale($0) } == true
+    case #selector(showAppletSource(_:)), #selector(removeApplet(_:)):
+      return folder(menuItem).flatMap(linkedApplet) != nil
     default:
       return true
     }

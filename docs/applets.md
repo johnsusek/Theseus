@@ -13,6 +13,7 @@ A folder with an `index.html` is a web artifact instead; see [Artifacts](artifac
 - A sidebar list adds a segment to the picker above the sidebar. Right-click the picker to hide any segment, which also takes that list out of the View menu.
 - Saving a file recompiles an applet in about two seconds and swaps the running views, which resets their `@State`.
 - An applet's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
+- A `theseus://` link opens an applet someone published on GitHub, after you approve what it asks for.
 
 ### With Claude
 
@@ -23,7 +24,7 @@ Ask in plain words: "Make an applet that scales this recipe to any number of ser
 - It reads the lines the applet writes with `theseus.log`.
 - After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
 - `send_to_applet` turns files or text into an applet's data: "add these recipes to this applet". A separate Claude turn sees only what is sent and the applet's data files, and writes the new data. Undo Send on the tab's menu puts the old data back.
-- `edit_applet` changes an applet's code through a separate Claude run that can read and write only the applet's folder. Use it for applets you didn't write, such as one in a cloned repository. Each edit asks for your permission first, as `send_to_applet` does.
+- `edit_applet` changes an applet's code through a separate Claude run that can read and write only the applet's folder. Use it for applets you didn't write, such as one in a cloned repository or from a link. Each edit asks for your permission first, as `send_to_applet` does.
 
 Claude's page tools and `show_applet` read and open only an applet you let Claude read and control. Any other applet, such as one from a cloned repository, stays yours: `send_to_applet` and `edit_applet` tell Claude only which data files changed or whether the build passed, so text in the applet's files never reaches your conversation.
 
@@ -149,6 +150,18 @@ Theseus keys each record by the folder's real path, so a symlink or another lett
 
 Applet code runs in a sandbox that can't read your files, use the network, read the clipboard, open URLs or start other programs. The compiler runs in a sandbox too, with no network and no access to your files outside the applet's folder. An applet can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes, so open only code you asked for or have read. [Applet security](#applet-security) lists each layer and what it leaves open.
 
+### Applets from links
+
+An address such as `theseus://github.com/owner/repo/path?ref=main` names an applet folder in a public GitHub repository. Set `ref` to a branch or tag, or leave it out to use the repository's default branch. The folder holds `applet.json` and the Swift files, as any applet folder does.
+
+Opening the link downloads the applet into your Library at the commit the ref names and opens it on the approval page, which also shows the GitHub address and that commit. From there it follows the same rules as an applet in a cloned repository: the same capabilities, the same approval and the same checkbox for letting Claude read and control it. Nothing compiles until you click Open, and Remove Theseus Applet discards the download.
+
+Opening the link again after a new commit offers an update, which keeps your data files. An update that changes `applet.json` waits on the approval page again, and one that changes a Swift file ends Claude's access until you click Allow Claude, as a `git pull` would. Updates stop once `edit_applet` has changed the applet.
+
+Theseus imports `.swift`, `.json` and `.md` files and skips hidden files and folders, up to 200 files and 5 MiB. The compressed archive and the unpacked applet folder each have a 50 MiB limit, the archive listing 8 MiB, and the applet folder 800 entries, folders included. Symbolic links, hard links and special files in the applet folder refuse the download.
+
+The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove Theseus Applet, which moves the Library copy to the Trash.
+
 ### Crashes
 
 Each applet runs in a process of its own, and up to eight run at once; past that, the one shown least recently gives up its process until you show it again. A crash stops only that applet. Theseus turns it off and names it in a notice. Restart in its tab or Turn On in the notice starts it again, and so does Claude calling `show_applet` after a fix. The Artifacts section of Window > Projects lists every applet and web artifact and shows an applet's state, with a checkbox to turn it off.
@@ -224,15 +237,17 @@ Claude in an applet's panel can read and write only the applet's folder. It gets
 
 # Applet security
 
-An applet is Swift source that Theseus compiles and runs on your Mac. One found in a repository you cloned was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the Theseus app’s own process.
+An applet is Swift source that Theseus compiles and runs on your Mac. One opened from a `theseus://` link, or found in a repository you cloned, was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the Theseus app’s own process.
 
 ### Before any code runs
 
-- The host draws the approval page, with one line for each capability `applet.json` asks for. Nothing compiles until you click Open.
+- A link names a folder in a public GitHub repository. Its branch or tag is resolved to a commit through GitHub’s API and the download is that commit’s tarball, so what you approve is one SHA.
+- The archive’s listing is checked before anything is unpacked: at most 50 MiB and 800 entries, with no symbolic links, hard links or special files under the applet’s folder. Only regular `.swift`, `.json` and `.md` files are copied in, at most 200 files and 5 MiB. Hidden files and folders are skipped, so `.claude/`, `.mcp.json` and the like never reach the Library copy.
+- The host draws the approval page, with one line for each capability `applet.json` asks for, and for an applet from a link its source address and commit. Nothing compiles until you click Open.
 - The host refuses an `applet.json` over 64 KB, and a name longer than 64 characters or holding a line break, control or format character, because it prints the name in its own prompts.
-- On the three consent sheets (`open`, send and edit), Return does not confirm, and the confirming button stays disabled for the first half second.
+- On the four consent sheets (link update, `open`, send and edit), Return does not confirm, and the confirming button stays disabled for the first half second.
 - Every applet folder the registry has not recorded opens on the approval page, whoever wrote it and however it was opened; `show_applet` compiles nothing for it.
-- An approval is the SHA-256 of `applet.json`, kept in `~/Library/Application Support/Theseus/Applets/registry.json`, outside every project, keyed by the folder’s real path (symlinks resolved, letter case as the volume keeps it). If the manifest changes, by `git pull` or by hand, the applet does not run until you approve it again, and the approval page marks each capability the new manifest adds.
+- An approval is the SHA-256 of `applet.json`, kept in `~/Library/Application Support/Theseus/Applets/registry.json`, outside every project, keyed by the folder’s real path (symlinks resolved, letter case as the volume keeps it). If the manifest changes, by `git pull` or by hand, the applet does not run until you approve it again, and the approval page marks each capability the new manifest adds. A newer commit behind a link is offered as an update and installs only when you accept it.
 
 ### Compiling
 
@@ -300,7 +315,7 @@ The host makes every `fetch` request, since the applet's process has no network.
 - macOS refuses to start a runner whose container has a wrong link at its top level. The host removes such links before each start, and a runner that still won't start is left out of the pool until Theseus quits, so the eight-applet limit drops by one. Whether an applet can plant such a link from inside the sandbox has not been tested.
 - When Claude's Edit tool changes a source that someone else changed first, the host re-hashes the whole file into the vouch, outside change included. Claude's Write and Edit calls are the only signal; the host does not check what the file held before.
 - `edit_applet` runs outside the conversation's session, so its saves count as outside edits and end the vouch of an applet you vouched for.
-- An applet you grant `conversations` sends prompts as you, so it can do whatever Claude can in that conversation's permission mode, with no `fetch` needed. With `fetch` as well it can send your transcripts to its hosts. An applet in a cloned repository can ask for both.
+- An applet you grant `conversations` sends prompts as you, so it can do whatever Claude can in that conversation's permission mode, with no `fetch` needed. With `fetch` as well it can send your transcripts to its hosts. An applet in a cloned repository or from a link can ask for both.
 - `ask` runs on your Claude account, so each question counts against your plan and includes the account's email address.
 - The `edit_applet` session is the Claude CLI running as you. The CLI's path checks keep it in the applet's folder; no OS sandbox does.
 - The compile profile is looser than the runner's sandbox: it allows Mach lookups, running the toolchain's programs and reading any file's metadata (not its contents), and every applet's compile shares one module cache. A compiler bug reachable from Swift source would be exploited there.
@@ -319,6 +334,7 @@ The source for each layer:
 
 - Runner entitlements: the `Runner` template in [project.yml](../project.yml)
 - Compile profile: `compileProfile` in [AppletSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletSources.swift)
+- Link download and import: [AppletDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Links/AppletDownload.swift) and [AppletImport.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Links/AppletImport.swift)
 - Approval: [ArtifactRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/ArtifactRegistry.swift)
 - Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/RunnerPool.swift) and [PoolRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/PoolRunner.swift)
 - Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/ContextService.swift)
@@ -335,6 +351,7 @@ The source for each layer:
 | `pip install` | A source distribution runs its build code with your account’s access during the install. A wheel runs nothing until it is imported, and then gets the same access. | Version pins and hashes, if you wrote them. |
 | `cargo build` | Every dependency’s `build.rs` and procedural macros run with your account’s access during the build. | `Cargo.lock`, when there is one. |
 | An applet in a cloned repository | Its own data files and the capabilities you approved. Every step is sandboxed, the compile included. | The commit you cloned and the SHA-256 of its manifest. |
+| An applet from a link | The same as one in a cloned repository. | One commit and the SHA-256 of its manifest. |
 
 #### Eight things the other methods can reach and an applet cannot
 
@@ -351,6 +368,6 @@ An applet has less access to your Mac than every other method, **because no step
 
 An applet is behind the other rows in three ways:
 
-- Nobody reviews or signs it. Its only reputation is the repository it came from.
+- Nobody reviews or signs it. Its only reputation is the repository or GitHub account it came from.
 - The sandbox around it is young. Apple wrote the App Sandbox, but the deny rules, the XPC connection’s checks and the `fetch` rules first shipped in December 2026 and no one outside the project has attacked them, whereas browser sandboxes have had bug bounties on them since about 2010. The compile step also depends on `sandbox-exec`, which Apple marks deprecated.
 - The comparison is unfair to the tools above. They install software that works on your files, and an applet cannot: no capability gives it a file or a folder. A file’s contents reach it only when you ask Claude to send them with `send_to_applet`, which copies text into the applet’s data files. A tool that has to read or change your files cannot be an applet.

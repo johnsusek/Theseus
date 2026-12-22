@@ -29,6 +29,7 @@ public final class AppServices {
   public private(set) lazy var applets = AppletRuntime(services: self)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(runtime: applets)
   public private(set) lazy var appletProcesses = AppletProcesses(runtime: applets)
+  public private(set) lazy var appletInstaller = AppletInstaller(runtime: applets) { [unowned self] in windows.all }
   public private(set) lazy var search = Search(services: self)
   private(set) lazy var appletPanels = AppletPanels(services: self)
   public private(set) lazy var appletSessions = AppletSessions(services: self)

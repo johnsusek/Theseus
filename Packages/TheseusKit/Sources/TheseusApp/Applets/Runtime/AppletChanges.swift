@@ -4,7 +4,8 @@ import TheseusCore
 
 /// Claude changing an applet. `send_to_applet`: files and text the user's agent hands an applet become its data through Convert, a confined
 /// turn whose text never returns to the agent, and the data each send replaced is kept for one Undo Send. `edit_applet`: a Claude run
-/// confined to the applet's folder changes its code, and the save rebuilds it.
+/// confined to the applet's folder changes its code, and the save rebuilds it; an applet from a link is marked edited, so it stops
+/// taking updates from its source.
 @MainActor
 final class AppletChanges {
   /// The largest file sent, in bytes.
@@ -133,6 +134,12 @@ final class AppletChanges {
     // The instruction can carry conversation text into code that runs with the fetch grant, so it is asked like a send.
     let asked = try await askIfItCanFetch(loaded, work: "edit", detail: instruction, confirm: String(localized: .appletEditConfirm), in: window) { String(localized: .appletEditQuestion(name: $0, hosts: $1)) }
     guard asked != nil else { return "The user did not allow the edit." }
+
+    // Marked before the run writes anything, so a failed run still keeps its changes and a link update can't replace the entry.
+    if var source = try AppletSource.read(appletFolder: folder), !source.edited {
+      source.edited = true
+      try source.write(in: folder.deletingLastPathComponent())
+    }
 
     var options = AppletAsk.confinedOptions(in: folder)
     options.tools = ["Read", "Write", "Edit"]

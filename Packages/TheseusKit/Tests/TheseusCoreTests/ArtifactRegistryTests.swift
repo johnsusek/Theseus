@@ -84,6 +84,26 @@ extension ArtifactRegistry {
     #expect(registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
   }
 
+  @Test func anAppletFromALinkIsApprovedAndVouchedForLikeAnyFolder() throws {
+    let library = temporaryFolder()
+    let entry = library.appending(path: "0123456789abcdef", directoryHint: .isDirectory)
+    let folder = entry.appending(path: "applet", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    try Data(#"{"name": "Pantry", "capabilities": {"conversations": {}}}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+    try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
+    try AppletSource(address: "theseus://github.com/someone/applets", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
+    #expect(try AppletSource.read(appletFolder: folder, library: library) != nil)
+
+    let check = try ManifestCheck(folder: folder)
+    var registry = ArtifactRegistry()
+
+    registry.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: try LocalArtifact.sourceHashes(in: folder))
+    #expect(registry.approval(of: folder, check: check) == .on)
+    #expect(registry.isVouched(folder))
+  }
+
   @Test func anOutsideEditEndsTheVouchUntilTheUserGivesItAgain() throws {
     let (parent, folder) = try artifactFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
