@@ -4,7 +4,7 @@ import Foundation
 /// Joins a snapshot's two lists into skills. What the CLI reports is the source of truth; disk is read only for frontmatter, and for the file of a
 /// skill only the user can run, which the CLI reports without a path.
 public enum SkillCatalog {
-  public static func skills(from snapshot: SkillSnapshot, project: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [Skill] {
+  public static func skills(from snapshot: SkillSnapshot, project: URL, config: URL = ClaudePaths.configDirectory) -> [Skill] {
     let commands = Dictionary(snapshot.commands.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
     let loadableNames = Set(snapshot.loadable.map(\.name))
     var skills: [Skill] = []
@@ -16,7 +16,7 @@ public enum SkillCatalog {
     }
 
     for command in snapshot.commands where !command.builtin && !loadableNames.contains(command.name) {
-      let found = userOnlyFile(command.name, project: project, home: home)
+      let found = userOnlyFile(command.name, project: project, config: config)
       skills.append(skill(command.name, group: found?.group ?? .other, file: found?.file, command: command, loadable: false))
     }
 
@@ -45,8 +45,7 @@ public enum SkillCatalog {
     return description
   }
 
-  private static func userOnlyFile(_ name: String, project: URL, home: URL) -> (file: URL, group: Skill.Group)? {
-    let claude = home.appending(path: ".claude")
+  private static func userOnlyFile(_ name: String, project: URL, config claude: URL) -> (file: URL, group: Skill.Group)? {
     // The CLI names a command in a subfolder of commands with a colon, such as `frontend:component`.
     let command = name.replacingOccurrences(of: ":", with: "/")
     let candidates: [(URL, Skill.Group)] = [

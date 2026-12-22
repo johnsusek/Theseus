@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 import Observation
 
@@ -49,7 +50,9 @@ public final class DoctorFindings {
     Task {
       let claude = await ClaudeSearch.shared.lookup()
       let home = FileManager.default.homeDirectoryForCurrentUser
-      let found = await Task.detached(priority: .utility) { DoctorChecks.all(home: home, projects: projects, claude: claude, now: .now) }.value
+      let found = await Task.detached(priority: .utility) {
+        DoctorChecks.all(home: home, config: ClaudePaths.configDirectory, globalConfig: ClaudePaths.globalConfig, projects: projects, claude: claude, now: .now)
+      }.value
       isChecking = false
 
       if found != problems { problems = found }

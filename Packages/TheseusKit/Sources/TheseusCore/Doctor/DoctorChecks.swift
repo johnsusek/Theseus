@@ -4,9 +4,10 @@ import Foundation
 /// Doctor's checks: quick reads of Claude's files on disk, for the user's own setup and for each project. None starts the CLI or uses the
 /// network.
 public enum DoctorChecks {
-  /// Every problem in the setup under `home` and in `projects`: errors first, the user's own before each project's.
-  public static func all(home: URL, projects: [URL], claude: ClaudeLookup, now: Date) -> [DoctorProblem] {
-    var examination = Examination(home: home.standardizedFileURL, claude: claude, now: now)
+  /// Every problem in the CLI's folder `config`, its `globalConfig` file and `projects`: errors first, the user's own before each
+  /// project's. `home` is where commands and `~` imports resolve.
+  public static func all(home: URL, config: URL, globalConfig: URL, projects: [URL], claude: ClaudeLookup, now: Date) -> [DoctorProblem] {
+    var examination = Examination(home: home.standardizedFileURL, config: config.standardizedFileURL, stateFile: globalConfig.standardizedFileURL, claude: claude, now: now)
     examination.checkUser()
 
     for project in projects { examination.checkProject(project.standardizedFileURL) }
@@ -29,18 +30,21 @@ private struct Invocable {
 private struct Examination {
   let home: URL
   let config: URL
+  /// `~/.claude.json`, which holds user and local MCP servers and skill usage.
+  let stateFile: URL
   let searchPath: String?
   let now: Date
   var problems: [DoctorProblem] = []
-  /// `~/.claude.json`, which holds user and local MCP servers and skill usage.
+  /// What `stateFile` holds.
   var state: [String: Any] = [:]
   /// Nil when the plugin list is missing or broken, so enabled plugins go unchecked.
   var installed: Set<String>?
   var personal: [Invocable] = []
 
-  init(home: URL, claude: ClaudeLookup, now: Date) {
+  init(home: URL, config: URL, stateFile: URL, claude: ClaudeLookup, now: Date) {
     self.home = home
-    self.config = home.appending(path: ".claude", directoryHint: .isDirectory)
+    self.config = config
+    self.stateFile = stateFile
     self.now = now
 
     switch claude {
@@ -80,7 +84,6 @@ private struct Examination {
   // MARK: User
 
   mutating func checkUser() {
-    let stateFile = home.appending(path: ".claude.json")
     // It runs to megabytes and holds account details, so the detail shows only the parser's message.
     state = read(stateFile, .stateUnreadable, .settings, project: nil, showsText: false) ?? [:]
 
@@ -176,10 +179,10 @@ private struct Examination {
     let local = (state["projects"] as? [String: Any])?[project.path] as? [String: Any] ?? [:]
     var disabled = Set(local["disabledMcpjsonServers"] as? [String] ?? [])
 
-    // A project at the home folder shares its .claude folder with the user's setup, which is checked already.
-    if project != home {
-      let claude = project.appending(path: ".claude", directoryHint: .isDirectory)
+    let claude = project.appending(path: ".claude", directoryHint: .isDirectory)
 
+    // A project whose .claude folder is the CLI's own, as at the home folder, had it checked with the user's setup.
+    if claude.path != config.path {
       for file in [claude.appending(path: "settings.json"), claude.appending(path: "settings.local.json")] {
         guard let settings = read(file, .settingsUnreadable, .settings, project: project) else { continue }
 
@@ -201,7 +204,7 @@ private struct Examination {
 
     if let mcp = read(mcpFile, .mcpConfigUnreadable, .mcpServers, project: project) { checkServers(mcp["mcpServers"], file: mcpFile, project: project, directory: project, skipping: disabled) }
 
-    checkServers(local["mcpServers"], file: home.appending(path: ".claude.json"), project: project, directory: project)
+    checkServers(local["mcpServers"], file: stateFile, project: project, directory: project)
 
     for name in ["CLAUDE.md", "CLAUDE.local.md"] { checkImports(project.appending(path: name), project: project) }
 
