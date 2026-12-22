@@ -3761,6 +3761,29 @@
         }
       }
     },
+    "panel.shellNoOutput": {
+      "comment": "Shown in the bottom panel when the CLI did not name a background command's output file.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No output file was reported for this command."
+          }
+        }
+      }
+    },
+    "panel.shellStopFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't stop the command"
+          }
+        }
+      }
+    },
     "panel.sources": {
       "extractionState": "manual",
       "localizations": {

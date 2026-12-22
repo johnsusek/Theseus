@@ -32,6 +32,18 @@ extension TranscriptBuilder {
     let handedBack: Set<String>
     let files: ActivityFileCache.Index
     var layout = TurnLayout()
+
+    /// Whether the call started a background command that still runs.
+    func runsShell(_ toolUseId: String) -> Bool {
+      isLive && transcript.tasks.contains { $0.toolUseId == toolUseId && $0.isRunningShell }
+    }
+
+    /// Under a running background command's output, the link that shows that output in the bottom panel.
+    func shellLink(_ toolUseId: String) -> [DetailBlock] {
+      guard runsShell(toolUseId), let url = URL(string: "\(shellLinkScheme):\(toolUseId)") else { return [] }
+
+      return [.openShell(url)]
+    }
   }
 
   struct Analysis {

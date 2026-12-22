@@ -1,9 +1,12 @@
 import AppKit
+import ClaudeWorkspace
 import Observation
 import TheseusCore
+import TheseusUI
 
-/// A project window's bottom panel: the servers of the conversation's project that have run and the window's terminals as rows, the
-/// one whose output shows, and whether the panel is on screen. Hiding it stops nothing, and it hides when its last row goes.
+/// A project window's bottom panel: the servers of the conversation's project that have run, Claude's background shells in that
+/// project while they run and the window's terminals as rows, the one whose output shows, and whether the panel is on screen. Hiding it
+/// stops nothing, and it hides when its last row goes.
 @MainActor
 @Observable
 final class BottomPanel: NSObject, NSMenuItemValidation {
@@ -13,15 +16,55 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
   var onlyErrors = false
   @ObservationIgnored private var terminals: [PanelRows.Source: EmbeddedTerminal] = [:]
   @ObservationIgnored private var listed: [PanelRows.Job] = []
+  @ObservationIgnored private var listedShells: [BackgroundShell] = []
   @ObservationIgnored let servers: WindowServers
+  @ObservationIgnored private let workspace: Workspace
+  /// The window's project, which holds the sessions of its worktrees too.
+  @ObservationIgnored private let project: URL
 
   var selectedTerminal: EmbeddedTerminal? { rows.selectedId.flatMap { terminals[$0] } }
   var selectedServer: PreviewServers.Run? { rows.selectedId.flatMap { server($0) } }
 
-  init(servers: WindowServers) {
+  var selectedShell: BackgroundShell? {
+    guard case .shell(let taskId) = rows.selectedId else { return nil }
+
+    return listedShells.first { $0.taskId == taskId }
+  }
+
+  /// The selected server's log or shell's output.
+  var selectedLog: PanelLog? {
+    if let server = selectedServer { return PanelLog(server, onlyErrors: onlyErrors) }
+
+    guard let shell = selectedShell else { return nil }
+
+    return PanelLog(id: "shell/\(shell.taskId)", file: shell.output, header: nil, isRunning: true, onlyErrors: false)
+  }
+
+  /// The background shells of the project's conversations whose process is attached, with their conversations.
+  private var runningShells: [(session: Session, shell: BackgroundShell)] {
+    guard let record = workspace.projects.first(where: { $0.path.standardizedFileURL.path == project.standardizedFileURL.path }) else { return [] }
+
+    return record.sessions.filter { $0.live?.isRunning == true }.flatMap { session in session.backgroundShells.map { (session, $0) } }
+  }
+
+  init(servers: WindowServers, workspace: Workspace, project: URL) {
     self.servers = servers
+    self.workspace = workspace
+    self.project = project
     super.init()
     keepCurrent(self) { $0.followServers() }
+    keepCurrent(self) { $0.followShells() }
+  }
+
+  /// A background shell is a row while it runs.
+  private func followShells() {
+    let shells = runningShells.map(\.shell)
+    guard shells != listedShells else { return }
+
+    listedShells = shells
+    rows.showShells(shells.map { ($0.taskId, $0.description) })
+
+    if rows.list.isEmpty { isShown = false }
   }
 
   /// The project's latest server of each configuration is a row from its first start on.
@@ -90,6 +133,29 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
 
   func openLogFile(_ id: PanelRows.Source) {
     if let server = server(id) { NSWorkspace.shared.open(server.log) }
+  }
+
+  // MARK: Shells
+
+  /// Shows the panel on the output of the background shell that the tool call started, while it runs.
+  func showShell(toolUseId: String) {
+    followShells()
+    guard let shell = listedShells.first(where: { $0.toolUseId == toolUseId }) else { return }
+
+    isShown = true
+    select(.shell(shell.taskId))
+  }
+
+  func stopShell(_ id: PanelRows.Source) {
+    guard case .shell(let taskId) = id, let live = runningShells.first(where: { $0.shell.taskId == taskId })?.session.live else { return }
+
+    Task { [weak window = servers.window] in
+      do {
+        try await live.engine.stopTask(taskId)
+      } catch {
+        showError(error, as: String(localized: .panelShellStopFailed), on: window)
+      }
+    }
   }
 
   // MARK: Terminals

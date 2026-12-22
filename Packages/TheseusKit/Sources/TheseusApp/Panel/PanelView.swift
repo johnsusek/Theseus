@@ -40,7 +40,7 @@ final class PanelView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PanelView is built in code") }
 
-  /// Shows the model's rows with the selected one's output, and reads a running server's log again each second.
+  /// Shows the model's rows with the selected one's output, and reads a running server's log or shell's output again each second.
   /// The keyboard stays in the panel when the terminal that had it goes. A panel hidden because its last row closed still refreshes, so
   /// the output lets go of that row's terminal.
   func refresh() {
@@ -57,7 +57,7 @@ final class PanelView: NSView {
 
     if hadFocus, !output.terminalHasFocus { window?.makeFirstResponder(output.terminal ?? list.table) }
 
-    guard panel.selectedServer?.isRunning == true else {
+    guard panel.selectedLog?.isRunning == true else {
       following?.cancel()
       following = nil
       return

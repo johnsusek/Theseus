@@ -56,7 +56,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
   private let display = Display()
   private let history: HistoryPageController
-  private lazy var links = ConversationLinks(conversation: conversation, workspace: services.workspace, window: { [unowned self] in window }, show: { [unowned self] in showInViewer($0) }, showTurn: { [unowned self] in showTurn($0) }, switchBack: { [unowned self] in switchBackModel(nil) }, showConversation: { [services] in services.windows.showConversation($0) })
+  private lazy var links = ConversationLinks(conversation: conversation, workspace: services.workspace, window: { [unowned self] in window }, show: { [unowned self] in showInViewer($0) }, showTurn: { [unowned self] in showTurn($0) }, switchBack: { [unowned self] in switchBackModel(nil) }, showConversation: { [services] in services.windows.showConversation($0) }, showShell: { [unowned self] in host.panel.showShell(toolUseId: $0) })
   /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String? {
     didSet { if restorableSessionId != oldValue { services.windows.saveWindows() } }

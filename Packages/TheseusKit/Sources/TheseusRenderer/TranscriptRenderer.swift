@@ -573,6 +573,10 @@ public struct TranscriptRenderer {
         added = [line(TranscriptStyle.text(String(localized: .transcriptShowFewerLines), font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
       case .note(let text):
         added = [line(TranscriptStyle.text(text, font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset)]
+      case .openShell(let url):
+        let title = NSMutableAttributedString(attributedString: TranscriptStyle.text(String(localized: .transcriptOpenInTerminal), font: TranscriptStyle.callout, color: .linkColor))
+        title.addAttribute(.link, value: url, range: NSRange(location: 0, length: title.length))
+        added = [line(title, indent: inset)]
       }
 
       // The command block took its spacing above, under its padding.

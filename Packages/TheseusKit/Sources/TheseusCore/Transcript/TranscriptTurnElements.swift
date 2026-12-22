@@ -318,6 +318,8 @@ extension ConversationBuilder {
 
         if call?.result == nil { built.openCallIds.append(id) }
 
+        if context.runsShell(id) { built.shellIds.append(id) }
+
         guard kind == .page, let call, let page = PageCard(id: id, call: call) else { continue }
 
         built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page), spacing: 10))
@@ -599,7 +601,7 @@ extension TurnBuilding {
 
     guard row.isExpanded else { return }
 
-    let detail = toolDetail(id: id, name: name, input: input, kind: kind, call: call)
+    let detail = toolDetail(id: id, name: name, input: input, kind: kind, call: call) + context.shellLink(id)
 
     if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
   }

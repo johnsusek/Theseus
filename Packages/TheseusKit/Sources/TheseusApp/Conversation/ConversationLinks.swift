@@ -13,10 +13,11 @@ struct ConversationLinks {
   private let showTurn: (Int) -> Void
   private let switchBack: () -> Void
   private let showConversation: (Session) -> Void
+  private let showShell: (String) -> Void
 
-  /// `window` holds the sheet for a link whose file is missing, `show` shows a page or file in the Viewer, and `showConversation`
-  /// opens a mentioned session.
-  init(conversation: Conversation, workspace: Workspace, window: @escaping () -> NSWindow?, show: @escaping (ViewerTarget) -> Void, showTurn: @escaping (Int) -> Void, switchBack: @escaping () -> Void, showConversation: @escaping (Session) -> Void) {
+  /// `window` holds the sheet for a link whose file is missing, `show` shows a page or file in the Viewer, `showConversation`
+  /// opens a mentioned session, and `showShell` shows the output of the background command a tool call started.
+  init(conversation: Conversation, workspace: Workspace, window: @escaping () -> NSWindow?, show: @escaping (ViewerTarget) -> Void, showTurn: @escaping (Int) -> Void, switchBack: @escaping () -> Void, showConversation: @escaping (Session) -> Void, showShell: @escaping (String) -> Void) {
     self.conversation = conversation
     self.workspace = workspace
     self.window = window
@@ -24,11 +25,12 @@ struct ConversationLinks {
     self.showTurn = showTurn
     self.switchBack = switchBack
     self.showConversation = showConversation
+    self.showShell = showShell
   }
 
   /// The file a transcript link names, in `folder` or a subfolder of it; nil for a link that is no file.
   static func file(ofLink link: Any, in folder: URL) -> URL? {
-    if let url = link as? URL, [sessionLinkScheme, toggleScheme, turnLinkScheme].contains(url.scheme) { return nil }
+    if let url = link as? URL, [sessionLinkScheme, toggleScheme, turnLinkScheme, shellLinkScheme].contains(url.scheme) { return nil }
 
     guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }
 
@@ -49,6 +51,11 @@ struct ConversationLinks {
     if let url = link as? URL, url.scheme == turnLinkScheme {
       if let turn = Int(url.absoluteString.dropFirst(turnLinkScheme.count + 1)) { showTurn(turn) }
 
+      return true
+    }
+
+    if let url = link as? URL, url.scheme == shellLinkScheme {
+      showShell(String(url.absoluteString.dropFirst(shellLinkScheme.count + 1)))
       return true
     }
 

@@ -81,7 +81,7 @@ extension ConversationBuilder {
       guard case .tool(let id, let name, let input, let kind, let call) = entry else { continue }
 
       let row = row(id: id, name: name, input: input, kind: kind, call: call, context: context)
-      rows.append((row, row.isExpanded ? toolDetail(id: id, name: name, input: input, kind: kind, call: call) : []))
+      rows.append((row, row.isExpanded ? toolDetail(id: id, name: name, input: input, kind: kind, call: call) + context.shellLink(id) : []))
       // A Write that replaced a file counts as an edit. A call that did not do its work counts apart, at the summary's end.
       if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(kind, call: call) ? [ToolName.edit] : phraseNames(name, input: input)).map { ($0, toolPath(kind, input: input) ?? row.target) } }
     }

@@ -18,6 +18,23 @@ import TheseusCore
     #expect(rows.list.map(\.isJob) == [true, true, false, false])
   }
 
+  @Test func shellsSitBetweenServersAndTerminalsAndGoWhenTheyStop() {
+    var rows = PanelRows()
+    let terminal = rows.addTerminal(named: "Terminal")
+
+    rows.showShells([("b1", "Poll the run")])
+    rows.showJobs([server("web")])
+    rows.showShells([("b2", "Build"), ("b1", "Poll the run")])
+
+    #expect(rows.list.map(\.id) == [.job(.server("web")), .shell("b1"), .shell("b2"), terminal])
+
+    rows.select(.shell("b1"))
+    rows.showShells([("b2", "Build")])
+
+    #expect(rows.list.map(\.id) == [.job(.server("web")), .shell("b2"), terminal])
+    #expect(rows.selectedId == .shell("b2"))
+  }
+
   @Test func theFirstRowIsSelectedAndANewTerminalTakesTheSelection() {
     var rows = PanelRows()
 

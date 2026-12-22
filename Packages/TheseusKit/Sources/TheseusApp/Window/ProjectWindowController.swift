@@ -87,7 +87,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     showsViewer = saved?.showsViewer == true
     let servers = WindowServers(runner: services.previewServers)
     let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore, runtime: services.artifacts)
-    split = ProjectSplitController(state: state, servers: servers, showsSidebar: saved?.showsSidebar ?? true)
+    split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true)
     let window: NSWindow
 
     switch style {

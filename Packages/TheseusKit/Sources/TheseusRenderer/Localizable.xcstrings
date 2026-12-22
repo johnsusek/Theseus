@@ -85,6 +85,18 @@
         }
       }
     },
+    "transcript.openInTerminal": {
+      "comment": "Under a running background command's output; shows that output in the bottom panel.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Terminal"
+          }
+        }
+      }
+    },
     "transcript.row.failed": {
       "comment": "After a tool row whose call failed.",
       "extractionState": "manual",

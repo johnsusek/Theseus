@@ -68,6 +68,9 @@ public struct ClaudeTask: Sendable, Identifiable {
   public internal(set) var endedAt: Date?
 
   public var duration: Duration? { Duration(from: startedAt, to: endedAt) }
+
+  /// A background Bash command that still runs.
+  public var isRunningShell: Bool { kind == .bash && isBackground && status.isActive }
 }
 
 extension ClaudeTask {

@@ -16,9 +16,9 @@ private final class ShowingView: NSView {
 /// why there is none.
 final class ServerOutput: NSViewController, PanelOutputSource {
   let selectedTerminal: EmbeddedTerminal? = nil
-  let onlyErrors = false
   let isShown = true
   private(set) var selectedServer: PreviewServers.Run?
+  var selectedLog: PanelLog? { selectedServer.map { PanelLog($0, onlyErrors: false) } }
   private lazy var output = PanelOutput(panel: self)
   private let note = NSTextField(wrappingLabelWithString: "")
   private var following: Task<Void, Never>?

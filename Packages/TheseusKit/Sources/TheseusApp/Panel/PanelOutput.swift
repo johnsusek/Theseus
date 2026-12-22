@@ -1,12 +1,29 @@
 import AppKit
 import TheseusCore
 
-/// What a `PanelOutput` shows: a terminal, or a server's log with only its error lines or all of them, while it is on screen.
+/// A server's log or a background shell's output file, under the command line that started it when there is one.
+struct PanelLog {
+  let id: String
+  /// Nil when the CLI did not name a shell's file.
+  let file: URL?
+  let header: String?
+  let isRunning: Bool
+  /// Shows only the lines that look like errors.
+  let onlyErrors: Bool
+}
+
+extension PanelLog {
+  @MainActor
+  init(_ server: PreviewServers.Run, onlyErrors: Bool) {
+    self.init(id: server.id, file: server.log, header: server.commandLine, isRunning: server.isRunning, onlyErrors: onlyErrors)
+  }
+}
+
+/// What a `PanelOutput` shows: a terminal, or a log, while it is on screen.
 @MainActor
 protocol PanelOutputSource: AnyObject {
   var selectedTerminal: EmbeddedTerminal? { get }
-  var selectedServer: PreviewServers.Run? { get }
-  var onlyErrors: Bool { get }
+  var selectedLog: PanelLog? { get }
   var isShown: Bool { get }
 }
 
@@ -87,7 +104,7 @@ final class PanelOutput: NSView {
   /// A terminal's shell starts the first time it shows, once the view has its size on screen.
   func refresh() {
     let selected = panel.selectedTerminal
-    let server = panel.selectedServer
+    let server = panel.selectedLog
     guard window != nil else { return }
 
     if selected !== terminal {
@@ -110,7 +127,7 @@ final class PanelOutput: NSView {
     }
 
     scroll.isHidden = selected != nil
-    let selection = server.map { LogSelection(server: $0.id, onlyErrors: panel.onlyErrors) }
+    let selection = server.map { LogSelection(server: $0.id, onlyErrors: $0.onlyErrors) }
 
     if logSelection != selection {
       readingLog?.cancel()
@@ -120,19 +137,25 @@ final class PanelOutput: NSView {
 
     guard let selection, let server, readingLog == nil else { return }
 
+    guard let file = server.file else {
+      if selection != displayedLog { log.error("No output file for \(server.id, privacy: .public)") }
+
+      return show(String(localized: .panelShellNoOutput), for: selection)
+    }
+
     var stamp: LogStamp?
 
     do {
-      let attributes = try FileManager.default.attributesOfItem(atPath: server.log.path)
+      let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
       stamp = LogStamp(size: attributes[.size] as? UInt64 ?? 0, modified: attributes[.modificationDate] as? Date ?? .distantPast)
     } catch CocoaError.fileReadNoSuchFile {
     } catch {
-      log.error("Server log not read \(server.log.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      log.error("Log not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 
     guard selection != displayedLog || stamp != shownStamp else { return }
 
-    readingLog = Task { [weak self, file = server.log, commandLine = server.commandLine] in
+    readingLog = Task { [weak self, commandLine = server.header] in
       var output = await ServerLog(file).tail(lines: 500, onlyErrors: selection.onlyErrors, search: nil)
       // The command stays the first line when the log's start is cut off or filtered out.
       if let commandLine, !output.hasPrefix(commandLine + "\n") { output = commandLine + "\n" + output }
@@ -140,7 +163,7 @@ final class PanelOutput: NSView {
       guard !Task.isCancelled, let self else { return }
 
       readingLog = nil
-      guard panel.isShown, panel.selectedServer?.id == selection.server, panel.onlyErrors == selection.onlyErrors else { return }
+      guard panel.isShown, panel.selectedLog.map({ LogSelection(server: $0.id, onlyErrors: $0.onlyErrors) }) == selection else { return }
 
       shownStamp = stamp
       show(output, for: selection)

@@ -3,7 +3,7 @@ import TheseusCore
 import TheseusUI
 
 /// One row: its kind's symbol and its name, dimmed once the server has quit or the shell has exited, and a button at the end that
-/// shows while the row is selected or under the pointer: Stop or Start for a server, Close for a terminal.
+/// shows while the row is selected or under the pointer: Stop or Start for a server, Stop for Claude's shell, Close for a terminal.
 final class PanelRowCell: NSTableCellView {
   /// Runs when the row's button is clicked.
   var onButton: () -> Void = {}
@@ -48,14 +48,19 @@ final class PanelRowCell: NSTableCellView {
 
     if !row.isRunning { state = String(localized: row.isJob ? .panelStateQuit : .panelStateExited) }
 
-    let title = String(localized: row.isJob ? (row.isRunning ? .serverStop : .serverStart) : .terminalClose)
-    let symbol = row.isJob ? (row.isRunning ? "stop.fill" : "play.fill") : "xmark"
-
+    var title = String(localized: .terminalClose)
+    var symbol = "xmark"
     let iconName: String
+
+    if row.isJob || row.isShell {
+      title = String(localized: row.isRunning ? .serverStop : .serverStart)
+      symbol = row.isRunning ? "stop.fill" : "play.fill"
+    }
 
     switch row.id {
     case .job(.task): iconName = "hammer"
     case .job(.server): iconName = "server.rack"
+    case .shell: iconName = "sparkle"
     case .terminal: iconName = "terminal"
     }
 

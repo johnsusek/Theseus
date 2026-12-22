@@ -1,10 +1,12 @@
 import Foundation
 
-/// The bottom panel's rows and the one selected: the project's servers that have run, then the window's terminals, each in the order
-/// it first appeared. A row is selected whenever there is one.
+/// The bottom panel's rows and the one selected: the project's servers that have run, then Claude's background shells while they run,
+/// then the window's terminals, each in the order it first appeared. A row is selected whenever there is one.
 public struct PanelRows: Equatable {
   public enum Source: Hashable {
     case job(PreviewServers.JobID)
+    /// A background Bash command, by its CLI task id.
+    case shell(String)
     case terminal(Int)
   }
 
@@ -16,6 +18,12 @@ public struct PanelRows: Equatable {
 
     public var isJob: Bool {
       if case .job = id { return true }
+
+      return false
+    }
+
+    public var isShell: Bool {
+      if case .shell = id { return true }
 
       return false
     }
@@ -66,6 +74,22 @@ public struct PanelRows: Equatable {
     }
 
     replace(with: rows + list.filter { !$0.isJob })
+  }
+
+  /// Takes the running shells, by task id and name. Ones already listed keep their place, new ones follow the last shell, and ones that
+  /// stopped go.
+  public mutating func showShells(_ shells: [(id: String, name: String)]) {
+    var rows = list.filter(\.isJob)
+
+    for row in list where row.isShell {
+      guard case .shell(let id) = row.id, let shell = shells.first(where: { $0.id == id }) else { continue }
+
+      rows.append(Row(id: row.id, name: shell.name))
+    }
+
+    for shell in shells where !rows.contains(where: { $0.id == .shell(shell.id) }) { rows.append(Row(id: .shell(shell.id), name: shell.name)) }
+
+    replace(with: rows + list.filter { !$0.isJob && !$0.isShell })
   }
 
   /// Adds a terminal after every other row and selects it.

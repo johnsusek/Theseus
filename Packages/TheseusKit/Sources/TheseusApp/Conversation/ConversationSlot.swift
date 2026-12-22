@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
@@ -13,9 +14,9 @@ final class ConversationSlot: NSSplitViewController {
   /// A swipe under way: the conversation it goes to, in the holder with the one on screen, and the one of the two that slides.
   private var swiping: (other: ConversationView, isBack: Bool, slide: SwipeSlide)?
 
-  init(servers: WindowServers) {
+  init(servers: WindowServers, workspace: Workspace, project: URL) {
     viewerSplit = ViewerSplit()
-    panel = BottomPanel(servers: servers)
+    panel = BottomPanel(servers: servers, workspace: workspace, project: project)
     panelView = PanelView(panel: panel)
     servers.panel = panel
     let panelController = NSViewController()

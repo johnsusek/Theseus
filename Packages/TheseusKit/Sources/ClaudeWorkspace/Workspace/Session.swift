@@ -127,6 +127,8 @@ public final class Session: Identifiable {
   public private(set) var lastTurnStartedAt: Date?
   /// How many background tasks of each kind are active, kept apart from `transcript` for the same reason.
   public private(set) var backgroundWork: [ClaudeTask.Kind: Int] = [:]
+  /// The background Bash commands that are running, kept apart from `transcript` for the same reason.
+  public private(set) var backgroundShells: [BackgroundShell] = []
 
   public var firstPrompt: String? { unloadedHistory?.firstPrompt ?? transcript.turns.lazy.compactMap { $0.prompt?.text }.first }
 
@@ -214,5 +216,28 @@ public final class Session: Identifiable {
     }
 
     if backgroundWork != work { backgroundWork = work }
+
+    let shells = transcript.tasks.compactMap { BackgroundShell($0, in: transcript) }
+
+    if backgroundShells != shells { backgroundShells = shells }
+  }
+}
+
+/// A background Bash command while it runs, and the file the CLI writes its output to.
+public struct BackgroundShell: Equatable, Sendable {
+  public let taskId: String
+  public let toolUseId: String
+  public let description: String
+  /// Nil until the call's result names it.
+  public let output: URL?
+
+  init?(_ task: ClaudeTask, in transcript: Transcript) {
+    guard task.isRunningShell, let taskId = task.taskId, let toolUseId = task.toolUseId else { return nil }
+
+    self.taskId = taskId
+    self.toolUseId = toolUseId
+    description = task.description
+    // The CLI names the file only in the text it gives Claude.
+    output = transcript.toolCall(toolUseId)?.result?.text.firstMatch(of: /Output is being written to: (\S+?\.output)/).map { URL(filePath: String($0.1)) }
   }
 }

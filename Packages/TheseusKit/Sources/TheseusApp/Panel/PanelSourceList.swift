@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// The bottom panel's rows as a list, servers then terminals, over a bar with a + button that opens a new terminal. Picking a row shows its output;
+/// The bottom panel's rows as a list, servers, then Claude's shells, then terminals, over a bar with a + button that opens a new terminal. Picking a row shows its output;
 /// a click or Return on a terminal's row also gives its shell the keyboard, so the arrow keys can pass over terminals.
 final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
   let table = ListTableView()
@@ -93,9 +93,11 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     cell.identifier = identifier
     cell.show(shown[row])
     cell.onButton = { [unowned self] in
-      guard case .terminal = id else { return panel.toggleServer(id) }
-
-      panel.closeTerminal(id)
+      switch id {
+      case .job: panel.toggleServer(id)
+      case .shell: panel.stopShell(id)
+      case .terminal: panel.closeTerminal(id)
+      }
     }
     return cell
   }
@@ -136,6 +138,8 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
       let errors = item(.serverLogErrors, #selector(toggleRowErrors(_:)))
       errors.state = panel.onlyErrors ? .on : .off
       menu.items = panel.servers.items(for: job) + [item(.serverLogOpenFile, #selector(openRowLogFile(_:))), errors]
+    } else if row?.isShell == true {
+      menu.addItem(item(.serverStop, #selector(stopShellRow(_:))))
     } else if row != nil {
       menu.addItem(item(.terminalClose, #selector(closeTerminalRow(_:))))
     }
@@ -151,6 +155,10 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
   }
 
   @objc private func toggleRowErrors(_ sender: NSMenuItem) { panel.onlyErrors.toggle() }
+
+  @objc private func stopShellRow(_ sender: NSMenuItem) {
+    if let row = sender.representedObject as? PanelRows.Source { panel.stopShell(row) }
+  }
 
   @objc private func closeTerminalRow(_ sender: NSMenuItem) {
     if let row = sender.representedObject as? PanelRows.Source { panel.closeTerminal(row) }

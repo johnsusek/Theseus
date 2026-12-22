@@ -113,6 +113,8 @@ public enum DetailBlock: Equatable {
   case more(id: String, hidden: Int)
   case less(id: String)
   case note(String)
+  /// Open in Terminal, linking to `shellLinkScheme` and the call's id.
+  case openShell(URL)
 }
 
 /// Where a row or its detail sits in an expanded group's bordered list.

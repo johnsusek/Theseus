@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeWorkspace
 import TheseusCore
 
 /// A project window's content: the sidebar of sessions, files and the other lists, and a slot that holds the conversation on screen
@@ -20,10 +21,10 @@ final class ProjectSplitController: NSSplitViewController {
   /// Runs when the sidebar shows or hides, by a command or a divider drag.
   var onSidebarShownChange: () -> Void = {}
 
-  init(state: ProjectWindowState, servers: WindowServers, showsSidebar: Bool) {
+  init(state: ProjectWindowState, servers: WindowServers, workspace: Workspace, showsSidebar: Bool) {
     self.state = state
     showsSidebarAtOpen = showsSidebar
-    slot = ConversationSlot(servers: servers)
+    slot = ConversationSlot(servers: servers, workspace: workspace, project: state.project)
     sidebarItem = state.container.map { NSSplitViewItem(sidebarWithViewController: $0) }
     super.init(nibName: nil, bundle: nil)
     let content = NSSplitViewItem(viewController: slot)

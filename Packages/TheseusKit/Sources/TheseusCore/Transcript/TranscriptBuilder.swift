@@ -91,6 +91,8 @@ public struct TranscriptBuilder {
     var agentIds: [String] = []
     /// Calls with no result yet. One can still arrive after the turn's own frames have stopped.
     var openCallIds: [String] = []
+    /// Calls whose background command ran when the turn was built, whose detail links to its output until it stops.
+    var shellIds: [String] = []
     /// Outcomes read from other reports, including findings that have no outcome yet.
     var findingOutcomes: [String: String?] = [:]
     /// Whether each agent a background-agent notice names had handed back its report, which decides what the notice's row opens.
@@ -249,6 +251,7 @@ public struct TranscriptBuilder {
   private func isCurrent(_ cached: CachedTurn, context: Context) -> Bool {
     cached.built.agentIds.map { AgentState(context.agents[$0], isLive: context.isLive) } == cached.agents
       && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
+      && cached.built.shellIds.allSatisfy { context.runsShell($0) }
       && cached.built.findingOutcomes.allSatisfy { context.outcomes[$0.key] == $0.value }
       && cached.built.noticeHandbacks.allSatisfy { context.handedBack.contains($0.key) == $0.value }
       && cached.built.linked.allSatisfy { !context.files.touched.contains($0) }
