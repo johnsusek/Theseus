@@ -65,7 +65,7 @@ import Testing
   @Test func theSandboxDeniesLaunchesTheKeychainAndDistributedNotifications() {
     let rules = AppletBundle.sandboxRules.joined(separator: "\n")
 
-    for denied in ["(deny lsopen)", "(deny process-fork)", "(deny process-exec* (subpath \"/\"))", "com.apple.SecurityServer", "/Library/Keychains", "com.apple.distributed_notifications@Uv3", "com.apple.trustd.agent"] {
+    for denied in ["(deny lsopen)", "(deny process-fork)", "(deny process-exec* (subpath \"/\"))", "com.apple.SecurityServer", "/Library/Keychains", "com.apple.distributed_notifications@Uv3", "com.apple.trustd.agent", "com.apple.ocspd"] {
       #expect(rules.contains(denied), "\(denied)")
     }
 

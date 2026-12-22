@@ -156,7 +156,7 @@ public enum AppletBundle {
     "(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\"))",
     "(deny file-read* file-write* (home-subpath \"/Library/Keychains\") (subpath \"/Library/Keychains\"))",
     "(deny mach-lookup (global-name \"com.apple.distributed_notifications@Uv3\") (global-name \"com.apple.distributed_notifications@1v3\"))",
-    "(deny mach-lookup (global-name \"com.apple.mediaremoted.xpc\") (global-name \"com.apple.quicklook.ThumbnailsAgent\") (global-name \"com.apple.AuthenticationServicesCore.AuthenticationServicesAgent\") (global-name \"com.apple.FSEvents\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.trustd.agent\"))"
+    "(deny mach-lookup (global-name \"com.apple.mediaremoted.xpc\") (global-name \"com.apple.quicklook.ThumbnailsAgent\") (global-name \"com.apple.AuthenticationServicesCore.AuthenticationServicesAgent\") (global-name \"com.apple.FSEvents\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.trustd.agent\") (global-name \"com.apple.ocspd\"))"
   ]
 
   /// The sandbox with no file or network access but reads of the Theseus bundle and the applet's build folder, the one Mach service that

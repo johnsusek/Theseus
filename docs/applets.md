@@ -294,7 +294,8 @@ The host makes every `fetch` request, since the applet's process has no network.
 - It can list the windows on screen with each one's app name and title, other apps' windows included, such as a document's file name. It cannot capture their pixels.
 - It can read world-readable system files such as `/etc/passwd`, as any sandboxed Mac app can.
 - Darwin notifications and notify state work from the runner, so an applet can pass about 64 bits per post to any local process. The sandbox operation meant to stop posting had no effect when tested.
-- Spotlight (`com.apple.metadata.mds`), Launch Services and `ocspd` stay reachable, because deny rules for them had no effect in the runner. The App Sandbox refuses Apple events.
+- It can ask Launch Services which apps are installed and where, the home folder included, by bundle ID or by the URL schemes and file types they open. Deny rules for Launch Services, Spotlight and Apple events have no effect in a runner, but Spotlight returns only files the sandbox can already read, `(deny lsopen)` still refuses every open, and the App Sandbox refuses Apple events.
+- For a path it guesses, it can learn whether a file exists, its size and when it changed. It cannot list your folders or read the file.
 - Nothing limits its CPU or memory.
 - macOS refuses to start a runner whose container has a wrong link at its top level. The host removes such links before each start, and a runner that still won't start is left out of the pool until Theseus quits, so the eight-applet limit drops by one. Whether an applet can plant such a link from inside the sandbox has not been tested.
 - When Claude's Edit tool changes a source that someone else changed first, the host re-hashes the whole file into the vouch, outside change included. Claude's Write and Edit calls are the only signal; the host does not check what the file held before.
