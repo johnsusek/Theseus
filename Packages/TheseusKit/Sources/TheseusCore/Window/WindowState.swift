@@ -22,6 +22,24 @@ public struct WindowState: Codable, Equatable, Sendable {
     self.session = session
     self.frame = frame
   }
+
+  /// Every field with a default reads it here, so a window saved before the field existed keeps the rest of its state.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(project: try container.decode(String.self, forKey: .project), session: try container.decodeIfPresent(String.self, forKey: .session), frame: try container.decode(.frame, else: .zero))
+    showsSidebar = try container.decode(.showsSidebar, else: showsSidebar)
+    showsViewer = try container.decode(.showsViewer, else: showsViewer)
+    showsActivity = try container.decode(.showsActivity, else: showsActivity)
+    showsJumpBar = try container.decode(.showsJumpBar, else: showsJumpBar)
+    showsHistoryBar = try container.decode(.showsHistoryBar, else: showsHistoryBar)
+    showsBottomPanel = try container.decode(.showsBottomPanel, else: showsBottomPanel)
+    sidebar = try container.decode(.sidebar, else: sidebar)
+  }
+}
+
+extension KeyedDecodingContainer {
+  /// The value under `key`, or `fallback` when a value saved before the key existed lacks it.
+  func decode<Value: Decodable>(_ key: Key, else fallback: Value) throws -> Value { try decodeIfPresent(Value.self, forKey: key) ?? fallback }
 }
 
 /// `frame` when part of it is on one of `screens`, the screens' visible frames, else empty, so a window saved on a display that has

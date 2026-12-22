@@ -82,12 +82,19 @@ struct WindowStateTests {
     #expect(onScreen(CGRect(x: 100, y: 100, width: 800, height: 600), screens: []).isEmpty)
   }
 
+  /// Every field is off its default, so a field the decoder leaves out fails the comparison.
   @Test func theSavedWindowsRoundTripThroughJSONWithTheirSidebars() throws {
     var picked = window("/a")
+    picked.showsSidebar = false
+    picked.showsViewer = true
+    picked.showsActivity = true
+    picked.showsHistoryBar = true
     picked.sidebar.list = "memories"
     picked.sidebar.sessions.order = .title
     picked.sidebar.sessions.grouping = .status
+    picked.sidebar.sessions.showsPrompt = false
     picked.sidebar.sessions.responseLines = 0
+    picked.sidebar.sessions.showsStatus = false
     picked.sidebar.showsFilterBar = false
     picked.sidebar.memoryOrder = .modified
     picked.sidebar.memoryGrouping = .date
@@ -97,6 +104,20 @@ struct WindowStateTests {
 
     #expect(decoded == saved)
     #expect(decoded.open.first?.sidebar == picked.sidebar)
+  }
+
+  @Test func aWindowSavedWithoutANewerFieldKeepsTheRest() throws {
+    let json = #"{"open": [{"project": "/a", "session": "s", "frame": [[1, 2], [800, 600]], "showsJumpBar": true, "sidebar": {"memoryOrder": 1, "sessions": {"order": 3}}}], "closed": []}"#
+    let state = try #require(try JSONDecoder().decode(SavedWindows.self, from: Data(json.utf8)).open.first)
+
+    #expect(state.session == "s")
+    #expect(state.frame == CGRect(x: 1, y: 2, width: 800, height: 600))
+    #expect(state.showsJumpBar)
+    #expect(state.showsSidebar)
+    #expect(state.sidebar.memoryOrder == .modified)
+    #expect(state.sidebar.showsFilterBar)
+    #expect(state.sidebar.sessions.order == .title)
+    #expect(state.sidebar.sessions.responseLines == 2)
   }
 
   @Test func aCopyKeepsTheSidebarChoices() {

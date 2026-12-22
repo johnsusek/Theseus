@@ -86,6 +86,19 @@ public struct SidebarStyle: Codable, Equatable, Sendable {
   public var hasStatusLine: Bool { showsStatus && !titleOnly }
 }
 
+extension SidebarStyle {
+  /// Every field reads its default here, so a style saved before a field existed keeps the rest.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.init()
+    grouping = try container.decode(.grouping, else: grouping)
+    order = try container.decode(.order, else: order)
+    showsPrompt = try container.decode(.showsPrompt, else: showsPrompt)
+    responseLines = try container.decode(.responseLines, else: responseLines)
+    showsStatus = try container.decode(.showsStatus, else: showsStatus)
+  }
+}
+
 /// What every window's sidebar shares: the lists hidden from the picker, and the sessions read while on screen.
 @MainActor @Observable
 public final class SidebarSettings {

@@ -29,4 +29,15 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
     self.memoryGrouping = memoryGrouping
     self.skillGrouping = skillGrouping
   }
+
+  /// Every field reads its default here, so choices saved before a field existed keep the rest.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(list: try container.decodeIfPresent(String.self, forKey: .list))
+    sessions = try container.decode(.sessions, else: sessions)
+    showsFilterBar = try container.decode(.showsFilterBar, else: showsFilterBar)
+    memoryOrder = try container.decode(.memoryOrder, else: memoryOrder)
+    memoryGrouping = try container.decode(.memoryGrouping, else: memoryGrouping)
+    skillGrouping = try container.decode(.skillGrouping, else: skillGrouping)
+  }
 }
