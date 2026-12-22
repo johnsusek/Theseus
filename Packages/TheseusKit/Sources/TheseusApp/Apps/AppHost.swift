@@ -160,7 +160,7 @@ public final class AppHost {
     return drawn.problems
   }
 
-  /// Settings > Artifacts' Move to Trash: quits the app and moves its bundle and library entry to the Trash.
+  /// The Projects window Artifacts list's Move to Trash: quits the app and moves its bundle and library entry to the Trash.
   func trash(_ folder: URL) async throws {
     let id = AppBundle.id(of: folder)
     let record = try AppBundle.record(of: folder)

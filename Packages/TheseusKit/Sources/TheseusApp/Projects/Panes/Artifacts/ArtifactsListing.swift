@@ -11,6 +11,8 @@ final class ArtifactsListing {
   private(set) var all: [ListedArtifact] = []
   /// When each artifact's folder last changed, by its key.
   private(set) var updated: [String: Date] = [:]
+  /// The native artifacts the runtime lists, by key: the library's and those of open projects.
+  private(set) var natives: [String: NativeArtifactEntry] = [:]
 
   init(services: AppServices) {
     self.services = services
@@ -20,6 +22,9 @@ final class ArtifactsListing {
   private func collect() {
     let projects = services.workspace.projects.map { ProjectArtifacts(path: $0.path, name: $0.name, artifacts: services.files(in: $0.path).artifacts ?? []) }
     let found = listedArtifacts(projects, library: services.artifacts.libraryArtifacts)
+    let entries = Dictionary(services.artifacts.entries(in: services.artifacts.projects).map { ($0.folder.path, $0) }) { first, _ in first }
+    // The runtime names a folder by its real path, which a project opened through a symlink doesn't list it under.
+    natives = Dictionary(found.compactMap { listed in entries[LocalArtifact.canonicalFolder(listed.folder).path].map { (listed.key, $0) } }) { first, _ in first }
     guard found != all else { return }
 
     all = found

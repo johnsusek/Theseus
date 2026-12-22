@@ -421,7 +421,7 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Matcher" } } }
     },
-    "projects.section.hooks": {
+    "settings.section.hooks": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hooks" } } }
     },
@@ -453,7 +453,7 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Disable %(name)@" } } }
     },
-    "projects.section.permissions": {
+    "settings.section.permissions": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Permissions" } } }
     },
@@ -994,31 +994,31 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Triggers" } } }
     },
-    "projects.section.skills": {
+    "settings.section.skills": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skills" } } }
     },
-    "projects.section.memories": {
+    "settings.section.memories": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Memories" } } }
     },
-    "projects.section.agents": {
+    "settings.section.agents": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Agents" } } }
     },
-    "projects.section.instructions": {
+    "settings.section.instructions": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Instructions" } } }
     },
-    "projects.section.plugins": {
+    "settings.section.plugins": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Plugins" } } }
     },
-    "projects.section.mcpServers": {
+    "settings.section.mcpServers": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "MCP Servers" } } }
     },
-    "projects.section.doctor": {
+    "settings.section.doctor": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Doctor" } } }
     },
@@ -1161,28 +1161,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove Bookmark"
-          }
-        }
-      }
-    },
-    "bookmarks.column.name": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        }
-      }
-    },
-    "bookmarks.column.project": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Project"
           }
         }
       }
@@ -2408,17 +2386,6 @@
         }
       }
     },
-    "extension.scope.app": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App"
-          }
-        }
-      }
-    },
     "menu.file.newConversation": {
       "extractionState": "manual",
       "localizations": {
@@ -2804,7 +2771,7 @@
         }
       }
     },
-    "settings.promptSuggestions": {
+    "menu.conversation.promptSuggestions": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4528,61 +4495,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stopped"
-          }
-        }
-      }
-    },
-    "settings.allowBypassPermissions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow Bypass Permissions"
-          }
-        }
-      }
-    },
-    "settings.allowBypassPermissions.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adds Bypass Permissions to the mode menu. In that mode Claude runs every tool without asking, so use it only where nothing can be harmed. Applies from a conversation's next start or resume."
-          }
-        }
-      }
-    },
-    "settings.general": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "General"
-          }
-        }
-      }
-    },
-    "settings.account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account"
-          }
-        }
-      }
-    },
-    "settings.manageAccount": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage Account"
           }
         }
       }
@@ -6957,17 +6869,6 @@
         }
       }
     },
-    "extension.scope.allProjects": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All Projects"
-          }
-        }
-      }
-    },
     "extension.column.on": {
       "extractionState": "manual",
       "localizations": {
@@ -6975,28 +6876,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "On"
-          }
-        }
-      }
-    },
-    "extension.column.name": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        }
-      }
-    },
-    "extension.column.scope": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scope"
           }
         }
       }
@@ -7012,13 +6891,13 @@
         }
       }
     },
-    "settings.artifacts": {
+    "settings.claudeCode": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Artifacts"
+            "value": "Claude Code"
           }
         }
       }

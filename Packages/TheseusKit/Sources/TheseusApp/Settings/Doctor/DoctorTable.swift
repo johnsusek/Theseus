@@ -14,6 +14,6 @@ extension PaneTable where Row == DoctorProblem {
       .text("project", String(localized: .projectsColumnProject), width: 160, minimum: 60, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectTitle }
     ]
 
-    return PaneTable(columns, autosaveName: "ProjectsDoctor", label: String(localized: .projectsDoctorProblems), empty: String(localized: .projectsDoctorNone), id: { $0.id }, typeSelect: \.title)
+    return PaneTable(columns, autosaveName: "SettingsDoctor", label: String(localized: .projectsDoctorProblems), empty: String(localized: .projectsDoctorNone), id: { $0.id }, typeSelect: \.title)
   }
 }

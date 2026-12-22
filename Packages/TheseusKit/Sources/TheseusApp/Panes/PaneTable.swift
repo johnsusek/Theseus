@@ -114,6 +114,9 @@ protocol RowSelecting: AnyObject {
   func select(id: AnyHashable?)
 }
 
+/// What a row dragged within a pane's table carries: its offset.
+private let paneRowType = NSPasteboard.PasteboardType("net.johnsolo.Theseus.pane-row")
+
 /// A section pane's table: its rows under the pane's columns, a centered line when it lists none, Return or a double-click to open a
 /// row, and a context menu for the row clicked, selected or not. The pane orders the rows; a header click asks it to again.
 final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, RowSelecting {
@@ -137,6 +140,12 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
   /// A click on a row's checkbox, or Space on the selected row; nil for a table without checkboxes.
   var onToggle: ((Row) -> Void)? {
     didSet { table.onSpace = onToggle.map { toggle in { [unowned self] in selected.map(toggle) } } }
+  }
+  /// A row dragged above the row at an offset, with the dragged row's offset; nil while the rows can't be put in another order.
+  var onMove: ((IndexSet, Int) -> Void)?
+  /// The Delete key on the selected row; nil for a table whose rows the key leaves.
+  var onDelete: (() -> Void)? {
+    didSet { table.onDelete = onDelete }
   }
   /// The section's filters over the table, set before the view loads; nil for a section without filters.
   var bar: PaneFilterBar?
@@ -187,6 +196,7 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     table.target = self
     table.doubleAction = #selector(openClicked(_:))
     table.onReturn = { [unowned self] in selected.map(onOpen) }
+    table.registerForDraggedTypes([paneRowType])
     self.empty.font = .preferredFont(forTextStyle: .title3)
     self.empty.textColor = .secondaryLabelColor
     self.empty.isHidden = true
@@ -327,6 +337,34 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
 
   func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
     rows.indices.contains(row) ? typeSelect(rows[row]) : nil
+  }
+
+  func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
+    guard onMove != nil else { return nil }
+
+    let item = NSPasteboardItem()
+    item.setString(String(row), forType: paneRowType)
+    return item
+  }
+
+  /// A row drops between two rows of its own table, never on one.
+  func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation dropOperation: NSTableView.DropOperation) -> NSDragOperation {
+    guard onMove != nil, dropOperation == .above, info.draggingSource as? NSTableView === table else { return [] }
+
+    return .move
+  }
+
+  func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
+    var offsets = IndexSet()
+
+    info.enumerateDraggingItems(options: [], for: tableView, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, _, _ in
+      if let offset = (item.item as? NSPasteboardItem)?.string(forType: paneRowType).flatMap(Int.init) { offsets.insert(offset) }
+    }
+
+    guard let onMove, !offsets.isEmpty else { return false }
+
+    onMove(offsets, row)
+    return true
   }
 
   func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {

@@ -3,10 +3,10 @@ import TheseusCore
 
 /// The Doctor row's pane: the problems in Claude's setup for the user and every project, errors first, over the selected one's
 /// explanation, actions and the file behind it. The checks run again when the window comes forward and when the row is picked.
-final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
+final class DoctorPane: NSSplitViewController, SectionPane {
   private let services: AppServices
-  /// Show in <List>: picks the section that holds what a problem is about.
-  var onShow: (ProjectsSection) -> Void = { _ in }
+  /// Show in <List>: picks the list that holds what a problem is about.
+  var onShow: (DoctorList) -> Void = { _ in }
   private let findings = DoctorFindings()
   private let table = PaneTable.problems()
   private let detail = DoctorDetail()
@@ -25,7 +25,7 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
     super.init(nibName: nil, bundle: nil)
     table.bar = filterBar
     filterBar?.onChange = { [unowned self] in showRows() }
-    stack(table, over: detail, autosaveName: "ProjectsDoctor")
+    stack(table, over: detail, autosaveName: "SettingsDoctor")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.menuItems = { [unowned self] in menuItems($0) }
     detail.onShow = { [unowned self] in showList($0) }
@@ -35,7 +35,7 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ProjectsDoctorPane is built in code") }
+  required init?(coder: NSCoder) { fatalError("DoctorPane is built in code") }
 
   func didShow() { refresh() }
 
@@ -60,7 +60,7 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
   }
 
   @objc private func windowBecameKey(_ notification: Notification) {
-    guard (notification.object as? NSWindow)?.windowController is ProjectsWindowController else { return }
+    guard let window = viewIfLoaded?.window, notification.object as? NSWindow === window else { return }
 
     refresh()
   }
@@ -81,7 +81,7 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
 
     var items = [item(String(localized: .projectsDoctorFix), #selector(fixProblem(_:)))]
 
-    if let section = problem.section { items.append(item(String(localized: .projectsDoctorShowIn(list: section.title)), #selector(showProblemList(_:)))) }
+    if let list = problem.list { items.append(item(String(localized: .projectsDoctorShowIn(list: list.title)), #selector(showProblemList(_:)))) }
 
     if problem.file != nil { items += [.separator(), item(String(localized: .changesReveal), #selector(revealProblem(_:)))] }
 
@@ -107,9 +107,9 @@ final class ProjectsDoctorPane: NSSplitViewController, ProjectsPane {
   }
 
   private func showList(_ problem: DoctorProblem) {
-    guard let section = problem.section else { return }
+    guard let list = problem.list else { return }
 
-    onShow(section)
+    onShow(list)
   }
 
   /// Opens a new conversation with the problem as its draft, in the project's window, or in Scratch for the user's own setup. Anything

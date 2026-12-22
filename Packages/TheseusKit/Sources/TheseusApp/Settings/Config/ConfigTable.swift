@@ -5,7 +5,7 @@ import TheseusUI
 extension PaneTable where Row == ConfigRow {
   /// A config pane's table: a row per item under the column titles its section gives. Updated sorts newest first; a version or a tool
   /// count sorts up.
-  static func config(_ section: ProjectsSection) -> PaneTable {
+  static func config(_ section: SettingsSection) -> PaneTable {
     let kind = PaneColumn<ConfigRow>.text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
     let name = PaneColumn<ConfigRow>.name("name", String(localized: section == .hooks ? .projectsConfigColumnEvent : .projectsConfigColumnName), width: 200, minimum: 140, fills: false, sortsAscending: true, isDimmed: \.isOverridden, tip: \.overrideTip) { ($0.name, nil) }
     let project = PaneColumn<ConfigRow>.text("project", String(localized: .projectsColumnProject), width: 160, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName }
@@ -48,7 +48,7 @@ extension PaneTable where Row == ConfigRow {
       columns.insert(on, at: 0)
     }
 
-    return PaneTable(columns, autosaveName: "ProjectsConfig.\(section.rawValue)", label: section.title, empty: section.emptyTitle, order: NSSortDescriptor(key: "name", ascending: true), id: { $0.id }, typeSelect: \.name)
+    return PaneTable(columns, autosaveName: "SettingsConfig.\(section.rawValue)", label: section.title, empty: section.emptyTitle, order: NSSortDescriptor(key: "name", ascending: true), id: { $0.id }, typeSelect: \.name)
   }
 
   /// The ids of the Permissions columns each layout shows: Levels gives every settings file a column and the resolved behavior in bold,
@@ -61,7 +61,7 @@ extension PaneTable where Row == ConfigRow {
   }
 
   /// Rule in monospace, the project, a column per settings file, Resolved, then the Combined layout's Behavior and Source.
-  private static func permissionColumns(_ section: ProjectsSection, project: PaneColumn<ConfigRow>, behavior: PaneColumn<ConfigRow>) -> [PaneColumn<ConfigRow>] {
+  private static func permissionColumns(_ section: SettingsSection, project: PaneColumn<ConfigRow>, behavior: PaneColumn<ConfigRow>) -> [PaneColumn<ConfigRow>] {
     let rule = PaneColumn<ConfigRow>.text("name", String(localized: .projectsPermissionsColumnRule), width: 280, minimum: 140, fills: true, sortsAscending: true, style: { label in
       label.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
       label.textColor = .labelColor

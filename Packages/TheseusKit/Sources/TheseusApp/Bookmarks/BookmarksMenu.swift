@@ -30,8 +30,8 @@ public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
     }
   }
 
-  /// A bookmark's title, icon and tooltip, as the menu and Settings show it: a missing thing has a warning icon.
-  static func item(_ link: ItemLink, path: String?, services: AppServices) -> NSMenuItem {
+  /// A bookmark's title, icon and tooltip, as the menu shows it: a missing thing has a warning icon.
+  private static func item(_ link: ItemLink, path: String?, services: AppServices) -> NSMenuItem {
     let isMissing = services.isMissing(link, path: path)
     let item = NSMenuItem(title: services.title(of: link, path: path), action: nil, keyEquivalent: "")
     item.representedObject = BookmarkChoice(link: link, path: path)

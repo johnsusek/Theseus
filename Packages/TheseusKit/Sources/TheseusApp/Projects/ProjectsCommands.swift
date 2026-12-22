@@ -271,8 +271,8 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(markSessionsRead(_:)): return sessions.contains(where: \.isUnread)
     case #selector(renameSession(_:)): return sessions.count == 1
     case #selector(showNextNeedingAttention(_:)): return pane == nil && nextNeedingAttention != nil
-    case #selector(goBack(_:)): return canGoBack
-    case #selector(goForward(_:)): return canGoForward
+    case #selector(goBack(_:)): return navigator.canGoBack
+    case #selector(goForward(_:)): return navigator.canGoForward
     case #selector(performTextFinderAction(_:)): return menuItem.tag == NSTextFinder.Action.showFindInterface.rawValue && toolbar?.showsSearch == true
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)): menuItem.state = SidebarStyle.Grouping(rawValue: menuItem.tag).map(projectsGrouping) == style.grouping ? .on : .off

@@ -57,7 +57,7 @@ Apps open like any app: from the Dock, Finder or Spotlight, or from File > Open 
 
 - Closing an app's last window quits it.
 - An app needs Theseus. Opening one starts Theseus hidden, and quitting Theseus quits its apps.
-- Settings > Artifacts lists apps. Move to Trash puts an app's bundle and folder in the Trash together.
+- Window > Projects lists apps under Artifacts. Move to Trash in an app's context menu puts its bundle and folder in the Trash together.
 
 ## Safety
 

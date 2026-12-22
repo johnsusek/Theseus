@@ -5,7 +5,7 @@ import TheseusUI
 /// The Servers row's pane: every project's launch.json servers over the selected one's output. A project a window shows follows its
 /// launch.json live; FSEvents can't watch them all, so every other one is read again when the pane comes on screen and when the
 /// window becomes key.
-final class ProjectsServersPane: NSSplitViewController, ProjectsPane {
+final class ProjectsServersPane: NSSplitViewController, SectionPane {
   private let services: AppServices
   private let table = PaneTable.servers()
   private let output = ServerOutput()

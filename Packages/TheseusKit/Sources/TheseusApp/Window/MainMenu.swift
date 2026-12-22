@@ -80,6 +80,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
+  let promptSuggestions = item(.menuConversationPromptSuggestions, #selector(AppActions.togglePromptSuggestions(_:)))
+  promptSuggestions.toolTip = String(localized: .conversationSettingsPromptSuggestionsHelp)
 
   recent.delegate = recentMenus
   apps.delegate = appMenus
@@ -320,7 +322,9 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     sessionSubmenu(.menuConversationModel, .model),
     sessionSubmenu(.menuConversationEffort, .effort),
     item(.menuConversationFastMode, #selector(ConversationController.toggleFastMode(_:))),
-    sessionSubmenu(.menuConversationPermissionMode, .mode)
+    sessionSubmenu(.menuConversationPermissionMode, .mode),
+    .separator(),
+    promptSuggestions
   ]
 
   window.items = [

@@ -168,7 +168,7 @@ The tab's menu has Show Source, which opens the folder on GitHub at that commit,
 
 ### Crashes
 
-Each native artifact runs in a process of its own, and up to eight run at once; past that, the one shown least recently gives up its process until you show it again. A crash stops only that artifact. Theseus turns it off and names it in a notice. Restart in its tab or Turn On in the notice starts it again, and so does Claude calling `show_artifact` after a fix. Settings > Artifacts lists every artifact with its state and a checkbox to turn it off.
+Each native artifact runs in a process of its own, and up to eight run at once; past that, the one shown least recently gives up its process until you show it again. A crash stops only that artifact. Theseus turns it off and names it in a notice. Restart in its tab or Turn On in the notice starts it again, and so does Claude calling `show_artifact` after a fix. The Artifacts section of Window > Projects lists every artifact and shows a native one's state, with a checkbox to turn it off.
 
 ### Requirements
 

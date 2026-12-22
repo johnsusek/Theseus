@@ -125,4 +125,20 @@ extension NSTableView {
 
     return SidebarRowCell(identifier, trailing: trailing(), followsRowSize: followsRowSize, showsBookmark: showsBookmark)
   }
+
+  /// A row of a window's section list, reusing `shown`: a symbol, a title, and a count at the trailing end that zero hides, as in Mail.
+  func countCell(_ identifier: NSUserInterfaceItemIdentifier, shown: NSView?, title: String, symbol: String, count: Int, tip: String? = nil) -> SidebarRowCell {
+    let cell = shown as? SidebarRowCell ?? rowCell(identifier, followsRowSize: true) {
+      let label = NSTextField(labelWithString: "")
+      label.textColor = .secondaryLabelColor
+      return label
+    }
+    cell.toolTip = tip
+    cell.iconWidth = 22
+    cell.show(title: title)
+    cell.show(icon: NSImage(systemSymbolName: symbol, accessibilityDescription: nil))
+    (cell.trailing as? NSTextField)?.stringValue = count.formatted()
+    cell.trailing?.isHidden = count == 0
+    return cell
+  }
 }

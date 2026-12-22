@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 
 /// The Triggers row's pane: every project's triggers over the conversation the selected one started last, read only.
-final class ProjectsTriggersPane: NSSplitViewController, ProjectsPane {
+final class ProjectsTriggersPane: NSSplitViewController, SectionPane {
   private let services: AppServices
   private let table = PaneTable.triggers()
   private let detail: TriggerDetail

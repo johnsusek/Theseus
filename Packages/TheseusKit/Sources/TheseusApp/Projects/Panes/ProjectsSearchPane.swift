@@ -3,7 +3,7 @@ import TheseusCore
 
 /// The Search row's pane: every project's turns whose prompt or replies hold the toolbar field's words, over the selected turn's
 /// conversation scrolled to it. Return or a double-click opens the turn in its conversation's window, with the words in its Find bar.
-final class ProjectsSearchPane: NSSplitViewController, ProjectsPane {
+final class ProjectsSearchPane: NSSplitViewController, SectionPane {
   private let services: AppServices
   private let matches: SearchMatches
   private let list: SearchMatchList

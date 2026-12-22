@@ -18,8 +18,9 @@ struct ProjectsBookmark {
   }
 }
 
-/// The Bookmarks row's pane: every bookmark in the Bookmarks menu's order, opened as the menu opens them.
-final class ProjectsBookmarksPane: NSViewController, ProjectsPane {
+/// The Bookmarks row's pane: every bookmark in the Bookmarks menu's order, opened as the menu opens them. A drag puts one in another
+/// place while the search field is empty, and Delete removes the selected one.
+final class ProjectsBookmarksPane: NSViewController, SectionPane {
   private let services: AppServices
   private let table: PaneTable<ProjectsBookmark>
   private var query = ""
@@ -42,17 +43,11 @@ final class ProjectsBookmarksPane: NSViewController, ProjectsPane {
 
   override func loadView() {
     view = NSView()
-    addChild(table)
-    table.view.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(table.view)
-    NSLayoutConstraint.activate([
-      table.view.topAnchor.constraint(equalTo: view.topAnchor),
-      table.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      table.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      table.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-    ])
+    embed(table)
     table.onOpen = { [unowned self] in services.open($0.link, path: $0.path) }
     table.menuItems = { [unowned self] in menuItems($0) }
+    table.onDelete = { [unowned self] in table.selected.map(remove) }
+    allowMoves()
 
     keepCurrent(self) { pane in
       let rows = pane.rows
@@ -77,8 +72,23 @@ final class ProjectsBookmarksPane: NSViewController, ProjectsPane {
     guard text != query else { return }
 
     query = text
+    guard isViewLoaded else { return }
 
-    if isViewLoaded { table.show(rows) }
+    allowMoves()
+    table.show(rows)
+  }
+
+  /// A filtered list has no places to drop between, so rows drag only while the field is empty.
+  private func allowMoves() {
+    table.onMove = query.isEmpty ? { [unowned self] offsets, offset in move(offsets, to: offset) } : nil
+  }
+
+  private func move(_ offsets: IndexSet, to offset: Int) {
+    do {
+      try services.bookmarkStore.moveBookmarks(fromOffsets: offsets, toOffset: offset)
+    } catch {
+      showError(error, as: String(localized: .bookmarkFailed), on: view.window)
+    }
   }
 
   /// Every bookmark whose name or project matches the toolbar field.
@@ -98,7 +108,7 @@ final class ProjectsBookmarksPane: NSViewController, ProjectsPane {
 
     if bookmark.link.isFileBacked, bookmark.path != nil { items.append(item(.changesReveal, #selector(reveal(_:)), bookmark)) }
 
-    return items + [.separator(), item(.bookmarkRemove, #selector(remove(_:)), bookmark)]
+    return items + [.separator(), item(.bookmarkRemove, #selector(removeItem(_:)), bookmark)]
   }
 
   private func item(_ title: LocalizedStringResource, _ action: Selector, _ bookmark: ProjectsBookmark) -> NSMenuItem {
@@ -120,9 +130,11 @@ final class ProjectsBookmarksPane: NSViewController, ProjectsPane {
     NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
   }
 
-  @objc private func remove(_ sender: NSMenuItem) {
-    guard let bookmark = sender.representedObject as? ProjectsBookmark else { return }
+  @objc private func removeItem(_ sender: NSMenuItem) {
+    if let bookmark = sender.representedObject as? ProjectsBookmark { remove(bookmark) }
+  }
 
+  private func remove(_ bookmark: ProjectsBookmark) {
     do {
       try services.bookmarkStore.removeBookmark(bookmark.link)
     } catch {

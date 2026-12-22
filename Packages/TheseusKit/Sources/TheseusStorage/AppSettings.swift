@@ -5,11 +5,13 @@ import Foundation
 @MainActor
 public struct AppSettings {
   public enum Key: Sendable, Equatable {
-    case promptSuggestions, allowsBypassPermissions, usageThresholdColors
+    case promptSuggestions, usageThresholdColors
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
     case transcriptFontSize, activityImageSize
     case viewerHomeIconSize
+    /// The Settings window's filter bar picks, by section and control.
+    case settingsFilters
     /// The Projects window's `ProjectsStyle`, as JSON.
     case projectsStyle
     /// The Projects window Artifacts pane's `ArtifactOrder`, as JSON.
@@ -20,8 +22,8 @@ public struct AppSettings {
     var name: String {
       switch self {
       case .promptSuggestions: "PromptSuggestions"
-      case .allowsBypassPermissions: "AllowsBypassPermissions"
       case .usageThresholdColors: "UsageThresholdColors"
+      case .settingsFilters: "SettingsFilters"
       case .sidebarHiddenLists: "SidebarHiddenLists"
       case .transcriptFontSize: "TranscriptFontSize"
       case .activityImageSize: "ActivityImageSize"

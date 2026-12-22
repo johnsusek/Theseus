@@ -107,36 +107,14 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
 
   /// A symbol, a title and how many conversations the row holds; zero shows no count, as in Mail.
   override func cell(for row: ProjectsSidebarRow, shown: NSView?) -> NSView? {
-    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true) {
-      let count = NSTextField(labelWithString: "")
-      count.textColor = .secondaryLabelColor
-      return count
-    }
-    var title = String(localized: .projectsConversations)
-    var symbol = "tray.full"
-    var count = projects.reduce(0) { $0 + $1.sessions.count }
-    cell.toolTip = nil
-
     switch row {
     case .all:
-      break
+      outline.countCell(Self.cellIdentifier, shown: shown, title: String(localized: .projectsConversations), symbol: "tray.full", count: projects.reduce(0) { $0 + $1.sessions.count })
     case .project(let project):
-      title = project.project.name
-      symbol = "folder"
-      count = project.sessions.count
-      cell.toolTip = (project.project.path.path as NSString).abbreviatingWithTildeInPath
+      outline.countCell(Self.cellIdentifier, shown: shown, title: project.project.name, symbol: "folder", count: project.sessions.count, tip: (project.project.path.path as NSString).abbreviatingWithTildeInPath)
     case .section(let section):
-      title = section.title
-      symbol = section.symbol
-      count = badge(section) ?? 0
+      outline.countCell(Self.cellIdentifier, shown: shown, title: section.title, symbol: section.symbol, count: badge(section) ?? 0)
     }
-
-    cell.iconWidth = 22
-    cell.show(title: title)
-    cell.show(icon: NSImage(systemSymbolName: symbol, accessibilityDescription: nil))
-    (cell.trailing as? NSTextField)?.stringValue = count.formatted()
-    cell.trailing?.isHidden = count == 0
-    return cell
   }
 
   override func menuItems(for row: ProjectsSidebarRow) -> [NSMenuItem] {

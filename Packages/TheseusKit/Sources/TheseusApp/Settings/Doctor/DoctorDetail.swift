@@ -116,8 +116,8 @@ final class DoctorDetail: NSViewController {
     titleLabel.stringValue = problem.title
     explanation.stringValue = problem.explanation
     explanation.toolTip = problem.explanation
-    showButton.isHidden = problem.section == nil
-    showButton.title = problem.section.map { String(localized: .projectsDoctorShowIn(list: $0.title)) } ?? ""
+    showButton.isHidden = problem.list == nil
+    showButton.title = problem.list.map { String(localized: .projectsDoctorShowIn(list: $0.title)) } ?? ""
 
     let detail = problem.detail
     separator.isHidden = detail.isEmpty

@@ -632,21 +632,18 @@ public final class ArtifactRuntime {
     }
   }
 
-  /// The library's artifacts, then those each project has loaded, as Settings lists them.
+  /// The library's native artifacts, then those each project has loaded, as the Projects window's Artifacts list shows them.
   func entries(in projects: [URL]) -> [NativeArtifactEntry] {
     _ = revision
     var seen = Set<String>()
-    let library = LocalArtifacts.libraryFolders().map { ($0, nil as URL?) }
-    let projectFolders = projects.sorted { $0.standardizedFileURL.path.count > $1.standardizedFileURL.path.count }.flatMap { project in
-      trust.recorded(in: project).filter { !LocalArtifacts.isInLibrary($0) }.map { ($0, Optional(project)) }
-    }
+    let projectFolders = projects.flatMap { trust.recorded(in: $0).filter { !LocalArtifacts.isInLibrary($0) } }
 
-    return (library + projectFolders).compactMap { folder, project in
+    return (LocalArtifacts.libraryFolders() + projectFolders).compactMap { folder in
       let folder = LocalArtifact.canonicalFolder(folder)
       // An app is listed before it has any Swift files.
       guard seen.insert(folder.path).inserted, LocalArtifact.isNative(folder) || AppBundle.isApp(folder) else { return nil }
 
-      return NativeArtifactEntry(folder: folder, project: project, name: name(of: folder), state: state(of: folder), isApp: AppBundle.isApp(folder))
+      return NativeArtifactEntry(folder: folder, name: name(of: folder), state: state(of: folder), isApp: AppBundle.isApp(folder))
     }
   }
 
@@ -832,7 +829,7 @@ public final class ArtifactRuntime {
   func quit() { quitting = true }
 }
 
-/// A native artifact as the Artifacts menu and Settings list it.
+/// A native artifact as the Projects window's Artifacts list shows it.
 struct NativeArtifactEntry: Identifiable {
   enum State {
     case unapproved, off, crashed, building, buildFailed, running, idle
@@ -851,14 +848,14 @@ struct NativeArtifactEntry: Identifiable {
   }
 
   let folder: URL
-  /// The project whose folder holds it, nil for one in the library.
-  let project: URL?
   let name: String
   let state: State
   /// A library entry that runs as its own app.
   let isApp: Bool
 
   var id: String { folder.path }
+  /// Whether its On checkbox is checked.
+  var isOn: Bool { ![.off, .crashed, .unapproved].contains(state) }
 }
 
 /// A sidebar list of an artifact in a window's scope. Its address names the list and keys its segment.

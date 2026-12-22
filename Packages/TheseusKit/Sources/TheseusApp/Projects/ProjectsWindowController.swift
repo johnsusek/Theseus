@@ -16,11 +16,9 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   private let lower = NSSplitViewController()
   /// The conversations, or the picked section's pane in their place.
   private let body = NSViewController()
-  private(set) var panes: [ProjectsSection: ProjectsPane] = [:]
+  private(set) var panes: [ProjectsSection: SectionPane] = [:]
   /// The sidebar rows picked, which Back and Forward move through.
-  var history = PlaceHistory<ProjectsSidebarRow.ID>()
-  /// Back or Forward is moving the sidebar, which records no new place.
-  var isTraveling = false
+  private(set) lazy var navigator = makeNavigator()
   /// The conversation Back or Forward selects once the place's rows list.
   var wantedSession: AnyHashable?
   private(set) var toolbar: ProjectsToolbar?
@@ -69,7 +67,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     lower.splitView.autosaveName = "ProjectsPreview"
 
     body.view = NSView()
-    embed(lower, in: body)
+    body.embed(lower)
 
     let split = NSSplitViewController()
     let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
@@ -102,7 +100,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
 
     sidebar.badge = { [unowned self] in panes[$0]?.badge }
     sidebar.onPick = { [unowned self] in
-      recordPlace()
+      navigator.visit(sidebar.place)
       showPick()
       watchRows()
 
@@ -125,8 +123,14 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       for session in sessions { services.windows.showConversation(session) }
     }
     sidebar.projectMenu = { [unowned self] in projectMenuItems($0) }
-    history.visit(sidebar.place)
+    navigator.visit(sidebar.place)
     showPick()
+  }
+
+  /// Shows the window with `section`'s row picked.
+  public func show(_ section: ProjectsSection) {
+    sidebar.pick(section)
+    showWindow(nil)
   }
 
   private func showPreview() {
@@ -134,14 +138,14 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   }
 
   /// The pane of the section picked, nil while the conversations show.
-  var pane: ProjectsPane? { sidebar.section.flatMap { panes[$0] } }
+  var pane: SectionPane? { sidebar.section.flatMap { panes[$0] } }
 
   /// Shows the picked section's pane in place of the conversations, which show for Conversations and a project. A pane's
   /// view loads the first time it shows, and the pane matches the field's text.
   private func showPick() {
     let shown = pane
 
-    if let shown, shown.parent == nil { embed(shown, in: body) }
+    if let shown, shown.parent == nil { body.embed(shown) }
 
     lower.view.isHidden = shown != nil
 
@@ -166,18 +170,6 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     guard let pane else { return watchRows() }
 
     pane.find(text)
-  }
-
-  private func embed(_ child: NSViewController, in parent: NSViewController) {
-    parent.addChild(child)
-    child.view.translatesAutoresizingMaskIntoConstraints = false
-    parent.view.addSubview(child.view)
-    NSLayoutConstraint.activate([
-      child.view.topAnchor.constraint(equalTo: parent.view.topAnchor),
-      child.view.bottomAnchor.constraint(equalTo: parent.view.bottomAnchor),
-      child.view.leadingAnchor.constraint(equalTo: parent.view.leadingAnchor),
-      child.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor)
-    ])
   }
 
   @available(*, unavailable)

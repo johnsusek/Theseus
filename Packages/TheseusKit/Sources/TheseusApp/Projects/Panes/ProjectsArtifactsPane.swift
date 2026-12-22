@@ -3,8 +3,9 @@ import TheseusCore
 import TheseusStorage
 import TheseusUI
 
-/// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page.
-final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
+/// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page. A native artifact
+/// of the library or an open project has an On checkbox and a state, and an app moves to the Trash from its context menu.
+final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
   private let services: AppServices
   private let listing: ArtifactsListing
   private let table: PaneTable<ListedArtifact>
@@ -20,7 +21,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
     self.services = services
     self.listing = listing
     self.order = order
-    table = PaneTable.artifacts(order: order) { listing.updated[$0.key] }
+    table = PaneTable.artifacts(order: order, updated: { listing.updated[$0.key] }, native: { listing.natives[$0.key] })
     page = ArtifactPage(services: services)
     super.init(nibName: nil, bundle: nil)
     stack(table, over: page, autosaveName: "ProjectsArtifacts")
@@ -28,6 +29,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
     table.onOpen = { [unowned self] in open($0) }
     table.onSort = { [unowned self] in sort() }
     table.menuItems = { [unowned self] in menuItems($0) }
+    table.onToggle = { [unowned self] in toggle($0) }
     page.onOpen = { [unowned self] in open($0) }
     page.onAppear = { [unowned self] in catchUp() }
   }
@@ -39,6 +41,11 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
   override func viewDidLoad() {
     super.viewDidLoad()
     keepCurrent(self) { pane in pane.relist() }
+    // The On and State columns follow the runtime.
+    keepCurrent(self) { pane in
+      _ = pane.listing.natives
+      pane.table.refreshCells()
+    }
     clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
         guard let self, self.page.isPresent else { return }
@@ -81,17 +88,49 @@ final class ProjectsArtifactsPane: NSSplitViewController, ProjectsPane {
     relist()
   }
 
-  /// Open, then Reveal in Finder, acting on the row clicked.
+  /// Enable or Disable for a row with a checkbox, Open, then Reveal in Finder and Move to Trash, acting on the row clicked.
   private func menuItems(_ listed: ListedArtifact) -> [NSMenuItem] {
+    let native = listing.natives[listed.key]
     let open = NSMenuItem(title: String(localized: .projectsArtifactsOpen), action: #selector(openItem(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealItem(_:)), keyEquivalent: "")
+    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: native?.isApp == true ? #selector(trashItem(_:)) : nil, keyEquivalent: "")
+    var items = [open, .separator(), reveal, trash]
 
-    for item in [open, reveal] {
+    if let native {
+      let toggle = NSMenuItem(title: String(localized: native.isOn ? .projectsConfigDisable : .projectsConfigEnable), action: native.state == .unapproved ? nil : #selector(toggleItem(_:)), keyEquivalent: "")
+      items = [toggle, .separator()] + items
+    }
+
+    for item in items {
       item.target = self
       item.representedObject = listed
     }
 
-    return [open, .separator(), reveal]
+    return items
+  }
+
+  @objc private func toggleItem(_ sender: NSMenuItem) {
+    if let listed = sender.representedObject as? ListedArtifact { toggle(listed) }
+  }
+
+  /// Turns a native artifact on or off, as its checkbox does; one waiting for approval is opened from its tab or list instead.
+  private func toggle(_ listed: ListedArtifact) {
+    guard let native = listing.natives[listed.key], native.state != .unapproved else { return }
+
+    services.artifacts.trust.setEnabled(!native.isOn, native.folder, window: view.window)
+  }
+
+  /// Quits the app and moves its bundle and library entry to the Trash together.
+  @objc private func trashItem(_ sender: NSMenuItem) {
+    guard let listed = sender.representedObject as? ListedArtifact, let native = listing.natives[listed.key], native.isApp else { return }
+
+    Task { [weak self, services] in
+      do {
+        try await services.appHost.trash(native.folder)
+      } catch {
+        showError(error, as: String(localized: .appTrashFailed(name: native.name)), on: self?.view.window)
+      }
+    }
   }
 
   @objc private func openItem(_ sender: NSMenuItem) {

@@ -44,7 +44,7 @@ struct ModelsPane: View {
       }
     }
     .padding(20)
-    .frame(width: 680, height: 460)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .onAppear(perform: load)
     .onChange(of: selection) { select() }
     .onChange(of: apiKey) { saveKey() }

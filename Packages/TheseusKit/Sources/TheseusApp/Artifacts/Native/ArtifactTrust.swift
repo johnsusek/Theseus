@@ -238,7 +238,7 @@ public final class ArtifactTrust {
     for key in changed { runtime.nativeArtifact(at: key)?.announce() }
   }
 
-  /// Every artifact that loads gets a record, which lists it in Settings and keeps its sidebar lists across launches. The lists are
+  /// Every artifact that loads gets a record, which lists it in the Projects window's Artifacts and keeps its sidebar lists across launches. The lists are
   /// those of the build its runner loaded last.
   func recordLists(of loaded: NativeArtifact) {
     guard let contents = loaded.contents else { return }

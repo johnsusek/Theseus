@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private let serverMenus = ServersMenuDelegate()
   private lazy var bookmarkMenus = BookmarksMenuDelegate(services: services)
   private lazy var appMenus = OpenAppMenuDelegate(services: services)
-  private lazy var settings = SettingsWindowController(services: services)
+  private lazy var settings = SettingsWindowController(services: services) { [unowned self] in projectsWindow.show($0) }
   private lazy var projectsWindow = ProjectsWindowController(services: services)
 
   override init() {
@@ -248,7 +248,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
   @objc func showProjects(_ sender: Any?) { projectsWindow.showWindow(sender) }
 
-  @objc func editBookmarks(_ sender: Any?) { settings.show(.bookmarks) }
+  @objc func editBookmarks(_ sender: Any?) { projectsWindow.show(.bookmarks) }
+
+  @objc func togglePromptSuggestions(_ sender: Any?) { GeneralSettings.shared.promptSuggestions.toggle() }
 
   @objc func newTheseusApp(_ sender: Any?) { services.newTheseusApp() }
 
@@ -287,6 +289,8 @@ extension AppDelegate: NSMenuItemValidation {
     if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
 
     if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = services.triggers.registry.pausedAll ? .on : .off }
+
+    if menuItem.action == #selector(togglePromptSuggestions(_:)) { menuItem.state = GeneralSettings.shared.promptSuggestions ? .on : .off }
 
     if menuItem.action == #selector(increaseImageSize(_:)) { return TranscriptSettings.shared.imageSize < TranscriptSettings.imageSizes.upperBound }
 

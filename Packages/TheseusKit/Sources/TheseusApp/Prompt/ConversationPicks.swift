@@ -171,10 +171,7 @@ extension ConversationController {
       // Auto mode's safety check runs on Claude, which a custom model's launch points away from, so the CLI refuses its calls.
       if session?.customModel == nil && conversation.appliedPicks.model?.supportsAutoMode == true { modes.append(.auto) }
 
-      // The CLI refuses bypassPermissions in a session launched without the flag Settings adds.
-      if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
-
-      return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
+      return (modes + [.bypassPermissions]).map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .folder:
       return host.sessionCommands.folderMenuItems(nil)
     case .transcript:

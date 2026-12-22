@@ -5,12 +5,12 @@ import TheseusCore
 import TheseusUI
 
 /// The pane of Skills, Agents, Memories, Instructions, Plugins, MCP Servers, Hooks or Permissions: a table of the section's items at user scope and in every project,
-/// over the selected item's file, read-only but for the switches of plugins and MCP servers. It reads them again when it shows and when the window comes forward. An MCP server's status
+/// over the selected item's file, read-only but for the switches of plugins and MCP servers. It reads them again when it shows and when its window comes forward. An MCP server's status
 /// and tools come from a conversation running in its project.
 @Observable
-final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
+final class ConfigPane: NSSplitViewController, SectionPane {
   @ObservationIgnored private let services: AppServices
-  let section: ProjectsSection
+  let section: SettingsSection
   /// Every item, before the search field narrows them.
   private var rows: [ConfigRow] = []
   @ObservationIgnored private var query = ""
@@ -20,7 +20,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   /// The read in progress, cancelled by a newer one so an older read never lands last.
   @ObservationIgnored private var reading: Task<Void, Never>?
 
-  init(services: AppServices, section: ProjectsSection) {
+  init(services: AppServices, section: SettingsSection) {
     self.services = services
     self.section = section
     table = PaneTable.config(section)
@@ -29,7 +29,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
     super.init(nibName: nil, bundle: nil)
     table.bar = filterBar
     filterBar?.onChange = { [unowned self] in relist() }
-    stack(table, over: detail, autosaveName: "ProjectsConfigSplit.\(section.rawValue)")
+    stack(table, over: detail, autosaveName: "SettingsConfigSplit.\(section.rawValue)")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.onOpen = { [unowned self] in open($0) }
     table.onSort = { [unowned self] in relist() }
@@ -42,7 +42,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ProjectsConfigPane is built in code") }
+  required init?(coder: NSCoder) { fatalError("ConfigPane is built in code") }
 
   isolated deinit {
     reading?.cancel()
@@ -64,7 +64,7 @@ final class ProjectsConfigPane: NSSplitViewController, ProjectsPane {
   }
 
   @objc private func windowBecameKey(_ notification: Notification) {
-    guard (notification.object as? NSWindow)?.windowController is ProjectsWindowController else { return }
+    guard let window = viewIfLoaded?.window, notification.object as? NSWindow === window else { return }
 
     reload()
   }

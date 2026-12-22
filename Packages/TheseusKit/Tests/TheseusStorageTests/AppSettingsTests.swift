@@ -22,7 +22,6 @@ struct AppSettingsTests {
 
   @Test(arguments: [
     (AppSettings.Key.promptSuggestions, "PromptSuggestions"),
-    (.allowsBypassPermissions, "AllowsBypassPermissions"),
     (.usageThresholdColors, "UsageThresholdColors"),
     (.sidebarHiddenLists, "SidebarHiddenLists"),
     (.transcriptFontSize, "TranscriptFontSize"),
@@ -62,6 +61,14 @@ struct AppSettingsTests {
     #expect(settings.read(.transcriptFontSize) == 17.0)
     #expect(settings.read(.activityImageSize) == 3)
     #expect(settings.read(.sidebarHiddenLists) == ["files", "skills"])
+  }
+
+  @Test func filterPicksKeepTheirSectionsAndControls() {
+    let picks = ["memories": ["category": "feedback"], "permissions": ["layout": "levels", "scope": "user"]]
+    settings.write(picks, .settingsFilters)
+
+    #expect(defaults.dictionary(forKey: "SettingsFilters") as? [String: [String: String]] == picks)
+    #expect(settings.read(.settingsFilters) == picks)
   }
 
   @Test func aValueOfAnotherTypeReadsAsNil() {
