@@ -21,7 +21,7 @@ func runProcess(_ executable: URL, _ arguments: [String], environment: [String: 
     .send(signal: .kill, toProcessGroup: true, allowedDurationToNextStep: .seconds(1))
   ]
   let execution = Task {
-    try await run(.path(FilePath(executable.path)), arguments: Arguments(arguments), environment: .custom(environment.map { Array("\($0.key)=\($0.value)".utf8) }), workingDirectory: FilePath(directory.path), platformOptions: options, input: .none, output: .string(limit: 64 << 20), error: .string(limit: 1 << 20))
+    try await run(.path(FilePath(executable.path)), arguments: Arguments(arguments), environment: .custom(Dictionary(uniqueKeysWithValues: environment.map { (Environment.Key(stringLiteral: $0.key), $0.value) })), workingDirectory: FilePath(directory.path), platformOptions: options, input: .none, output: .string(limit: 64 << 20), error: .string(limit: 1 << 20))
   }
   // Cancelling the run starts its teardown.
   let deadline = Task {
