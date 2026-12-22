@@ -203,52 +203,11 @@ extension TurnBuilding {
       target = started?.input["title"]?.string ?? ""
     }
 
-    var row = ToolRow(id: id, verb: phrase.present, target: target, isExpanded: isOpen(id))
-    var notes: [String] = []
+    let status = self.status(id: id, kind: kind, call: call, phrase: phrase, context: context)
+    var row = ToolRow(id: id, verb: status.verb, target: target, isExpanded: isOpen(id))
+    row.state = status.state
+    var notes = status.isDenied ? ["Denied"] : []
     var tips: [String] = []
-
-    switch call?.status {
-    case .completed:
-      row.state = .completed
-      row.verb = phrase.past
-    case .failed:
-      // The CLI wraps a call it refused before running in tool_use_error.
-      // A print-mode CLI records no kind for a call its user interrupted, only the interruption line as its result.
-      let halt = call?.halt ?? (EnglishMarkers.isInterruption(call?.result?.text ?? "") ? .stopped : nil)
-
-      // Only a command runs before it fails; any other tool that reports an error did not do what its verb says.
-      // So does a subagent, which reads in the present because it did not finish.
-      let isAgent = context.agents[id] != nil
-      let ran = halt == nil && ([.shell, .terminal].contains(kind) || isAgent) && call?.result?.text.hasPrefix("<tool_use_error>") != true
-      row.state = halt == .stopped ? .stopped : ran ? .failed : .notDone
-
-      switch row.state {
-      case .notDone: row.verb = phrase.failed
-      case .failed where !isAgent: row.verb = phrase.past
-      default: row.verb = phrase.present
-      }
-
-      if halt == .denied { notes.append("Denied") }
-    default:
-      // A question waits on an answer, not an approval, so its row reads as running.
-      let isPending = kind != .question && context.pending.contains { $0.toolUseId == id }
-      row.state = isPending ? .waiting : context.layout.isRunning ? .running : .stopped
-    }
-
-    if row.state == .completed, isUpdate(kind, call: call) { row.verb = "Updated" }
-
-    // A background agent's call returns as soon as the agent starts, so its task says whether it runs, finished, failed or was stopped.
-    if call?.status != .failed, row.state != .waiting, let task = context.agents[id] {
-      if task.status.isActive {
-        row.state = context.layout.isRunning || task.isBackground && context.isLive ? .running : .stopped
-      } else if task.status == .completed {
-        row.state = .completed
-      } else {
-        row.state = task.status == .failed ? .failed : .stopped
-      }
-
-      row.verb = row.state == .completed ? phrase.past : phrase.present
-    }
 
     if context.agents[id] != nil {
       row.opens = false
@@ -317,6 +276,44 @@ extension TurnBuilding {
     row.removed = call?.lineDelta?.removed ?? 0
     row.thumbnails = thumbnails(call?.result ?? [], id: id)
     return row
+  }
+
+  /// Whether a call runs, waits, finished, failed or was stopped, and the verb that says so.
+  private func status(id: String, kind: ToolKind, call: ToolCall?, phrase: ToolPhrase, context: Context) -> (state: ToolRow.State, verb: String, isDenied: Bool) {
+    let task = context.agents[id]
+
+    if call?.status == .failed {
+      // The CLI wraps a call it refused before running in tool_use_error.
+      // A print-mode CLI records no kind for a call its user interrupted, only the interruption line as its result.
+      let halt = call?.halt ?? (EnglishMarkers.isInterruption(call?.result?.text ?? "") ? .stopped : nil)
+
+      // Only a command runs before it fails; any other tool that reports an error did not do what its verb says.
+      // So does a subagent, which reads in the present because it did not finish.
+      let ran = halt == nil && ([.shell, .terminal].contains(kind) || task != nil) && call?.result?.text.hasPrefix("<tool_use_error>") != true
+      let isDenied = halt == .denied
+
+      if halt == .stopped { return (.stopped, phrase.present, isDenied) }
+
+      guard ran else { return (.notDone, phrase.failed, isDenied) }
+
+      return (.failed, task == nil ? phrase.past : phrase.present, isDenied)
+    }
+
+    // A question waits on an answer, not an approval, so its row reads as running.
+    if call?.status != .completed, kind != .question, context.pending.contains(where: { $0.toolUseId == id }) { return (.waiting, phrase.present, false) }
+
+    // A background agent's call returns as soon as the agent starts, so its task says whether it runs, finished, failed or was stopped.
+    if let task {
+      if task.status.isActive { return (context.layout.isRunning || task.isBackground && context.isLive ? .running : .stopped, phrase.present, false) }
+
+      if task.status == .completed { return (.completed, phrase.past, false) }
+
+      return (task.status == .failed ? .failed : .stopped, phrase.present, false)
+    }
+
+    if call?.status == .completed { return (.completed, isUpdate(kind, call: call) ? "Updated" : phrase.past, false) }
+
+    return (context.layout.isRunning ? .running : .stopped, phrase.present, false)
   }
 
   /// A Write whose file already existed, which the CLI reports as an update.
