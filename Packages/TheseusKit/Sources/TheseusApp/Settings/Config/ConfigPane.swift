@@ -71,7 +71,7 @@ final class ConfigPane: NSSplitViewController, SectionPane {
 
   /// The listed projects whose folders exist, which both the read and a switch's write go over, so a user server's checkbox shows the
   /// projects it changes.
-  private var projectFolders: [URL] { services.workspace.projects.map(\.path).filter { FileManager.default.fileExists(atPath: $0.path) } }
+  private var projectFolders: [URL] { services.workspace.projects.map(\.path).filter(listsProjectFolder) }
 
   private func reload() {
     reading?.cancel()

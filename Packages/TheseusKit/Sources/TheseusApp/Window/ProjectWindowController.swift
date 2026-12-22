@@ -386,7 +386,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
   /// Every project under Today, Yesterday, Previous 7 Days and Older by last activity, then Open Folder; `shown` is this project's.
   private func projectMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
-    let entries = projectEntries(services.workspace.projects, open: services.windows.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
+    let entries = projectEntries(services.workspace.projects, open: services.windows.openProjects, query: "", exists: listsProjectFolder)
     var items: [NSMenuItem] = []
 
     // The app delegate takes these through the responder chain.

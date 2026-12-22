@@ -40,7 +40,7 @@ public final class WindowRegistry {
 
   /// The projects Open Recent lists, most recently opened first.
   public var recentProjects: [ProjectEntry] {
-    TheseusCore.recentProjects(services.workspace.projects, open: openProjects, opened: services.projectStates.openedDates) { FileManager.default.fileExists(atPath: $0.path) }
+    TheseusCore.recentProjects(services.workspace.projects, open: openProjects, opened: services.projectStates.openedDates, exists: listsProjectFolder)
   }
 
   func conversation(for session: Session) -> ConversationController? { conversations.first { $0.session === session } }

@@ -85,4 +85,12 @@ struct ProjectListTests {
     #expect(entries(projects, query: "ALPHAB").map(\.name) == ["alphabet"])
     #expect(entries(projects, query: "zzz").isEmpty)
   }
+
+  @Test func leavesOutTemporaryFolders() {
+    #expect(listsProjectFolder(FileManager.default.homeDirectoryForCurrentUser))
+    #expect(!listsProjectFolder(URL(filePath: "/tmp", directoryHint: .isDirectory)))
+    #expect(!listsProjectFolder(URL(filePath: "/private/tmp", directoryHint: .isDirectory)))
+    #expect(!listsProjectFolder(FileManager.default.temporaryDirectory))
+    #expect(!listsProjectFolder(URL(filePath: "/nowhere-\(UUID().uuidString)", directoryHint: .isDirectory)))
+  }
 }

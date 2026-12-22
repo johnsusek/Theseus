@@ -70,6 +70,15 @@ public func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> Pro
   return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, lastActive: active.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
+/// Whether a project's folder lists: it exists and sits outside the system's temporary folders, where scratchpads and test runs start
+/// sessions of their own.
+public func listsProjectFolder(_ folder: URL) -> Bool {
+  let path = folder.standardizedFileURL.path + "/"
+  guard !["/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/"].contains(where: path.hasPrefix) else { return false }
+
+  return FileManager.default.fileExists(atPath: folder.path)
+}
+
 /// The projects popover's rows: every project with sessions or in a window, whose folder `exists` (a project in a window always
 /// lists), narrowed to names containing `query`. Projects order by their first mark, needs input first, then the newest.
 @MainActor

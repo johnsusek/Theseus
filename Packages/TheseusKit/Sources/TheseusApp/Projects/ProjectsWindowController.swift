@@ -207,7 +207,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       guard controller.rowsWatch == generation else { return }
 
       let style = controller.style
-      let layout = projectsLayout(controller.services.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
+      let layout = projectsLayout(controller.services.workspace.projects, showsArchived: style.showsArchived, exists: listsProjectFolder)
       let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
       let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, now: .now)
       // Outside this observation, so the cells it configures are not observed with the rows.
