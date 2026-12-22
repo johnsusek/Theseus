@@ -161,7 +161,7 @@ public final class ArtifactRuntime {
   /// macOS refused or dropped the folder's watch, so the registration is cleared and retried while the artifact is in use.
   private func watchFailed(_ path: String) async {
     watches[path] = nil
-    artifacts[path]?.print(String(localized: "Theseus stopped following edits to this folder and will try again."))
+    artifacts[path]?.print(String(localized: .artifactWatchFailed))
 
     do {
       try await Task.sleep(for: .seconds(5))
