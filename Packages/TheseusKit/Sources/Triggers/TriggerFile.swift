@@ -161,7 +161,7 @@ public struct TriggerFile: Equatable, Sendable {
     case let other?: throw Problem.badValue(key: "on", value: other)
     }
 
-    let modes = ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan"]
+    let modes = ["acceptEdits", "auto", "manual", "dontAsk", "plan"]
     let mode = keys["permission-mode"] ?? "dontAsk"
 
     guard modes.contains(mode) else { throw Problem.badValue(key: "permission-mode", value: mode) }

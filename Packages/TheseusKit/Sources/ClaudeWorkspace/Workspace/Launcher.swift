@@ -328,7 +328,8 @@ final class Launcher {
     options.environment["CLAUDE_CODE_ENTRYPOINT"] = "claude-desktop"
     options.model = session.settings.model
     options.effort = session.settings.effort
-    options.permissionMode = session.settings.permissionMode
+    // A conversation carried over from a terminal run with `--dangerously-skip-permissions` starts in the CLI's default mode instead.
+    options.permissionMode = session.settings.permissionMode == .bypassPermissions ? nil : session.settings.permissionMode
     let confine = confinement(session.workingDirectory)
     options.appendSystemPrompt = appendSystemPrompt
 

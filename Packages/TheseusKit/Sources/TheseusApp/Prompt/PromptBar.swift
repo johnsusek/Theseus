@@ -5,7 +5,6 @@ import TheseusUI
 /// What the prompt's row shows of the conversation's picks. A nil title hides its pull-down.
 struct PromptPicks: Equatable {
   var mode: String?
-  var isBypass = false
   var model: String?
   var effort: String?
   var isFast = false
@@ -257,9 +256,8 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private func showPicks() {
     let picks = picks ?? PromptPicks()
     let label = NSColor.secondaryLabelColor
-    let color = picks.isBypass ? NSColor.systemRed : label
 
-    title(mode, picks.mode, color: color)
+    title(mode, picks.mode, color: label)
     var modelColor = picks.isFable ? NSColor.systemYellow : label
 
     if picks.fallback != nil { modelColor = .systemOrange }

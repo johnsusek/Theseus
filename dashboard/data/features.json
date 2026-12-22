@@ -75,7 +75,7 @@
     {"id": "auto-mode", "group": "Approvals, plans, and session controls", "name": "Auto mode", "support": "full", "desktop": "Eligible setups", "scope": null},
     {"id": "review-command-and-edit-requests-with-diffs", "group": "Approvals, plans, and session controls", "name": "Review command and edit requests with diffs", "support": "full", "desktop": "Yes", "scope": null},
     {"id": "answer-claude-s-questions-in-app", "group": "Approvals, plans, and session controls", "name": "Answer Claude's questions in-app", "support": "full", "desktop": "Yes", "scope": null},
-    {"id": "opt-in-bypass-permissions", "group": "Approvals, plans, and session controls", "name": "Opt-in Bypass permissions", "support": "full", "desktop": "Eligible setups", "scope": null},
+    {"id": "opt-in-bypass-permissions", "group": "Approvals, plans, and session controls", "name": "Opt-in Bypass permissions", "support": "none", "desktop": "Eligible setups", "scope": "No plan"},
     {"id": "configure-the-local-sandbox-in-app", "group": "Approvals, plans, and session controls", "name": "Configure the local sandbox in-app", "support": "none", "desktop": "Yes", "scope": "No plan"},
     {"id": "keep-awake-for-one-session", "group": "Approvals, plans, and session controls", "name": "Keep Awake for one session", "support": "partial", "desktop": "App-wide setting", "scope": "Undecided", "notes": ["Claude keeps the Mac awake with a tool call until the turn ends. Theseus has no manual toggle."], "reviewed": "a9eab6aff7c7104e978dd0a848ebf0cbcfbca87a"},
     {"id": "stream-replies-with-highlighted-code", "group": "Transcript, branching, and rewind", "name": "Stream replies with highlighted code", "support": "full", "desktop": "Yes", "scope": null},

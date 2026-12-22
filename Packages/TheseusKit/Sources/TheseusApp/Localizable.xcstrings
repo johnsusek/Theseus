@@ -3684,17 +3684,6 @@
         }
       }
     },
-    "mode.bypass": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bypass"
-          }
-        }
-      }
-    },
     "notification.action.reply": {
       "extractionState": "manual",
       "localizations": {

@@ -126,7 +126,6 @@ public final class LiveSession {
     try record { $0.effort = level }
   }
 
-  /// The CLI refuses `bypassPermissions` unless it was launched with `--dangerously-skip-permissions`.
   public func setPermissionMode(_ mode: PermissionMode) async throws {
     try await engine.setPermissionMode(mode)
     applied.permissionMode = mode

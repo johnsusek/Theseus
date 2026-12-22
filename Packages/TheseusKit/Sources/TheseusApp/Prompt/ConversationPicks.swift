@@ -90,9 +90,9 @@ extension ConversationController {
     let mode = settings.permissionMode
 
     let levels = model?.supportedEffortLevels ?? []
-    var picks = PromptPicks(isBypass: mode == .bypassPermissions, canPick: conversation.canPick)
+    var picks = PromptPicks(canPick: conversation.canPick)
 
-    picks.mode = mode.map { $0 == .bypassPermissions ? String(localized: .modeBypass) : modeName($0) } ?? (conversation.awaitsLaunch ? nil : String(localized: .conversationUnknownMode))
+    picks.mode = mode.map(modeName) ?? (conversation.awaitsLaunch ? nil : String(localized: .conversationUnknownMode))
     picks.model = settings.model.map { modelName(model, id: $0, among: models) }
     picks.effort = levels.isEmpty ? nil : settings.effort.map(effortName)
     picks.isFast = settings.fastMode == true
@@ -171,7 +171,7 @@ extension ConversationController {
       // Auto mode's safety check runs on Claude, which a custom model's launch points away from, so the CLI refuses its calls.
       if session?.customModel == nil && conversation.appliedPicks.model?.supportsAutoMode == true { modes.append(.auto) }
 
-      return (modes + [.bypassPermissions]).map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
+      return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .folder:
       return host.sessionCommands.folderMenuItems(nil)
     case .transcript:

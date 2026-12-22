@@ -17,10 +17,9 @@ public final class GeneralSettings {
     didSet { AppSettings.shared.write(usageThresholdColors, .usageThresholdColors) }
   }
 
-  /// Every launch turns on the task tools, leaves thinking text out as the desktop app does, and lets the mode menu offer Bypass.
+  /// Every launch turns on the task tools and leaves thinking text out as the desktop app does.
   static func configureLaunch(_ options: inout SessionOptions) {
     options.enableTaskTools = true
     options.thinkingDisplay = .omitted
-    options.extraArguments.append("--allow-dangerously-skip-permissions")
   }
 }
