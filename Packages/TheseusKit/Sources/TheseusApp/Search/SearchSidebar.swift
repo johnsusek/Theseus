@@ -44,7 +44,7 @@ final class SearchSidebar: SidebarListController<SearchListRow>, SidebarList, NS
     self.scope = scope
     self.indexing = indexing
     self.indexingBar = indexingBar
-    super.init(label: String(localized: .sidebarSearch), empty: String(localized: .searchNoResults), opensOn: [.click, .returnKey], reopens: true, above: SearchSidebar.searchBar(field, scope), below: SearchSidebar.progressLine(indexing, indexingBar), id: \.id)
+    super.init(label: String(localized: .sidebarSearch), empty: String(localized: .searchNoResults), opensOn: .selection, reopens: true, above: SearchSidebar.searchBar(field, scope), below: SearchSidebar.progressLine(indexing, indexingBar), id: \.id)
     showsEmpty = true
   }
 

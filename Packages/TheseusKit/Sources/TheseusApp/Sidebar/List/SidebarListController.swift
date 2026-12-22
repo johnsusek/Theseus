@@ -19,12 +19,13 @@ enum SidebarHeaderStyle {
 struct SidebarOpenGestures: OptionSet {
   let rawValue: Int
 
-  static let click = SidebarOpenGestures(rawValue: 1 << 0)
-  static let doubleClick = SidebarOpenGestures(rawValue: 1 << 1)
-  static let selectionChange = SidebarOpenGestures(rawValue: 1 << 2)
-  static let returnKey = SidebarOpenGestures(rawValue: 1 << 3)
+  static let doubleClick = SidebarOpenGestures(rawValue: 1 << 0)
+  static let selectionChange = SidebarOpenGestures(rawValue: 1 << 1)
+  static let returnKey = SidebarOpenGestures(rawValue: 1 << 2)
   /// A single click on the row already selected.
-  static let clickSelected = SidebarOpenGestures(rawValue: 1 << 4)
+  static let clickSelected = SidebarOpenGestures(rawValue: 1 << 3)
+  /// How every list but Run opens a row, as Xcode's navigators do: arrow keys open the row they land on.
+  static let selection: SidebarOpenGestures = [.selectionChange, .returnKey, .clickSelected]
 }
 
 /// A sidebar list of `Row`s in sections, as a subclass describes them. The controller owns the outline, its scroll view and the centered
@@ -122,8 +123,6 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
     outline.menu = NSMenu()
     outline.menu?.delegate = self
     outline.target = self
-
-    if opensOn.contains(.click) { outline.action = #selector(openClicked(_:)) }
 
     if opensOn.contains(.doubleClick) { outline.doubleAction = #selector(openClicked(_:)) }
 

@@ -63,6 +63,8 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
   /// Section titles the user closed; Archive starts closed.
   private var collapsedSections: Set<String> = [String(localized: SidebarSection.archiveTitle)]
   private var isReloading = false
+  /// True while the list sets its own selection, which opens nothing; a selection the user makes opens its conversation.
+  private var selectsInCode = false
   /// The filter text the rows were last built for. Rows a new filter adds or drops appear at once; others animate.
   private var builtQuery = ""
   /// The bookmarks the cells last showed.
@@ -114,7 +116,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     outline.allowsEmptySelection = true
     outline.allowsMultipleSelection = true
     outline.target = self
-    outline.action = #selector(clickRow(_:))
+    outline.onClickSelected = { [unowned self] in openSelection() }
     // Return on a folder edits its name, as in Finder.
     outline.onReturn = { [unowned self] in
       guard let folder = selectedFolder else { return openSelection() }
@@ -234,7 +236,9 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 
     guard !visibleSelection.isEmpty else { return selectCurrent() }
 
+    selectsInCode = true
     outline.selectRowIndexes(visibleSelection, byExtendingSelection: false)
+    selectsInCode = false
   }
 
   /// The header row for `title`, the same object on every rebuild.
@@ -277,6 +281,9 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 
   func selectCurrent() {
     guard isViewLoaded else { return }
+
+    selectsInCode = true
+    defer { selectsInCode = false }
 
     guard let current else { return outline.deselectAll(nil) }
 
@@ -379,15 +386,6 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     renamingFolder = nil
     view.window?.makeFirstResponder(outline)
     return true
-  }
-
-  @objc private func clickRow(_ sender: Any?) {
-    let modifiers = NSApp.currentEvent?.modifierFlags ?? []
-    let row = outline.clickedRow
-
-    guard modifiers.isDisjoint(with: [.command, .shift, .control]), row >= 0, outline.isRowSelected(row) else { return }
-
-    openSelection()
   }
 
   func openSelection() {
@@ -499,6 +497,12 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     return cell
   }
 
+  func outlineViewSelectionDidChange(_ notification: Notification) {
+    guard !isReloading, !selectsInCode else { return }
+
+    openSelection()
+  }
+
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard !isReloading else { return }
 
@@ -584,7 +588,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 }
 
 /// The sidebar's outline handles Return and places the disclosure triangle on the row's title line.
-private final class SidebarOutlineView: ReturnOutlineView {
+private final class SidebarOutlineView: SidebarListOutline {
   var onResign: () -> Void = {}
   /// Where a session row's title line starts below the row's top, and its height.
   var titleLine: (top: Double, height: Double) = (0, 0)

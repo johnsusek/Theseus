@@ -21,7 +21,7 @@ struct SidebarPinsTests {
     init(project: URL, rows: [ServerRow], links: SidebarLinks) {
       self.project = project
       self.rows = rows
-      super.init(label: "Run", empty: "", opensOn: .click, links: links, id: \.name)
+      super.init(label: "Run", empty: "", opensOn: .selection, links: links, id: \.name)
     }
 
     @available(*, unavailable)

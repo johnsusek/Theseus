@@ -77,7 +77,7 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NS
     folder = ClaudeConfig.memoryFolder(of: project, in: projects)
     self.projects = projects
     self.window = window
-    super.init(label: String(localized: .sidebarMemories), empty: String(localized: .memoriesEmpty), opensOn: .click, id: \.id)
+    super.init(label: String(localized: .sidebarMemories), empty: String(localized: .memoriesEmpty), opensOn: .selection, id: \.id)
   }
 
   @available(*, unavailable)

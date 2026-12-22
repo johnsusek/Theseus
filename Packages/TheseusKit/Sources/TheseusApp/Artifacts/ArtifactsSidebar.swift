@@ -16,7 +16,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
   init(discovery: ProjectFiles, links: SidebarLinks) {
     self.discovery = discovery
-    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.selectionChange, .returnKey, .clickSelected], links: links, id: \.folder.path)
+    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: .selection, links: links, id: \.folder.path)
   }
 
   @available(*, unavailable)

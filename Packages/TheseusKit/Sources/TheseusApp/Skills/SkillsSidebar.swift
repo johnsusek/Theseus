@@ -29,7 +29,7 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItem
     self.project = project
     self.window = window
     snapshot = SkillSnapshot.load(for: project)
-    super.init(label: String(localized: .sidebarSkills), empty: String(localized: .skillsEmpty), opensOn: .click, id: \.name)
+    super.init(label: String(localized: .sidebarSkills), empty: String(localized: .skillsEmpty), opensOn: .selection, id: \.name)
     showsEmpty = true
   }
 
