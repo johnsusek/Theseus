@@ -292,6 +292,7 @@ The host makes every `fetch` request, since the applet's process has no network.
 - It can open separate windows, which macOS attributes to Theseus.
 - It can read your user name, the Mac's host name, serial number and hardware UUID, and the list of running apps. With `fetch` it can send them to its hosts.
 - It can list the windows on screen with each one's app name and title, other apps' windows included, such as a document's file name. It cannot capture their pixels.
+- It can read world-readable system files such as `/etc/passwd`, as any sandboxed Mac app can.
 - Darwin notifications and notify state work from the runner, so an applet can pass about 64 bits per post to any local process. The sandbox operation meant to stop posting had no effect when tested.
 - Spotlight (`com.apple.metadata.mds`), Launch Services and `ocspd` stay reachable, because deny rules for them had no effect in the runner. The App Sandbox refuses Apple events.
 - Nothing limits its CPU or memory.
