@@ -325,7 +325,6 @@ extension AppletGrants {
   func approvalLines(marking new: Set<TheseusCore.AppletCapability>) -> [String] {
     let lines = capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
       let line = switch capability {
-      case .conversations: String(localized: .appletApprovalConversations)
       case .open: String(localized: .appletApprovalLinks)
       case .fetch: String(localized: .appletApprovalFetch(hosts: hosts.isEmpty ? "-" : hosts.formatted(.list(type: .and))))
       case .ask: String(localized: .appletApprovalAsk)

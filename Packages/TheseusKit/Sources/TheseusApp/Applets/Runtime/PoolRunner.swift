@@ -34,8 +34,8 @@ final class PoolRunner {
 
   var isConnected: Bool { connection != nil }
 
-  /// Sends a window's state, or nil once it closed. Nothing is sent while the runner is not running.
-  func setWindow(id: String, snapshot: Data?) { connection?.post(.setWindow(id: id, snapshot: snapshot)) }
+  /// Nothing is sent while the runner is not running, which has no contexts then.
+  func closeWindow(id: String) { connection?.post(.closeWindow(id: id)) }
 
   /// Nothing is sent while the runner is not running; the next load carries the capabilities.
   func setCapabilities(folder: URL, capabilities: Set<AppletCapability>) {
@@ -220,7 +220,6 @@ final class PoolRunner {
       self.peer = peer
       self.process = process
       self.connection = connection
-      host.connected(slot)
       return
     }
 

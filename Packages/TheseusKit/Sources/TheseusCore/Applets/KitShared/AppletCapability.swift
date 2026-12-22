@@ -5,8 +5,6 @@
 @_spi(Host)
 #endif
 public enum AppletCapability: String, CaseIterable, Codable, Sendable {
-  /// The window's project, its conversations, their transcripts and events, and sending prompts.
-  case conversations
   /// Opening http and https links in the Viewer.
   case open
   /// HTTPS requests to the hosts listed under its `hosts`.

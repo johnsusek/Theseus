@@ -56,18 +56,6 @@ struct HistoryStoreTests {
     #expect(second.transcript.messages.compactMap(\.uuid) == ["prompt-second"])
   }
 
-  @Test func snapshotLeavesAnUnreadHistoryUnread() async throws {
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
-    let index = try await makeIndex(["only"])
-    let history = HistoryStore(index: index)
-    let session = try #require(index.sessions["only"])
-
-    let snapshot = try await history.snapshot(session)
-    #expect(snapshot.messages.compactMap(\.uuid) == ["prompt-only"])
-    #expect(session.historyLoad == nil)
-    #expect(session.transcript.messages.isEmpty)
-  }
-
   @Test func aResetOutrunsAReadInFlight() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let index = try await makeIndex(["only"])

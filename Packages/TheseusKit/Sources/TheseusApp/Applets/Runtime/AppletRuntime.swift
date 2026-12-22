@@ -12,7 +12,7 @@ public final class AppletRuntime {
   /// Owns the runtime, so it is held unowned.
   @ObservationIgnored private unowned let services: AppServices
   @ObservationIgnored public private(set) lazy var trust = AppletTrust(runtime: self, localArtifacts: localArtifacts)
-  @ObservationIgnored private(set) lazy var context = ContextService(runtime: self, services: services)
+  @ObservationIgnored private(set) lazy var context = ContextService(runtime: self)
   @ObservationIgnored private(set) lazy var changes = AppletChanges(runtime: self)
   /// What runners and applet processes send, filed by their slot.
   @ObservationIgnored private(set) lazy var hostCalls = RunnerHostCalls(
@@ -24,7 +24,6 @@ public final class AppletRuntime {
 
       return try await answer(slot: slot, windowId: window, request: request)
     },
-    connected: { [weak self] slot in self?.context.resendWindows(slot: slot) },
     exited: { [weak self] slot in self?.runnerExited(slot) }
   )
   @ObservationIgnored private(set) lazy var pool = RunnerPool(calls: hostCalls)

@@ -238,9 +238,6 @@ public final class Workspace {
   /// A caller that comes while the read is in flight waits for it, so a later read never replaces turns added since.
   public func loadHistory(_ session: Session) async throws { try await history.load(session) }
 
-  /// Reads a transcript for a single request without adding it to the workspace's resident histories.
-  public func transcriptSnapshot(_ session: Session) async throws -> Transcript { try await history.snapshot(session) }
-
   /// Drops the decoded history of a conversation that is off screen and can be loaded from disk again.
   public func releaseHistory(_ session: Session) async { await history.release(session) }
 

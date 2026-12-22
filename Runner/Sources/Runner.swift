@@ -15,8 +15,6 @@ final class Runner {
   @ObservationIgnored private var contexts: [String: [String: TheseusContext]] = [:]
   /// Each applet's data files, by applet id, which arrive before its first build loads.
   @ObservationIgnored private var files: [String: AppletData] = [:]
-  /// The windows Theseus has sent, by id.
-  @ObservationIgnored private var windows: [String: HostWindow] = [:]
   /// The capabilities Theseus granted each applet with its newest build, by applet id.
   @ObservationIgnored private var grants: [String: Set<AppletCapability>] = [:]
   /// The connection from Theseus, which takes what applets log and ask for.
@@ -77,7 +75,7 @@ final class Runner {
   func context(for applet: String, window id: String) -> TheseusContext {
     if let context = contexts[applet]?[id] { return context }
 
-    let context = TheseusContext(host: ContextHost(applet: applet, window: id), data: data(for: applet), window: window(id))
+    let context = TheseusContext(host: ContextHost(applet: applet, window: id), data: data(for: applet))
 
     context.capabilities = grants[applet, default: []]
 
@@ -94,15 +92,6 @@ final class Runner {
     return data
   }
 
-  private func window(_ id: String) -> HostWindow {
-    if let window = windows[id] { return window }
-
-    let window = HostWindow()
-
-    windows[id] = window
-    return window
-  }
-
   func setFiles(_ encoded: Data, for applet: String) throws {
     let snapshot = try JSONDecoder().decode(RunnerFiles.self, from: encoded)
     data(for: applet).setFiles(snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure, revision: snapshot.revision)
@@ -116,19 +105,11 @@ final class Runner {
     data(for: applet).setFileChanges(files, failures: failures, listingFailure: changes.listingFailure, revision: changes.revision)
   }
 
-  /// Takes a window's new state, or with nil, ends its event streams and tasks and forgets it.
-  func setWindow(_ id: String, _ snapshot: WindowSnapshot?) {
-    guard let snapshot else {
-      windows.removeValue(forKey: id)?.close()
-
-      for applet in contexts.keys {
-        contexts[applet]?.removeValue(forKey: id)?.cancelTasks()
-      }
-
-      return
+  /// The window closed, so each applet's context in it ends its tasks and is forgotten.
+  func closeWindow(_ id: String) {
+    for applet in contexts.keys {
+      contexts[applet]?.removeValue(forKey: id)?.cancelTasks()
     }
-
-    window(id).update(snapshot)
   }
 
   private func stopTasks(_ applet: String) {
@@ -304,12 +285,8 @@ class RunnerService: NSObject, AppletRunnerProtocol, @unchecked Sendable {
       } catch {
         ContextHost(applet: applet, window: nil).log("Theseus sent data files that do not decode: \(error)")
       }
-    case .setWindow(let id, let snapshot):
-      do {
-        Runner.shared.setWindow(id, try snapshot.map { try JSONDecoder().decode(WindowSnapshot.self, from: $0) })
-      } catch {
-        NSLog("Theseus sent a window that does not decode: %@", String(describing: error))
-      }
+    case .closeWindow(let id):
+      Runner.shared.closeWindow(id)
     case .setCapabilities(let applet, let capabilities):
       Runner.shared.setCapabilities(Set(capabilities), for: applet)
     }

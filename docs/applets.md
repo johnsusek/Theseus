@@ -35,10 +35,7 @@ Claude's page tools and `show_applet` read and open only an applet you let Claud
 
 ```json
 {
-  "name": "Tip Calculator",
-  "capabilities": {
-    "conversations": {}
-  }
+  "name": "Tip Calculator"
 }
 ```
 
@@ -84,32 +81,24 @@ Files in subfolders are compiled too, except one whose path inside the folder st
 
 ### Capabilities
 
-An applet can use its own folder, its console, its own tabs and lists, and `copy(_:)` without asking. Anything more is listed under `capabilities` in `applet.json`:
+An applet can use its own folder, its console, its own tabs and lists, `copy(_:)` and `insertIntoPrompt(_:)` without asking. It can't read your conversations at all. Anything more is listed under `capabilities` in `applet.json`:
 
 | Capability | What it allows |
 | --- | --- |
-| `conversations` | `project`, `conversations`, `currentConversation`, `transcript(of:)`, `events`, `send(_:to:)`, `startConversation(prompt:)`, `insertIntoPrompt(_:)`, and `open(_:)` for the project's files. |
 | `open` | `open(_:)` for http and https pages. An applet you have not let Claude read and control shows the full address and asks before each one opens. |
 | `fetch` | `fetch(_:)` to the hosts listed as `"fetch": {"hosts": ["api.example.com", "*.example.org"]}`. A leading `*.` matches subdomains. |
 | `ask` | `ask(_:)`, which asks Claude a question, 50 times a day. |
 
-Without the capability, those members read as empty or nil, the calls fail, and the console says which capability was missing. If `applet.json` names a capability this version of Theseus doesn't recognize, the applet won't open.
+Without the capability, those calls fail and the console says which capability was missing. If `applet.json` names a capability this version of Theseus doesn't recognize, the applet won't open.
 
 ### The `theseus` value
 
-A view reads it with `@Environment(\.theseus) private var theseus`. Each window has its own: the project, conversations and shown conversation are those of the window the view is in. Data files, tasks and the console belong to the applet and are shared by its tabs and lists in every window. Views that read `project`, `conversations` or `currentConversation` update when those change.
+A view reads it with `@Environment(\.theseus) private var theseus`. Each window has its own: the prompt, tabs and lists it acts on are those of the window the view is in. Data files, tasks and the console belong to the applet and are shared by its tabs and lists in every window.
 
 | Member | Effect |
 | --- | --- |
-| `project` | The window's project: `name` and `folder`. |
-| `conversations` | The project's conversations, the most recently active first: `id`, `title`, `lastActivity` and `isRunning`, which is true while a turn runs or waits on you. Subagents and archived conversations are left out. |
-| `currentConversation` | The conversation the window shows, or nil for a new one that hasn't sent a prompt. |
-| `transcript(of: id) async throws` | The conversation's messages, each with a `role` (`user` or `assistant`), its `text` and its `toolUses` (`name`, `input` as JSON, `result`). |
-| `events` | An async stream of `.turnFinished(conversation:)` and `.conversationsChanged`. Each read starts a new stream. |
-| `send(_ prompt:, to: id)` | Sends a prompt to a conversation of the project, opening it in the window if no window has it open. |
-| `startConversation(prompt:)` | Starts a conversation in the window with a prompt and shows it. |
-| `insertIntoPrompt(_ text:)` | Adds text to the end of the shown conversation's prompt without sending it. |
-| `open(_ url:)` | Opens a file, or an http or https page, in the Viewer. SwiftUI's `Link` and `openURL` come here too. A web address is at most 2,048 bytes. |
+| `insertIntoPrompt(_ text:)` | Adds up to 64 KB of text to the end of the shown conversation's prompt without sending it, within a second of a click or key press in the applet. |
+| `open(_ url:)` | Opens an http or https page in the Viewer. SwiftUI's `Link` and `openURL` come here too. A web address is at most 2,048 bytes. |
 | `fetch(_ request:) async throws` | Makes an HTTPS request to a listed host with no cookies or stored credentials, and returns `status`, `headers` and `body`. Plain http, unlisted hosts, names that resolve to this Mac or the local network, and redirects to any of those are refused. A response stops at 10 MB and 30 seconds, and an applet has at most four requests running at once. |
 | `ask(_ prompt:) async throws` | Asks Claude (Haiku) and returns the answer as text. Claude sees only the prompt, at most 64 KB of it, with no tools, files or memory. The question runs on your account and carries its email address. |
 | `copy(_ text:)` | Puts text on the clipboard. Applets can't read the clipboard; Command-C, X and V and the Edit menu work in their text fields because Theseus runs them. |
@@ -118,21 +107,16 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | `task { ... }` | Runs async work that is cancelled when the applet reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the applet's console, where Claude can read it. The console keeps the last 500 lines. |
 
-The actions (`send`, `startConversation`, `insertIntoPrompt`, both `open`s and `show(list:)`) return immediately; if one fails, the reason goes to the console. Output from `print` goes to the applet's log, which Claude cannot read, so use `log` for anything Claude should see.
+The actions (`insertIntoPrompt`, both `open`s and `show(list:)`) return immediately; if one fails, the reason goes to the console. Output from `print` goes to the applet's log, which Claude cannot read, so use `log` for anything Claude should see.
 
 ```swift
-struct Recent: View {
+struct Snippets: View {
   @Environment(\.theseus) private var theseus
-  @State private var finished = 0
+  @AppletFile("snippets") private var snippets: [String] = []
 
   var body: some View {
-    List(theseus.conversations) { conversation in
-      Button(conversation.title) { theseus.send("Summarize where we are.", to: conversation.id) }
-    }
-    .task {
-      for await event in theseus.events {
-        if case .turnFinished = event { finished += 1 }
-      }
+    List(snippets, id: \.self) { snippet in
+      Button(snippet) { theseus.insertIntoPrompt(snippet) }
     }
   }
 }
@@ -274,6 +258,7 @@ With no capability, an applet can:
 - Read and write JSON and Markdown data files in the `data` subfolder of its folder, through the host, up to 1 MB a file and 10 MB in all, for reading files already there as well as for writes. A file's name is letters, digits, `_` and `-`, so it cannot hold a path. `data` must be a real directory directly inside the folder: the host refuses a symlink there and makes the directory on the first write, so an applet cannot write `CLAUDE.md` or `package.json` beside its sources, even when its folder is a repository's root.
 - Write lines to its console.
 - Put up to 64 KB of text on the clipboard within a second of a click or key press in its view. It cannot read the clipboard; Paste works in its text fields because the host inserts the text when you press Command-V.
+- Add up to 64 KB of text to the end of the shown conversation's prompt within a second of a click or key press in its view. It cannot send the prompt or read anything from the conversation.
 
 Everything else is declared in `applet.json` and listed on the approval prompt:
 
@@ -282,7 +267,6 @@ Everything else is declared in `applet.json` and listed on the approval prompt:
 | `fetch` | HTTPS requests to the hosts the manifest lists, under the network rules below. |
 | `ask` | Questions to Claude with no tools, up to 64 KB each, 50 a day. |
 | `open` | Opening an http or https page of at most 2,048 bytes in the Viewer. A sheet shows the full address and asks each time, and only within a second of a click or key press. |
-| `conversations` | Reading the project's conversations and sending prompts, at most one every 30 seconds and three every 10 minutes, and none while you are editing an earlier prompt in that conversation. |
 
 ### Network
 
@@ -315,7 +299,7 @@ The host makes every `fetch` request, since the applet's process has no network.
 - macOS refuses to start a runner whose container has a wrong link at its top level. The host removes such links before each start, and a runner that still won't start is left out of the pool until Theseus quits, so the eight-applet limit drops by one. Whether an applet can plant such a link from inside the sandbox has not been tested.
 - When Claude's Edit tool changes a source that someone else changed first, the host re-hashes the whole file into the vouch, outside change included. Claude's Write and Edit calls are the only signal; the host does not check what the file held before.
 - `edit_applet` runs outside the conversation's session, so its saves count as outside edits and end the vouch of an applet you vouched for.
-- An applet you grant `conversations` sends prompts as you, so it can do whatever Claude can in that conversation's permission mode, with no `fetch` needed. With `fetch` as well it can send your transcripts to its hosts. An applet in a cloned repository or from a link can ask for both.
+- Text an applet adds to a prompt reaches Claude with your tools when you press Send, so read a draft before sending it.
 - `ask` runs on your Claude account, so each question counts against your plan and includes the account's email address.
 - The `edit_applet` session is the Claude CLI running as you. The CLI's path checks keep it in the applet's folder; no OS sandbox does.
 - The compile profile is looser than the runner's sandbox: it allows Mach lookups, running the toolchain's programs and reading any file's metadata (not its contents), and every applet's compile shares one module cache. A compiler bug reachable from Swift source would be exploited there.
@@ -363,7 +347,7 @@ An applet has less access to your Mac than every other method, **because no step
 4. Other programs. It cannot start a shell, `osascript`, `curl`, `git`, `ssh` or `sudo`, and it cannot open a URL or another app.
 5. What is on the clipboard, unless you paste it into one of the applet’s text fields.
 6. Camera, microphone, contacts, calendars, photos and location. The runner has no entitlement for any of them, while a script in a terminal gets whatever that terminal was granted, up to Full Disk Access.
-7. Your Claude sessions in `~/.claude/`: its tools, its connectors, the project’s files and, unless you approve `conversations`, its conversations. Claude reads what an applet shows only after you vouch for it.
+7. Your Claude sessions in `~/.claude/`: its tools, its connectors, the project’s files and its conversations. Claude reads what an applet shows only after you vouch for it.
 8. Other applets: their processes, containers and data files.
 
 An applet is behind the other rows in three ways:

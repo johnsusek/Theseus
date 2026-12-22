@@ -6459,17 +6459,6 @@
         }
       }
     },
-    "applet.approval.conversations": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reads this project’s conversations and sends prompts to them."
-          }
-        }
-      }
-    },
     "applet.approval.newer": {
       "extractionState": "manual",
       "localizations": {

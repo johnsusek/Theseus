@@ -10,7 +10,6 @@ import Testing
     write: { _, _, _, _ in (nil, nil) },
     keepDrafts: { _, _ in },
     request: { _, _, _ in Data() },
-    connected: { _ in },
     exited: { _ in }
   )
 

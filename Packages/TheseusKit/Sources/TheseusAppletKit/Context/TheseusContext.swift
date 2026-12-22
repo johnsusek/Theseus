@@ -19,30 +19,26 @@ public protocol AppletHost: AnyObject, Sendable {
   func request(_ request: ContextRequest) async throws -> Data
 }
 
-/// An applet's way to Theseus in one window. Views read it as `@Environment(\.theseus)`. The project, conversations and
-/// conversation shown are those of the window the view is in; data files and the console are the applet's, shared by every window.
+/// An applet's way to Theseus in one window. Views read it as `@Environment(\.theseus)`. Prompts, tabs and lists are those of the
+/// window the view is in; data files and the console are the applet's, shared by every window.
 @MainActor @Observable
 public final class TheseusContext {
   @ObservationIgnored nonisolated let host: (any AppletHost)?
   @ObservationIgnored nonisolated let data: AppletData
-  @ObservationIgnored nonisolated private let window: HostWindow
   @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
-  /// Observed, so views reading the project draw again when an approval changes the capabilities.
   private var granted: Set<AppletCapability> = []
-  /// The members read without their capability, each logged once.
+  /// The members called without their capability, each logged once.
   @ObservationIgnored private var refused: Set<String> = []
 
-  @_spi(Host) public init(host: any AppletHost, data: AppletData, window: HostWindow) {
+  @_spi(Host) public init(host: any AppletHost, data: AppletData) {
     self.host = host
     self.data = data
-    self.window = window
   }
 
   /// The context of a view that the runner did not load, such as a preview, which does nothing.
   nonisolated init() {
     host = nil
     data = AppletData()
-    window = HostWindow()
   }
 
   nonisolated static let unloaded = TheseusContext()
@@ -53,54 +49,13 @@ public final class TheseusContext {
     set { granted = newValue }
   }
 
-  /// The window's project, nil until Theseus has sent it. Needs the `conversations` capability.
-  public var project: TheseusProject? { declares("project") ? window.snapshot?.project : nil }
-
-  /// The project's conversations, the most recently active first. Subagents and archived conversations are left out. Needs the
-  /// `conversations` capability.
-  public var conversations: [TheseusConversation] { declares("conversations") ? window.snapshot?.conversations ?? [] : [] }
-
-  /// The conversation the window shows, nil for a new one that has not sent a prompt. Needs the `conversations` capability.
-  public var currentConversation: TheseusConversation? {
-    guard declares("currentConversation"), let current = window.snapshot?.current else { return nil }
-
-    return window.snapshot?.conversations.first { $0.id == current }
-  }
-
-  /// Turns finishing and the conversation list changing in the window's project. Each read makes a new stream, which ends when the
-  /// window closes or the task iterating it is cancelled. Needs the `conversations` capability; without it the stream ends at once.
-  public var events: AsyncStream<TheseusEvent> {
-    guard declares("events") else { return AsyncStream { $0.finish() } }
-
-    return window.events()
-  }
-
-  /// The conversation's prompts and replies, read from disk when Theseus has not loaded it. Needs the `conversations` capability.
-  public func transcript(of conversation: TheseusConversation.ID) async throws -> [TheseusMessage] {
-    guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
-
-    let request = ContextRequest.transcript(conversation: conversation)
-    try admit(request)
-
-    return try JSONDecoder().decode([TheseusMessage].self, from: try await host.request(request))
-  }
-
-  /// Sends a prompt to a conversation of the window's project, showing it in the window when no window has it open. A failure is
-  /// logged to the console.
-  public func send(_ prompt: String, to conversation: TheseusConversation.ID) { perform(.send(prompt: prompt, conversation: conversation)) }
-
-  /// Starts a conversation in the window's project with a prompt, and shows it.
-  public func startConversation(prompt: String) { perform(.startConversation(prompt: prompt)) }
-
-  /// Adds text to the end of the shown conversation's prompt without sending it.
+  /// Adds up to 64 KB of text to the end of the shown conversation's prompt without sending it, after a click or keystroke in this
+  /// applet. Each interaction permits one request.
   public func insertIntoPrompt(_ text: String) { perform(.insertIntoPrompt(text)) }
 
-  /// Opens an http or https page in the shown conversation's Viewer, which needs the `open` capability, or a file of the project,
-  /// which needs `conversations`. SwiftUI's `Link` and `openURL` come here too, since the runner cannot open URLs itself.
+  /// Opens an http or https page in the shown conversation's Viewer. Needs the `open` capability. SwiftUI's `Link` and `openURL`
+  /// come here too, since the runner cannot open URLs itself.
   public func open(_ url: URL) { perform(.open(url)) }
-
-  /// Shows a conversation of the window's project. Needs `conversations`.
-  public func open(conversation: TheseusConversation.ID) { perform(.openConversation(conversation)) }
 
   /// Makes an HTTPS request to a host listed under `fetch`'s `hosts` in applet.json, with no cookies or stored credentials. Needs the
   /// `fetch` capability. Responses stop at 10 MB and 30 seconds, and an applet has at most four requests running at once.
@@ -172,8 +127,8 @@ public final class TheseusContext {
     tasks = [:]
   }
 
-  /// Whether the applet declared the capability `member` needs. A member read without it logs that once and gets nothing.
-  private func declares(_ member: String, _ capability: AppletCapability = .conversations) -> Bool {
+  /// Whether the applet declared the capability `member` needs. A member called without it logs that once and does nothing.
+  private func declares(_ member: String, _ capability: AppletCapability) -> Bool {
     guard host != nil, !granted.contains(capability) else { return true }
 
     if refused.insert(member).inserted { log(Self.refusal(member, needs: capability)) }

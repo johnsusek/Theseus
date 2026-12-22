@@ -84,7 +84,7 @@ private final class Host: AppletHost {
   @Test func attachmentsTheseusSendsReachTheContextAndUnusedOnesAreNewFiles() throws {
     let host = Host()
     let data = AppletData(host: host)
-    let context = TheseusContext(host: host, data: data, window: HostWindow())
+    let context = TheseusContext(host: host, data: data)
     let sent = [
       TheseusAttachment(path: "attachments/IMG_2032.heic", name: "IMG_2032.heic", added: Date(timeIntervalSince1970: 2), bytes: 10, isImage: true, isUnused: true),
       TheseusAttachment(path: "attachments/IMG_2031.heic", name: "IMG_2031.heic", added: Date(timeIntervalSince1970: 1), bytes: 12, isImage: true, isUnused: false)
@@ -100,7 +100,7 @@ private final class Host: AppletHost {
 
   @Test func trashAsksTheseusForThePath() async {
     let host = Host()
-    let context = TheseusContext(host: host, data: AppletData(host: host), window: HostWindow())
+    let context = TheseusContext(host: host, data: AppletData(host: host))
 
     context.trash(attachment: "attachments/IMG_2031.heic")
 

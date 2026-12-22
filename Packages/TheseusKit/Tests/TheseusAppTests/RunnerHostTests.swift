@@ -33,7 +33,6 @@ private final class Record: Sendable {
         record.called()
         return Data("null".utf8)
       },
-      connected: { _ in },
       exited: { _ in }
     )
 

@@ -9,14 +9,14 @@ import TheseusCore
     let post = try RunnerPost(message: RunnerPost.setCapabilities(applet: "a", capabilities: granted.forRunner).message())
     guard case .setCapabilities(_, let capabilities) = post else { Issue.record("setCapabilities did not round-trip"); return }
 
-    #expect(capabilities.map(\.rawValue) == ["ask", "conversations", "fetch", "open"])
+    #expect(capabilities.map(\.rawValue) == ["ask", "fetch", "open"])
   }
 
   @Test func eachRequestNeedsTheCapabilityTheAppletChecks() throws {
     let page = try #require(URL(string: "https://example.com"))
 
-    #expect(ContextRequest.insertIntoPrompt("a").capability == .conversations)
-    #expect(ContextRequest.open(URL(filePath: "/tmp/notes.md")).capability == .conversations)
+    #expect(ContextRequest.insertIntoPrompt("a").capability == nil)
+    #expect(ContextRequest.open(URL(filePath: "/tmp/notes.md")).capability == .open)
     #expect(ContextRequest.open(page).capability == .open)
     #expect(ContextRequest.fetch(TheseusRequest(url: page)).capability == .fetch)
     #expect(ContextRequest.ask("a").capability == .ask)
@@ -26,10 +26,9 @@ import TheseusCore
 
   @Test func callsWithoutValuesOrWithNilValuesRoundTrip() throws {
     guard case .probe = try RunnerCall(message: RunnerCall.probe.message()) else { Issue.record("probe did not round-trip"); return }
-    guard case .setWindow(let id, let snapshot) = try RunnerPost(message: RunnerPost.setWindow(id: "w1", snapshot: nil).message()) else { Issue.record("setWindow did not round-trip"); return }
+    guard case .closeWindow(let id) = try RunnerPost(message: RunnerPost.closeWindow(id: "w1").message()) else { Issue.record("closeWindow did not round-trip"); return }
 
     #expect(id == "w1")
-    #expect(snapshot == nil)
   }
 
   @Test func dataTravelsAsRawBytes() throws {

@@ -8,8 +8,6 @@ struct RunnerHostCalls: Sendable {
   var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?)
   var keepDrafts: @MainActor @Sendable (_ slot: Int, _ drafts: Data) -> Void
   var request: @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data
-  /// A new process connected, before any build loads in it.
-  var connected: @MainActor @Sendable (_ slot: Int) -> Void
   /// The process exited without Theseus asking.
   var exited: @MainActor @Sendable (_ slot: Int) -> Void
 }

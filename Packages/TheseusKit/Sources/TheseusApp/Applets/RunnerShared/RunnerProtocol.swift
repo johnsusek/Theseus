@@ -50,8 +50,8 @@ enum RunnerCall: RunnerMessage {
 enum RunnerPost: RunnerMessage {
   /// Hands an applet the data files that changed on disk since its snapshot, an encoded RunnerFileChanges.
   case setFileChanges(applet: String, changes: Data)
-  /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
-  case setWindow(id: String, snapshot: Data?)
+  /// A window closed, so the applets' contexts in it end their tasks.
+  case closeWindow(id: String)
   /// Replaces the capabilities of an applet the runner already loaded, as when the user approves a changed manifest.
   case setCapabilities(applet: String, capabilities: [AppletCapability])
 }

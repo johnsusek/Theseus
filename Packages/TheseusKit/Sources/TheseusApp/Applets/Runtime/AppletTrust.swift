@@ -168,8 +168,6 @@ public final class AppletTrust {
 
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
 
-    if let slot = runtime.pool.runner(of: folder)?.slot { runtime.context.resendWindows(slot: slot) }
-
     runtime.start(folder)
   }
 

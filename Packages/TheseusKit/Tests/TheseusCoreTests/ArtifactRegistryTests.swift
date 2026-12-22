@@ -38,7 +38,7 @@ extension ArtifactRegistry {
   @Test func aManifestTheseusDidNotRecordIsUnapproved() {
     let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
     let approved = Data(#"{"name": "Tip Calc"}"#.utf8)
-    let changed = Data(#"{"name": "Tip Calc", "capabilities": {"conversations": {}}}"#.utf8)
+    let changed = Data(#"{"name": "Tip Calc", "capabilities": {"ask": {}}}"#.utf8)
     let registry = ArtifactRegistry(artifacts: [folder.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(approved))])
 
     #expect(registry.approval(of: folder, manifest: changed) == .unapproved)
@@ -91,7 +91,7 @@ extension ArtifactRegistry {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
-    try Data(#"{"name": "Pantry", "capabilities": {"conversations": {}}}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+    try Data(#"{"name": "Pantry", "capabilities": {"ask": {}}}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
     try AppletSource(address: "theseus://github.com/someone/applets", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
     #expect(try AppletSource.read(appletFolder: folder, library: library) != nil)
@@ -198,7 +198,7 @@ extension ArtifactRegistry {
     #expect(approved.added(in: AppletGrants(declared: ["open": .init()])).isEmpty)
     #expect(approved.added(in: AppletGrants(declared: ["fetch": .init(hosts: ["cdn.example.com"])])).isEmpty)
     #expect(approved.added(in: AppletGrants(declared: ["fetch": .init(hosts: ["api.example.com", "evil.example"])])) == [.fetch])
-    #expect(approved.added(in: AppletGrants(declared: ["open": .init(), "ask": .init(), "conversations": .init()])) == [.ask, .conversations])
+    #expect(approved.added(in: AppletGrants(declared: ["open": .init(), "ask": .init()])) == [.ask])
     #expect(ArtifactRegistry.Approved(AppletGrants(declared: [:])).added(in: AppletGrants(declared: ["fetch": .init(hosts: ["api.example.com"])])) == [.fetch])
   }
 
@@ -210,18 +210,18 @@ extension ArtifactRegistry {
   }
 
   @Test func capabilitiesKeepTheirNamesInManifests() {
-    #expect(AppletCapability.allCases.map(\.rawValue) == ["conversations", "open", "fetch", "ask"])
+    #expect(AppletCapability.allCases.map(\.rawValue) == ["open", "fetch", "ask"])
   }
 
   @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
-    let declared = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Snippets", "capabilities": {"conversations": {}, "teleport": {}}}"#.utf8)).grants
+    let declared = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Snippets", "capabilities": {"ask": {}, "teleport": {}}}"#.utf8)).grants
     let bare = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Tip Calc"}"#.utf8)).grants
 
-    #expect(declared.capabilities == [.conversations])
+    #expect(declared.capabilities == [.ask])
     #expect(declared.unknown == ["teleport"])
-    #expect(declared.allows(.conversations))
+    #expect(declared.allows(.ask))
     #expect(declared.allows(nil))
-    #expect(!bare.allows(.conversations))
+    #expect(!bare.allows(.ask))
     #expect(bare.allows(nil))
     #expect(bare.unknown.isEmpty)
   }
@@ -243,7 +243,7 @@ extension ArtifactRegistry {
     #expect(decisions.approval(of: folder) == .on)
     #expect(decisions.mayServe(folder))
 
-    try Data(#"{"name": "Probe", "capabilities": {"conversations": {}}}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
+    try Data(#"{"name": "Probe", "capabilities": {"ask": {}}}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
     #expect(decisions.approval(of: folder) == .unapproved)
     #expect(!decisions.mayServe(folder))
   }
