@@ -21,11 +21,12 @@ extension NSTableView {
 final class SidebarCell: NSTableCellView {
   private static let buttonGap = 6.0
   private static var buttonWidths: [String: Double] = [:]
+  /// Buttons lay out by their alignment rects, the bezel they draw: compact metrics pad the frame by several points on each side.
   private static let buttonHeight = {
     let button = NSButton(title: "X", target: nil, action: nil)
     button.controlSize = .small
     button.prefersCompactControlSizeMetrics = true
-    return button.fittingSize.height
+    return ceil(button.intrinsicContentSize.height)
   }()
   static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
   /// Closing text as a row shows it, by the text it came from, so a refresh parses only what changed.
@@ -116,8 +117,8 @@ final class SidebarCell: NSTableCellView {
         let button = NSButton(title: title, target: nil, action: nil)
         button.controlSize = .small
         button.prefersCompactControlSizeMetrics = true
-        buttonWidths[title] = button.fittingSize.width
-        return button.fittingSize.width
+        buttonWidths[title] = ceil(button.intrinsicContentSize.width)
+        return ceil(button.intrinsicContentSize.width)
       }()
       let buttonWidth = min(measured, width)
 
@@ -229,7 +230,7 @@ final class SidebarCell: NSTableCellView {
     let blockTop = top - 2 + Self.buttonGap
     let frames = Self.buttonFrames(question?.choices ?? [], width: trailing - leading)
 
-    for (button, frame) in zip(buttons, frames) { button.frame = frame.offsetBy(dx: leading, dy: blockTop) }
+    for (button, frame) in zip(buttons, frames) { button.frame = button.frame(forAlignmentRect: frame.offsetBy(dx: leading, dy: blockTop)) }
 
     guard !status.isHidden else { return }
 
