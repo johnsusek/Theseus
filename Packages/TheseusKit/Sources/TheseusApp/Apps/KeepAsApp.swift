@@ -7,11 +7,11 @@ extension AppServices {
   /// as a fork of the one that last showed the artifact, which is asked to write CLAUDE.md. An artifact no conversation showed gets no
   /// conversation.
   func keepAsApp(_ folder: URL) async throws {
-    let source = shownArtifacts.session(for: folder).flatMap { workspace.session($0) }
+    let source = sessionStores.shownArtifacts.session(for: folder).flatMap { workspace.session($0) }
     let artifact = LocalArtifact.id(for: folder)
     let kept = try await appHost.keep(folder)
 
-    shownArtifacts.forget(folder)
+    sessionStores.shownArtifacts.forget(folder)
 
     for conversation in windows.conversations { conversation.viewer.closeArtifact(artifact) }
     for window in Set(windows.all + windows.conversations.map(\.host)) { window.split.container?.removeArtifact(artifact) }

@@ -63,5 +63,15 @@ public final class ShownArtifacts {
     defaults.set(sessions, forKey: key)
   }
 
+  public var sessionIds: Set<String> { Set(all.values) }
+
+  /// Drops the folders whose last showing conversation is one of `sessions`.
+  public func forget(sessions: Set<String>) {
+    let kept = all.filter { !sessions.contains($0.value) }
+    guard kept.count != all.count else { return }
+
+    defaults.set(kept, forKey: key)
+  }
+
   private var all: [String: String] { defaults.dictionary(forKey: key) as? [String: String] ?? [:] }
 }
