@@ -6,7 +6,7 @@ import TheseusCore
 /// The tools Theseus serves to each session's CLI, and the system prompt that tells the model about them and the app.
 @MainActor
 public enum HostTools {
-  static let prompt = """
+  public static let prompt = """
     You are running inside Theseus, a native macOS app that shows this conversation as a styled transcript.
     - When you mention a file, write it as a markdown link whose target is the path relative to the working directory, with an optional :line suffix, for example [Markdown.swift](App/Markdown.swift:42). The user can click it to open the file.
     - Write a pull request or issue as a markdown link to its full URL, taking owner/repo from the repository it belongs to (the `--repo` you passed to `gh`, or the remote of the checkout you ran the command in), which may not be the working directory. Never write a bare `#123`; a short reference is `owner/repo#123`.
@@ -17,16 +17,6 @@ public enum HostTools {
     - The Viewer shows web pages too, which the Claude_Browser tools drive. When the user asks to see, open or preview a web page, a local HTML file or the project's dev server, open it there with preview_start, not in their own browser and not with show_file.
     - Call notify only when a task that ran for several minutes finishes or when you are blocked on the user's answer, since they may have switched to another app.
     """
-
-  /// The prompt for a session whose project has a notes folder.
-  public static func prompt(notes: URL?) -> String {
-    guard let notes else { return prompt }
-
-    return prompt + """
-
-      - This project has a notes folder outside its repository, \(notes.path), which the Files sidebar shows as Notes above the project's files. Working files meant for the user or for later sessions and not for the repository, such as plans, handoffs, research, drafts, sketches and spikes, go there unless the user's instructions name another place. You can read and write it without asking. Searches of the working directory do not cover it, so search it by its path when looking for earlier notes, and link to its files by absolute path.
-      """
-  }
 
   static let serverName = "theseus"
 

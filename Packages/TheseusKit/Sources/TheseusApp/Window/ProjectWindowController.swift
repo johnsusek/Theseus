@@ -86,7 +86,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let isProject = style == .project
     showsViewer = saved?.showsViewer == true
     let servers = WindowServers(runner: services.previewServers)
-    let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), notes: isProject ? services.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore, runtime: services.artifacts)
+    let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore, runtime: services.artifacts)
     split = ProjectSplitController(state: state, servers: servers, showsSidebar: saved?.showsSidebar ?? true)
     let window: NSWindow
 
@@ -451,6 +451,22 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     split.slot.focusPanel()
   }
 
+  /// Project > Add Folder to Project, which the Files sidebar lists above the project's files.
+  @objc func addFolderToProject(_ sender: Any?) {
+    guard let files, let window else { return }
+
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.allowsMultipleSelection = true
+    panel.directoryURL = project.deletingLastPathComponent()
+    panel.beginSheetModal(for: window) { [weak files, panel] response in
+      guard response == .OK else { return }
+
+      files?.addFolders(panel.urls)
+    }
+  }
+
   @objc func newTerminal(_ sender: Any?) {
     runInTerminal(nil, in: current?.folder ?? project)
   }
@@ -678,6 +694,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     switch menuItem.action {
     case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
+    case #selector(addFolderToProject(_:)): return files != nil
     case #selector(toggleActivity(_:)):
       menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
       return isProject

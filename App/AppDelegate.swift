@@ -30,14 +30,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
   override init() {
     let modelServers = ModelServerCatalog()
-    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard, customModels: modelServers)
+    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), customModels: modelServers)
     services = AppServices(workspace: workspace, modelServers: modelServers)
     notifications = AppNotifications(services: services)
     quit = QuitCoordinator(services: services)
     super.init()
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
-    workspace.appendSystemPrompt = HostTools.prompt(notes:)
+    workspace.appendSystemPrompt = HostTools.prompt
     workspace.confinement = AppConfinement.hook(guide: AppTools.guide)
     workspace.onPlanUsage = services.accountUsage.take
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }

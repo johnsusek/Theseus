@@ -33,9 +33,9 @@ public actor ArtifactDiscovery {
 
   public init(project: URL) { self.project = project }
 
-  /// The artifacts in the project and in `notes`, its notes folder.
-  public func scan(notes: URL? = nil) -> [LocalArtifact] {
-    let roots = [project] + (notes.map { [$0] } ?? [])
+  /// The artifacts in the project and in `folders`, the folders added to it.
+  public func scan(folders: [URL] = []) -> [LocalArtifact] {
+    let roots = [project] + folders
 
     if let snapshot, snapshot.roots == roots, snapshot.isCurrent { return readArtifacts(in: snapshot.folders.lazy.map(\.url)) }
 

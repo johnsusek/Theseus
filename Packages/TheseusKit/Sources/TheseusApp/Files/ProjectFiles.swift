@@ -36,37 +36,31 @@ struct ProjectTrigger: Equatable, Sendable {
 @MainActor @Observable
 final class ProjectFiles {
   let project: URL
-  private let notes: ProjectNotes?
   private let discovery: ArtifactDiscovery
+  /// The folders added to the project, which the Files sidebar lists above it and artifacts can live in as they do in the project.
+  private(set) var folders: [URL]
   private(set) var artifacts: [LocalArtifact]?
   private(set) var triggers: [ProjectTrigger]?
   @ObservationIgnored private var watches: [Task<Void, Never>] = []
+  @ObservationIgnored private var folderWatches: [Task<Void, Never>] = []
   @ObservationIgnored private var scannedFor: Date?
-  /// The project's notes folder once it has one, which artifacts can live in as they do in the project.
-  var notesFolder: URL? {
-    do {
-      return try notes?.existingFolder(for: project)
-    } catch {
-      log.error("Notes folder of \(self.project.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
 
-  init(project: URL, notes: ProjectNotes?) {
+  init(project: URL) {
     self.project = project
-    self.notes = notes
     discovery = ArtifactDiscovery(project: project)
+    folders = ProjectFolders.folders(of: project)
   }
 
   isolated deinit {
-    watches.forEach { $0.cancel() }
+    (watches + folderWatches).forEach { $0.cancel() }
   }
 
   func setWatched(_ watched: Bool) {
     guard watched == watches.isEmpty else { return }
 
-    watches.forEach { $0.cancel() }
+    (watches + folderWatches).forEach { $0.cancel() }
     watches = []
+    folderWatches = []
     guard watched else { return }
 
     let project = project
@@ -76,14 +70,49 @@ final class ProjectFiles {
       },
       Task(priority: .utility) { [weak self] in
         for await _ in treeChanges(in: project, matching: TriggerFile.folder(in: project)) { await self?.scanTriggers() }
+      },
+      // `claude` in a terminal adds folders too, with /add-dir.
+      Task(priority: .utility) { [weak self] in
+        for await _ in treeChanges(in: project, matching: ProjectFolders.settings(of: project).deletingLastPathComponent()) {
+          if self?.readFolders() == true { await self?.scanArtifacts() }
+        }
       }
     ]
-    // A project's window makes its notes folder before the project is watched.
-    guard let notesFolder else { return }
+    watchFolders()
+  }
 
-    watches.append(Task(priority: .utility) { [weak self] in
-      for await _ in artifactChanges(in: notesFolder) { await self?.scanArtifacts() }
-    })
+  func add(_ folder: URL) async throws {
+    try await ProjectFolders.add(folder, to: project)
+
+    if readFolders() { await scanArtifacts() }
+  }
+
+  /// Takes the folder out of the project; its files stay where they are.
+  func remove(_ folder: URL) async throws {
+    try await ProjectFolders.remove(folder, from: project)
+
+    if readFolders() { await scanArtifacts() }
+  }
+
+  /// Reads the added folders again, following each one while the project is watched. True when they changed.
+  private func readFolders() -> Bool {
+    let read = ProjectFolders.folders(of: project)
+    guard read != folders else { return false }
+
+    folders = read
+
+    if !watches.isEmpty { watchFolders() }
+
+    return true
+  }
+
+  private func watchFolders() {
+    folderWatches.forEach { $0.cancel() }
+    folderWatches = folders.map { folder in
+      Task(priority: .utility) { [weak self] in
+        for await _ in artifactChanges(in: folder) { await self?.scanArtifacts() }
+      }
+    }
   }
 
   /// Scans an unwatched project again when `stamp`, the last time one of its sessions changed, is new.
@@ -91,6 +120,7 @@ final class ProjectFiles {
     guard watches.isEmpty, scannedFor != stamp else { return }
 
     scannedFor = stamp
+    _ = readFolders()
     Task(priority: .utility) {
       await scanArtifacts()
       await scanTriggers()
@@ -98,7 +128,7 @@ final class ProjectFiles {
   }
 
   private func scanArtifacts() async {
-    let found = await discovery.scan(notes: notesFolder)
+    let found = await discovery.scan(folders: folders)
 
     if artifacts != found { artifacts = found }
   }

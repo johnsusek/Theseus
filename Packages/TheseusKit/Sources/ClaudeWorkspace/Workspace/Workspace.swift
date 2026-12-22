@@ -30,8 +30,6 @@ public final class Workspace {
   @ObservationIgnored public let desktopSessionsDirectory: URL
   /// The CLI live sessions run. Nil finds `claude` on the login shell's PATH.
   @ObservationIgnored public let installation: ClaudeInstallation?
-  /// Where each project's notes folder is kept, which every launch can read and write. Nil gives projects none.
-  @ObservationIgnored public let notes: ProjectNotes?
   @ObservationIgnored private let records: RecordStore
   @ObservationIgnored private let index: SessionIndex
   @ObservationIgnored private let history: HistoryStore
@@ -51,14 +49,14 @@ public final class Workspace {
     set { launcher.hostServers = newValue }
   }
 
-  /// Added to every session's system prompt, given the notes folder of the session's project.
-  public var appendSystemPrompt: @MainActor (URL?) -> String? {
+  /// Added to every session's system prompt.
+  public var appendSystemPrompt: String? {
     get { launcher.appendSystemPrompt }
     set { launcher.appendSystemPrompt = newValue }
   }
 
   /// Given a session's working directory, the closure every launch there applies to its options after `configure` has run, or nil for
-  /// an ordinary folder. A session in a folder it answers for gets no notes folder.
+  /// an ordinary folder. A session in a folder it answers for gets none of its project's added folders.
   public var confinement: @MainActor (URL) -> ((inout SessionOptions) -> Void)? {
     get { launcher.confinement }
     set { launcher.confinement = newValue }
@@ -90,7 +88,7 @@ public final class Workspace {
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   /// `customModels` holds the servers custom-model conversations run on, read on every launch.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil, customModels: any CustomModelSource) {
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, customModels: any CustomModelSource) {
     let projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
     let sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     let desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
@@ -104,11 +102,10 @@ public final class Workspace {
     self.scratchDirectory = scratchDirectory
     self.desktopSessionsDirectory = desktopSessionsDirectory
     self.installation = installation
-    self.notes = notes
     self.records = records
     self.index = index
     self.history = history
-    self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, installation: installation, notes: notes, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
+    self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, installation: installation, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
     launcher.rebuild = { [weak self] in self?.rebuild() }
     launcher.forgetSessions = { [weak self] in try self?.forget($0) }
     launcher.forkedSession = { [weak self] in self?.sessionStores?.forked($0, as: $1) }
@@ -123,9 +120,8 @@ public final class Workspace {
   /// The folder name the desktop app gives a session started on "This computer": `scratch-2026-11-26-0b4522`.
   private static let scratchName = /scratch-\d{4}-\d{2}-\d{2}-[0-9a-f]{6}/
 
-  /// The notes folder of the project that `directory` files under, made on first use. Nil when the workspace keeps none, or when it
-  /// could not be made.
-  public func notesFolder(for directory: URL) -> URL? { launcher.notesFolder(for: directory) }
+  /// The folders added to the project that `directory` files under.
+  public func addedFolders(for directory: URL) -> [URL] { ProjectFolders.folders(of: Self.project(of: directory, scratch: scratchDirectory)) }
 
   public func session(_ id: String) -> Session? { index.sessions[id] }
 

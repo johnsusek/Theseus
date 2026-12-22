@@ -21,7 +21,6 @@ extension FileSidebar: NSMenuItemValidation {
     }
     actions.beginRename = { [weak self] url in self?.node(forPath: url.path).map { self?.beginRename($0) } }
     actions.isRenaming = { [weak self] in self?.isRenaming == true }
-    actions.fixed = notesNode.map { [$0.url] } ?? []
     actions.newItemParent = { [weak self] urls in
       guard let self else { return nil }
       guard let anchor = urls.last.flatMap({ node(forPath: $0.path) }) else { return root }
@@ -48,6 +47,55 @@ extension FileSidebar: NSMenuItemValidation {
     if clicked >= 0, !outline.selectedRowIndexes.contains(clicked) { urls = url(at: clicked).map { [$0] } ?? [] }
 
     menu.items = actions.menuItems(for: urls)
+    guard urls.count == 1, let folder = urls.first.flatMap({ node(forPath: $0.path) }), isAddedFolder(folder) else { return }
+
+    let remove = NSMenuItem(title: String(localized: .filesRemoveFolder), action: #selector(removeFolder(_:)), keyEquivalent: "")
+    remove.target = self
+    remove.representedObject = folder.url
+    menu.items += [.separator(), remove]
+  }
+
+  /// Whether `url` is a folder outside the project and the folders already added to it.
+  func canAdd(_ url: URL) -> Bool {
+    let path = url.standardizedFileURL.path
+    guard isFolder(url) else { return false }
+
+    return path != rootPath && !folders.contains { $0.path == path } && !holds(url)
+  }
+
+  /// Adds each of `urls` that can be added to the project.
+  func addFolders(_ urls: [URL]) {
+    let added = urls.filter(canAdd)
+    guard !added.isEmpty else { return }
+
+    Task {
+      do {
+        for url in added { try await discovery.add(url) }
+      } catch {
+        showFolderError(error)
+      }
+    }
+  }
+
+  @objc private func removeFolder(_ sender: NSMenuItem) {
+    guard let url = sender.representedObject as? URL else { return }
+
+    Task {
+      do {
+        try await discovery.remove(url)
+      } catch {
+        showFolderError(error)
+      }
+    }
+  }
+
+  private func showFolderError(_ error: any Error) {
+    guard let window = view.window else {
+      NSApp.presentError(error)
+      return
+    }
+
+    presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
   }
 
   /// Whether a row's name is being edited, when the field editor should get Cmd-Z and Cmd-Delete instead of the tree.
@@ -133,15 +181,20 @@ extension FileSidebar: NSMenuItemValidation {
 
   // MARK: Drag and drop
 
-  /// Notes stays where it is, so its row does not drag.
+  /// An added folder stays where it is, so its row does not drag.
   func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-    if let node = item as? FileNode { return node === notesNode ? nil : node.url as NSURL }
+    if let node = item as? FileNode { return isAddedFolder(node) ? nil : node.url as NSURL }
 
     return (item as? PinnedFileRow)?.url as NSURL?
   }
 
-  /// Drops land in a folder: on a folder row, or in the folder holding the row or gap under the pointer.
+  /// Drops land in a folder: on a folder row, or in the folder holding the row or gap under the pointer. Folders from outside the
+  /// project dropped between the added folders' rows, or above the first row, are added to the project.
   func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
+    if item == nil, index != NSOutlineViewDropOnItemIndex, index <= folderNodes.filter({ outlineView.row(forItem: $0) >= 0 }).count, !addableFolders(info).isEmpty {
+      return .link
+    }
+
     var folder = item as? FileNode
 
     if let node = folder, !node.isFolder { folder = outlineView.parent(forItem: node) as? FileNode }
@@ -151,6 +204,18 @@ extension FileSidebar: NSMenuItemValidation {
   }
 
   func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
-    drops.acceptDrop(info, on: (item as? FileNode)?.url ?? root)
+    if item == nil, index != NSOutlineViewDropOnItemIndex {
+      addFolders(addableFolders(info))
+      return true
+    }
+
+    return drops.acceptDrop(info, on: (item as? FileNode)?.url ?? root)
+  }
+
+  /// The dragged items when every one is a folder that can be added; else none, so a mixed drag lands as files do.
+  private func addableFolders(_ info: any NSDraggingInfo) -> [URL] {
+    let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+
+    return urls.allSatisfy(canAdd) ? urls : []
   }
 }

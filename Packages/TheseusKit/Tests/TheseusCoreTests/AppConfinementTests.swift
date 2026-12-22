@@ -17,19 +17,20 @@ import Testing
   }
 
   private func workspace(root: URL) -> Workspace {
-    Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), notes: ProjectNotes(root: root.appending(path: "notes")), customModels: ModelServerCatalog.inside(root))
+    Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"), sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), customModels: ModelServerCatalog.inside(root))
   }
 
   private func session(in folder: URL) -> Session { Session(id: "s", workingDirectory: folder, updatedAt: .now) }
 
-  @Test func aConfinedFolderLaunchesWithFileToolsOnly() throws {
+  @Test func aConfinedFolderLaunchesWithFileToolsOnly() async throws {
     let root = try temporaryFolder()
     defer { remove(root) }
     let app = root.appending(path: "app", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
     try Data("Inventory of the house".utf8).write(to: app.appending(path: "CLAUDE.md"))
+    try await ProjectFolders.add(root, to: app)
     let workspace = workspace(root: root)
-    workspace.appendSystemPrompt = { notes in "Notes at \(notes?.path ?? "none")" }
+    workspace.appendSystemPrompt = "Theseus"
     workspace.confinement = { _ in { AppConfinement.apply(to: &$0, folder: app, guide: "The guide") } }
 
     let options = try workspace.launchOptions(for: session(in: app)) { _ in }
@@ -47,7 +48,6 @@ import Testing
     #expect(options.appendSystemPrompt == "The guide\n\nInventory of the house")
     #expect(options.additionalDirectories.isEmpty)
     #expect(!options.extraArguments.contains("--add-dir"))
-    #expect(!FileManager.default.fileExists(atPath: root.appending(path: "notes").path))
   }
 
   @Test func configureCannotUndoIt() throws {
@@ -81,13 +81,16 @@ import Testing
     #expect(options.appendSystemPrompt == "G")
   }
 
-  @Test func anOrdinaryFolderIsUntouched() throws {
+  @Test func anOrdinaryFolderIsUntouched() async throws {
     let root = try temporaryFolder()
     defer { remove(root) }
     let workspace = workspace(root: root)
     workspace.confinement = AppConfinement.hook(guide: "G")
-    workspace.appendSystemPrompt = { _ in "Plain" }
+    workspace.appendSystemPrompt = "Plain"
     let project = root.appending(path: "project", directoryHint: .isDirectory)
+    let notes = root.appending(path: "notes", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+    try await ProjectFolders.add(notes, to: project)
 
     let options = try workspace.launchOptions(for: session(in: project)) { _ in }
 
@@ -95,7 +98,7 @@ import Testing
     #expect(options.settingSources == nil)
     #expect(!options.strictMcpConfig && !options.restricted)
     #expect(options.appendSystemPrompt == "Plain")
-    #expect(options.extraArguments.contains("--add-dir"))
+    #expect(options.extraArguments == ["--add-dir", notes.standardizedFileURL.path])
   }
 
   @Test func theHookAnswersForLibraryFoldersOnly() {

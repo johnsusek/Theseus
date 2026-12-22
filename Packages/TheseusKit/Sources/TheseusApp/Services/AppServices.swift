@@ -50,7 +50,7 @@ public final class AppServices {
 
     if let found = projectFiles[project.path] { return found }
 
-    let files = ProjectFiles(project: project, notes: workspace.notes)
+    let files = ProjectFiles(project: project)
     projectFiles[project.path] = files
     keepCurrent(files) { [unowned self] files in triggers.announceNew(in: files) }
     return files

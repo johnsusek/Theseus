@@ -140,8 +140,8 @@ enum BrowserTools {
   /// A tool of this server, which `toolbox` runs as it runs each step of a browser_batch.
   static func tool(_ name: String, _ definition: Definition, for session: Session, services: AppServices, toolbox: BrowserToolbox) -> HostTool {
     hostTool(name, definition.description, definition.properties, optional: definition.optional, for: session) { call, session in
-      // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its notes asks here.
-      if !BrowserFileAccess.outsideFiles(name, call.arguments, project: session.workingDirectory, notes: services.workspace.notesFolder(for: session.workingDirectory)).isEmpty {
+      // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its added folders asks here.
+      if !BrowserFileAccess.outsideFiles(name, call.arguments, project: session.workingDirectory, folders: services.workspace.addedFolders(for: session.workingDirectory)).isEmpty {
         guard let live = session.live else { throw ToolFailure("The session has closed.") }
 
         let request = PermissionRequest(toolName: "mcp__\(serverName)__\(name)", input: call.arguments, toolUseId: call.toolUseId)

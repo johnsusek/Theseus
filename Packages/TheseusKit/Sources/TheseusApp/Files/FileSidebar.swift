@@ -9,8 +9,6 @@ import TheseusUI
 final class FileNode: SidebarRow {
   let url: URL
   var entry: DirectoryEntry
-  /// What the row shows in place of the item's name.
-  let label: String?
   var path: String { url.path }
   var name: String { url.lastPathComponent }
   var isFolder: Bool { entry.isCascadable }
@@ -18,10 +16,9 @@ final class FileNode: SidebarRow {
   nonisolated var linkKey: String { url.path }
   nonisolated var linkTitle: String { url.lastPathComponent }
 
-  init(_ entry: DirectoryEntry, label: String? = nil) {
+  init(_ entry: DirectoryEntry) {
     url = entry.url.standardizedFileURL
     self.entry = entry
-    self.label = label
   }
 }
 
@@ -42,15 +39,17 @@ final class PinnedFileRow: SidebarRow {
 /// remembered per project, and filtering leaves them as they were. Selecting a file shows it in the Viewer, Return or a double-click opens it
 /// and Space shows the selection in Quick Look, which follows the selection. Files git has changes to carry a dot, as do the folders holding them, and
 /// git-ignored and hidden items are dimmed. With pins, the tree goes under a Files group below a Pinned group holding a row per pinned
-/// file or folder, which the filters narrow as they do the tree. The project's notes folder, which is outside the project, is a folder
-/// row named Notes above all of it, set off by a gap; it stays where it is and has no git marks.
+/// file or folder, which the filters narrow as they do the tree. Each folder added to the project is a row above all of it, set off by
+/// a gap; those rows stay where they are and have no git marks.
 final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate, LinkSource {
   let root: URL
   let rootPath: String
-  /// The notes folder's row; nil for a project without one.
-  let notesNode: FileNode?
-  /// The empty row between Notes and the project's files.
-  private let notesGap = NSObject()
+  let discovery: ProjectFiles
+  /// The rows of the folders added to the project that exist, in the settings' order.
+  private(set) var folderNodes: [FileNode] = []
+  var folders: [URL] { folderNodes.map(\.url) }
+  /// The empty row between the added folders and the project's files.
+  private let foldersGap = NSObject()
   let projectState: ProjectState
   let git: UncommittedFiles
   private let bookmarks: BookmarkStore
@@ -94,14 +93,16 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// The item whose name is being edited in place.
   var renaming: FileNode?
   lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.actions.showError(error, action, names: name.map { [$0] } ?? []) }
-  init(root: URL, notes: URL?, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore) {
+  init(root: URL, discovery: ProjectFiles, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore) {
+    self.discovery = discovery
     self.projectState = projectState
     self.git = git
     self.bookmarks = bookmarks
     self.root = root.standardizedFileURL
     rootPath = self.root.path
-    notesNode = notes.flatMap { DirectoryEntry.make(from: $0) }.map { FileNode($0, label: String(localized: .filesNotes)) }
     super.init(nibName: nil, bundle: nil)
+    // The Viewer's jump bar and links read the added folders before the files first show.
+    keepCurrent(self) { $0.refreshFolders() }
   }
 
   @available(*, unavailable)
@@ -122,7 +123,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     outline.target = self
     outline.doubleAction = #selector(openClicked(_:))
     outline.onReturn = { [unowned self] in
-      guard selectedNodes.count == 1, let node = selectedNodes.first, node !== notesNode else { return NSSound.beep() }
+      guard selectedNodes.count == 1, let node = selectedNodes.first, !isAddedFolder(node) else { return NSSound.beep() }
 
       beginRename(node)
     }
@@ -182,7 +183,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     isActive = true
     watch(rootPath)
     keepCurrent(self) { $0.refreshPins() }
-    expandNotes()
     // Cells read their bookmark as the outline makes them, so reading the bookmarks here follows them for the cells made already.
     keepCurrent(self) { sidebar in
       _ = sidebar.bookmarks.bookmarks
@@ -218,30 +218,47 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     for header in [pinnedHeader, filesHeader] where outline.row(forItem: header) >= 0 { outline.expandItem(header) }
   }
 
-  // MARK: Notes
+  // MARK: Added folders
 
-  /// Whether the Notes row shows: always, except that a filter hides it when nothing in it passes. Notes has no git changes.
-  private var showsNotes: Bool {
-    guard let notesNode, !changedOnly else { return false }
+  func isAddedFolder(_ node: FileNode) -> Bool { folderNodes.contains { $0 === node } }
 
-    return matches?.contains(notesNode.path) != false
+  /// Makes a row for each added folder anew when the list changed, keeping each row's object, and stops following a removed one.
+  private func refreshFolders() {
+    let urls = discovery.folders
+    guard urls.map(\.path) != folderNodes.map(\.path) else { return }
+
+    let old = Dictionary(folderNodes.map { ($0.path, $0) }) { first, _ in first }
+    folderNodes = urls.compactMap { url in old[url.path] ?? DirectoryEntry.make(from: url).map { FileNode($0) } }
+    actions.fixed = folders
+    let kept = Set(folderNodes.map(\.path))
+
+    for gone in old.keys where !kept.contains(gone) { forget(gone) }
+
+    if isActive { reloadFiltered() }
   }
 
-  /// Opens Notes the way the folders under the project open: all the way while a filter shows it, else as it was left.
-  private func expandNotes() {
-    guard let notesNode, outline.row(forItem: notesNode) >= 0 else { return }
+  /// The added folders' rows that show: all of them, except that a filter hides one when nothing in it passes. They have no git changes.
+  private var shownFolders: [FileNode] {
+    guard !changedOnly else { return [] }
 
-    if isFiltered {
-      outline.expandItem(notesNode)
-      expandShown(in: notesNode.path)
-    } else if projectState.expandedFolders.contains(notesNode.path) {
-      outline.expandItem(notesNode)
-      expandRemembered(in: notesNode.path, remembered: projectState.expandedFolders)
+    return folderNodes.filter { matches?.contains($0.path) != false }
+  }
+
+  /// Opens the added folders the way the folders under the project open: all the way while a filter shows them, else as they were left.
+  private func expandFolders() {
+    for folder in shownFolders where outline.row(forItem: folder) >= 0 {
+      if isFiltered {
+        outline.expandItem(folder)
+        expandShown(in: folder.path)
+      } else if projectState.expandedFolders.contains(folder.path) {
+        outline.expandItem(folder)
+        expandRemembered(in: folder.path, remembered: projectState.expandedFolders)
+      }
     }
   }
 
-  /// The folder at the top of the tree that holds `path`: the project, or Notes.
-  private func top(of path: String) -> String? { [rootPath, notesNode?.path].compactMap(\.self).first { path.hasPrefix($0 + "/") } }
+  /// The folder at the top of the tree that holds `path`: the project, or an added folder.
+  private func top(of path: String) -> String? { ([rootPath] + folderNodes.map(\.path)).first { path.hasPrefix($0 + "/") } }
 
   var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? any SidebarRow)?.link(in: root) } }
 
@@ -254,14 +271,15 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   func url(at row: Int) -> URL? { node(at: row)?.url ?? (outline.item(atRow: row) as? PinnedFileRow)?.url }
   func folderPath(of item: Any?) -> String { (item as? FileNode)?.path ?? rootPath }
 
-  /// An outline item's rows: at the top, Notes and its gap, then the groups while pins show or else the project's items; the pinned
-  /// rows; or a folder's shown items.
+  /// An outline item's rows: at the top, the added folders and their gap, then the groups while pins show or else the project's items;
+  /// the pinned rows; or a folder's shown items.
   private func children(of item: Any?) -> [AnyObject] {
     if item == nil {
       let tree: [AnyObject] = shownPins.isEmpty ? visible(rootPath) : [pinnedHeader, filesHeader]
-      guard let notesNode, showsNotes else { return tree }
+      let tops = shownFolders
+      guard !tops.isEmpty else { return tree }
 
-      return [notesNode, notesGap] + tree
+      return tops + [foldersGap] + tree
     }
 
     if item as? SidebarHeader === pinnedHeader { return shownPins }
@@ -271,10 +289,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     return visible(folderPath(of: item))
   }
 
-  private func isGap(_ item: Any?) -> Bool { (item as AnyObject?) === notesGap }
+  private func isGap(_ item: Any?) -> Bool { (item as AnyObject?) === foldersGap }
 
   func node(forPath path: String) -> FileNode? {
-    if path == notesNode?.path { return notesNode }
+    if let folder = folderNodes.first(where: { $0.path == path }) { return folder }
 
     return listings[(path as NSString).deletingLastPathComponent]?.first { $0.path == path }
   }
@@ -350,7 +368,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
     expandHeaders()
 
-    if path == rootPath { expandNotes() }
+    if path == rootPath { expandFolders() }
 
     let remembered = projectState.expandedFolders
 
@@ -390,10 +408,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     if pending.renames { beginRename(node) }
   }
 
-  /// Whether `url` is inside the project or the notes folder the tree lists.
+  /// Whether `url` is inside the project or a folder added to it.
   func holds(_ url: URL) -> Bool { top(of: url.standardizedFileURL.path) != nil }
 
-  /// Selects a file of the project or its notes, opening the folders that hold it.
+  /// Selects a file of the project or an added folder, opening the folders that hold it.
   func reveal(_ url: URL) {
     let path = url.standardizedFileURL.path
     guard top(of: path) != nil, selectedNodes.map(\.path) != [path] else { return }
@@ -407,13 +425,13 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   private func continueReveal() {
     guard let path = revealing, var folder = top(of: path) else { return }
 
-    if let notesNode, folder == notesNode.path {
-      guard outline.row(forItem: notesNode) >= 0 else {
+    if let added = folderNodes.first(where: { $0.path == folder }) {
+      guard outline.row(forItem: added) >= 0 else {
         revealing = nil
         return
       }
 
-      outline.expandItem(notesNode)
+      outline.expandItem(added)
     }
 
     for name in path.dropFirst(folder.count + 1).split(separator: "/") {
@@ -491,7 +509,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
       return reloadFiltered()
     }
 
-    search = Task { [weak self, root, ignored, notes = notesNode?.url] in
+    search = Task { [weak self, root, ignored, folders] in
       do {
         try await Task.sleep(for: .milliseconds(150))
       } catch {
@@ -502,11 +520,11 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
       var found = await matchingPaths(query, root: root, ignored: ignored)
 
-      if let notes {
-        let inNotes = await matchingPaths(query, root: notes, ignored: [])
+      for folder in folders {
+        let inFolder = await matchingPaths(query, root: folder, ignored: [])
 
-        // The walk leaves out the folder it starts in, and the Notes row shows only when something under it matched.
-        if !inNotes.isEmpty { found.formUnion(inNotes.union([notes.path])) }
+        // The walk leaves out the folder it starts in, and an added folder's row shows only when something under it matched.
+        if !inFolder.isEmpty { found.formUnion(inFolder.union([folder.path])) }
       }
 
       guard !Task.isCancelled, let self else { return }
@@ -531,7 +549,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
       expandRemembered(in: rootPath, remembered: projectState.expandedFolders)
     }
 
-    expandNotes()
+    expandFolders()
     restoreSelection(selection)
     isReloading = false
     unwatchClosed()
@@ -591,15 +609,18 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     }
   }
 
-  /// The project's ignore rules cover only the project, so an item in Notes is dimmed only when it is hidden.
+  /// The project's ignore rules cover only the project, so an item in an added folder is dimmed only when it is hidden. An added
+  /// folder's row names the folder holding it, as two added folders can share a name.
   private func show(_ node: FileNode, in cell: FileCell) {
+    let isAdded = isAddedFolder(node)
     let ignoredHere = node.path.hasPrefix(rootPath + "/") && isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
-    let dimmed = node !== notesNode && (node.entry.isHidden || node.name.hasPrefix(".") || ignoredHere)
-    cell.show(name: node.label ?? node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path))
+    let dimmed = !isAdded && (node.entry.isHidden || node.name.hasPrefix(".") || ignoredHere)
+    let place = isAdded ? (node.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath : nil
+    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path), detail: place)
     cell.bookmark.isBookmarked = bookmarks.isBookmarked(node, in: root)
   }
 
-  /// A pinned row: its name, then its folder in the secondary color, relative to the project or under Notes.
+  /// A pinned row: its name, then its folder in the secondary color, relative to the project or under an added folder's name.
   private func show(_ pinned: PinnedFileRow, in cell: FileCell) {
     let folder = pinned.url.deletingLastPathComponent().path
     var place: String? = (folder as NSString).abbreviatingWithTildeInPath
@@ -608,8 +629,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
       place = nil
     } else if folder.hasPrefix(rootPath + "/") {
       place = String(folder.dropFirst(rootPath.count + 1))
-    } else if let notesNode, folder == notesNode.path || folder.hasPrefix(notesNode.path + "/") {
-      place = String(localized: .filesNotes) + folder.dropFirst(notesNode.path.count)
+    } else if let added = folderNodes.first(where: { folder == $0.path || folder.hasPrefix($0.path + "/") }) {
+      place = added.name + folder.dropFirst(added.path.count)
     }
 
     cell.show(name: pinned.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: pinned.path), dimmed: false, change: changed[pinned.path], unwatched: false, detail: place)
@@ -661,7 +682,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
-    if let node = item as? FileNode { return node.label ?? node.name }
+    if let node = item as? FileNode { return node.name }
 
     return (item as? PinnedFileRow)?.url.lastPathComponent
   }
@@ -705,7 +726,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     onSelect(node.url)
   }
 
-  private func isFolder(_ url: URL) -> Bool {
+  func isFolder(_ url: URL) -> Bool {
     var isDirectory: ObjCBool = false
     return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
   }

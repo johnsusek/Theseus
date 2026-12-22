@@ -6,7 +6,7 @@ import Foundation
 final class Launcher {
   var authorizeLaunch: Workspace.LaunchAuthorization = { _ in }
   var hostServers: @MainActor (Session) -> [HostServer] = { _ in [] }
-  var appendSystemPrompt: @MainActor (URL?) -> String? = { _ in nil }
+  var appendSystemPrompt: String?
   var confinement: @MainActor (URL) -> ((inout SessionOptions) -> Void)? = { _ in nil }
   var promptSuggestions = false
   var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
@@ -24,32 +24,17 @@ final class Launcher {
   private let records: RecordStore
   private let customModels: any CustomModelSource
   private let installation: ClaudeInstallation?
-  private let notes: ProjectNotes?
   private let scratchDirectory: URL
   private let sessionsDirectory: URL
 
-  init(index: SessionIndex, history: HistoryStore, records: RecordStore, customModels: any CustomModelSource, installation: ClaudeInstallation?, notes: ProjectNotes?, scratchDirectory: URL, sessionsDirectory: URL) {
+  init(index: SessionIndex, history: HistoryStore, records: RecordStore, customModels: any CustomModelSource, installation: ClaudeInstallation?, scratchDirectory: URL, sessionsDirectory: URL) {
     self.index = index
     self.history = history
     self.records = records
     self.customModels = customModels
     self.installation = installation
-    self.notes = notes
     self.scratchDirectory = scratchDirectory
     self.sessionsDirectory = sessionsDirectory
-  }
-
-  /// The notes folder of the project that `directory` files under, made on first use. Nil when the workspace keeps none, or when it
-  /// could not be made.
-  func notesFolder(for directory: URL) -> URL? {
-    guard let notes else { return nil }
-
-    do {
-      return try notes.folder(for: Workspace.project(of: directory, scratch: scratchDirectory))
-    } catch {
-      log.error("No notes folder for \(directory.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
   }
 
   func start(in directory: URL, parent: Session?, folderId: String?, settings: SessionSettings, customModel: CustomModelRef?, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> Session {
@@ -345,10 +330,9 @@ final class Launcher {
     options.effort = session.settings.effort
     options.permissionMode = session.settings.permissionMode
     let confine = confinement(session.workingDirectory)
-    let notesFolder = confine == nil ? notesFolder(for: session.workingDirectory) : nil
-    options.appendSystemPrompt = appendSystemPrompt(notesFolder)
+    options.appendSystemPrompt = appendSystemPrompt
 
-    if let notesFolder { options.extraArguments += ["--add-dir", notesFolder.path] }
+    if confine == nil { options.extraArguments += ProjectFolders.launchArguments(for: Workspace.project(of: session.workingDirectory, scratch: scratchDirectory)) }
 
     options.promptSuggestions = promptSuggestions
     options.agentProgressSummaries = true

@@ -24,12 +24,12 @@ struct BrowserFileAccessTests {
     #expect(BrowserFileAccess.outsideFiles("read_page", ["url": "/etc/hosts"], project: project).isEmpty)
   }
 
-  @Test func treatsTheNotesFolderAsTheProjects() throws {
+  @Test func treatsAddedFoldersAsTheProjects() throws {
     let project = URL(filePath: "/Users/me/Code/App")
-    let notes = URL(filePath: "/Users/me/.theseus/notes/App")
+    let notes = URL(filePath: "/Users/me/Notes/App")
 
-    #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "/Users/me/.theseus/notes/App/report.html"], project: project, notes: notes).isEmpty)
-    #expect(BrowserFileAccess.outsideFiles("file_upload", ["paths": ["/Users/me/.theseus/notes/App/a.png", "/Users/me/.theseus/notes/Other/b.png"]], project: project, notes: notes) == ["/Users/me/.theseus/notes/Other/b.png"])
-    #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "/Users/me/.theseus/notes/App/report.html"], project: project).count == 1)
+    #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "/Users/me/Notes/App/report.html"], project: project, folders: [notes]).isEmpty)
+    #expect(BrowserFileAccess.outsideFiles("file_upload", ["paths": ["/Users/me/Notes/App/a.png", "/Users/me/Notes/Other/b.png"]], project: project, folders: [notes]) == ["/Users/me/Notes/Other/b.png"])
+    #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "/Users/me/Notes/App/report.html"], project: project).count == 1)
   }
 }

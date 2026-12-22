@@ -85,7 +85,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
   override func typeSelectTitle(of artifact: LocalArtifact) -> String? { artifact.manifest.name }
 
-  /// The name over the folder as the Files sidebar shows it: from the project, or under Notes.
+  /// The name over the folder as the Files sidebar shows it: from the project, or under an added folder's name.
   override func cell(for artifact: LocalArtifact, shown: NSView?) -> NSView? {
     let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true, showsBookmark: true)
     let folder = artifact.folder.path
@@ -95,8 +95,8 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
       place = "."
     } else if folder.hasPrefix(project.path + "/") {
       place = String(folder.dropFirst(project.path.count + 1))
-    } else if let notes = discovery.notesFolder?.standardizedFileURL.path, folder == notes || folder.hasPrefix(notes + "/") {
-      place = String(localized: .filesNotes) + folder.dropFirst(notes.count)
+    } else if let added = discovery.folders.first(where: { folder == $0.path || folder.hasPrefix($0.path + "/") }) {
+      place = added.lastPathComponent + folder.dropFirst(added.path.count)
     }
 
     cell.show(title: artifact.manifest.name, subtitle: place)

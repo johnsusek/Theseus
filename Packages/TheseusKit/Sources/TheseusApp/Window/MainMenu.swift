@@ -269,6 +269,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuProjectRenameFolder, #selector(SessionCommands.renameFolder(_:))),
       item(.sidebarFolderDelete, #selector(SessionCommands.deleteFolder(_:))),
       .separator(),
+      item(.menuProjectAddFolder, #selector(ProjectWindowController.addFolderToProject(_:))),
+      .separator(),
       submenu(servers),
       .separator(),
       item(.appKeepMenu, #selector(ArtifactCommands.keepAsApp(_:))),
