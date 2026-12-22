@@ -1,6 +1,12 @@
 import AppKit
 import TheseusCore
 
+/// Undo and Redo, which NSWindow, text views and web views answer but AppKit declares to Swift on no responder.
+@MainActor @objc protocol UndoActions {
+  func undo(_ sender: Any?)
+  func redo(_ sender: Any?)
+}
+
 /// The Conversation menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {
   case model = 1, effort, mode, transcript, folder
@@ -131,8 +137,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuFileClose, #selector(AppActions.closeTabOrWindow(_:)), "w")
     ]),
     menu(.menuEdit, [
-      item(.menuEditUndo, Selector(("undo:")), "z"),
-      item(.menuEditRedo, Selector(("redo:")), "z", [.command, .shift]),
+      item(.menuEditUndo, #selector(UndoActions.undo(_:)), "z"),
+      item(.menuEditRedo, #selector(UndoActions.redo(_:)), "z", [.command, .shift]),
       item(.artifactMenuUndoSend, #selector(ArtifactCommands.undoSend(_:))),
       .separator(),
       item(.menuEditCut, #selector(NSText.cut(_:)), "x"),
