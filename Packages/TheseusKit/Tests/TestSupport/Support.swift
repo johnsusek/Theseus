@@ -6,7 +6,7 @@ import TheseusCore
 /// Builds a transcript from stream-json frames, as a live session would.
 package func transcript(_ frames: [JSONValue]) throws -> Transcript {
   var transcript = Transcript()
-  for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+  for frame in frames { transcript.apply(try frame.decode(Message.self)) }
   return transcript
 }
 

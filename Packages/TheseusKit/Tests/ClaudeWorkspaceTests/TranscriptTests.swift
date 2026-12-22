@@ -6,10 +6,7 @@ import Testing
 func fixtureMessages(_ name: String) throws -> [Message] {
   let url = try #require(Bundle.module.url(forResource: name, withExtension: "jsonl", subdirectory: "Fixtures"))
 
-  return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map { line in
-    let data = Data(line.utf8)
-    return try Message.decode(try JSONDecoder().decode(JSONValue.self, from: data), from: data)
-  }
+  return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map { line in try JSONDecoder().decode(Message.self, from: Data(line.utf8)) }
 }
 
 struct TaskListTests {
@@ -40,10 +37,7 @@ struct TaskListTests {
       ["type": "user", "message": ["content": [["type": "tool_result", "tool_use_id": "t2", "content": "ok"]]], "tool_use_result": ["tasks": [["id": "1", "subject": "A", "status": "in_progress", "blockedBy": []], ["id": "7", "subject": "B", "status": "pending", "owner": "agent", "blockedBy": ["1"]]]]]
     ]
 
-    for frame in frames {
-      let data = try frame.encoded()
-      list.apply(try Message.decode(frame, from: data))
-    }
+    for frame in frames { list.apply(try frame.decode(Message.self)) }
 
     #expect(list.tasks.map(\.id) == ["1", "7"])
     #expect(list.tasks[0].activeForm == "Doing A")
@@ -81,7 +75,7 @@ struct TaskListTests {
     var live = TaskList()
 
     for frame in frames {
-      let message = try Message.decode(frame, from: try frame.encoded())
+      let message = try frame.decode(Message.self)
       transcript.apply(message)
       live.apply(message)
     }
@@ -109,8 +103,8 @@ struct TranscriptTests {
     #expect(agent.usage?.toolUses == 1)
     #expect(agent.summary?.contains("alpha") == true)
     #expect(agent.messages.count == 4)
-    #expect(agent.messages.allSatisfy { $0.raw["parent_tool_use_id"]?.string == agent.id })
-    #expect(transcript.messages.allSatisfy { $0.raw["parent_tool_use_id"]?.string == nil })
+    #expect(agent.messages.allSatisfy { $0.parentToolUseId == agent.id })
+    #expect(transcript.messages.allSatisfy { $0.parentToolUseId == nil })
     #expect(transcript.messages.filter { if case .result = $0.kind { true } else { false } }.count == 2)
   }
 
@@ -123,7 +117,7 @@ struct TranscriptTests {
        "tool_use_result": ["status": "completed", "agentId": "abc", "content": [["type": "text", "text": "<tools-used-before-summary>Grep</tools-used-before-summary>\n"], ["type": "text", "text": "Found it"]]]]
     ]
 
-    for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    for frame in frames { transcript.apply(try frame.decode(Message.self)) }
     let agent = try #require(transcript.task("agent-1"))
 
     #expect(agent.status == .completed)
@@ -145,9 +139,9 @@ struct TranscriptTests {
       ["type": "user", "message": ["content": [["type": "tool_result", "tool_use_id": "send-1", "content": [["type": "text", "text": "Resuming agent abc"]]]]], "parent_tool_use_id": nil, "tool_use_result": ["success": true, "resumedAgentId": "abc"]]
     ]
 
-    for frame in launch { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    for frame in launch { transcript.apply(try frame.decode(Message.self)) }
     transcript.stopActiveTasks()
-    for frame in resume { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    for frame in resume { transcript.apply(try frame.decode(Message.self)) }
     let agent = try #require(transcript.task("agent-1"))
 
     #expect(agent.status == .running)
@@ -179,7 +173,7 @@ extension TranscriptTests {
       ["type": "system", "subtype": "task_notification", "task_id": "b1", "tool_use_id": "t1", "status": "killed", "output_file": "/tmp/b1.out"]
     ]
 
-    for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    for frame in frames { transcript.apply(try frame.decode(Message.self)) }
     let task = try #require(transcript.task("b1"))
 
     #expect(transcript.tasks.count == 1)
@@ -235,7 +229,7 @@ struct TurnTests {
       ["type": "user", "isReplay": true, "message": ["role": "user", "content": "Again"], "parent_tool_use_id": nil]
     ]
 
-    for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    for frame in frames { transcript.apply(try frame.decode(Message.self)) }
     let call = try #require(transcript.toolCall("t1"))
 
     #expect(transcript.turns.map(\.status) == [.failed, .running])
@@ -250,9 +244,9 @@ struct TurnTests {
     let prompt: JSONValue = ["type": "user", "isReplay": true, "message": ["role": "user", "content": "Run it"], "parent_tool_use_id": nil]
     let result: JSONValue = ["type": "result", "subtype": "error_during_execution", "is_error": true, "num_turns": 1, "duration_ms": 5, "duration_api_ms": 4]
 
-    transcript.apply(try Message.decode(prompt, from: try prompt.encoded()))
+    transcript.apply(try prompt.decode(Message.self))
     transcript.interruptTurn()
-    transcript.apply(try Message.decode(result, from: try result.encoded()))
+    transcript.apply(try result.decode(Message.self))
 
     #expect(transcript.turns.map(\.status) == [.ended])
   }

@@ -56,7 +56,7 @@ struct PromptKindTests {
       // A user line that is not an echoed prompt adds nothing to the turn, but its notices are still read.
       ["type": "user", "uuid": "u3", "message": ["content": .string(notice)], "parent_tool_use_id": nil]
     ]
-    let read = try frames.map { try transcript.apply(Message.decode($0, from: $0.encoded())) }
+    let read = try frames.map { try transcript.apply($0.decode(Message.self)) }
 
     #expect(read[0] == PromptKind("<bash-input>ls</bash-input><bash-stdout>a</bash-stdout>"))
     #expect(read[1] == nil)

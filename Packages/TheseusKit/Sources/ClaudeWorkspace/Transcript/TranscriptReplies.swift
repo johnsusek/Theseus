@@ -11,9 +11,9 @@ extension Transcript {
     }
   }
 
-  /// The newest reply a model wrote whose message passes `match`, leaving out those the CLI writes itself, such as an error it
-  /// reports as a reply.
-  public func lastReply(where match: (Message) -> Bool = { _ in true }) -> (message: Message, reply: AssistantMessage)? {
-    replies(in: messages.indices).first { $0.reply.message.model != "<synthetic>" && match($0.message) }
+  /// The newest reply a model wrote that passes `match`, leaving out those the CLI writes itself, such as an error it reports as a
+  /// reply.
+  public func lastReply(where match: (AssistantMessage) -> Bool = { _ in true }) -> (message: Message, reply: AssistantMessage)? {
+    replies(in: messages.indices).first { $0.reply.message.model != "<synthetic>" && match($0.reply) }
   }
 }

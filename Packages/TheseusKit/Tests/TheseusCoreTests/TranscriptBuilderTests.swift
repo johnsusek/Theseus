@@ -929,7 +929,7 @@ struct TranscriptBuilderTests {
     #expect(states(cut, isLive: false) == [.stopped])
 
     // A result that arrives after the turn has ended still reaches a turn the builder has kept.
-    cut.apply(try Message.decode(returned("t1", "late"), from: try returned("t1", "late").encoded()))
+    cut.apply(try returned("t1", "late").decode(Message.self))
     #expect(states(cut, isLive: false).first == .completed)
   }
 

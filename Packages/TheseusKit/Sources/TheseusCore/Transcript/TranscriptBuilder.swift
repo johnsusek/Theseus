@@ -312,7 +312,7 @@ extension TurnBuilding {
 
   /// The turn's prompt is its first echoed message, and its attached files' paths are kept under that message's uuid.
   func attachedPaths(of turn: Turn, context: Context) -> [String] {
-    context.transcript.messages[turn.messageRange].first { $0.raw["isReplay"]?.bool == true }?.uuid.flatMap { context.attachedPaths[$0] } ?? []
+    context.transcript.messages[turn.messageRange].first(where: \.isReplay)?.uuid.flatMap { context.attachedPaths[$0] } ?? []
   }
 
   /// "0.4s" under ten seconds, "1m 52s" above.

@@ -275,7 +275,7 @@ public struct Transcript: Sendable {
   public mutating func apply(_ message: Message) -> PromptKind? {
     if case .streamEvent = message.kind { return nil }
 
-    let parent = message.raw["parent_tool_use_id"]?.string
+    let parent = message.parentToolUseId
     var read: PromptKind?
     latestDate = message.timestamp ?? latestDate
 
@@ -283,7 +283,7 @@ public struct Transcript: Sendable {
     switch message.kind {
     case .systemInit(let info): permissionMode = info.permissionMode
     case .status(let status): permissionMode = status.permissionMode ?? permissionMode
-    case .user where parent == nil: permissionMode = message.raw["permissionMode"]?.string.map(PermissionMode.init(rawValue:)) ?? permissionMode
+    case .user where parent == nil: permissionMode = message.permissionMode ?? permissionMode
     default: break
     }
 
@@ -342,14 +342,14 @@ public struct Transcript: Sendable {
       let kind = PromptKind(text)
       read = kind
 
-      if parent == nil, message.raw["isReplay"]?.bool == true, turnIsOpen {
-        let handback = Handback(origin: message.raw["origin"])
+      if parent == nil, message.isReplay, turnIsOpen {
+        let handback = Handback(origin: message.origin)
 
         if turns[turns.count - 1].prompt == nil, turns[turns.count - 1].items.isEmpty {
           turns[turns.count - 1].prompt = user.content
           turns[turns.count - 1].promptKind = kind
           turns[turns.count - 1].promptId = message.uuid
-          turns[turns.count - 1].origin = message.raw["turnOrigin"]?.string
+          turns[turns.count - 1].origin = message.turnOrigin
           turns[turns.count - 1].handback = handback
 
           if let replacedPrompts, let uuid = message.uuid {
@@ -357,7 +357,7 @@ public struct Transcript: Sendable {
             self.replacedPrompts = nil
           }
         } else if !text.isEmpty || user.content.contains(where: { if case .image = $0 { true } else { false } }) {
-          turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .prompt(user.content, origin: message.raw["turnOrigin"]?.string, handback: handback, kind: kind)))
+          turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .prompt(user.content, origin: message.turnOrigin, handback: handback, kind: kind)))
         }
       }
 
@@ -411,19 +411,21 @@ public struct Transcript: Sendable {
     case .result(let result):
       if parent == nil, turnIsOpen { turns[turns.count - 1].result = result }
     case .system(let subtype):
+      let fields = message.fields ?? .null
+
       if subtype == "compact_boundary", parent == nil, turnIsOpen {
-        let trigger = (message.raw["compact_metadata"] ?? message.raw["compactMetadata"])?["trigger"]?.string
+        let trigger = (fields["compact_metadata"] ?? fields["compactMetadata"])?["trigger"]?.string
         turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .compaction(trigger: trigger)))
       }
 
-      if subtype == "turn_duration", parent == nil, !turns.isEmpty, let milliseconds = message.raw["durationMs"]?.int { turns[turns.count - 1].loggedDuration = .milliseconds(milliseconds) }
+      if subtype == "turn_duration", parent == nil, !turns.isEmpty, let milliseconds = fields["durationMs"]?.int { turns[turns.count - 1].loggedDuration = .milliseconds(milliseconds) }
 
       // A notice between turns, such as one the CLI writes as it exits, stays with the turn before it.
-      if Self.noticeTypes.contains(subtype), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .notice(subtype, line: message.raw))) }
+      if Self.noticeTypes.contains(subtype), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .notice(subtype, line: fields))) }
 
-      applyTaskFrame(subtype, message.raw)
+      applyTaskFrame(subtype, fields)
     case .unknown(let type):
-      if Self.noticeTypes.contains(type), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .notice(type, line: message.raw))) }
+      if Self.noticeTypes.contains(type), parent == nil, !turns.isEmpty { turns[turns.count - 1].items.append(TurnItem(id: "\(itemPrefix)#0", messageId: itemPrefix, content: .notice(type, line: message.fields ?? .null))) }
     default:
       break
     }
@@ -440,7 +442,7 @@ extension Transcript {
     guard let turn = turns.first(where: { $0.id == turnId }), turn.status != .running else { return (nil, nil) }
 
     let chain = { (message: Message) -> String? in
-      guard message.raw["parent_tool_use_id"]?.string == nil else { return nil }
+      guard message.parentToolUseId == nil else { return nil }
 
       switch message.kind {
       case .user, .assistant: return message.uuid

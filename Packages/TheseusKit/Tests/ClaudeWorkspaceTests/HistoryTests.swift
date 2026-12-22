@@ -339,7 +339,7 @@ struct HistoryTests {
 
   /// A live session reports its mode at launch and after every change, and the next turn starts in the last one reported.
   @Test func stampsLiveTurnsWithTheReportedMode() throws {
-    func message(_ frame: JSONValue) throws -> Message { try Message.decode(frame, from: try frame.encoded()) }
+    func message(_ frame: JSONValue) throws -> Message { try frame.decode(Message.self) }
     let initFrame: JSONValue = ["type": "system", "subtype": "init", "session_id": "s", "cwd": "/tmp", "model": "claude-test", "permissionMode": "default", "tools": [], "mcp_servers": [], "slash_commands": [], "output_style": "default", "apiKeySource": "none", "claude_code_version": "2.1.327"]
     let prompt: JSONValue = ["type": "user", "isReplay": true, "parent_tool_use_id": nil, "message": ["role": "user", "content": "Go"]]
     let result: JSONValue = ["type": "result", "subtype": "success", "is_error": false, "duration_ms": 10, "duration_api_ms": 10, "num_turns": 1, "session_id": "s"]
@@ -381,7 +381,7 @@ struct HistoryTests {
       ["type": "user", "uuid": "u1", "isReplay": true, "message": ["role": "user", "content": "Go"]],
       assistant("m1", ["type": "text", "text": "Going."]),
       ["type": "user", "uuid": "u2", "isReplay": true, "message": ["role": "user", "content": [image]]]
-    ] { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    ] { transcript.apply(try frame.decode(Message.self)) }
 
     #expect(transcript.turns.count == 1)
     #expect(transcript.turns[0].items.count == 2)

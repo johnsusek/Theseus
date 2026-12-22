@@ -240,7 +240,7 @@ final class Launcher {
   private func matchCustomModel(_ session: Session) throws {
     guard let last = session.transcript.lastReply() else { return }
 
-    let modelId = last.message.raw["requestedModel"]?.string ?? last.reply.message.model
+    let modelId = last.message.requestedModel ?? last.reply.message.model
     guard !modelId.contains("claude"), let ref = try customModels.match(modelId: modelId) else { return }
 
     try records.setCustomModel(ref, of: session)

@@ -23,10 +23,9 @@ public struct SessionSettings: Codable, Sendable, Hashable {
     permissionMode = transcript.turns.last?.permissionMode ?? fallback.permissionMode
     guard let last = transcript.lastReply() else { return }
 
-    let raw = last.message.raw
-    let id = raw["requestedModel"]?.string ?? last.reply.message.model
+    let id = last.message.requestedModel ?? last.reply.message.model
     model = models.model(restoring: id)?.value ?? id
-    effort = raw["effort"]?.string ?? fallback.effort
-    fastMode = raw["message"]?["usage"]?["speed"]?.string.map { $0 == "fast" } ?? fallback.fastMode
+    effort = last.message.effort ?? fallback.effort
+    fastMode = last.reply.message.usage?.speed.map { $0 == "fast" } ?? fallback.fastMode
   }
 }

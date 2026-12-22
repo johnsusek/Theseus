@@ -25,7 +25,7 @@ public struct TranscriptHistoryReader: Sendable {
         if let message = entry.message {
           let read = transcript.apply(message)
 
-          if let handback = Handback(origin: message.raw["origin"]) {
+          if let handback = Handback(origin: message.origin) {
             waiting.remove(handback.agentId)
           } else {
             for notice in read?.notices ?? [] {

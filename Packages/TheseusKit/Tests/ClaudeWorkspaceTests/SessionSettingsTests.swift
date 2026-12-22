@@ -12,7 +12,7 @@ struct SessionSettingsTests {
       ["type": "assistant", "message": ["id": "message-3", "model": "<synthetic>", "content": [["type": "text", "text": "Notice."]]], "parent_tool_use_id": nil]
     ]
 
-    for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
+    for frame in frames { transcript.apply(try frame.decode(Message.self)) }
 
     let fallback = SessionSettings(model: "sonnet", effort: "medium", permissionMode: .default, fastMode: false)
     #expect(SessionSettings(transcript: transcript, fallback: fallback, models: []) == SessionSettings(model: "opus", effort: "medium", permissionMode: .plan, fastMode: true))

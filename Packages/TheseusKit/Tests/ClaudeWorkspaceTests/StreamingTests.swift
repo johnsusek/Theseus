@@ -4,7 +4,7 @@ import Testing
 @testable import ClaudeWorkspace
 
 struct StreamingMessageTests {
-  func decode(_ frame: JSONValue) throws -> Message { try Message.decode(frame, from: try frame.encoded()) }
+  func decode(_ frame: JSONValue) throws -> Message { try frame.decode(Message.self) }
 
   func event(_ event: JSONValue, parent: JSONValue = nil) -> JSONValue {
     ["type": "stream_event", "event": event, "parent_tool_use_id": parent]

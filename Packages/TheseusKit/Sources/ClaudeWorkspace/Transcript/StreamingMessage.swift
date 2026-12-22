@@ -26,9 +26,9 @@ public struct StreamingMessage: Sendable {
   @discardableResult
   public mutating func apply(_ message: Message) -> Bool {
     switch message.kind {
-    case .streamEvent(let stream) where stream.parentToolUseId == nil:
+    case .streamEvent(let stream) where message.parentToolUseId == nil:
       return apply(stream.event)
-    case .assistant(let assistant) where assistant.parentToolUseId == nil:
+    case .assistant(let assistant) where message.parentToolUseId == nil:
       // The CLI sends each block's `assistant` frame before that block's `content_block_stop`.
       let delivered = min(assistant.message.content.count, entries.count)
       entries.removeFirst(delivered)

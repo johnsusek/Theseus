@@ -43,8 +43,8 @@ extension TurnTail {
       stop = .failed
     }
 
-    if let last = transcript.lastReply(where: { $0.raw["message"]?["usage"] != nil }), let usage = last.message.raw["message"]?["usage"] {
-      contextTokens = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].compactMap { usage[$0]?.int }.reduce(0, +)
+    if let last = transcript.lastReply(where: { $0.message.usage != nil }), let usage = last.reply.message.usage {
+      contextTokens = [usage.inputTokens, usage.cacheReadInputTokens, usage.cacheCreationInputTokens].compactMap { $0 }.reduce(0, +)
       model = last.reply.message.model
     }
 

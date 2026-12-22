@@ -36,22 +36,14 @@ extension Transcript {
     let task = frames.root
     var transcript = Transcript()
     let prompt = task.prompt ?? ""
-    let date = task.startedAt.map { JSONValue.string($0.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))) } ?? .null
-    let opening: JSONValue = ["type": "user", "message": ["role": "user", "content": .string(prompt)], "uuid": .string(task.id), "timestamp": date, "parent_tool_use_id": .null, "isReplay": true]
+    transcript.apply(Message(kind: .user(UserMessage(content: [.text(prompt)])), uuid: task.id, timestamp: task.startedAt, isReplay: true))
 
-    do {
-      transcript.apply(try Message.decode(opening, from: opening.encoded()))
-    } catch {
-      log.error("Agent \(task.id, privacy: .public) opening not decoded: \(error.localizedDescription, privacy: .public)")
-    }
-
-    for message in task.messages {
+    for var message in task.messages {
       // The agent's own copy of its prompt, which the opening already shows.
       if case .user(let user) = message.kind, user.content.text == prompt, !user.content.contains(where: { if case .toolResult = $0 { true } else { false } }) { continue }
 
-      var fields = message.raw.object ?? [:]
-      fields["parent_tool_use_id"] = .null
-      transcript.apply(Message(kind: message.kind, raw: .object(fields)))
+      message.parentToolUseId = nil
+      transcript.apply(message)
     }
 
     // Each nested agent's messages follow the call that started it, as the main transcript applies them.

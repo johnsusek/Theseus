@@ -17,7 +17,7 @@ public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
 
 /// The uuids of a turn's replies the CLI wrote for requests that failed after their retries, apart from a usage limit's.
 func failedRequests(in turn: Turn, of transcript: Transcript) -> Set<String> {
-  Set(transcript.messages[turn.messageRange].filter { $0.raw["error"] != nil && $0.raw["error"]?.string != "rate_limit" }.compactMap(\.uuid))
+  Set(transcript.messages[turn.messageRange].filter { $0.error != nil && $0.error != "rate_limit" }.compactMap(\.uuid))
 }
 
 /// The lines of a turn the user should not miss, by item id: the CLI's warning notices, and its replies for requests that failed.
@@ -80,7 +80,7 @@ extension ConversationBuilder {
     if case .entry(let entry) = opening { leading.append(entry) }
 
     // The CLI writes a request that failed after its retries as an assistant reply, and its message that a usage limit was hit too.
-    let limits = Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"]?.string == "rate_limit" }.compactMap(\.uuid))
+    let limits = Set(context.transcript.messages[turn.messageRange].filter { $0.error == "rate_limit" }.compactMap(\.uuid))
     let failed = failedRequests(in: turn, of: context.transcript)
     // On a local network server, the CLI's "no route" errors usually mean macOS denied Theseus Local Network access.
     let blocked = context.isOnLocalNetwork ? limits.union(failed) : []
