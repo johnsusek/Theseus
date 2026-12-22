@@ -69,7 +69,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     items[.sessionForward]?.validate()
     items[.projectsPreview]?.toolTip = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
     items[.newConversation]?.toolTip = withShortcut(host.newConversationProject.map { String(localized: .projectsToolbarNewConversationIn(project: $0.name)) } ?? String(localized: .menuFileNewConversation), #selector(ProjectsWindowController.newConversation(_:)))
-    search?.searchField.placeholderString = String(localized: host.sidebar.section == .search ? .projectsToolbarSearchConversations : .projectsFilter)
+    search?.searchField.placeholderString = String(localized: host.sidebar.section == .search ? .toolbarSearch : .projectsFilter)
     showAttention()
   }
 
@@ -140,7 +140,8 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let item = NSSearchToolbarItem(itemIdentifier: identifier)
       item.label = String(localized: .toolbarSearch)
       item.preferredWidthForSearchField = 200
-      item.searchField.sendsSearchStringImmediately = true
+      // The field searches on Return, and on clearing it.
+      item.searchField.sendsWholeSearchString = true
       item.searchField.stringValue = host.search
       item.searchField.target = self
       item.searchField.action = #selector(searchChanged(_:))

@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 
 /// The Triggers row's pane: every project's triggers over the conversation the selected one started last, read only.
-final class ProjectsTriggersPane: NSSplitViewController, SectionPane {
+final class ProjectsTriggersPane: NSSplitViewController, SectionPane, SearchableSection {
   private let services: AppServices
   private let table = PaneTable.triggers()
   private let detail: TriggerDetail
@@ -27,7 +27,7 @@ final class ProjectsTriggersPane: NSSplitViewController, SectionPane {
 
     // The rows show outside this observation, which follows only what they list, not the conversation under them.
     keepCurrent(self) { pane in
-      let rows = pane.rows
+      let rows = pane.rows(matching: pane.query)
       Task { @MainActor [weak pane] in pane?.show(rows) }
     }
   }
@@ -64,11 +64,13 @@ final class ProjectsTriggersPane: NSSplitViewController, SectionPane {
 
     query = text
 
-    if isViewLoaded { show(rows) }
+    if isViewLoaded { show(rows(matching: query)) }
   }
 
-  /// Each project's triggers, with the projects by name, whose name or project matches the toolbar field.
-  private var rows: [ProjectsTrigger] {
+  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query).map(SearchItem.trigger) }
+
+  /// Each project's triggers, with the projects by name, whose name or project matches `query`.
+  private func rows(matching query: String) -> [ProjectsTrigger] {
     let agentOn = services.triggers.agentStatus == .enabled
     let projects = services.workspace.projects.sorted { first, second in
       let order = first.name.localizedStandardCompare(second.name)

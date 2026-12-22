@@ -5,7 +5,7 @@ import TheseusUI
 
 /// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page. An applet
 /// of the library or an open project has an On checkbox and a state, and a Dock applet moves to the Trash from its context menu.
-final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
+final class ProjectsArtifactsPane: NSSplitViewController, SectionPane, SearchableSection {
   private let services: AppServices
   private let listing: ArtifactsListing
   private let table: PaneTable<ListedArtifact>
@@ -26,11 +26,11 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
     super.init(nibName: nil, bundle: nil)
     stack(table, over: page, autosaveName: "ProjectsArtifacts")
     table.onSelect = { [unowned self] in page.show(table.selected) }
-    table.onOpen = { [unowned self] in open($0) }
+    table.onOpen = { [services] in services.open($0) }
     table.onSort = { [unowned self] in sort() }
     table.menuItems = { [unowned self] in menuItems($0) }
     table.onToggle = { [unowned self] in toggle($0) }
-    page.onOpen = { [unowned self] in open($0) }
+    page.onOpen = { [services] in services.open($0) }
     page.onAppear = { [unowned self] in catchUp() }
   }
 
@@ -72,6 +72,10 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
     query = text
 
     if isViewLoaded { relist() }
+  }
+
+  func searchItems(matching query: String) -> [SearchItem] {
+    artifactRows(listing.all, matching: query, order: order, updated: listing.updated).map { .artifact($0, updated: listing.updated[$0.key]) }
   }
 
   /// Lists the artifacts the query keeps in the order; the page follows the selected one, which may have changed.
@@ -134,19 +138,21 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane {
   }
 
   @objc private func openItem(_ sender: NSMenuItem) {
-    if let listed = sender.representedObject as? ListedArtifact { open(listed) }
+    if let listed = sender.representedObject as? ListedArtifact { services.open(listed) }
   }
 
   @objc private func revealItem(_ sender: NSMenuItem) {
     if let listed = sender.representedObject as? ListedArtifact { NSWorkspace.shared.activateFileViewerSelecting([listed.folder]) }
   }
+}
 
+extension AppServices {
   /// Opens the artifact as a project window's Artifacts list does: its project's window lists it and shows it in the Viewer. One in the
   /// library opens in the front project window, else in the latest project's.
-  private func open(_ listed: ListedArtifact) {
-    let front = NSApp.orderedWindows.lazy.compactMap { window in self.services.windows.all.first { $0.window === window } }.first?.project
-    guard let project = listed.projectPath ?? front ?? services.windows.recentProjects.first?.path else { return NSSound.beep() }
+  func open(_ listed: ListedArtifact) {
+    let front = NSApp.orderedWindows.lazy.compactMap { window in self.windows.all.first { $0.window === window } }.first?.project
+    guard let project = listed.projectPath ?? front ?? windows.recentProjects.first?.path else { return NSSound.beep() }
 
-    services.windows.showProject(at: project).revealArtifact(listed.folder)
+    windows.showProject(at: project).revealArtifact(listed.folder)
   }
 }

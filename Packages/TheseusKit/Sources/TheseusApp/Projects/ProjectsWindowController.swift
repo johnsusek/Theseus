@@ -98,6 +98,14 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       pane.filterBar?.onStore = { [unowned self] in style.filters[section.rawValue] = $0 }
     }
 
+    if let search = panes[.search] as? ProjectsSearchPane {
+      search.sections = { [unowned self] in ProjectsSection.allCases.compactMap { panes[$0] as? SearchableSection } }
+      search.onReveal = { [unowned self] section, key in
+        sidebar.pick(section)
+        panes[section]?.rowTable.select(id: key)
+      }
+    }
+
     sidebar.badge = { [unowned self] in panes[$0]?.badge }
     sidebar.onPick = { [unowned self] in
       navigator.visit(sidebar.place)

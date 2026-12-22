@@ -20,7 +20,7 @@ struct ProjectsBookmark {
 
 /// The Bookmarks row's pane: every bookmark in the Bookmarks menu's order, opened as the menu opens them. A drag puts one in another
 /// place while the search field is empty, and Delete removes the selected one.
-final class ProjectsBookmarksPane: NSViewController, SectionPane {
+final class ProjectsBookmarksPane: NSViewController, SectionPane, SearchableSection {
   private let services: AppServices
   private let table: PaneTable<ProjectsBookmark>
   private var query = ""
@@ -50,14 +50,14 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane {
     allowMoves()
 
     keepCurrent(self) { pane in
-      let rows = pane.rows
+      let rows = pane.rows(matching: pane.query)
       Task { @MainActor [weak pane] in pane?.table.show(rows) }
     }
   }
 
   /// Locating finds bookmarked files moved while the pane was hidden, which no observation reports.
   func didShow() {
-    if isViewLoaded { table.show(rows) }
+    if isViewLoaded { table.show(rows(matching: query)) }
   }
 
   var badge: Int? { count == 0 ? nil : count }
@@ -75,7 +75,7 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane {
     guard isViewLoaded else { return }
 
     allowMoves()
-    table.show(rows)
+    table.show(rows(matching: query))
   }
 
   /// A filtered list has no places to drop between, so rows drag only while the field is empty.
@@ -91,8 +91,10 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane {
     }
   }
 
-  /// Every bookmark whose name or project matches the toolbar field.
-  private var rows: [ProjectsBookmark] {
+  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query).map(SearchItem.bookmark) }
+
+  /// Every bookmark whose name or project matches `query`.
+  private func rows(matching query: String) -> [ProjectsBookmark] {
     let bookmarks = services.bookmarkStore.locatedBookmarks().map { link, path in
       ProjectsBookmark(link: link, path: path, title: services.title(of: link, path: path), isMissing: services.isMissing(link, path: path))
     }

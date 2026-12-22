@@ -12,10 +12,12 @@ final class SearchMatches {
   }
 
   private(set) var found = Found()
+  /// How many results the Search row lists after its filters, which the window's subtitle counts.
+  var listedCount = 0
   @ObservationIgnored private var typed = ""
   @ObservationIgnored private var searching: Task<Void, Never>?
 
-  /// Runs `typed` through Spotlight a moment after the last keystroke.
+  /// Runs `typed` through Spotlight.
   func search(_ typed: String) {
     guard typed != self.typed else { return }
 
@@ -29,12 +31,6 @@ final class SearchMatches {
     }
 
     searching = Task { [weak self] in
-      do {
-        try await Task.sleep(for: .milliseconds(150))
-      } catch {
-        return
-      }
-
       var hits: [SearchHit] = []
 
       do {

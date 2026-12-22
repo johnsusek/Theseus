@@ -5,7 +5,7 @@ import TheseusUI
 /// The Servers row's pane: every project's launch.json servers over the selected one's output. A project a window shows follows its
 /// launch.json live; FSEvents can't watch them all, so every other one is read again when the pane comes on screen and when the
 /// window becomes key.
-final class ProjectsServersPane: NSSplitViewController, SectionPane {
+final class ProjectsServersPane: NSSplitViewController, SectionPane, SearchableSection {
   private let services: AppServices
   private let table = PaneTable.servers()
   private let output = ServerOutput()
@@ -35,7 +35,7 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane {
 
     // The rows show outside this observation, which follows only what they list.
     keepCurrent(self) { pane in
-      let rows = pane.rows
+      let rows = pane.rows(matching: pane.query)
       Task { @MainActor [weak pane] in pane?.show(rows) }
     }
   }
@@ -56,11 +56,13 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane {
 
     query = text
 
-    if isViewLoaded { show(rows) }
+    if isViewLoaded { show(rows(matching: query)) }
   }
 
-  /// The servers whose name or project matches the toolbar field.
-  private var rows: [ProjectsServer] {
+  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query).map(SearchItem.server) }
+
+  /// The servers whose name or project matches `query`.
+  private func rows(matching query: String) -> [ProjectsServer] {
     let servers = projectsServers(services.workspace.projects, runner: runner, scanned: scanned)
     guard !query.isEmpty else { return servers }
 
@@ -99,7 +101,7 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane {
 
     scanned = found
 
-    if isViewLoaded { show(rows) }
+    if isViewLoaded { show(rows(matching: query)) }
   }
 
   // MARK: Commands
