@@ -11,7 +11,8 @@ struct ProcessResult: Sendable {
 }
 
 /// Runs a program to its end with no input, collecting what it prints. It returns when the program ends, even while a background child
-/// it started still holds its output open. Past `timeout` its process group gets SIGTERM, then SIGKILL 10 seconds later.
+/// it started still holds its output open. Past `timeout` its process group gets SIGTERM, then SIGKILL 10 seconds later. More than 64 MB on
+/// either stream stops the run and throws.
 func runProcess(_ executable: URL, _ arguments: [String], environment: [String: String], directory: URL, timeout: Duration) async throws -> ProcessResult {
   var options = PlatformOptions()
   // Its own group, so the teardown reaches whatever the run started too.
@@ -21,7 +22,7 @@ func runProcess(_ executable: URL, _ arguments: [String], environment: [String: 
     .send(signal: .kill, toProcessGroup: true, allowedDurationToNextStep: .seconds(1))
   ]
   let execution = Task {
-    try await run(.path(FilePath(executable.path)), arguments: Arguments(arguments), environment: .custom(Dictionary(uniqueKeysWithValues: environment.map { (Environment.Key(stringLiteral: $0.key), $0.value) })), workingDirectory: FilePath(directory.path), platformOptions: options, input: .none, output: .string(limit: 64 << 20), error: .string(limit: 1 << 20))
+    try await run(.path(FilePath(executable.path)), arguments: Arguments(arguments), environment: .custom(Dictionary(uniqueKeysWithValues: environment.map { (Environment.Key(stringLiteral: $0.key), $0.value) })), workingDirectory: FilePath(directory.path), platformOptions: options, input: .none, output: .string(limit: 64 << 20), error: .string(limit: 64 << 20))
   }
   // Cancelling the run starts its teardown.
   let deadline = Task {
