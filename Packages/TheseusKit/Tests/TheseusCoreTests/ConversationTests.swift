@@ -58,6 +58,18 @@ struct ConversationTests {
     while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(25)) }
   }
 
+  func git(_ arguments: String) throws {
+    let process = Process()
+    process.executableURL = URL(filePath: "/bin/sh")
+    process.arguments = ["-c", "git " + arguments]
+    process.currentDirectoryURL = project
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    try process.run()
+    process.waitUntilExit()
+    #expect(process.terminationStatus == 0, "git \(arguments)")
+  }
+
   /// Sends `flags`, which the fake CLI answers with the arguments it was launched with.
   func launchFlags(_ session: Session) async throws -> String {
     try await #require(session.live).send("flags")
@@ -249,6 +261,35 @@ struct ConversationTests {
     #expect(try await !launchFlags(fifth).contains("--worktree"))
 
     await fifth.live?.close()
+  }
+
+  @Test func switchingProviderRemovesTheOldWorktree() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let workspace = try await makeWorkspace()
+    try git("init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init")
+
+    let conversation = makeConversation(workspace)
+    _ = try await started(conversation).get()
+    #expect(conversation.toggleWorktree())
+    let old = try #require(conversation.worktree)
+    let second = try await started(conversation).get()
+    try await until { second.live?.initializeInfo != nil }
+    // The fake CLI makes no worktree, so the test makes the one `--worktree` would have.
+    try git("worktree add -q .claude/worktrees/\(old) -b worktree-\(old)")
+    #expect(try await ClaudeWorktree.list(in: project).map(\.name) == [old])
+
+    #expect(conversation.switchProvider(to: nil))
+    #expect(conversation.worktree != old)
+    try await until { second.live?.isRunning != true }
+    var remaining = [old]
+
+    for _ in 0..<200 where !remaining.isEmpty {
+      try await Task.sleep(for: .milliseconds(25))
+      remaining = try await ClaudeWorktree.list(in: project).map(\.name)
+    }
+
+    #expect(remaining.isEmpty)
   }
 
   @Test func onlyAGitProjectCanUseAWorktree() throws {
