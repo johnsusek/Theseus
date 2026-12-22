@@ -247,7 +247,7 @@ final class SearchSidebar: SidebarListController<SearchListRow>, SidebarList, NS
 
     switch row {
     case .result(let group):
-      let title = group.title.split(whereSeparator: \.isNewline).first.map(String.init) ?? group.title
+      let title = Self.title(of: group)
       let count = group.turns.count > 1 ? String(localized: .searchTurns(count: group.turns.count)) : nil
       let detail = [count, group.date.map(Self.date)].compactMap { $0 }.joined(separator: " \u{B7} ")
       cell.show(icon: SearchRun.icon(of: group.target), title: NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium), .foregroundColor: NSColor.labelColor]), detail: detail)
@@ -258,4 +258,13 @@ final class SearchSidebar: SidebarListController<SearchListRow>, SidebarList, NS
 
     return cell
   }
+
+  /// A conversation's title; a turn's snippet starts mid-sentence, so typing skips it.
+  override func typeSelectTitle(of row: SearchListRow) -> String? {
+    guard case .result(let group) = row else { return nil }
+
+    return Self.title(of: group)
+  }
+
+  private static func title(of group: SearchGroup) -> String { group.title.split(whereSeparator: \.isNewline).first.map(String.init) ?? group.title }
 }

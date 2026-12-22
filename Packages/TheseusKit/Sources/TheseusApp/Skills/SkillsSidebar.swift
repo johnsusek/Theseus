@@ -144,6 +144,8 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, NSMenuItem
     return cell
   }
 
+  override func typeSelectTitle(of skill: Skill) -> String? { skill.title }
+
   override func lines(of skill: Skill) -> Int { 2 }
 
   override func menuItems(for skill: Skill) -> [NSMenuItem] {

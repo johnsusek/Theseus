@@ -353,6 +353,13 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, SidebarList, NS
     onOpenSession(origin)
   }
 
+  override func typeSelectTitle(of row: MemoryListRow) -> String? {
+    switch row {
+    case .instruction(let line): line.file == nil ? nil : line.title
+    case .memory(let memory): memory.name
+    }
+  }
+
   override func lines(of row: MemoryListRow) -> Int {
     guard case .memory = row else { return 1 }
 
