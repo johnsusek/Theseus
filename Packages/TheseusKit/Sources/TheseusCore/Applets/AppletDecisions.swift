@@ -2,11 +2,14 @@ import Foundation
 import TheseusStorage
 
 /// Holds the registry and publishes only saved decisions. A registry file that does not read denies every query until it reads
-/// again. A failed stop remains in force for this launch and is included in the next save.
+/// again. A failed stop remains in force for this launch and is included in the next save. A crash is never saved, so an applet that
+/// crashed runs again after a relaunch.
 @MainActor
 public final class AppletDecisions {
   private var stored: StoredValue<ArtifactRegistry>
-  private var pendingStops: [String: Bool] = [:]
+  private var pendingStops: Set<String> = []
+  /// The applets that crashed their runner in this launch and were not restarted, by registry key.
+  private var crashes: Set<String> = []
   public private(set) var failure: String?
 
   public init(library: URL) {
@@ -18,14 +21,23 @@ public final class AppletDecisions {
   public var readable: ArtifactRegistry? { stored.readError == nil ? stored.value : nil }
 
   /// The registry to judge `folder` by: nil while the applet is stopped in this launch or the registry does not read.
-  private func registry(for folder: URL) -> ArtifactRegistry? { pendingStops[ArtifactRegistry.key(for: folder)] == nil ? readable : nil }
+  private func registry(for folder: URL) -> ArtifactRegistry? {
+    let key = ArtifactRegistry.key(for: folder)
+    return pendingStops.contains(key) || crashes.contains(key) ? nil : readable
+  }
 
   /// Reads the manifest on every call, so one changed outside Theseus takes effect at once.
   public func approval(of folder: URL) -> AppletApproval {
-    if let crashed = pendingStops[ArtifactRegistry.key(for: folder)] { return crashed ? .crashed : .off }
+    let key = ArtifactRegistry.key(for: folder)
+    if crashes.contains(key) { return .crashed }
+    if pendingStops.contains(key) { return .off }
 
     return readable?.approval(of: folder) ?? .off
   }
+
+  public func recordCrash(at path: String) { crashes.insert(path) }
+
+  public func clearCrash(at path: String) { crashes.remove(path) }
 
   /// Whether an applet may run now: not stopped in this launch, a registry that reads, and `ArtifactRegistry.mayServe`.
   public func mayServe(_ folder: URL) -> Bool { registry(for: folder)?.mayServe(folder, as: .applet) != nil }
@@ -64,16 +76,15 @@ public final class AppletDecisions {
   }
 
   @discardableResult
-  public func edit(stopping stop: (path: String, crashed: Bool)? = nil, _ change: (inout ArtifactRegistry) -> Void) -> Bool {
-    if let stop { pendingStops[stop.path] = stop.crashed }
+  public func edit(stopping stop: String? = nil, _ change: (inout ArtifactRegistry) -> Void) -> Bool {
+    if let stop { pendingStops.insert(stop) }
 
     guard refresh() else { return false }
 
     var next = stored.value
 
-    for (path, crashed) in pendingStops {
+    for path in pendingStops {
       next.artifacts[path, default: .init()].enabled = false
-      next.artifacts[path, default: .init()].crashed = crashed
     }
 
     change(&next)
@@ -81,7 +92,7 @@ public final class AppletDecisions {
     do {
       if next != stored.value { try stored.save(next) }
 
-      pendingStops = [:]
+      pendingStops = []
       failure = nil
       return true
     } catch {

@@ -128,11 +128,11 @@ public final class AppletTrust {
   /// registry's notice itself.
   func setEnabled(_ enabled: Bool, _ folder: URL, window: NSWindow?) {
     let path = ArtifactRegistry.key(for: folder)
-    let saved = editRegistry(stopping: enabled ? nil : (path, false)) { registry in
-      if enabled {
-        registry.artifacts[path]?.enabled = true
-        registry.artifacts[path]?.crashed = false
-      }
+    let saved = editRegistry(stopping: enabled ? nil : path) { registry in
+      guard enabled else { return }
+
+      registry.artifacts[path]?.enabled = true
+      decisions.clearCrash(at: path)
     }
 
     if !saved, let notice = registryNotice {
@@ -255,15 +255,20 @@ public final class AppletTrust {
     return outcome
   }
 
-  /// Turns off the applet at `path` as crashed, which holds for this launch even when the registry can't be saved.
-  func recordCrash(at path: String) { editRegistry(stopping: (path, true)) { _ in } }
+  /// Turns off the applet at `path` as crashed until the user restarts it or Theseus relaunches.
+  func recordCrash(at path: String) {
+    _ = runtime.followApprovals {
+      decisions.recordCrash(at: path)
+      return true
+    }
+  }
 
   /// Turns off a library entry moved to the Trash and forgets its record.
-  func forgetEntry(at path: String) { editRegistry(stopping: (path, false)) { $0.artifacts[path] = nil } }
+  func forgetEntry(at path: String) { editRegistry(stopping: path) { $0.artifacts[path] = nil } }
 
   /// Saves an edit of the registry, with `stop` turning one applet off even when the save fails.
   @discardableResult
-  private func editRegistry(stopping stop: (path: String, crashed: Bool)? = nil, _ edit: (inout ArtifactRegistry) -> Void) -> Bool {
+  private func editRegistry(stopping stop: String? = nil, _ edit: (inout ArtifactRegistry) -> Void) -> Bool {
     runtime.followApprovals {
       let saved = decisions.edit(stopping: stop, edit)
 

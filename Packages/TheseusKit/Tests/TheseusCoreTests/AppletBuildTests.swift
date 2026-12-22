@@ -90,10 +90,10 @@ import Testing
 
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
 
-    try file.write(ArtifactRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(manifest))]))
+    try file.write(ArtifactRegistry(artifacts: [existing.path: .init(enabled: false, manifestHash: LocalArtifact.hash(manifest))]))
     #expect(decisions.edit { $0.artifacts[added.path] = .init(manifestHash: LocalArtifact.hash(manifest)) })
     #expect(decisions.notice == nil)
-    #expect(try #require(try file.read()).approval(of: existing, manifest: manifest) == .crashed)
+    #expect(try #require(try file.read()).approval(of: existing, manifest: manifest) == .off)
     #expect(try #require(try file.read()).approval(of: added, manifest: manifest) == .on)
   }
 
@@ -111,16 +111,41 @@ import Testing
     let decisions = AppletDecisions(library: folder)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
-    #expect(!decisions.edit(stopping: (artifactFolder.path, true)) { _ in })
-    #expect(decisions.approval(of: artifactFolder) == .crashed)
+    #expect(!decisions.edit(stopping: artifactFolder.path) { _ in })
+    #expect(decisions.approval(of: artifactFolder) == .off)
     #expect(!decisions.mayServe(artifactFolder))
     #expect(decisions.notice?.contains("has not been saved") == true)
     #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .on)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
     #expect(decisions.edit { _ in })
-    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .crashed)
+    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .off)
     #expect(decisions.notice == nil)
+  }
+
+  @Test func aCrashLastsUntilRestartOrRelaunchAndIsNeverSaved() throws {
+    let text = #"{"name": "Probe"}"#
+    let folder = try folder(["first/Main.swift": main, "first/\(LocalArtifact.appletManifest)": text])
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let file = ArtifactRegistry.file(in: folder)
+    let artifactFolder = LocalArtifact.canonicalFolder(folder.appending(path: "first", directoryHint: .isDirectory))
+    let manifest = Data(text.utf8)
+    try file.write(.init(artifacts: [ArtifactRegistry.key(for: artifactFolder): .init(manifestHash: LocalArtifact.hash(manifest))]))
+    let decisions = AppletDecisions(library: folder)
+
+    let key = ArtifactRegistry.key(for: artifactFolder)
+    #expect(decisions.approval(of: artifactFolder) == .on)
+
+    decisions.recordCrash(at: key)
+    #expect(decisions.approval(of: artifactFolder) == .crashed)
+    #expect(!decisions.mayServe(artifactFolder))
+    #expect(decisions.edit { _ in })
+    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .on)
+    #expect(AppletDecisions(library: folder).approval(of: artifactFolder) == .on)
+
+    decisions.clearCrash(at: key)
+    #expect(decisions.approval(of: artifactFolder) == .on)
   }
 
   @Test(arguments: [false, true])

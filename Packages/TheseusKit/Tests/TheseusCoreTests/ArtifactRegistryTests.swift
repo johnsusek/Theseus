@@ -30,16 +30,13 @@ extension ArtifactRegistry {
 
     registry.artifacts[folder.path]?.enabled = false
     #expect(registry.approval(of: folder, manifest: manifest) == .off)
-
-    registry.artifacts[folder.path]?.crashed = true
-    #expect(registry.approval(of: folder, manifest: manifest) == .crashed)
   }
 
   @Test func aManifestTheseusDidNotRecordIsUnapproved() {
     let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
     let approved = Data(#"{"name": "Tip Calc"}"#.utf8)
     let changed = Data(#"{"name": "Tip Calc", "capabilities": {"ask": {}}}"#.utf8)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(approved))])
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init(enabled: false, manifestHash: LocalArtifact.hash(approved))])
 
     #expect(registry.approval(of: folder, manifest: changed) == .unapproved)
     #expect(registry.approval(of: folder, manifest: nil) == .unapproved)
@@ -398,7 +395,7 @@ extension ArtifactRegistry {
   }
 
   @Test func aRegistryWrittenWithItsOwnMountTypeStillReads() throws {
-    let written = Data(#"{"artifacts":{"/a/b":{"enabled":true,"crashed":false,"lists":[{"id":"Bills","title":"Bills","systemImage":"list.bullet"}],"manifestHash":"abc"}}}"#.utf8)
+    let written = Data(#"{"artifacts":{"/a/b":{"enabled":true,"lists":[{"id":"Bills","title":"Bills","systemImage":"list.bullet"}],"manifestHash":"abc"}}}"#.utf8)
     let registry = try JSONDecoder().decode(ArtifactRegistry.self, from: written)
 
     #expect(registry.artifacts["/a/b"]?.lists == [Mount(id: "Bills", title: "Bills", systemImage: "list.bullet")])

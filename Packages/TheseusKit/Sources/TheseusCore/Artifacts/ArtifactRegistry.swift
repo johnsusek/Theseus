@@ -25,8 +25,6 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
 
   public struct Entry: Codable, Equatable, Sendable {
     public var enabled = true
-    /// Set when the artifact crashed the runner, which also turns it off.
-    public var crashed = false
     /// The sidebar lists the last build that loaded declared, so a window shows their segments before the artifact builds again.
     public var lists: [Mount] = []
     /// The hash of the manifest the user approved. Any other manifest opens on the approval page.
@@ -42,9 +40,8 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     /// The applet's `ask` calls on the last day it made one.
     public var asked: Asked?
 
-    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil, asked: Asked? = nil) {
+    public init(enabled: Bool = true, lists: [Mount] = [], manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil, asked: Asked? = nil) {
       self.enabled = enabled
-      self.crashed = crashed
       self.lists = lists
       self.manifestHash = manifestHash
       self.approved = approved
@@ -213,8 +210,6 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     if entry.granted == nil {
       guard entry.manifestHash == check.hash, check.grants.unknown.isEmpty else { return .unapproved }
     }
-
-    if entry.crashed { return .crashed }
 
     return entry.enabled ? .on : .off
   }
