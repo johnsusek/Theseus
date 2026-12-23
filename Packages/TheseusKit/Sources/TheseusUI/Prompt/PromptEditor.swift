@@ -64,7 +64,7 @@ package final class PromptEditor: NSView {
   }
 
   /// What a `/` at the start of the draft completes, read each time the menu lists them.
-  package var commands: () -> [SkillSnapshot.Command] = { [] }
+  package var commands: () -> SkillSnapshot = { SkillSnapshot(loadable: [], commands: []) }
 
   /// The engine's text view, built on the first layout.
   package private(set) var textView: NSTextView?

@@ -8,12 +8,12 @@ final class SlashCommandMenu {
   let menu = SuggestionMenu(label: String(localized: .Components.promptCommands))
   let hint: NSTextField = HintLabel(labelWithString: "")
   private unowned let textView: NSTextView
-  private let commands: () -> [SkillSnapshot.Command]
+  private let commands: () -> SkillSnapshot
   private var state = SlashCompletion.Menu()
   /// The draft as the hint's pick left it.
   private var hinted = ""
 
-  init(textView: NSTextView, commands: @escaping () -> [SkillSnapshot.Command]) {
+  init(textView: NSTextView, commands: @escaping () -> SkillSnapshot) {
     self.textView = textView
     self.commands = commands
     hint.font = PromptEditor.font

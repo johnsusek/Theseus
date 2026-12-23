@@ -99,11 +99,13 @@ final class ConversationController: NSObject, NSMenuItemValidation {
 
     content.prompt.placeholder = newPlaceholder
     content.prompt.onSend = { [unowned self] in send() }
-    // The running process's commands, or what the CLI last reported for the project before this conversation's process starts.
+    // The running process's commands, or what the CLI last reported for the project before this conversation's process starts. The
+    // process reports its loadable skills only with context usage, so until then the saved ones stand in.
     content.prompt.editor.commands = { [unowned self] in
-      guard let reported = session?.live?.commands, !reported.isEmpty else { return SkillSnapshot.load(for: project)?.commands ?? [] }
+      guard let live = session?.live, !live.commands.isEmpty else { return SkillSnapshot.load(for: project) ?? SkillSnapshot(loadable: [], commands: []) }
 
-      return reported.map(SkillSnapshot.Command.init)
+      let loadable = live.contextUsage?.skills?.skillFrontmatter ?? SkillSnapshot.load(for: project)?.loadable ?? []
+      return SkillSnapshot(loadable: loadable, commands: live.commands.map(SkillSnapshot.Command.init))
     }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in

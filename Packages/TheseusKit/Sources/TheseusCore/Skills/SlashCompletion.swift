@@ -23,7 +23,7 @@ public enum SlashCompletion {
     public init() {}
 
     /// Lists the matches for the first word up to the caret. Only typing opens the menu; a caret move filters or closes an open one.
-    public mutating func update(text: String, selection: NSRange, typed: Bool, commands: () -> [SkillSnapshot.Command]) {
+    public mutating func update(text: String, selection: NSRange, typed: Bool, commands: () -> SkillSnapshot) {
       guard selection.length == 0, let range = SlashCompletion.range(in: text, caret: selection.location) else {
         rows = []
         isDismissed = false
@@ -56,11 +56,23 @@ public enum SlashCompletion {
     return typed
   }
 
-  /// Commands whose name or an alias starts with what follows the slash, by name, those matched by name ahead of those matched by an
-  /// alias. Names starting with `__` are the CLI's own plumbing. A name typed in full lists nothing, so Return sends it.
-  public static func rows(for partial: String, in commands: [SkillSnapshot.Command]) -> [Row] {
+  /// Built-in commands that are retired, act only on the CLI's terminal view, run only in server-launched sessions, work through
+  /// claude.ai or cloud sessions, that Theseus does itself (New Conversation, Compact, the context and usage gauges, the model,
+  /// effort and fast controls, Rename, and the Projects window's MCP Servers and Doctor), or that John chose not to list.
+  static let hidden: Set<String> = [
+    "agents", "extra-usage", "color", "focus", "heapdump", "workflow-launch-exec",
+    "ultrareview", "send-to-project", "design", "slides", "whiteboard", "design-sync", "design-consent", "design-revoke",
+    "clear", "compact", "context", "usage", "usage-credits", "model", "effort", "fast", "rename", "mcp", "doctor",
+    "recap", "config", "auto-mode-setup", "run-skill-generator", "list-agents", "import", "debug", "team-onboarding"
+  ]
+
+  /// The CLI's own commands whose name or an alias starts with what follows the slash, by name, those matched by name ahead of those
+  /// matched by an alias. Skills are left out, counted as the Skills list counts them: ones Claude can load, and ones the CLI didn't
+  /// build in. Names starting with `__` are the CLI's own plumbing. A name typed in full lists nothing, so Return sends it.
+  public static func rows(for partial: String, in snapshot: SkillSnapshot) -> [Row] {
     let typed = partial.drop { $0 == "/" }.lowercased()
-    let listed = commands.filter { !$0.name.hasPrefix("__") }
+    let skills = Set(snapshot.loadable.map(\.name))
+    let listed = snapshot.commands.filter { $0.builtin && !skills.contains($0.name) && !$0.name.hasPrefix("__") && !hidden.contains($0.name) }
 
     if !typed.isEmpty, listed.contains(where: { ([$0.name] + $0.aliases).contains { $0.lowercased() == typed } }) { return [] }
 

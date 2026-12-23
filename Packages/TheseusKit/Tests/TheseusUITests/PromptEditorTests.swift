@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import TheseusCore
 @testable import TheseusUI
 
 @MainActor
@@ -25,7 +26,7 @@ struct PromptEditorTests {
   /// An editor with two commands whose draft has the keyboard, in a window off every screen.
   private func editorWithCommands() throws -> (PromptEditor, NSTextView, SlashCommandMenu, NSWindow) {
     let editor = PromptEditor()
-    editor.commands = { [.init(name: "clear", description: ""), .init(name: "loop", description: "Run on an interval", argumentHint: "[interval]")] }
+    editor.commands = { SkillSnapshot(loadable: [], commands: [.init(name: "goal", description: "", builtin: true), .init(name: "loop", description: "Run on an interval", argumentHint: "[interval]", builtin: true)]) }
     let window = NSWindow(contentRect: NSRect(x: -6000, y: -6000, width: 400, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
     window.contentView?.addSubview(editor)
