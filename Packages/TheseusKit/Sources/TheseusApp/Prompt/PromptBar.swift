@@ -56,6 +56,8 @@ final class PromptBar: NSView, NSMenuDelegate {
     ("usage", usage, String(localized: .promptPlanUsage)),
     ("send", send, String(localized: .promptSend))
   ]
+  /// Controls the conversation's state hides, such as the bolt while fast mode is off; the context menu leaves them out.
+  private var unavailable: Set<NSView> = []
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
   var modelMenuOpened: () -> Void = {}
@@ -86,7 +88,7 @@ final class PromptBar: NSView, NSMenuDelegate {
   /// Nil hides the worktree toggle: only a new conversation in a git repository can start in a worktree.
   var usesWorktree: Bool? {
     didSet {
-      worktree.isHidden = usesWorktree == nil
+      show(worktree, usesWorktree != nil)
       worktree.state = usesWorktree == true ? .on : .off
     }
   }
@@ -97,7 +99,7 @@ final class PromptBar: NSView, NSMenuDelegate {
       guard context != oldValue else { return }
 
       let tooltip = context.tooltip()
-      meter.isHidden = context.max == 0
+      show(meter, context.max != 0)
       meter.image = Mark(symbol: "circle", value: context.fraction, draws: true, size: 17, label: tooltip).image
       meter.toolTip = tooltip
       meter.setAccessibilityValue(tooltip)
@@ -113,7 +115,7 @@ final class PromptBar: NSView, NSMenuDelegate {
 
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
-    usage.isHidden = hidesUsage
+    show(usage, !hidesUsage)
     usage.image = planGauge(plan, side: Self.side, label: label)
     usage.toolTip = label
     usage.setAccessibilityValue(label)
@@ -128,14 +130,11 @@ final class PromptBar: NSView, NSMenuDelegate {
     worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: String(localized: .promptWorktree))?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
     worktree.toolTip = String(localized: .promptWorktree)
     worktree.setButtonType(.pushOnPushOff)
-    worktree.isHidden = true
     fast.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuConversationFastMode))?.withSymbolConfiguration(small)
     fast.contentTintColor = .controlAccentColor
     fast.toolTip = String(localized: .menuConversationFastMode)
 
-    meter.isHidden = true
     meter.setAccessibilityLabel(String(localized: .promptContext))
-    usage.isHidden = true
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
 
     for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
@@ -176,25 +175,31 @@ final class PromptBar: NSView, NSMenuDelegate {
       heightAnchor.constraint(equalToConstant: Self.height)
     ])
 
+    unavailable = [worktree, meter, usage]
     showPicks()
     keepCurrent(self) { $0.showHidden() }
   }
 
-  /// A stack's visibility priority hides a control whatever its `isHidden` says, so the state that shows and hides it stays as it is.
+  /// A stack's visibility priority would hide a control by setting its `isHidden`, and clear it on showing it again, so the row keeps
+  /// the state's part in `unavailable` and sets `isHidden` from both.
   private func showHidden() {
     let hidden = GeneralSettings.shared.promptHiddenControls
 
-    for (key, view, _) in hideable {
-      let stack = view.superview === leading ? leading : trailing
-      stack.setVisibilityPriority(hidden.contains(key) ? .notVisible : .mustHold, for: view)
-    }
+    for (key, view, _) in hideable { view.isHidden = unavailable.contains(view) || hidden.contains(key) }
+  }
+
+  private func show(_ view: NSView, _ shows: Bool) {
+    if shows { unavailable.remove(view) } else { unavailable.insert(view) }
+
+    let key = hideable.first { $0.view === view }?.key ?? ""
+    view.isHidden = !shows || GeneralSettings.shared.promptHiddenControls.contains(key)
   }
 
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = NSMenu()
     let hidden = GeneralSettings.shared.promptHiddenControls
 
-    for (key, _, title) in hideable {
+    for (key, view, title) in hideable where !unavailable.contains(view) {
       let item = menu.addItem(withTitle: title, action: #selector(toggleControl(_:)), keyEquivalent: "")
       item.target = self
       item.representedObject = key
@@ -306,15 +311,15 @@ final class PromptBar: NSView, NSMenuDelegate {
     model.toolTip = picks.fallback ?? String(localized: .menuConversationModel)
     title(model, picks.model, color: modelColor)
     title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
-    fast.isHidden = !picks.isFast
-    usage.isHidden = hidesUsage
+    show(fast, picks.isFast)
+    show(usage, !hidesUsage)
     mode.isEnabled = picks.canPick
     model.isEnabled = picks.canPick && !picks.locksModel
     effort.isEnabled = picks.canPick
   }
 
   private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {
-    popUp.isHidden = title == nil
+    show(popUp, title != nil)
     popUp.contentTintColor = color
     popUp.itemArray.first?.attributedTitle = NSAttributedString(string: title ?? "", attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: color])
     popUp.synchronizeTitleAndSelectedItem()
