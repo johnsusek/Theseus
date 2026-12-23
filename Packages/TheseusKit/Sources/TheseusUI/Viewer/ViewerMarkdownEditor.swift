@@ -163,6 +163,9 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
 
   func reload(_ text: String) { document.text = text }
 
+  /// Shows the local images as they now are on disk.
+  func reloadImages() { images.recheck() }
+
   /// The host's items, after Load Remote Images while the file holds remote images that have not loaded.
   private func allMenuItems() -> [NSMenuItem] {
     guard images.hasBlockedRemote else { return menuItems() }

@@ -325,6 +325,7 @@ package final class ViewerFileView: NSView {
       return view
     }
     display(editor.view)
+    (editor.view as? ViewerMarkdownEditor)?.reloadImages()
 
     if hadFocus { window?.makeFirstResponder(focusView) }
   }
@@ -424,6 +425,7 @@ package final class ViewerFileView: NSView {
 
     present(url, keepingScroll: keepingScroll)
     updateConflict()
+    (editor?.view as? ViewerMarkdownEditor)?.reloadImages()
   }
 
   private func present(_ url: URL, keepingScroll: Bool) {
