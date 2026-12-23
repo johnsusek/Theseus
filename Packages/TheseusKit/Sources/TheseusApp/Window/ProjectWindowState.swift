@@ -13,13 +13,25 @@ final class ProjectWindowState {
   /// The picked list's key; nil for the conversations.
   var sidebarList: String?
   var sessionStyle: SidebarStyle
+  /// The conversations pull-down's sort, grouping and filter; it draws rows as the sidebar does.
+  var pickerStyle: SidebarStyle
   var showsFilterBar: Bool
   var memoryOrder: MemoryOrder
   var memoryGrouping: MemoryGrouping
   var skillGrouping: SkillGrouping
   /// The sidebar's choices together, as the window saves them.
-  var sidebar: SidebarChoices { SidebarChoices(list: sidebarList, sessions: sessionStyle, showsFilterBar: showsFilterBar, memoryOrder: memoryOrder, memoryGrouping: memoryGrouping, skillGrouping: skillGrouping) }
-  @ObservationIgnored private(set) lazy var commands = SessionListCommands(window: self)
+  var sidebar: SidebarChoices { SidebarChoices(list: sidebarList, sessions: sessionStyle, picker: pickerStyle, showsFilterBar: showsFilterBar, memoryOrder: memoryOrder, memoryGrouping: memoryGrouping, skillGrouping: skillGrouping) }
+  @ObservationIgnored private(set) lazy var commands = SessionListCommands(window: self, style: \.sessionStyle)
+  @ObservationIgnored private(set) lazy var pickerCommands = SessionListCommands(window: self, style: \.pickerStyle)
+
+  /// The pull-down's style with the sidebar's rows.
+  var shownPickerStyle: SidebarStyle {
+    var shown = pickerStyle
+    shown.showsPrompt = sessionStyle.showsPrompt
+    shown.responseLines = sessionStyle.responseLines
+    shown.showsStatus = sessionStyle.showsStatus
+    return shown
+  }
   @ObservationIgnored private(set) var container: SidebarContainer?
   /// The list on screen, nil while the sidebar is hidden.
   var sidebarKind: SidebarKind?
@@ -32,6 +44,7 @@ final class ProjectWindowState {
     projectState = projectStates.state(of: project)
     sidebarList = sidebar.list
     sessionStyle = sidebar.sessions
+    pickerStyle = sidebar.picker
     showsFilterBar = sidebar.showsFilterBar
     memoryOrder = sidebar.memoryOrder
     memoryGrouping = sidebar.memoryGrouping

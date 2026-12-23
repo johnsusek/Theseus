@@ -65,6 +65,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   private(set) lazy var sessionCommands = SessionCommands(context: context, split: split, listed: listed)
   private(set) lazy var triggerApproval = TriggerApproval(context: context, split: split)
   private let planPopover = ControlPopover()
+  private let projectPopover = PullDownPopover(width: 320, heightKey: "ProjectPickerHeight")
+  private let sessionPopover = PullDownPopover(width: 360, heightKey: "SessionPickerHeight")
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
@@ -139,11 +141,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       wireLists(container)
       chrome = WindowChrome(window: window, split: split, context: context, host: self)
       container.setShown(split.isSidebarShown)
-
-      for crumb in chrome?.crumbs ?? [] {
-        crumb.project.fill = { [unowned self] in projectMenu() }
-        crumb.session.fill = { [unowned self] in sessionMenu() }
-      }
     }
 
     // Esc in the prompt or the transcript, not in a card, a find bar or the Viewer, and not while the prompt is composing text.
@@ -381,10 +378,61 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
   }
 
-  /// Project > Switch Project… opens the jump bar's project; the toolbar breadcrumb's project opens the same menu from itself.
-  @objc func switchProject(_ sender: Any?) { split.slot.viewerSplit.jumpBar.project.performClick(nil) }
+  /// Project > Switch Project… and the toolbar breadcrumb's project: the projects pull-down.
+  @objc func switchProject(_ sender: Any?) {
+    guard let window else { return }
 
-  /// Every project under Today, Yesterday, Previous 7 Days and Older by last activity, then Open Folder; `shown` is this project's.
+    sessionPopover.close()
+    projectPopover.toggle(from: crumb(sender, \.project), in: window) { [unowned self] in
+      ProjectPicker(current: project, entries: { [services] query in
+        projectEntries(services.workspace.projects, open: services.windows.openProjects, query: query, exists: listsProjectFolder)
+      }, onPick: { [services] path in
+        _ = services.windows.showProject(at: path)
+      }, onNew: { [unowned self] in
+        projectPopover.close()
+        services.windows.openProject()
+      })
+    }
+  }
+
+  /// Conversation > Switch Conversation… and the toolbar breadcrumb's conversation: the conversations pull-down, which starts with
+  /// an empty filter field.
+  @objc func switchSession(_ sender: Any?) {
+    guard let window else { return }
+
+    projectPopover.close()
+    sessionPopover.toggle(from: crumb(sender, \.session), in: window) { [unowned self] in
+      projectState.pickerCommands.query = ""
+      let list = SessionSidebar(bookmarks: services.bookmarkStore, commands: projectState.pickerCommands)
+      list.current = current?.session
+      list.commandTarget = self
+      list.onOpen = { [unowned self] session in services.windows.showConversation(session, in: self) }
+      let picker = SessionPicker(list: list) { [unowned self] in
+        sessionPopover.close()
+        newConversation(nil)
+      }
+      keepCurrent(picker) { [weak self] picker in self?.refresh(picker) }
+      return picker
+    }
+  }
+
+  /// The breadcrumb segment a pull-down hangs from: the one pressed, or the first in this window's toolbar; nil while none shows.
+  private func crumb(_ sender: Any?, _ half: KeyPath<TitleBreadcrumb, BreadcrumbSegment>) -> BreadcrumbSegment? {
+    if let segment = sender as? BreadcrumbSegment { return segment }
+
+    guard window?.toolbar?.isVisible == true else { return nil }
+
+    return chrome?.crumbs.map { $0[keyPath: half] }.first { $0.window === window }
+  }
+
+  /// Lays the conversations pull-down's rows out with its own sort, grouping, filter and text.
+  private func refresh(_ picker: SessionPicker) {
+    let commands = projectState.pickerCommands
+    let style = projectState.shownPickerStyle
+    picker.show(sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: commands.query, filter: commands.filter, now: .now), style: style, query: commands.query)
+  }
+
+  /// The jump bar's project menu: every project under Today, Yesterday, Previous 7 Days and Older by last activity, then Open Folder; `shown` is this project's.
   private func projectMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
     let entries = projectEntries(services.workspace.projects, open: services.windows.openProjects, query: "", exists: listsProjectFolder)
     var items: [NSMenuItem] = []
@@ -401,10 +449,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     return (items + [open], items.first { ($0.representedObject as? URL)?.path == project.path })
   }
 
-  /// Conversation > Switch Conversation… opens the jump bar's conversation; the toolbar breadcrumb's session opens the same menu from itself.
-  @objc func switchSession(_ sender: Any?) { split.slot.viewerSplit.jumpBar.session.performClick(nil) }
-
-  /// The sessions as the sidebar sorts and groups them, each with its status mark, then New Conversation;
+  /// The jump bar's conversation menu: the sessions as the sidebar sorts and groups them, each with its status mark, then New Conversation;
   /// `shown` is the one on screen.
   private func sessionMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
     let layout = sidebarLayout(conversationRoots.filter { !$0.isArchived }, folders: folders, drafts: draftSessions, style: projectState.sessionStyle, query: "", now: .now)
@@ -563,6 +608,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     refreshSidebar()
     current?.viewer.refreshHome()
+
+    if let picker = sessionPopover.list as? SessionPicker { refresh(picker) }
 
     if let container = split.container, projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
   }

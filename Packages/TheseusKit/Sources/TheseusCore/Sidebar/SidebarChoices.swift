@@ -16,14 +16,17 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
   /// The picked list's key; nil for the conversations.
   public var list: String?
   public var sessions = SidebarStyle()
+  /// The conversations pull-down's sort and grouping.
+  public var picker = SidebarStyle()
   public var showsFilterBar = true
   public var memoryOrder = MemoryOrder.name
   public var memoryGrouping = MemoryGrouping.none
   public var skillGrouping = SkillGrouping.source
 
-  public init(list: String? = nil, sessions: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source) {
+  public init(list: String? = nil, sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source) {
     self.list = list
     self.sessions = sessions
+    self.picker = picker
     self.showsFilterBar = showsFilterBar
     self.memoryOrder = memoryOrder
     self.memoryGrouping = memoryGrouping
@@ -35,6 +38,7 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     self.init(list: try container.decodeIfPresent(String.self, forKey: .list))
     sessions = try container.decode(.sessions, else: sessions)
+    picker = try container.decode(.picker, else: picker)
     showsFilterBar = try container.decode(.showsFilterBar, else: showsFilterBar)
     memoryOrder = try container.decode(.memoryOrder, else: memoryOrder)
     memoryGrouping = try container.decode(.memoryGrouping, else: memoryGrouping)

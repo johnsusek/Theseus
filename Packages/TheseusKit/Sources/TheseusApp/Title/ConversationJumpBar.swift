@@ -10,7 +10,7 @@ final class ConversationJumpBar: JumpBar {
     let projectItem = NSMenuItem(title: name, action: nil, keyEquivalent: "")
     projectItem.image = icon
     show([projectItem, NSMenuItem(title: title, action: nil, keyEquivalent: "")])
-    project.toolTip = withShortcut(String(localized: .toolbarSwitchProject), #selector(ProjectWindowController.switchProject(_:)))
-    session.toolTip = withShortcut(String(localized: .toolbarSwitchSession), #selector(ProjectWindowController.switchSession(_:)))
+    project.toolTip = String(localized: .toolbarSwitchProject)
+    session.toolTip = String(localized: .toolbarSwitchSession)
   }
 }

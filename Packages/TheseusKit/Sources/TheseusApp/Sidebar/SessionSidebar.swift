@@ -44,6 +44,9 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
   weak var commandTarget: AnyObject?
+  /// Set before the view loads for a pull-down, whose rows act like a menu's items: selecting one opens nothing, and none drags.
+  var isMenu = false
+  var table: NSTableView { outline }
   /// The session of the conversation beside the sidebar, which the selection returns to.
   weak var current: Session? {
     // The conversation re-sets this on every refresh; re-selecting each time would scroll the list back while someone browses it.
@@ -116,7 +119,10 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     outline.allowsEmptySelection = true
     outline.allowsMultipleSelection = true
     outline.target = self
-    outline.onClickSelected = { [unowned self] in openSelection() }
+
+    // A pull-down picks rows itself.
+    if !isMenu { outline.onClickSelected = { [unowned self] in openSelection() } }
+
     // Return on a folder edits its name, as in Finder.
     outline.onReturn = { [unowned self] in
       guard let folder = selectedFolder else { return openSelection() }
@@ -443,7 +449,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
 
-  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SidebarRowView() }
+  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SidebarRowView(isMenu: isMenu) }
 
   func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
     IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session || outlineView.item(atRow: $0) is SidebarFolderItem })
@@ -498,7 +504,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {
-    guard !isReloading, !selectsInCode else { return }
+    guard !isReloading, !selectsInCode, !isMenu else { return }
 
     openSelection()
   }
@@ -525,7 +531,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 
   /// Subagents keep their caller, and a subsession the Claude app started keeps its parent, so neither drags.
   func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-    guard let session = item as? Session, session.agent == nil, session.desktop?.parentId == nil else { return nil }
+    guard !isMenu, let session = item as? Session, session.agent == nil, session.desktop?.parentId == nil else { return nil }
 
     let writer = NSPasteboardItem()
     writer.setString(session.id, forType: Self.sessionType)
@@ -642,7 +648,23 @@ private final class SidebarOutlineView: SidebarListOutline {
 }
 
 /// A sidebar row that draws its separator only between two conversations, so a folder, like a section header, has none above or below.
+/// A pull-down's row is highlighted as `MenuRowView` is.
 private final class SidebarRowView: NSTableRowView {
+  private let isMenu: Bool
+
+  override var isEmphasized: Bool {
+    get { isMenu || super.isEmphasized }
+    set { super.isEmphasized = newValue }
+  }
+
+  init(isMenu: Bool) {
+    self.isMenu = isMenu
+    super.init(frame: .zero)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("SidebarRowView is built in code") }
+
   override func drawSeparator(in dirtyRect: NSRect) {
     guard let outline = superview as? NSOutlineView else { return }
 

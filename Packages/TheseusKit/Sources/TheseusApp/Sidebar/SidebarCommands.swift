@@ -54,29 +54,31 @@ func stopRunningAgents(_ sessions: [Session], window: NSWindow?) {
   }
 }
 
-/// Sort, grouping, filter and row commands for a project window's sidebar, which set the window's sidebar choices. They apply while a
-/// project window with a sidebar is in front.
+/// Sort, grouping, filter and row commands for a project window's conversation list, the sidebar or the conversations pull-down, which
+/// set the window's `style` for that list. They apply while a project window with a sidebar is in front.
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
   var query = ""
   var filter = ConversationFilter()
   @ObservationIgnored private unowned let window: ProjectWindowState
+  @ObservationIgnored private let style: ReferenceWritableKeyPath<ProjectWindowState, SidebarStyle>
 
-  init(window: ProjectWindowState) {
+  init(window: ProjectWindowState, style: ReferenceWritableKeyPath<ProjectWindowState, SidebarStyle>) {
     self.window = window
+    self.style = style
     super.init()
   }
 
   @objc func sortSidebar(_ sender: NSMenuItem) {
     guard let order = SidebarStyle.Order(rawValue: sender.tag) else { return }
 
-    window.sessionStyle.order = order
+    window[keyPath: style].order = order
   }
 
   @objc func groupSidebar(_ sender: NSMenuItem) {
     guard let grouping = SidebarStyle.Grouping(rawValue: sender.tag) else { return }
 
-    window.sessionStyle.grouping = grouping
+    window[keyPath: style].grouping = grouping
   }
 
   /// The filter bar's and the toolbar's sort menu: Sort By, then Group By.
@@ -117,16 +119,16 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     return menu
   }
 
-  @objc func showResponseLines(_ sender: NSMenuItem) { window.sessionStyle.responseLines = sender.tag }
+  @objc func showResponseLines(_ sender: NSMenuItem) { window[keyPath: style].responseLines = sender.tag }
 
-  @objc func toggleLastPrompt(_ sender: Any?) { window.sessionStyle.showsPrompt.toggle() }
+  @objc func toggleLastPrompt(_ sender: Any?) { window[keyPath: style].showsPrompt.toggle() }
 
-  @objc func toggleStatusLine(_ sender: Any?) { window.sessionStyle.showsStatus.toggle() }
+  @objc func toggleStatusLine(_ sender: Any?) { window[keyPath: style].showsStatus.toggle() }
 
   @objc func toggleFilterBar(_ sender: Any?) { window.showsFilterBar.toggle() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    let style = window.sessionStyle
+    let style = window[keyPath: self.style]
 
     switch menuItem.action {
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off

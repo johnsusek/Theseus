@@ -1,10 +1,12 @@
 import AppKit
 import TheseusCore
 
-/// The bar under a sidebar list: an optional round + button, a search field that narrows the list to names containing
-/// its text, then the filter and sort pull-downs. The filter symbol fills and takes the accent color while a filter is on.
-final class SidebarFilterBar: NSView {
+/// The bar under a sidebar list and atop a pull-down list: an optional round + button, a search field that narrows the list to names
+/// containing its text, then the filter and sort pull-downs. The filter symbol fills and takes the accent color while a filter is on.
+final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   var onQuery: (String) -> Void = { _ in }
+  /// Commands typed in the field, such as `moveDown:`; true when the list handled one.
+  var onCommand: (Selector) -> Bool = { _ in false }
   let field = NSSearchField()
   private let filterButton = NSPopUpButton(frame: .zero, pullsDown: true)
   private let sortButton = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -22,6 +24,7 @@ final class SidebarFilterBar: NSView {
     field.controlSize = .large
     field.target = self
     field.action = #selector(queryChanged(_:))
+    field.delegate = self
 
     let sortTitle = String(localized: .sidebarSortAndGroup)
     sortButton.toolTip = sortTitle
@@ -105,5 +108,17 @@ final class SidebarFilterBar: NSView {
     button.contentTintColor = color
   }
 
+  /// Tab goes from the field through the menus and the + button, then back to the field. For a popover, whose window has no key view
+  /// loop of its own.
+  func loopKeyViews() {
+    var views: [NSView] = [field, filterButton, sortButton]
+
+    if let newButton { views.append(newButton) }
+
+    for (index, view) in views.enumerated() { view.nextKeyView = views[(index + 1) % views.count] }
+  }
+
   @objc private func queryChanged(_ sender: NSSearchField) { onQuery(sender.stringValue) }
+
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool { onCommand(commandSelector) }
 }
