@@ -28,6 +28,8 @@ public final class Workspace {
   @ObservationIgnored public let scratchDirectory: URL
   /// The desktop app's `claude-code-sessions` folder, whose focus times say which sessions were read there.
   @ObservationIgnored public let desktopSessionsDirectory: URL
+  /// The CLI's global config, whose `projects` key `remove` takes a project out of.
+  @ObservationIgnored let globalConfig: URL
   /// The CLI live sessions run. Nil finds `claude` on the login shell's PATH.
   @ObservationIgnored public let installation: ClaudeInstallation?
   @ObservationIgnored private let records: RecordStore
@@ -88,7 +90,7 @@ public final class Workspace {
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   /// `customModels` holds the servers custom-model conversations run on, read on every launch.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, customModels: any CustomModelSource) {
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, globalConfig: URL = ClaudePaths.globalConfig, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, customModels: any CustomModelSource) {
     let projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
     let sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     let desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
@@ -101,6 +103,7 @@ public final class Workspace {
     self.launchesURL = recordsDirectory.appending(path: "launches.json")
     self.scratchDirectory = scratchDirectory
     self.desktopSessionsDirectory = desktopSessionsDirectory
+    self.globalConfig = globalConfig
     self.installation = installation
     self.records = records
     self.index = index
@@ -323,6 +326,48 @@ public final class Workspace {
     let project = Project(path: path)
     projects.append(project)
     return project
+  }
+
+  /// Takes the project out of the CLI and this app, leaving its own folder alone: closes its processes, moves its transcripts to the
+  /// Trash, a whole transcript folder when no other project's session is in it, and drops its entries in the global config and its
+  /// conversation folders. Refused while another process has one of its sessions open. Tests pass a `discard` that deletes.
+  public func remove(_ project: Project, discard: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) async throws {
+    let sessions = project.sessions
+
+    if let owner = sessions.lazy.compactMap(\.owner).first { throw EngineError.openElsewhere(pid: owner.pid) }
+
+    for session in sessions where session.live != nil { try await close(session) }
+
+    let ids = Set(sessions.map(\.id))
+    let root = projectsDirectory.standardizedFileURL.pathComponents
+    let filed = index.sessions.values.compactMap { session -> (folder: URL, session: Session)? in
+      guard let file = session.transcriptFile?.standardizedFileURL, file.pathComponents.count > root.count + 1, Array(file.pathComponents.prefix(root.count)) == root else { return nil }
+
+      return (projectsDirectory.appending(path: file.pathComponents[root.count], directoryHint: .isDirectory), session)
+    }
+    var trash: [URL] = []
+
+    for folder in Set(filed.filter { ids.contains($0.session.id) }.map(\.folder)) {
+      guard filed.contains(where: { $0.folder == folder && !ids.contains($0.session.id) }) else {
+        trash.append(folder)
+        continue
+      }
+
+      // A transcript's subagents and tool results sit in the folder named for its session.
+      for entry in filed where entry.folder == folder && ids.contains(entry.session.id) {
+        guard let file = entry.session.transcriptFile else { continue }
+
+        trash += [file, file.deletingPathExtension()]
+      }
+    }
+
+    for item in trash where FileManager.default.fileExists(atPath: item.path) { try discard(item) }
+
+    let paths = Set([project.path.path] + sessions.map(\.workingDirectory.path))
+    try await ClaudeJSONFile.update(globalConfig, locked: true, paths.map { .delete(["projects", $0]) })
+    try records.deleteFolders(of: project)
+    try forget(ids)
+    try await reload()
   }
 
   /// Files every session under its project, applies records and links subsessions to their parents.

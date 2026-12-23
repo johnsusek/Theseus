@@ -223,6 +223,8 @@ final class RecordStore {
     }
   }
 
+  func deleteFolders(of project: Project) throws { try changeFolders(of: project) { $0.removeAll() } }
+
   private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
     folders.reload()
 

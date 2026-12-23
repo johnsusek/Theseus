@@ -57,6 +57,15 @@ struct ClaudeJSONFileTests {
     #expect(try text() == #"{"a": 1, "b": {"c": true, "d": false}, "e": {"f": true}}"#)
   }
 
+  @Test func deletesKeysWithTheirSeparators() async throws {
+    defer { cleanUp() }
+    try write("{\n  \"projects\": {\n    \"/a\": {\"x\": [1]},\n    \"/b\": {},\n    \"/c\": 2\n  },\n  \"only\": {\"k\": 1}\n}\n")
+
+    try await ClaudeJSONFile.update(file, [.delete(["projects", "/a"]), .delete(["projects", "/c"]), .delete(["only", "k"]), .delete(["projects", "/missing"]), .delete(["nothing", "here"])])
+
+    #expect(try text() == "{\n  \"projects\": {\n    \"/b\": {}\n  },\n  \"only\": {}\n}\n")
+  }
+
   @Test func addsToAndTakesFromArrays() async throws {
     defer { cleanUp() }
     try write("{\n  \"one\": [\"a\"],\n  \"lines\": [\n    \"a\",\n    \"b\"\n  ],\n  \"empty\": []\n}\n")

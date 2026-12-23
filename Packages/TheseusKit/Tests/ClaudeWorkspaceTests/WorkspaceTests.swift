@@ -18,8 +18,10 @@ struct WorkspaceTests {
 
   func makeWorkspace(summaryCache: URL? = nil, customModels: any CustomModelSource = ModelServers()) throws -> Workspace {
     let script = try #require(Bundle.module.url(forResource: "fake_claude", withExtension: "py", subdirectory: "Fixtures"))
-    return Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), summaryCache: summaryCache, customModels: customModels)
+    return Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, globalConfig: globalConfig, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), summaryCache: summaryCache, customModels: customModels)
   }
+
+  var globalConfig: URL { root.appending(path: "claude.json") }
 
   /// Writes a transcript whose lines are the given frames, modified `age` seconds ago.
   func writeTranscript(_ id: String, folder: String, lines: [JSONValue], age: TimeInterval) throws {
@@ -64,6 +66,30 @@ struct WorkspaceTests {
     #expect(b.project === repo)
     #expect(workspace.session("c") == nil)
     #expect(workspace.unreadable.isEmpty)
+  }
+
+  @Test func removingAProjectDiscardsItsTranscriptsConfigAndFolders() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 60)
+    try writeTranscript("b", folder: "-tmp-repo--claude-worktrees-feat", lines: [message(cwd: "/tmp/repo/.claude/worktrees/feat")], age: 50)
+    try writeTranscript("x", folder: "-tmp-shared", lines: [message(cwd: "/tmp/repo")], age: 40)
+    try writeTranscript("y", folder: "-tmp-shared", lines: [message(cwd: "/tmp/other")], age: 30)
+    try FileManager.default.createDirectory(at: projectsDirectory.appending(path: "-tmp-shared/x/subagents"), withIntermediateDirectories: true)
+    try Data(#"{"projects": {"/tmp/repo": {"a": 1}, "/tmp/other": {}, "/tmp/repo/.claude/worktrees/feat": {}}, "theme": "dark"}"#.utf8).write(to: globalConfig)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let repo = try #require(workspace.projects.first { $0.name == "repo" })
+    try workspace.createFolder(in: repo, named: "Bugs")
+
+    try await workspace.remove(repo) { try FileManager.default.removeItem(at: $0) }
+
+    let left = try FileManager.default.contentsOfDirectory(atPath: projectsDirectory.path).sorted()
+    #expect(left == ["-tmp-shared"])
+    #expect(try FileManager.default.contentsOfDirectory(atPath: projectsDirectory.appending(path: "-tmp-shared").path) == ["y.jsonl"])
+    #expect(String(decoding: try Data(contentsOf: globalConfig), as: UTF8.self) == #"{"projects": {"/tmp/other": {}}, "theme": "dark"}"#)
+    #expect(workspace.projects.map(\.name) == ["other"])
+    #expect(workspace.session("x") == nil)
   }
 
   @Test func invalidatesPersistedSummariesWhenTheTranscriptOrTitleChanges() async throws {

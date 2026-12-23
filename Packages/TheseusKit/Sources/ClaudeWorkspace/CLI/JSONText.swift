@@ -175,6 +175,8 @@ struct JSONText {
       let found = members(ofObjectAt: object)
       guard let member = found.members.last(where: { $0.key == key }) else { return insert(edit, keys: path[depth...], into: object, found) }
 
+      if depth == path.count - 1, case .delete = edit { return try delete(key, from: object, found, edit: edit, file: file) }
+
       if depth == path.count - 1 { return try change(member.value, by: edit, file: file, key: key) }
 
       guard byte(member.value.lowerBound) == UInt8(ascii: "{") else { throw ClaudeJSONFile.Failure.mismatch(file, key: key) }
@@ -192,12 +194,12 @@ struct JSONText {
     let (elements, close) = elements(ofArrayAt: value.lowerBound)
     let target: String? = switch edit {
     case .insert(let string, _), .remove(let string, _): string
-    case .set: nil
+    case .set, .delete: nil
     }
     let match = elements.firstIndex { byte($0.lowerBound) == Self.quote && string($0) == target }
 
     switch edit {
-    case .set:
+    case .set, .delete:
       return
     case .insert(let string, _):
       guard match == nil else { return }
@@ -227,6 +229,23 @@ struct JSONText {
     }
   }
 
+  /// Takes the last member named `key` out of the object at `object`, with the separator after it, or before it for the last member,
+  /// then the earlier copies from the text as it now reads.
+  private mutating func delete(_ key: String, from object: Int, _ found: (members: [Member], close: Int), edit: ClaudeJSONFile.Edit, file: URL) throws {
+    let members = found.members
+    guard let index = members.lastIndex(where: { $0.key == key }) else { return }
+
+    if members.count == 1 {
+      replace((object + 1)..<found.close, with: "")
+    } else if index < members.count - 1 {
+      replace(members[index].keyStart..<members[index + 1].keyStart, with: "")
+    } else {
+      replace(members[index - 1].value.upperBound..<members[index].value.upperBound, with: "")
+    }
+
+    try apply(edit, file: file)
+  }
+
   /// Adds the member for `keys`, the part of the path the object at `object` lacks, after its last member, indented as its members
   /// are, or on a line of its own in an empty object.
   private mutating func insert(_ edit: ClaudeJSONFile.Edit, keys: ArraySlice<String>, into object: Int, _ found: (members: [Member], close: Int)) {
@@ -235,7 +254,7 @@ struct JSONText {
     switch edit {
     case .set(_, let isOn): leaf = isOn ? "true" : "false"
     case .insert(let string, _): leaf = "[\(Self.encoded(string))]"
-    case .remove: return
+    case .remove, .delete: return
     }
 
     let unit = indentUnit

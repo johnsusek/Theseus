@@ -94,6 +94,61 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "By Project" } } }
     },
+    "projects.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Project…"
+          }
+        }
+      }
+    },
+    "projects.remove.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove “%(name)@” from Claude?"
+          }
+        }
+      }
+    },
+    "projects.remove.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its conversations move to the Trash. The project’s folder stays."
+          }
+        }
+      }
+    },
+    "projects.remove.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "projects.remove.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Remove Project"
+          }
+        }
+      }
+    },
     "projects.title": {
       "extractionState": "manual",
       "localizations": {

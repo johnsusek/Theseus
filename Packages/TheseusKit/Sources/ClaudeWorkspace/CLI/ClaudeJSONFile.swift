@@ -21,10 +21,12 @@ public enum ClaudeJSONFile {
     case insert(String, into: [String])
     /// Takes every copy of the string out of the array at the path; a missing array stays missing.
     case remove(String, from: [String])
+    /// Takes the key at the path out of its object, with its value; a missing key stays missing.
+    case delete([String])
 
     var path: [String] {
       switch self {
-      case .set(let path, _), .insert(_, let path), .remove(_, let path): path
+      case .set(let path, _), .insert(_, let path), .remove(_, let path), .delete(let path): path
       }
     }
   }

@@ -41,12 +41,38 @@ extension ProjectsWindowController: NSMenuItemValidation {
   func projectMenuItems(_ project: URL) -> [NSMenuItem] {
     let new = NSMenuItem(title: String(localized: .menuFileNewConversation), action: #selector(newConversationInProject(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealProjects(_:)), keyEquivalent: "")
+    let remove = NSMenuItem(title: String(localized: .projectsRemove), action: #selector(removeProject(_:)), keyEquivalent: "")
     new.representedObject = project
     reveal.representedObject = [project]
+    remove.representedObject = project
 
-    for item in [new, reveal] { item.target = self }
+    for item in [new, reveal, remove] { item.target = self }
 
-    return [new, .separator(), reveal]
+    return [new, .separator(), reveal, .separator(), remove]
+  }
+
+  /// Asks, then takes the project out of Claude: its conversations go to the Trash and its windows close. Its folder stays.
+  @objc func removeProject(_ sender: NSMenuItem) {
+    guard let path = sender.representedObject as? URL, let window else { return }
+
+    let project = services.workspace.project(at: path)
+    let alert = NSAlert()
+    alert.messageText = String(localized: .projectsRemoveTitle(name: project.name))
+    alert.informativeText = String(localized: .projectsRemoveDetail)
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    alert.addButton(withTitle: String(localized: .projectsRemoveConfirm)).hasDestructiveAction = true
+
+    Task {
+      guard await alert.beginSheetModal(for: window) == .alertSecondButtonReturn else { return }
+
+      do {
+        try await services.workspace.remove(project)
+      } catch {
+        return showError(error, as: String(localized: .projectsRemoveFailed), on: window)
+      }
+
+      for host in services.windows.all where host.project.standardizedFileURL.path == project.path.path { host.window?.close() }
+    }
   }
 
   // MARK: Conversations
