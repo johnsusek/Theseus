@@ -193,10 +193,15 @@ final class TranscriptScrollView: NSScrollView {
   /// Text shorter than the view rests on its bottom, so a change in its length moves the one place the clip may rest, while the text
   /// view's frame, as tall as the view, stays the same and nothing moves the clip. Left there, AppKit's wheel animation creeps it back
   /// a few points on every wheel event, whichever way the wheel turns.
+  /// Text that grew past the view's old place is only estimated until the clip shows it, so settle and lay out until the place holds.
   private func settleClip() {
-    let origin = clip.constrainBoundsRect(clip.bounds).minY
+    for _ in 0..<8 {
+      let origin = clip.constrainBoundsRect(clip.bounds).minY
+      guard abs(origin - clip.bounds.minY) > 0.5 else { return }
 
-    if abs(origin - clip.bounds.minY) > 0.5 { scrollClip(to: origin) }
+      scrollClip(to: origin)
+      textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
+    }
   }
 
   @objc private func jumpToBottom(_ sender: Any?) { onJumpToBottom() }
@@ -278,8 +283,15 @@ final class TranscriptScrollView: NSScrollView {
   /// which leaves the last paragraphs undrawn until the next scroll.
   /// Scrolls run from frame and clip notifications that AppKit posts inside the text view's setFrameSize, which holds the old
   /// viewport range unretained and scrolls to it afterward, so laying out the viewport there frees that range: lay it out after.
+  /// Laying the end out can move it again, and text shorter than the view posts no resize to follow it by.
   private func layoutViewportLater() {
-    Task { [weak self] in self?.textView.textLayoutManager?.textViewportLayoutController.layoutViewport() }
+    Task { [weak self] in
+      guard let self else { return }
+
+      if isPinned { return followBottom() }
+
+      textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
+    }
   }
 
   /// A split view takes the view out of the window to rearrange it, which moves the clip with no reader scrolling.
@@ -321,7 +333,14 @@ private final class TranscriptClipView: NSClipView {
     guard let textView = documentView as? TranscriptTextView else { return nil }
     guard let layout = textView.textLayoutManager else { return textView.frame.maxY + contentInsets.bottom }
 
-    let textEnd = textView.frame.minY + textView.textContainerOrigin.y + layout.usageBoundsForTextContainer.maxY + textView.textContainerInset.height
+    // The last paragraph's frame, since the layout's usage bounds can keep the height of text a closed row took with it.
+    var lastParagraphEnd = 0.0
+    layout.enumerateTextLayoutFragments(from: layout.documentRange.endLocation, options: .reverse) { fragment in
+      lastParagraphEnd = fragment.layoutFragmentFrame.maxY
+      return false
+    }
+
+    let textEnd = textView.frame.minY + textView.textContainerOrigin.y + lastParagraphEnd + textView.textContainerInset.height
     return min(textView.frame.maxY, textEnd) + contentInsets.bottom
   }
 

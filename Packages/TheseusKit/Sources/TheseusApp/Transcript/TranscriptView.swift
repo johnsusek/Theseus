@@ -577,6 +577,7 @@ final class TranscriptView: NSView {
     layout.ensureLayout(for: textRange)
     textView.needsLayout = true
     textView.needsDisplay = true
+    scrollView.contentChanged(wasEmpty: false)
   }
 
   // MARK: Prompt commands

@@ -145,6 +145,59 @@ struct TranscriptScrollTests {
     withExtendedLifetime(window) {}
   }
 
+  /// A prompt and a turn of two tool calls, shorter than the view while the first call's output is closed.
+  func toolTurn(outputLines: Int, live: Bool) throws -> TranscriptInput {
+    let output = (0..<outputLines).map { "output line \($0) of the command, long enough to wrap in the column when it is repeated a few times over" }.joined(separator: "\n")
+    var frames = [prompt("Question 0", at: "10:00:00"), call("list", "Bash", ["command": "ls -la /tmp"], at: "10:00:01"), returned("list", output, at: "10:00:02"), call("edit", "Edit", ["file_path": "/tmp/a.swift", "old_string": "let a = 1\nlet b = 2", "new_string": "let a = 3\nlet b = 4\nlet c = 5"], at: "10:00:03"), returned("edit", "ok", at: "10:00:04"), said("Answer")]
+    if !live { frames.append(finished()) }
+
+    return TranscriptInput(transcript: try transcript(frames), isLive: live)
+  }
+
+  /// Clicks each row in turn, drawing the window after each click as the app does.
+  func toggle(_ ids: [String], in view: TranscriptView, window: NSWindow) {
+    for id in ids {
+      view.textView.onToggle(id)
+      window.displayIfNeeded()
+    }
+  }
+
+  /// The space between the end of the text, all of it laid out, and the view's bottom inset, where short text rests.
+  func gapUnderText(_ view: TranscriptView) throws -> CGFloat {
+    let clip = try scroll(view).contentView
+    let layout = try #require(view.textView.textLayoutManager)
+    var textEnd = 0.0
+    layout.ensureLayout(for: layout.documentRange)
+    layout.enumerateTextLayoutFragments(from: layout.documentRange.endLocation, options: [.reverse, .ensuresLayout]) { fragment in
+      textEnd = fragment.layoutFragmentFrame.maxY
+      return false
+    }
+
+    return clip.bounds.maxY - clip.contentInsets.bottom - view.textView.textContainerOrigin.y - textEnd - view.textView.textContainerInset.height
+  }
+
+  @Test func shortTextRestsOnTheBottomAsAGroupOpensAgain() throws {
+    let view = TranscriptView()
+    let window = makeWindow(view)
+    view.show(try toolTurn(outputLines: 3, live: false), requests: [], projectName: "Test")
+    window.displayIfNeeded()
+    // The group opens the second time with both rows open, more text than the view showed while it was closed.
+    toggle(["group/list", "list", "edit", "group/list", "group/list"], in: view, window: window)
+
+    #expect(abs(try gapUnderText(view)) < 1)
+  }
+
+  @Test func shortTextRestsOnTheBottomAsARunningTurnsGroupCloses() throws {
+    let view = TranscriptView()
+    let window = makeWindow(view, height: 500)
+    view.show(try toolTurn(outputLines: 30, live: true), requests: [], projectName: "Test")
+    window.displayIfNeeded()
+    // The whole output is taller than the view, and closing its group leaves the layout's usage bounds at that height.
+    toggle(["group/list", "list", "list/more", "edit", "group/list"], in: view, window: window)
+
+    #expect(abs(try gapUnderText(view)) < 1)
+  }
+
   @Test func loadsEarlierTurnsUntilTheViewIsFull() async throws {
     let view = TranscriptView()
     let window = makeWindow(view, height: 1400)
