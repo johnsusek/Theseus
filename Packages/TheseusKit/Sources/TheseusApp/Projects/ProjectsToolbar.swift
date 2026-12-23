@@ -4,19 +4,20 @@ import TheseusCore
 import TheseusUI
 
 extension NSToolbarItem.Identifier {
+  static let projectsArrangement = NSToolbarItem.Identifier("projectsArrangement")
   static let projectsFilter = NSToolbarItem.Identifier("projectsFilter")
   static let projectsGroupBy = NSToolbarItem.Identifier("projectsGroupBy")
   static let projectsSortBy = NSToolbarItem.Identifier("projectsSortBy")
   static let projectsPreview = NSToolbarItem.Identifier("projectsPreview")
 }
 
-/// The Projects window's toolbar. New Conversation sits over the sidebar. Over the conversations, Back, Forward and Next Needing
+/// The Projects window's toolbar. The sidebar's arrangement and New Conversation sit over the sidebar. Over the conversations, Back, Forward and Next Needing
 /// Attention lead the title, the filter, Group By and Sort By follow it, and Show Preview and the field sit at the trailing end. The items
 /// that act on the conversations disable while a section's pane shows in their place.
 @MainActor
 final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let defaultItems: [NSToolbarItem.Identifier] = [
-    .toggleSidebar, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextNeedingAttention, .projectsFilter,
+    .toggleSidebar, .projectsArrangement, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextNeedingAttention, .projectsFilter,
     .projectsGroupBy, .projectsSortBy, .flexibleSpace, .projectsPreview, .search
   ]
   private static let conversationItems: [NSToolbarItem.Identifier] = [.projectsFilter, .projectsGroupBy, .projectsSortBy]
@@ -26,6 +27,17 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
   private let backMenu = NSMenu()
   private let forwardMenu = NSMenu()
+  /// By section or by project, in the order of `arrangements`.
+  private lazy var arrangementPicker: NSSegmentedControl = {
+    let titles = [String(localized: .projectsArrangeSections), String(localized: .projectsArrangeProjects)]
+    let images = ["list.bullet", "folder"].enumerated().map { index, symbol in NSImage(systemSymbolName: symbol, accessibilityDescription: titles[index]) ?? NSImage() }
+    let control = NSSegmentedControl(images: images, trackingMode: .selectOne, target: self, action: #selector(arrange(_:)))
+
+    for (index, title) in titles.enumerated() { control.setToolTip(title, forSegment: index) }
+
+    return control
+  }()
+  private let arrangements: [ProjectsArrangement] = [.sections, .projects]
 
   init(window: NSWindow, host: ProjectsWindowController) {
     self.host = host
@@ -65,6 +77,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       filter.toolTip = withShortcut(String(localized: style.filter.isOn ? .projectsToolbarFilterOff : .projectsToolbarFilterOn), #selector(ProjectsWindowController.toggleConversationFilter(_:)))
     }
 
+    arrangementPicker.selectedSegment = arrangements.firstIndex(of: host.sidebar.arrangement) ?? 0
     items[.sessionBack]?.validate()
     items[.sessionForward]?.validate()
     items[.projectsPreview]?.toolTip = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
@@ -97,7 +110,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.space] }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-    guard let item = makeItem(itemIdentifier) else { return nil }
+    guard let item = makeItem(itemIdentifier, forToolbar: flag) else { return nil }
 
     // The items show the window's state themselves, so AppKit's validation stays out.
     item.autovalidates = false
@@ -109,8 +122,21 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  private func makeItem(_ identifier: NSToolbarItem.Identifier) -> NSToolbarItem? {
+  /// Only the item for the toolbar, not the one for its customization palette, holds the arrangement picker.
+  private func makeItem(_ identifier: NSToolbarItem.Identifier, forToolbar: Bool) -> NSToolbarItem? {
     switch identifier {
+    case .projectsArrangement:
+      let item = NSToolbarItem(itemIdentifier: identifier)
+      item.label = String(localized: .projectsArrangeBy)
+      item.paletteLabel = item.label
+
+      if forToolbar {
+        item.view = arrangementPicker
+      } else {
+        item.image = NSImage(systemSymbolName: "folder", accessibilityDescription: item.label)
+      }
+
+      return item
     case .newConversation:
       let item = pullDown(identifier, String(localized: .menuFileNewConversation), "square.and.pencil", items: [NSMenuItem(), chooseFolderItem()])
       item.action = #selector(ProjectsWindowController.newConversation(_:))
@@ -213,4 +239,6 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   // MARK: Actions
 
   @objc private func searchChanged(_ sender: NSSearchField) { host.find(sender.stringValue) }
+
+  @objc private func arrange(_ sender: NSSegmentedControl) { host.sidebar.arrange(arrangements[sender.selectedSegment]) }
 }

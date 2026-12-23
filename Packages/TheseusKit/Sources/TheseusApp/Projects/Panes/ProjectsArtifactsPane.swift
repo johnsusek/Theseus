@@ -5,7 +5,7 @@ import TheseusUI
 
 /// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page. An applet
 /// of the library or an open project has an On checkbox and a state, and a Dock applet moves to the Trash from its context menu.
-final class ProjectsArtifactsPane: NSSplitViewController, SectionPane, SearchableSection {
+final class ProjectsArtifactsPane: NSSplitViewController, ScopedPane, SearchableSection {
   private let services: AppServices
   private let listing: ArtifactsListing
   private let table: PaneTable<ListedArtifact>
@@ -60,11 +60,27 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane, Searchabl
     table.refreshCells()
   }
 
-  var badge: Int? { listing.all.isEmpty ? nil : listing.all.count }
+  var scope: String? {
+    didSet {
+      if scope != oldValue, isViewLoaded { relist() }
+    }
+  }
 
   var rowTable: RowSelecting { table }
 
-  var subtitle: String { listing.all.count == 1 ? String(localized: .projectsArtifactsCountOne) : String(localized: .projectsArtifactsCountMany(count: listing.all.count)) }
+  var subtitle: String {
+    let count = count(in: scope) ?? 0
+    return count == 1 ? String(localized: .projectsArtifactsCountOne) : String(localized: .projectsArtifactsCountMany(count: count))
+  }
+
+  /// A project's artifacts leave out the library's.
+  func count(in path: String?) -> Int? { artifacts(in: path).count }
+
+  private func artifacts(in path: String?) -> [ListedArtifact] {
+    guard let path else { return listing.all }
+
+    return listing.all.filter { $0.projectPath?.path == path }
+  }
 
   func find(_ text: String) {
     guard text != query else { return }
@@ -80,7 +96,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane, Searchabl
 
   /// Lists the artifacts the query keeps in the order; the page follows the selected one, which may have changed.
   private func relist() {
-    table.show(artifactRows(listing.all, matching: query, order: order, updated: listing.updated))
+    table.show(artifactRows(artifacts(in: scope), matching: query, order: order, updated: listing.updated))
     page.show(table.selected)
   }
 

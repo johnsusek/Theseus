@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 
 /// The Triggers row's pane: every project's triggers over the conversation the selected one started last, read only.
-final class ProjectsTriggersPane: NSSplitViewController, SectionPane, SearchableSection {
+final class ProjectsTriggersPane: NSSplitViewController, ScopedPane, SearchableSection {
   private let services: AppServices
   private let table = PaneTable.triggers()
   private let detail: TriggerDetail
@@ -27,7 +27,7 @@ final class ProjectsTriggersPane: NSSplitViewController, SectionPane, Searchable
 
     // The rows show outside this observation, which follows only what they list, not the conversation under them.
     keepCurrent(self) { pane in
-      let rows = pane.rows(matching: pane.query)
+      let rows = pane.rows(matching: pane.query, in: pane.scope)
       Task { @MainActor [weak pane] in pane?.show(rows) }
     }
   }
@@ -50,29 +50,38 @@ final class ProjectsTriggersPane: NSSplitViewController, SectionPane, Searchable
     showDetail()
   }
 
-  var badge: Int? { count == 0 ? nil : count }
+  var scope: String? {
+    didSet {
+      if scope != oldValue, isViewLoaded { show(rows(matching: query, in: scope)) }
+    }
+  }
 
   var rowTable: RowSelecting { table }
 
-  var subtitle: String { count == 1 ? String(localized: .projectsTriggersOne) : String(localized: .projectsTriggersMany(count: count)) }
+  var subtitle: String {
+    let count = count(in: scope) ?? 0
+    return count == 1 ? String(localized: .projectsTriggersOne) : String(localized: .projectsTriggersMany(count: count))
+  }
 
   /// Trigger files as the project's window or the search last found them.
-  private var count: Int { services.workspace.projects.reduce(0) { $0 + (services.files(in: $1.path).triggers?.count ?? 0) } }
+  func count(in path: String?) -> Int? {
+    services.workspace.projects.filter { path == nil || $0.path.path == path }.reduce(0) { $0 + (services.files(in: $1.path).triggers?.count ?? 0) }
+  }
 
   func find(_ text: String) {
     guard text != query else { return }
 
     query = text
 
-    if isViewLoaded { show(rows(matching: query)) }
+    if isViewLoaded { show(rows(matching: query, in: scope)) }
   }
 
-  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query).map(SearchItem.trigger) }
+  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query, in: nil).map(SearchItem.trigger) }
 
-  /// Each project's triggers, with the projects by name, whose name or project matches `query`.
-  private func rows(matching query: String) -> [ProjectsTrigger] {
+  /// The triggers of the project at `project`, or of every project by name when nil, whose name or project matches `query`.
+  private func rows(matching query: String, in project: String?) -> [ProjectsTrigger] {
     let agentOn = services.triggers.agentStatus == .enabled
-    let projects = services.workspace.projects.sorted { first, second in
+    let projects = services.workspace.projects.filter { project == nil || $0.path.path == project }.sorted { first, second in
       let order = first.name.localizedStandardCompare(second.name)
       return order == .orderedSame ? first.path.path < second.path.path : order == .orderedAscending
     }

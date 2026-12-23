@@ -5,7 +5,7 @@ import TheseusUI
 /// The Servers row's pane: every project's launch.json servers over the selected one's output. A project a window shows follows its
 /// launch.json live; FSEvents can't watch them all, so every other one is read again when the pane comes on screen and when the
 /// window becomes key.
-final class ProjectsServersPane: NSSplitViewController, SectionPane, SearchableSection {
+final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSection {
   private let services: AppServices
   private let table = PaneTable.servers()
   private let output = ServerOutput()
@@ -35,35 +35,38 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane, SearchableS
 
     // The rows show outside this observation, which follows only what they list.
     keepCurrent(self) { pane in
-      let rows = pane.rows(matching: pane.query)
+      let rows = pane.rows(matching: pane.query, in: pane.scope)
       Task { @MainActor [weak pane] in pane?.show(rows) }
     }
   }
 
-  var badge: Int? {
-    let count = projectsServers(services.workspace.projects, runner: runner, scanned: scanned).count
-    return count == 0 ? nil : count
+  var scope: String? {
+    didSet {
+      if scope != oldValue, isViewLoaded { show(rows(matching: query, in: scope)) }
+    }
   }
+
+  func count(in path: String?) -> Int? { rows(matching: "", in: path).count }
 
   var rowTable: RowSelecting { table }
 
   var subtitle: String { String(localized: .projectsServersRunning(count: runningCount)) }
 
-  private var runningCount: Int { runner.runs.filter { $0.isRunning && !$0.job.isTask }.count }
+  private var runningCount: Int { runner.runs.filter { $0.isRunning && !$0.job.isTask && (scope == nil || $0.project.path == scope) }.count }
 
   func find(_ text: String) {
     guard text != query else { return }
 
     query = text
 
-    if isViewLoaded { show(rows(matching: query)) }
+    if isViewLoaded { show(rows(matching: query, in: scope)) }
   }
 
-  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query).map(SearchItem.server) }
+  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query, in: nil).map(SearchItem.server) }
 
-  /// The servers whose name or project matches `query`.
-  private func rows(matching query: String) -> [ProjectsServer] {
-    let servers = projectsServers(services.workspace.projects, runner: runner, scanned: scanned)
+  /// The servers of the project at `project`, or of every project when nil, whose name or project matches `query`.
+  private func rows(matching query: String, in project: String?) -> [ProjectsServer] {
+    let servers = projectsServers(services.workspace.projects.filter { project == nil || $0.path.path == project }, runner: runner, scanned: scanned)
     guard !query.isEmpty else { return servers }
 
     return servers.filter { $0.name.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
@@ -101,7 +104,7 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane, SearchableS
 
     scanned = found
 
-    if isViewLoaded { show(rows(matching: query)) }
+    if isViewLoaded { show(rows(matching: query, in: scope)) }
   }
 
   // MARK: Commands

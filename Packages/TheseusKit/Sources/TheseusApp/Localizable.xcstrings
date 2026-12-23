@@ -78,6 +78,22 @@
         }
       }
     },
+    "projects.title.scoped": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(section)@ – %(project)@" } } }
+    },
+    "projects.arrangeBy": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Arrange By" } } }
+    },
+    "projects.arrange.sections": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "By Section" } } }
+    },
+    "projects.arrange.projects": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "By Project" } } }
+    },
     "projects.title": {
       "extractionState": "manual",
       "localizations": {

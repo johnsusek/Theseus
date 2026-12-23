@@ -25,8 +25,21 @@ public enum ProjectsSection: String, CaseIterable {
   }
 }
 
+/// A section's pane, which lists one project's things when the sidebar picks the section under that project.
+@MainActor
+protocol ScopedPane: SectionPane {
+  /// The path of the project whose things list, nil for every project's.
+  var scope: String? { get set }
+  /// How many things the project at `path` has, or every project when nil. Nil for a section that counts nothing, whose row always lists.
+  func count(in path: String?) -> Int?
+}
+
+extension ScopedPane {
+  var badge: Int? { count(in: nil).flatMap { $0 == 0 ? nil : $0 } }
+}
+
 extension ProjectsWindowController {
-  func makePane(_ section: ProjectsSection) -> SectionPane {
+  func makePane(_ section: ProjectsSection) -> ScopedPane {
     switch section {
     case .bookmarks: ProjectsBookmarksPane(services: services)
     case .search: ProjectsSearchPane(services: services)

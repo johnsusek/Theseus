@@ -16,7 +16,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   private let lower = NSSplitViewController()
   /// The conversations, or the picked section's pane in their place.
   private let body = NSViewController()
-  private(set) var panes: [ProjectsSection: SectionPane] = [:]
+  private(set) var panes: [ProjectsSection: ScopedPane] = [:]
   /// The sidebar rows picked, which Back and Forward move through.
   private(set) lazy var navigator = makeNavigator()
   /// The conversation Back or Forward selects once the place's rows list.
@@ -106,7 +106,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       }
     }
 
-    sidebar.badge = { [unowned self] in panes[$0]?.badge }
+    sidebar.count = { [unowned self] in panes[$0]?.count(in: $1) }
     sidebar.onPick = { [unowned self] in
       navigator.visit(sidebar.place)
       showPick()
@@ -146,10 +146,10 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   }
 
   /// The pane of the section picked, nil while the conversations show.
-  var pane: SectionPane? { sidebar.section.flatMap { panes[$0] } }
+  var pane: ScopedPane? { sidebar.section.flatMap { panes[$0] } }
 
   /// Shows the picked section's pane in place of the conversations, which show for Conversations and a project. A pane's
-  /// view loads the first time it shows, and the pane matches the field's text.
+  /// view loads the first time it shows, and the pane lists the picked project's things that match the field's text.
   private func showPick() {
     let shown = pane
 
@@ -160,6 +160,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     for other in panes.values where other.parent != nil { other.view.isHidden = other !== shown }
 
     shown?.detailItem?.isCollapsed = !style.showsPreview
+    shown?.scope = sidebar.scopePath
     shown?.find(search)
     shown?.didShow()
     toolbar?.refresh()
@@ -236,7 +237,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       guard controller.cellsWatch == generation else { return }
 
       controller.table.refreshCells()
-      controller.sidebar.refreshCells()
+      controller.sidebar.refresh()
       controller.showTitle()
       controller.toolbar?.showAttention()
     }
@@ -278,13 +279,14 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   }
 
   private func showTitle() {
+    let scope = sidebar.scope
+
     if let section = sidebar.section, let pane {
-      window?.title = section.title
+      window?.title = scope.map { String(localized: .projectsTitleScoped(section: section.title, project: $0.project.name)) } ?? section.title
       window?.subtitle = pane.subtitle
       return
     }
 
-    let scope = sidebar.scope
     let sessions = scope?.sessions ?? layout.projects.flatMap { $0.sessions }
 
     window?.title = scope?.project.name ?? String(localized: .projectsConversations)

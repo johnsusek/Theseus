@@ -3,10 +3,10 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// The Search row's pane: everything the toolbar field's text finds in every project, grouped by kind in one table, over the selected
+/// The Search row's pane: everything the toolbar field's text finds in every project or the one picked, grouped by kind in one table, over the selected
 /// thing's detail. Conversations match by title or project, messages through Spotlight, and the other kinds as their own rows match
 /// the field. Each group lists its first few until Show All.
-final class ProjectsSearchPane: NSSplitViewController, SectionPane {
+final class ProjectsSearchPane: NSSplitViewController, ScopedPane {
   /// How many of a kind list before Show All, while every kind shows.
   private static let limit = 5
   private let services: AppServices
@@ -68,7 +68,16 @@ final class ProjectsSearchPane: NSSplitViewController, SectionPane {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ProjectsSearchPane is built in code") }
 
-  var badge: Int? { nil }
+  var scope: String? {
+    didSet {
+      guard scope != oldValue else { return }
+
+      expanded = []
+      watch()
+    }
+  }
+
+  func count(in path: String?) -> Int? { nil }
 
   var rowTable: RowSelecting { table }
 
@@ -137,6 +146,8 @@ final class ProjectsSearchPane: NSSplitViewController, SectionPane {
     for section in sections() {
       for item in section.searchItems(matching: query) { items[item.kind, default: []].append(item) }
     }
+
+    if let scope { items = items.mapValues { $0.filter { $0.projectPath == scope } } }
 
     return Found(items: items, words: messages.words, emptyText: emptyText)
   }

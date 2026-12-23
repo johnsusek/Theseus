@@ -20,7 +20,7 @@ struct ProjectsBookmark {
 
 /// The Bookmarks row's pane: every bookmark in the Bookmarks menu's order, opened as the menu opens them. A drag puts one in another
 /// place while the search field is empty, and Delete removes the selected one.
-final class ProjectsBookmarksPane: NSViewController, SectionPane, SearchableSection {
+final class ProjectsBookmarksPane: NSViewController, ScopedPane, SearchableSection {
   private let services: AppServices
   private let table: PaneTable<ProjectsBookmark>
   private var query = ""
@@ -50,23 +50,38 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane, SearchableSect
     allowMoves()
 
     keepCurrent(self) { pane in
-      let rows = pane.rows(matching: pane.query)
+      let rows = pane.rows(matching: pane.query, in: pane.scope)
       Task { @MainActor [weak pane] in pane?.table.show(rows) }
     }
   }
 
   /// Locating finds bookmarked files moved while the pane was hidden, which no observation reports.
   func didShow() {
-    if isViewLoaded { table.show(rows(matching: query)) }
+    if isViewLoaded { table.show(rows(matching: query, in: scope)) }
   }
 
-  var badge: Int? { count == 0 ? nil : count }
+  var scope: String? {
+    didSet {
+      guard scope != oldValue, isViewLoaded else { return }
+
+      allowMoves()
+      table.show(rows(matching: query, in: scope))
+    }
+  }
 
   var rowTable: RowSelecting { table }
 
-  var subtitle: String { count == 1 ? String(localized: .projectsBookmarksOne) : String(localized: .projectsBookmarksMany(count: count)) }
+  var subtitle: String {
+    let count = count(in: scope) ?? 0
+    return count == 1 ? String(localized: .projectsBookmarksOne) : String(localized: .projectsBookmarksMany(count: count))
+  }
 
-  private var count: Int { services.bookmarkStore.bookmarks.count }
+  func count(in path: String?) -> Int? {
+    let bookmarks = services.bookmarkStore.bookmarks
+    guard let path else { return bookmarks.count }
+
+    return bookmarks.filter { $0.project == path }.count
+  }
 
   func find(_ text: String) {
     guard text != query else { return }
@@ -75,12 +90,12 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane, SearchableSect
     guard isViewLoaded else { return }
 
     allowMoves()
-    table.show(rows(matching: query))
+    table.show(rows(matching: query, in: scope))
   }
 
-  /// A filtered list has no places to drop between, so rows drag only while the field is empty.
+  /// A filtered list has no places to drop between, so rows drag only while the field is empty and every project's bookmarks list.
   private func allowMoves() {
-    table.onMove = query.isEmpty ? { [unowned self] offsets, offset in move(offsets, to: offset) } : nil
+    table.onMove = query.isEmpty && scope == nil ? { [unowned self] offsets, offset in move(offsets, to: offset) } : nil
   }
 
   private func move(_ offsets: IndexSet, to offset: Int) {
@@ -91,11 +106,11 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane, SearchableSect
     }
   }
 
-  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query).map(SearchItem.bookmark) }
+  func searchItems(matching query: String) -> [SearchItem] { rows(matching: query, in: nil).map(SearchItem.bookmark) }
 
-  /// Every bookmark whose name or project matches `query`.
-  private func rows(matching query: String) -> [ProjectsBookmark] {
-    let bookmarks = services.bookmarkStore.locatedBookmarks().map { link, path in
+  /// Every bookmark of the project at `project`, or of every project when nil, whose name or project matches `query`.
+  private func rows(matching query: String, in project: String?) -> [ProjectsBookmark] {
+    let bookmarks = services.bookmarkStore.locatedBookmarks().filter { project == nil || $0.link.project == project }.map { link, path in
       ProjectsBookmark(link: link, path: path, title: services.title(of: link, path: path), isMissing: services.isMissing(link, path: path))
     }
     guard !query.isEmpty else { return bookmarks }
