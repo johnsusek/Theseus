@@ -18,6 +18,14 @@ struct StatusModelTests {
     #expect(ContextMeter().fraction == 0)
   }
 
+  @Test func contextLevelFollowsTheFill() {
+    #expect(ContextMeter(used: 49, max: 100).level == .normal)
+    #expect(ContextMeter(used: 50, max: 100).level == .warning)
+    #expect(ContextMeter(used: 79, max: 100).level == .warning)
+    #expect(ContextMeter(used: 80, max: 100).level == .critical)
+    #expect(ContextMeter(used: 80, max: 100).rows([]).first?.level == .critical)
+  }
+
   @Test func timesReadAsSpans() {
     #expect(elapsedText(48) == "48s")
     #expect(elapsedText(124) == "2m 04s")

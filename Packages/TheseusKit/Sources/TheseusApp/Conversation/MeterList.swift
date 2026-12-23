@@ -8,7 +8,7 @@ struct MeterListAction {
   var run: () -> Void
 }
 
-/// A popover's list of meters, for the context ring and the plan usage ring: an optional header with an action at its trailing edge,
+/// A popover's list of meters, for the context gauge and the plan usage ring: an optional header with an action at its trailing edge,
 /// then each meter's title, detail and value on one line over a bar in its level's color.
 final class MeterListController: NSViewController {
   var header: String? {

@@ -549,7 +549,7 @@ final class ConversationController: NSObject, NSMenuItemValidation {
     content.window?.makeFirstResponder(content.prompt.textView)
   }
 
-  /// The context ring's popover: how full the context is and what fills it, with Compact.
+  /// The context gauge's popover: how full the context is and what fills it, with Compact.
   @objc func showContext(_ sender: Any?) {
     let ring = content.prompt.bar.meter
     let list = MeterListController()

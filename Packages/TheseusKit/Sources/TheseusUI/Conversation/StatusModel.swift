@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import ClaudeWorkspace
 import StatsSnapshot
 import TheseusCore
 import Usage
@@ -30,7 +31,7 @@ package struct MeterRow: Equatable {
   package var pace: String?
 }
 
-/// How full the context is, shown by the prompt's context ring.
+/// How full the context is, shown by the prompt's context gauge.
 package struct ContextMeter: Equatable {
   package var used: Int
   package var max: Int
@@ -42,6 +43,15 @@ package struct ContextMeter: Equatable {
 
   package var fraction: Double { max > 0 ? min(Double(used) / Double(max), 1) : 0 }
 
+  /// Orange from half full, red from where the sidebar says the context is full.
+  package var level: MeterRow.Level {
+    switch fraction {
+    case ..<0.5: .normal
+    case ..<Session.fullContext: .warning
+    default: .critical
+    }
+  }
+
   /// "Context: 54.8k of 200k tokens (27%)"
   package func tooltip(locale: Locale = .current) -> String {
     String(localized: .Components.statusContext(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded())))
@@ -49,7 +59,7 @@ package struct ContextMeter: Equatable {
 
   /// The popover's rows: how full the context is, then what fills it.
   package func rows(_ categories: [ContextUsage.Category], locale: Locale = .current) -> [MeterRow] {
-    let total = MeterRow(title: String(localized: .Components.contextTitle), value: String(localized: .Components.contextValue(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded()))), fraction: fraction)
+    let total = MeterRow(title: String(localized: .Components.contextTitle), value: String(localized: .Components.contextValue(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded()))), fraction: fraction, level: level)
     return [total] + categories.filter { $0.tokens > 0 }.map { MeterRow(title: $0.name, value: shortCount($0.tokens, locale: locale)) }
   }
 }

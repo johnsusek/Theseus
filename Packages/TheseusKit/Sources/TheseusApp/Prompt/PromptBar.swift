@@ -20,7 +20,7 @@ struct PromptPicks: Equatable {
 }
 
 /// The row under the prompt's draft: Attach, Worktree, Model, Effort, the fast mode bolt and Permissions at the leading edge; the context
-/// ring, the plan usage gauge and Send or Stop at the trailing edge.
+/// gauge, the plan usage gauge and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate {
   static let height = 32.0
   /// The round buttons' diameter, which the meter images fill.
@@ -31,7 +31,7 @@ final class PromptBar: NSView, NSMenuDelegate {
   let send = PromptBar.circleButton(.glass)
   /// Shows while the draft holds an earlier prompt to send again, and puts the conversation back as it was.
   let cancelEdit = NSButton(title: String(localized: .promptCancelEdit), target: nil, action: #selector(ConversationController.cancelEdit(_:)))
-  /// How full the context is. A click opens its popover.
+  /// How full the context is, drawn by `contextGauge`. A click opens its popover.
   let meter = PromptBar.circleButton()
   /// The plan limits drawn by `planGauge`. A click opens their popover.
   let usage = PromptBar.circleButton()
@@ -100,7 +100,7 @@ final class PromptBar: NSView, NSMenuDelegate {
 
       let tooltip = context.tooltip()
       show(meter, context.max != 0)
-      meter.image = Mark(symbol: "circle", value: context.fraction, draws: true, size: 17, label: tooltip).image
+      meter.image = contextGauge(context, side: Self.side, label: tooltip)
       meter.toolTip = tooltip
       meter.setAccessibilityValue(tooltip)
     }
