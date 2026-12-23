@@ -4,7 +4,7 @@ import TheseusCore
 
 /// An applet's Claude panel: shaped like the quick conversation, but it never activates Theseus, so typing in it leaves the applet the
 /// active app and the menu bar the applet's. It floats over the applet, becomes key and never main, and hides on Esc when `hidesOnEscape`
-/// allows it.
+/// allows it. It shows while Theseus is hidden, as it is when an applet started it.
 final class AppletPanel: NSPanel {
   var hidesOnEscape: () -> Bool = { false }
   /// Esc or the close button hid the panel.
@@ -14,6 +14,7 @@ final class AppletPanel: NSPanel {
     super.init(contentRect: NSRect(x: 0, y: 0, width: 480, height: 600), styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
     isFloatingPanel = true
     hidesOnDeactivate = false
+    canHide = false
     becomesKeyOnlyIfNeeded = false
     titlebarAppearsTransparent = true
     titleVisibility = .hidden
