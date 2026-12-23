@@ -72,27 +72,6 @@ extension NSScrollView {
   }
 }
 
-/// A file's identity, size and modification date, which a change to its content moves and a change to its attributes alone does not.
-private struct FileStamp: Equatable {
-  let number: Int
-  let size: Int
-  let modified: Date
-
-  /// Nil when the file is gone.
-  init?(_ url: URL) {
-    do {
-      let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-      guard let number = attributes[.systemFileNumber] as? Int, let size = attributes[.size] as? Int, let modified = attributes[.modificationDate] as? Date else { return nil }
-
-      self.number = number
-      self.size = size
-      self.modified = modified
-    } catch {
-      return nil
-    }
-  }
-}
-
 /// One file's draft and the editor that shows it. Other Viewers can share the draft, so the editor notes the revision it last wrote or
 /// took in, and the unsaved and conflict state it last reported.
 @MainActor final class ViewerFileEditor {
