@@ -65,7 +65,7 @@ final class Runner {
     return contents
   }
 
-  /// An applet's shell that reconnects takes the next Theseus's builds, whose generations count from 1 again.
+  /// An applet's shell that reconnects takes the next agent's builds, whatever their numbers.
   func resetGenerations() {
     applets = applets.mapValues { RunningApplet(tabs: $0.tabs, lists: $0.lists, windows: $0.windows, generation: 0) }
   }

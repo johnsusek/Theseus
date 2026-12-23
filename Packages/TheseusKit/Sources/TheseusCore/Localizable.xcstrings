@@ -254,6 +254,83 @@
         }
       }
     },
+    "applet.host.link.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "applet.host.link.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        }
+      }
+    },
+    "applet.host.link.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ wants to open this link."
+          }
+        }
+      }
+    },
+    "applet.host.restoreFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The version could not be restored."
+          }
+        }
+      }
+    },
+    "applet.host.theseusMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theseus did not open."
+          }
+        }
+      }
+    },
+    "applet.host.theseusMissingDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude works on this applet in Theseus. Open Theseus, then try again."
+          }
+        }
+      }
+    },
+    "applet.host.triggerFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trigger could not be changed."
+          }
+        }
+      }
+    },
     "applet.registry.read": {
       "extractionState": "manual",
       "localizations": {

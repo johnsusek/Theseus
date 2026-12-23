@@ -1,5 +1,6 @@
 import ExtensionFoundation
 import Foundation
+import TheseusCore
 
 /// The eight runners bundled in Theseus, each running at most one applet at a time, so applets never share a process. When every
 /// runner is taken, an idle applet can give up its runner. A runner that fails to start is left out until Theseus quits.

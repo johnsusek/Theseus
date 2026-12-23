@@ -10,7 +10,11 @@ extension AppletPage {
     // Only an applet the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
     guard runtime.trust.isVouched(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for applet \(loaded.id).") }
 
-    let driver = SceneDriver(name: "Tab \(id)", heading: "\(title)  \(url.absoluteString)", loaded: loaded, clipboard: { [weak self] action in
+    let driver = SceneDriver(name: "Tab \(id)", heading: "\(title)  \(url.absoluteString)", console: { [loaded] in
+      if case .failed(_, let output) = loaded.build.result { return loaded.console + [output] }
+
+      return loaded.console
+    }, clipboard: { [weak self] action in
       guard let self else { throw ToolFailure("The tab has closed.") }
 
       try await performClipboard(action, computer: true)
@@ -23,7 +27,7 @@ extension AppletPage {
     return try await runtime.withSettled(loaded) { errors in
       var result = try await driver.perform(tool, input)
 
-      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(LoadedApplet.text(errors))\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
+      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(errors.toolText)\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
 
       return result
     }
@@ -40,7 +44,8 @@ struct SceneDriver: ToolPage {
   let name: String
   /// The first line of read_page and get_page_text.
   let heading: String
-  let loaded: LoadedApplet
+  /// What the applet logged, the newest last, then the compiler's output when its newest sources do not build.
+  let console: () async throws -> [String]
   /// Runs Command-C, X and V typed with the computer tool, for a process kept off the clipboard; nil sends them as keys.
   let clipboard: ((AppletPageView.ClipboardAction) async throws -> Void)?
   /// Sends an action to the scene in its process.
@@ -187,10 +192,8 @@ struct SceneDriver: ToolPage {
     return try PageTools.png(NSImage(cgImage: frame, size: points), scale: scale)
   }
 
-  func consoleText(limit: Int, onlyErrors: Bool, pattern: String?) throws -> String {
-    var lines = loaded.console
-
-    if case .failed(_, let output) = loaded.build.result { lines.append(output) }
+  func consoleText(limit: Int, onlyErrors: Bool, pattern: String?) async throws -> String {
+    var lines = try await console()
 
     if onlyErrors { lines = lines.filter { $0.range(of: "error|fatal|exception|failed", options: [.regularExpression, .caseInsensitive]) != nil } }
 

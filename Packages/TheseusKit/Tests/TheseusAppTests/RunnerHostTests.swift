@@ -1,8 +1,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import TheseusApp
-import TheseusCore
+@testable import TheseusCore
 
 /// What a RunnerHost hands its runtime, the replies it sends and how often it stops the process.
 private final class Record: Sendable {

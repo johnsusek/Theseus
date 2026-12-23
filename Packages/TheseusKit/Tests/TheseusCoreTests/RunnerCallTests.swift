@@ -1,11 +1,10 @@
 import Foundation
 import Testing
-@testable import TheseusApp
-import TheseusCore
+@testable import TheseusCore
 
 @Suite struct RunnerCallTests {
   @Test func everyGrantedCapabilityReachesTheRunnerByName() throws {
-    let granted = Set(TheseusCore.AppletCapability.allCases)
+    let granted = Set(AppletCapability.allCases)
     let post = try RunnerPost(message: RunnerPost.setCapabilities(applet: "a", capabilities: granted.forRunner).message())
     guard case .setCapabilities(_, let capabilities) = post else { Issue.record("setCapabilities did not round-trip"); return }
 

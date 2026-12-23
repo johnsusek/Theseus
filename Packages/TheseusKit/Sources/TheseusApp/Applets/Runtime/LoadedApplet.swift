@@ -106,9 +106,4 @@ final class LoadedApplet {
       throw ToolFailure("The applet has not been built.")
     }
   }
-
-  /// The compiler's errors as tool text, file:line first.
-  static func text(_ errors: [CompilerDiagnostic]) -> String {
-    errors.map { error in (error.file.map { "\($0.path)\(error.line.map { ":\($0)" } ?? ""): " } ?? "") + error.message }.joined(separator: "\n")
-  }
 }

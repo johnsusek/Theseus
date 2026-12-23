@@ -48,14 +48,7 @@ func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> S
 
   if item.runs.first?.outcome == .running { return TriggerRun.Outcome.running.title }
 
-  switch item.state {
-  case .problem(let problem): return problem.localizedDescription
-  case .unapproved: return String(localized: .triggerStateUnapproved)
-  case .edited: return String(localized: .triggerStateEdited)
-  case .paused: return String(localized: .triggerStatePaused)
-  case .pausedAll: return String(localized: .triggerStatePausedAll)
-  case .approved: break
-  }
+  if let label = item.state.label { return label }
 
   guard agentOn else { return String(localized: .triggerStateAgentOff) }
 

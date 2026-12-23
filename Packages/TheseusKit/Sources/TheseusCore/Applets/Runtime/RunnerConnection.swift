@@ -1,23 +1,36 @@
 import Foundation
-import TheseusCore
 
-/// What a runner's process may ask of Theseus, answered for the applet its slot holds.
-struct RunnerHostCalls: Sendable {
-  var log: @MainActor @Sendable (_ slot: Int, _ line: String) -> Void
+/// What a runner's process may ask of its host, answered for the applet its slot holds.
+package struct RunnerHostCalls: Sendable {
+  package var log: @MainActor @Sendable (_ slot: Int, _ line: String) -> Void
   /// Writes a data file, or with nil data removes a record.
-  var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?)
-  var keepDrafts: @MainActor @Sendable (_ slot: Int, _ drafts: Data) -> Void
-  var request: @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data
-  /// The process exited without Theseus asking.
-  var exited: @MainActor @Sendable (_ slot: Int) -> Void
+  package var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?)
+  package var keepDrafts: @MainActor @Sendable (_ slot: Int, _ drafts: Data) -> Void
+  package var request: @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data
+  /// The process exited without its host asking.
+  package var exited: @MainActor @Sendable (_ slot: Int) -> Void
+
+  package init(
+    log: @escaping @MainActor @Sendable (_ slot: Int, _ line: String) -> Void,
+    write: @escaping @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?),
+    keepDrafts: @escaping @MainActor @Sendable (_ slot: Int, _ drafts: Data) -> Void,
+    request: @escaping @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data,
+    exited: @escaping @MainActor @Sendable (_ slot: Int) -> Void
+  ) {
+    self.log = log
+    self.write = write
+    self.keepDrafts = keepDrafts
+    self.request = request
+    self.exited = exited
+  }
 }
 
 /// Takes what an applet logs, the data files it writes and its context's requests, which arrive off the main thread. Calls from a
 /// process the slot has since let go of are refused. An applet's process gets the same, with its hello. Every message is untrusted: one
 /// that is too large, does not decode or exceeds its limits counts against the gate and is refused.
-class RunnerHost: NSObject, AppletRunnerHostProtocol {
+package final class RunnerHost: NSObject, AppletRunnerHostProtocol {
   /// The largest message is a full set of drafts.
-  static let messageLimit = HostPost.draftsLimit + (1 << 20)
+  package static let messageLimit = HostPost.draftsLimit + (1 << 20)
 
   private let slot: Int
   private let host: RunnerHostCalls
@@ -25,15 +38,15 @@ class RunnerHost: NSObject, AppletRunnerHostProtocol {
   private let overloaded: @MainActor @Sendable () -> Void
   private let gate = RunnerMessageGate()
 
-  init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool, overloaded: @escaping @MainActor @Sendable () -> Void) {
+  package init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool, overloaded: @escaping @MainActor @Sendable () -> Void) {
     self.slot = slot
     self.host = host
     self.current = current
     self.overloaded = overloaded
   }
 
-  func send(_ message: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    guard let call: HostCall = decode(message) else { return reply(nil, "Theseus could not read the applet's message.") }
+  package func send(_ message: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    guard let call: HostCall = decode(message) else { return reply(nil, "The applet's message could not be read.") }
     guard admit(call.isWithinLimits) else { return reply(nil, call.refusal) }
 
     Task { @MainActor [slot, host, current, gate] in
@@ -57,7 +70,7 @@ class RunnerHost: NSObject, AppletRunnerHostProtocol {
     }
   }
 
-  func post(_ message: Data) {
+  package func post(_ message: Data) {
     guard let notice: HostPost = decode(message), admit(notice.isWithinLimits) else { return }
 
     Task { @MainActor [slot, host, current, gate] in
@@ -76,7 +89,7 @@ class RunnerHost: NSObject, AppletRunnerHostProtocol {
   private let callGate = RunnerMessageGate()
 
   /// What `run` did with a call.
-  enum Taken {
+  package enum Taken {
     case runs
     /// Outside its limits, or over the gate's rate or pending count.
     case overLimits
@@ -90,7 +103,7 @@ class RunnerHost: NSObject, AppletRunnerHostProtocol {
   /// message: refused through the calls' gate unless `isWithinLimits`, then `work` on the main actor while the slot still holds the
   /// process, else `stopped`. A call `alone` is refused while another one taken alone runs.
   @discardableResult
-  func run(_ isWithinLimits: Bool, alone: Bool = false, stopped: @escaping @MainActor @Sendable () -> Void = {}, _ work: @escaping @MainActor @Sendable () async -> Void) -> Taken {
+  package func run(_ isWithinLimits: Bool, alone: Bool = false, stopped: @escaping @MainActor @Sendable () -> Void = {}, _ work: @escaping @MainActor @Sendable () async -> Void) -> Taken {
     switch callGate.admit(isWithinLimits) {
     case .accepted:
       break
@@ -216,9 +229,9 @@ private final class RunnerMessageGate: @unchecked Sendable {
   }
 }
 
-/// What Theseus takes from a runner or an applet's process.
+/// What a host takes from a runner or an applet's process.
 extension HostCall {
-  var isWithinLimits: Bool {
+  package var isWithinLimits: Bool {
     switch self {
     case .write(let name, let data, let expected): name.utf8.count <= 255 && data.count <= ArtifactRoutes.fileLimit && (expected?.count ?? 0) <= ArtifactRoutes.fileLimit
     case .remove(let name, let expected): name.utf8.count <= 255 && (expected?.count ?? 0) <= ArtifactRoutes.fileLimit
@@ -226,7 +239,7 @@ extension HostCall {
     }
   }
 
-  var refusal: String {
+  package var refusal: String {
     switch self {
     case .write, .remove: "The applet exceeded its runner write limits."
     case .request: "The applet exceeded its runner request limits."
@@ -236,9 +249,9 @@ extension HostCall {
 
 extension HostPost {
   /// Room for a draft and its expected value for every data file, as base64 JSON.
-  static let draftsLimit = 32 << 20
+  package static let draftsLimit = 32 << 20
 
-  var isWithinLimits: Bool {
+  package var isWithinLimits: Bool {
     switch self {
     case .log(let line): line.utf8.count <= 8 << 10
     case .keepDrafts(let drafts): drafts.count <= Self.draftsLimit
@@ -247,26 +260,26 @@ extension HostPost {
 }
 
 /// What a failed call says, in the words of the process it went to.
-struct RunnerWords: Sendable {
+package struct RunnerWords: Sendable {
   var timeout: String
   var disconnected: String
   var noReply: String
   var tooManyMounts: String
   var tooLarge: String
 
-  static let runner = RunnerWords(timeout: "The applet's runner did not respond. Restart the applet to try again.", disconnected: "The applet's runner is disconnected.", noReply: "The runner did not reply.", tooManyMounts: "The applet declared too many tabs or lists.", tooLarge: "The runner's reply is larger than 32 MB.")
-  static let applet = RunnerWords(timeout: "The applet did not respond.", disconnected: "The applet is disconnected.", noReply: "The applet did not reply.", tooManyMounts: "The applet declared too many tabs, lists or windows.", tooLarge: "The applet's reply is larger than 32 MB.")
+  package static let runner = RunnerWords(timeout: "The applet's runner did not respond. Restart the applet to try again.", disconnected: "The applet's runner is disconnected.", noReply: "The runner did not reply.", tooManyMounts: "The applet declared too many tabs or lists.", tooLarge: "The runner's reply is larger than 32 MB.")
+  package static let applet = RunnerWords(timeout: "The applet did not respond.", disconnected: "The applet is disconnected.", noReply: "The applet did not reply.", tooManyMounts: "The applet declared too many tabs, lists or windows.", tooLarge: "The applet's reply is larger than 32 MB.")
 }
 
-/// How long Theseus waits for a runner's or an applet process's reply, and the most it takes.
+/// How long a host waits for a runner's or an applet process's reply, and the most it takes.
 extension RunnerCall {
-  var timeout: Duration {
+  package var timeout: Duration {
     guard case .load = self else { return .seconds(10) }
 
     return .seconds(20)
   }
 
-  func replyLimit(_ words: RunnerWords) -> (bytes: Int, refusal: String) {
+  package func replyLimit(_ words: RunnerWords) -> (bytes: Int, refusal: String) {
     switch self {
     // The probe is answered with empty data.
     case .probe: (0, words.tooLarge)
@@ -281,18 +294,18 @@ extension RunnerCall {
 }
 
 /// The kit compiles TheseusCore's capability declaration as its own, so the runner decodes these by name as its own.
-extension Set<TheseusCore.AppletCapability> {
+extension Set<AppletCapability> {
   /// The capabilities in name order.
-  var forRunner: [TheseusCore.AppletCapability] { sorted { $0.rawValue < $1.rawValue } }
+  package var forRunner: [AppletCapability] { sorted { $0.rawValue < $1.rawValue } }
 }
 
-struct RunnerTimeout: LocalizedError {
-  let errorDescription: String?
+package struct RunnerTimeout: LocalizedError {
+  package let errorDescription: String?
 }
 
 @MainActor
 extension NSXPCConnection {
-  func post(_ call: RunnerPost) {
+  package func post(_ call: RunnerPost) {
     do {
       (remoteObjectProxy as? AppletRunnerProtocol)?.post(try call.message())
     } catch {
@@ -302,7 +315,7 @@ extension NSXPCConnection {
 
   /// Makes a call of the runner or applet process on the other end, whose failures say `words`. Throws `RunnerTimeout` when no reply
   /// comes within the call's timeout, the transport's error when the process is gone, and the process's own failure.
-  func reply(to call: RunnerCall, words: RunnerWords) async throws -> Data {
+  package func reply(to call: RunnerCall, words: RunnerWords) async throws -> Data {
     let message = try call.message()
     let limit = call.replyLimit(words)
     let (stream, result) = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))

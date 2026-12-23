@@ -8,11 +8,7 @@ import UserNotifications
 
 /// A trigger file as a project's sidebar lists it.
 struct TriggerItem: Equatable {
-  enum State: Equatable {
-    /// `paused` is the trigger's own pause; `pausedAll` is an active trigger held by Pause All.
-    case unapproved, edited, approved, paused, pausedAll
-    case problem(TriggerFile.Problem)
-  }
+  typealias State = TriggerState
 
   var path: String
   var name: String
@@ -140,20 +136,7 @@ public final class Triggers {
       return TriggerItem(path: path, name: definition.name, state: .problem(problem), runs: runs, registryError: registryError)
     }
 
-    let state: TriggerItem.State
-
-    if let entry {
-      if entry.hash != read.hash {
-        state = .edited
-      } else if entry.paused {
-        state = .paused
-      } else {
-        state = registry.pausedAll ? .pausedAll : .approved
-      }
-    } else {
-      state = .unapproved
-    }
-
+    let state = registry.state(of: path, hash: read.hash)
     var next: Date?
 
     if runLogError == nil, case .schedule(let schedule) = read.file.event { next = schedule.next(after: .now) }

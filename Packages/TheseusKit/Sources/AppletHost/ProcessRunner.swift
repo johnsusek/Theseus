@@ -1,19 +1,17 @@
 import Foundation
 import TheseusCore
 
-/// Theseus's connection to an applet's own process, which its shell opened through the applet's listener. It loads builds there as a runner
-/// of the pool does, staging each in the applet's build folder, the one folder the applet's sandbox may read. The process belongs to the applet
-/// whose listener took the connection, whatever folder it names.
+/// The agent's connection to an applet's own process, which its shell opened through the applet's listener. Builds load there staged in
+/// the applet's build folder, the one folder the applet's sandbox may read. The process belongs to the applet whose listener took the
+/// connection, whatever folder it names.
 @MainActor
-final class ProcessRunner: AppletRunner {
-  let slot: Int
+final class ProcessRunner {
   let folder: URL
   private var connection: NSXPCConnection?
   /// The attachments last sent, so an unchanged list is not sent again.
   private var sentAttachments: Data?
 
-  init(slot: Int, folder: URL, connection: NSXPCConnection) {
-    self.slot = slot
+  init(folder: URL, connection: NSXPCConnection) {
     self.folder = folder
     self.connection = connection
   }
@@ -22,7 +20,7 @@ final class ProcessRunner: AppletRunner {
 
   private var proxy: AppletShellProtocol? { connection?.remoteObjectProxy as? AppletShellProtocol }
 
-  func setCapabilities(folder: URL, capabilities: Set<AppletCapability>) {
+  func setCapabilities(_ capabilities: Set<AppletCapability>) {
     connection?.post(.setCapabilities(applet: LocalArtifact.id(for: folder), capabilities: capabilities.forRunner))
   }
 
@@ -31,7 +29,7 @@ final class ProcessRunner: AppletRunner {
 
   func setBuildProblem(_ text: String?) { proxy?.setBuildProblem(text: text) }
 
-  func setFileChanges(folder: URL, changes: Data) { connection?.post(.setFileChanges(applet: LocalArtifact.id(for: folder), changes: changes)) }
+  func setFileChanges(_ changes: Data) { connection?.post(.setFileChanges(applet: LocalArtifact.id(for: folder), changes: changes)) }
 
   /// Sends an encoded `[TheseusAttachment]` unless it is the list sent last.
   func setAttachments(_ attachments: Data) {
@@ -47,6 +45,8 @@ final class ProcessRunner: AppletRunner {
 
   func setTriggerRunning(_ running: Bool) { proxy?.setTriggerRunning(running) }
 
+  func showProblem(_ message: String, detail: String) { proxy?.showProblem(message: message, detail: detail) }
+
   private func send(_ items: [ShellMenuItem], _ call: (AppletShellProtocol, Data) -> Void) {
     do {
       guard let proxy else { return }
@@ -57,9 +57,9 @@ final class ProcessRunner: AppletRunner {
     }
   }
 
-  func loadReport(folder: URL) async throws -> Data { try await call(.loadReport(applet: LocalArtifact.id(for: folder))) }
+  func loadReport() async throws -> Data { try await call(.loadReport(applet: LocalArtifact.id(for: folder))) }
 
-  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppletCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
+  func load(dylib: URL, symbol: String, generation: Int, capabilities: Set<AppletCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
     guard connection != nil else { throw CancellationError() }
 
     let files = try await prepare()
@@ -82,11 +82,9 @@ final class ProcessRunner: AppletRunner {
     return contents
   }
 
-  func act(_ action: RunnerAction, on scene: RunnerScene) async throws -> RunnerAnswer {
-    try JSONDecoder().decode(RunnerAnswer.self, from: await call(.act(scene: scene.id, action: action)))
-  }
+  func act(_ action: RunnerAction, on scene: String) async throws -> Data { try await call(.act(scene: scene, action: action)) }
 
-  /// Tells the applet that Theseus is quitting and waits up to a second for it to answer, so the message leaves before Theseus does.
+  /// Tells the applet to quit and waits up to a second for it to answer, so the message leaves before the connection closes.
   func quit() async {
     guard let connection else { return }
 

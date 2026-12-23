@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import TheseusApp
+import TheseusCore
 
 /// Claims only take free slots here: eviction and release stop a runner, which clears that slot's build folder in the real caches.
 @MainActor

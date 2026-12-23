@@ -46,13 +46,6 @@ final class PoolRunner {
   /// before a build loads in the next one.
   func setFileChanges(folder: URL, changes: Data) { connection?.post(.setFileChanges(applet: LocalArtifact.id(for: folder), changes: changes)) }
 
-  /// The encoded load report of the collections the applet's views have read.
-  func loadReport(folder: URL) async throws -> Data {
-    guard let connection else { throw ToolFailure("The applet's runner is not running.") }
-
-    return try await call(.loadReport(applet: LocalArtifact.id(for: folder)), on: connection)
-  }
-
   /// Loads a build into the runner, starting the runner first when it is not running. The applet's data files go first, so its
   /// first view reads them.
   func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppletCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {

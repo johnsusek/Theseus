@@ -33,7 +33,6 @@ public final class AppServices {
   public private(set) lazy var search = Search(services: self)
   private(set) lazy var appletPanels = AppletPanels(services: self)
   public private(set) lazy var appletSessions = AppletSessions(services: self)
-  private(set) lazy var appletHistory = AppletHistory(services: self)
   private(set) lazy var appletTriggers = AppletTriggers(services: self)
   private var projectFiles: [String: ProjectFiles] = [:]
 

@@ -36,17 +36,16 @@ enum ArtifactTools {
         if AppletBundle.isDocked(folder) {
           // As with any applet, nothing of one the user has not vouched for reaches the reply.
           guard runtime.trust.isVouched(folder) else { throw ToolFailure("Applet \(LocalArtifact.id(for: folder)) is opened by the user.") }
-          guard let (loaded, errors) = try await services.appletProcesses.show(folder) else { return HostToolResult("Opened the applet at \(folder.path). It has no Swift files yet, so it shows no window.") }
-          guard runtime.trust.isVouched(loaded.folder) else { throw ToolFailure("Applet \(loaded.id) is opened by the user.") }
+          guard let shown = try await services.appletProcesses.show(folder) else { return HostToolResult("Opened the applet at \(folder.path). It has no Swift files yet, so it shows no window.") }
+          guard runtime.trust.isVouched(folder) else { throw ToolFailure("Applet \(LocalArtifact.id(for: folder)) is opened by the user.") }
 
-          let contents = loaded.contents
-          let windows = contents?.windows ?? []
+          let windows = shown.contents.windows
           let lines = windows.isEmpty
-            ? contents?.tabs.first.map { ["- one window showing its first ViewerTab \"\($0.title.isEmpty ? loaded.name : $0.title)\""] } ?? []
-            : windows.map { "- AppletWindow \"\($0.title.isEmpty ? loaded.name : $0.title)\"\($0.id.isEmpty ? "" : " with id \"\($0.id)\"")" }
-          let failed = errors.isEmpty ? "" : "The newest build failed, and the build before it still runs:\n\(LoadedApplet.text(errors))\n\n"
+            ? shown.contents.tabs.first.map { ["- one window showing its first ViewerTab \"\($0.title.isEmpty ? shown.name : $0.title)\""] } ?? []
+            : windows.map { "- AppletWindow \"\($0.title.isEmpty ? shown.name : $0.title)\"\($0.id.isEmpty ? "" : " with id \"\($0.id)\"")" }
+          let failed = shown.errors.isEmpty ? "" : "The newest build failed, and the build before it still runs:\n\(shown.errors)\n\n"
 
-          return HostToolResult("\(failed)Opened the applet \(loaded.name) from \(loaded.folder.path) in its own process.\n" + (lines.isEmpty ? "It declares no window." : "It declares:\n" + lines.joined(separator: "\n")))
+          return HostToolResult("\(failed)Opened the applet \(shown.name) from \(folder.path) in its own process.\n" + (lines.isEmpty ? "It declares no window." : "It declares:\n" + lines.joined(separator: "\n")))
         }
 
         let applet = try services.localArtifacts.open(folder, applet: true)
@@ -77,7 +76,7 @@ enum ArtifactTools {
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
         let lines = tabLines + listLines
-        let failed = errors.isEmpty ? "" : "The newest build failed, and the user sees these errors in place of the view, with the build before it still running under them:\n\(LoadedApplet.text(errors))\n\n"
+        let failed = errors.isEmpty ? "" : "The newest build failed, and the user sees these errors in place of the view, with the build before it still running under them:\n\(errors.toolText)\n\n"
 
         return HostToolResult("\(failed)Showing \(loaded.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It declares no tab or list." : "It declares:\n" + lines.joined(separator: "\n")))
       },

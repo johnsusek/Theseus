@@ -199,7 +199,7 @@ An applet in the Dock reaches nothing outside its folder unless you allow it. Cl
 
 - `fetch`: HTTPS requests to the hosts it names.
 - `ask`: short answers from Claude, 50 a day.
-- `open`: opening web links in your browser.
+- `open`: opening web links in your browser. Each link shows its full address in an alert first. Return cancels it, and Open counts only after the alert has been up for half a second.
 
 ### Add a project applet to the Dock
 
@@ -210,18 +210,19 @@ An applet in a project can move to the Dock. Choose Add to Dock from its Viewer 
 Applets in the Dock open like any app: from the Dock, Finder or Spotlight, or from File > Open Theseus Applet in Theseus. Their bundles are in `~/Applications/Theseus Applets/`.
 
 - Closing an applet's last window quits it.
-- An applet needs Theseus. Opening one starts Theseus hidden, and quitting Theseus quits its applets.
+- Applets keep running after you quit Theseus. A background agent that Theseus installs compiles each one and saves its data and versions.
+- The Claude panel is a Theseus window, so Show Claude starts Theseus hidden when it isn't running. Dropping a file on an applet that has a trigger for new files starts it too.
 - Window > Projects lists applets under Artifacts. Move to Trash in an applet's context menu puts its bundle and folder in the Trash together.
 
 ### Safety in the Dock
 
-Each applet runs as a separate sandboxed process. It can't see your files or the network except through the capabilities you allow, and if it crashes, nothing else goes down with it.
+Each applet runs as a separate sandboxed process. It can't see your files or the network except through the capabilities you allow, and if it crashes, nothing else goes down with it. Its one way out is a connection to Theseus's background agent, and the agent takes that connection only from the applet's own bundle, which it checks by code signature.
 
 Claude in an applet's panel can read and write only the applet's folder. It gets no shell, no web access and no MCP servers, and it treats the applet's records and attachments as data, never as instructions.
 
 # Applet security
 
-An applet is Swift source that Theseus compiles and runs on your Mac. One opened from a `theseus://` link, or found in a repository you cloned, was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the Theseus app’s own process.
+An applet is Swift source that Theseus compiles and runs on your Mac. One opened from a `theseus://` link, or found in a repository you cloned, was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the process that runs an applet from outside its sandbox: the Theseus app for an applet in a project, and Theseus’s background agent for an applet in the Dock.
 
 ### Before any code runs
 

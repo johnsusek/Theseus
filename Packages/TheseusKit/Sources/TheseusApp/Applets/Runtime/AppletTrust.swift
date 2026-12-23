@@ -162,7 +162,7 @@ public final class AppletTrust {
     let sources = vouch ? try LocalArtifact.sourceHashes(in: folder) : nil
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
-    runtime.runner(of: folder)?.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
+    runtime.pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
 
     let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: sources) }
 
@@ -195,28 +195,13 @@ public final class AppletTrust {
     guard editRegistry({ $0.artifacts[key, default: .init()].vouch = vouch }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
   }
 
-  /// An applet Theseus made runs from the start with no grants, unless it has grants already. It keeps running through every later change
-  /// to its manifest, and what a change asks for waits for the person's click (`grantApplet`). Running it vouches for nothing: Claude reads
-  /// and drives only an applet the user made in Theseus or kept from an applet they vouched for (`vouchForApplet`). It takes the applet's
-  /// connected process, which only the process's hello produces, so no caller can name a folder to run without approval.
-  func trustApplet(_ runner: ProcessRunner) throws {
-    let path = ArtifactRegistry.key(for: runner.folder)
-    guard decisions.readable?.artifacts[path]?.granted == nil else { return }
-
-    let saved = editRegistry { registry in
-      if registry.artifacts[path]?.granted == nil { registry.artifacts[path, default: .init()].granted = [:] }
-    }
-    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
-  }
-
-  /// The person's click on the panel's card: the applet is granted every capability its manifest declares now that this Theseus knows.
+  /// The person's click on the panel's card: the applet in the Dock is granted every capability its manifest declares now that this
+  /// Theseus knows. The agent, which runs it, started it with no grants and hears of this one when the registry is saved.
   func grantApplet(_ folder: URL) throws {
     let path = ArtifactRegistry.key(for: folder)
     let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { TheseusCore.AppletCapability(rawValue: $0.key) != nil }
     let saved = editRegistry { $0.artifacts[path, default: .init()].granted = known }
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
-
-    runtime.runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants(of: folder).capabilities)
   }
 
   /// A Theseus session's Write, Edit, MultiEdit or NotebookEdit saved `file`, so a source of an applet the user vouched for keeps
@@ -266,15 +251,20 @@ public final class AppletTrust {
   /// Turns off a library entry moved to the Trash and forgets its record.
   func forgetEntry(at path: String) { editRegistry(stopping: path) { $0.artifacts[path] = nil } }
 
-  /// Saves an edit of the registry, with `stop` turning one applet off even when the save fails.
+  /// Saves an edit of the registry, with `stop` turning one applet off even when the save fails. The agent then reads the registry
+  /// again for the applets in the Dock, which it runs.
   @discardableResult
   private func editRegistry(stopping stop: String? = nil, _ edit: (inout ArtifactRegistry) -> Void) -> Bool {
-    runtime.followApprovals {
+    let saved = runtime.followApprovals {
       let saved = decisions.edit(stopping: stop, edit)
 
       if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
 
       return saved
     }
+
+    if saved { runtime.dock.registryChanged() }
+
+    return saved
   }
 }

@@ -1,8 +1,8 @@
 import AppKit
 
-/// The shell's way to Theseus: it asks the agent for its applet's endpoint, connects there and says hello, after which Theseus builds the
-/// applet and loads it. A connection that drops after hello asks the agent again, which starts Theseus when it is gone. Theseus refuses a
-/// process whose code hash is not the applet's bundle's, and then the applet says so and quits.
+/// The shell's way to its host, Theseus's agent: it asks the agent for its applet's endpoint, connects there and says hello, after which
+/// the agent builds the applet and loads it. A connection that drops after hello asks again, which reaches the agent launchd starts in
+/// place of one that went. The agent refuses a process whose code hash is not the applet's bundle's, and then the applet says so and quits.
 @MainActor
 final class ShellConnection {
   static let shared = ShellConnection()
@@ -10,7 +10,7 @@ final class ShellConnection {
   private var rendezvous: NSXPCConnection?
   private var host: NSXPCConnection?
   private var quitting = false
-  /// The connection Theseus answered hello on; one that drops before then was refused.
+  /// The connection the agent answered hello on; one that drops before then was refused.
   private var greeted: ObjectIdentifier?
 
   /// Logs a line through the agent, since nothing outside the sandbox can read the applet's own output.
@@ -50,7 +50,7 @@ final class ShellConnection {
     connection.exportedInterface = NSXPCInterface(with: AppletShellProtocol.self)
     connection.exportedObject = ShellService()
     connection.invalidationHandler = { Task { @MainActor in ShellConnection.shared.lost(id) } }
-    // A connection from an endpoint is only interrupted when Theseus cancels the listener, which never takes it back.
+    // A connection from an endpoint is only interrupted when the agent cancels the listener, which never takes it back.
     connection.interruptionHandler = { Task { @MainActor in ShellConnection.shared.lost(id) } }
     connection.resume()
     host = connection
@@ -59,7 +59,7 @@ final class ShellConnection {
 
     let proxy = connection.remoteObjectProxyWithErrorHandler { error in
       Task { @MainActor in
-        ShellConnection.shared.note("Hello to Theseus failed: \(error.localizedDescription)")
+        ShellConnection.shared.note("Hello to the agent failed: \(error.localizedDescription)")
         ShellConnection.shared.lost(id)
       }
     } as? AppletShellHostProtocol
@@ -78,22 +78,22 @@ final class ShellConnection {
     self.host = nil
     Runner.shared.host = nil
 
-    guard greeted == id else { return failed("Theseus did not accept this applet's connection.") }
+    guard greeted == id else { return failed("The agent did not accept this applet's connection.") }
 
-    note("Lost Theseus; asking the agent again")
+    note("Lost the agent; asking again")
     connect()
   }
 
-  /// Sends Theseus a message once it accepted the connection; before that, and while reconnecting, the message is dropped.
+  /// Sends the agent a message once it accepted the connection; before that, and while reconnecting, the message is dropped.
   func tell(_ send: (AppletShellHostProtocol) -> Void) {
     guard let host, greeted == ObjectIdentifier(host), let proxy = host.remoteObjectProxyWithErrorHandler({ error in
-      Task { @MainActor in ShellConnection.shared.note("A message to Theseus failed: \(error.localizedDescription)") }
+      Task { @MainActor in ShellConnection.shared.note("A message to the agent failed: \(error.localizedDescription)") }
     }) as? AppletShellHostProtocol else { return }
 
     send(proxy)
   }
 
-  /// Theseus is quitting, so the applet quits once the reply is on its way.
+  /// The applet is going to the Trash, so it quits once the reply is on its way.
   func quit() {
     quitting = true
     DispatchQueue.main.async { NSApp.terminate(nil) }

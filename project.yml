@@ -139,7 +139,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  # Runs approved triggers while Theseus is open or quit; it lives in Theseus.app/Contents/MacOS, so Bundle.main is the app.
+  # Runs approved triggers and the applets in the Dock while Theseus is open or quit; it lives in Theseus.app/Contents/MacOS, so
+  # Bundle.main is the app.
   TheseusAgent:
     type: tool
     platform: macOS
@@ -148,8 +149,9 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-      - path: Packages/TheseusKit/Sources/TheseusApp/Applets/RunnerShared/AppletRendezvousProtocol.swift
     dependencies:
+      - package: TheseusKit
+        product: AppletHost
       - package: TheseusKit
         product: ClaudeWorkspace
       - package: TheseusKit
@@ -209,7 +211,7 @@ targets:
       - path: Runner/Sources/Container.swift
       - path: Runner/Sources/AppletSaveStatus.swift
       - path: Runner/Sources/Tools
-      - path: Packages/TheseusKit/Sources/TheseusApp/Applets/RunnerShared
+      - path: Packages/TheseusKit/Sources/TheseusCore/Applets/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:
@@ -272,7 +274,7 @@ targetTemplates:
     platform: macOS
     sources:
       - path: Runner/Sources
-      - path: Packages/TheseusKit/Sources/TheseusApp/Applets/RunnerShared
+      - path: Packages/TheseusKit/Sources/TheseusCore/Applets/RunnerShared
       - path: Runner/Resources
         buildPhase: resources
     dependencies:

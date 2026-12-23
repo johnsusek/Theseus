@@ -1,8 +1,9 @@
 import Foundation
 import Synchronization
+import TheseusCore
 
-/// One applet's anonymous listener. Only a process whose code hash is the applet's bundle's can connect, and every connection it takes is
-/// that applet's. Each connection gets a number past the pool's slots, which what it sends is filed under.
+/// One applet's anonymous listener in the agent. Only a process whose code hash is the applet's bundle's can connect, and every
+/// connection it takes is that applet's. Each connection gets a number, which what it sends is filed under.
 final class AppletListener: NSObject, NSXPCListenerDelegate, Sendable {
   struct Events: Sendable {
     let calls: RunnerHostCalls
@@ -26,7 +27,7 @@ final class AppletListener: NSObject, NSXPCListenerDelegate, Sendable {
     case chooseTrigger(String)
   }
 
-  private static let nextSlot = Mutex(1_000)
+  private static let nextSlot = Mutex(0)
 
   let codeHash: String
   nonisolated(unsafe) let listener = NSXPCListener.anonymous()
@@ -66,34 +67,40 @@ final class AppletListener: NSObject, NSXPCListenerDelegate, Sendable {
 
 /// What an applet's process sends: a runner's messages, its hello, its reports for the Claude panel and the files dropped on its windows.
 /// Its own calls count against a gate of their own, with the limits a runner's messages have.
-final class AppletShellHost: RunnerHost, AppletShellHostProtocol {
+final class AppletShellHost: NSObject, AppletShellHostProtocol {
+  /// Takes the messages every runner sends, and gates the shell's own calls.
+  private let runner: RunnerHost
   private let greeted: @MainActor @Sendable () -> Void
   private let shell: @MainActor @Sendable (AppletListener.ShellEvent) -> Void
   private let imported: @MainActor @Sendable (_ name: String, _ handle: FileHandle) async throws -> Data
 
   init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool, greeted: @escaping @MainActor @Sendable () -> Void, shell: @escaping @MainActor @Sendable (AppletListener.ShellEvent) -> Void, imported: @escaping @MainActor @Sendable (_ name: String, _ handle: FileHandle) async throws -> Data, overloaded: @escaping @MainActor @Sendable () -> Void) {
+    runner = RunnerHost(slot: slot, host: host, current: current, overloaded: overloaded)
     self.greeted = greeted
     self.shell = shell
     self.imported = imported
-    super.init(slot: slot, host: host, current: current, overloaded: overloaded)
   }
 
-  func activation(active: Bool, frame: NSRect) { run(true) { [shell] in shell(.activation(active: active, frame: frame)) } }
+  func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void) { runner.send(call, reply: reply) }
 
-  func showPanel(frame: NSRect) { run(true) { [shell] in shell(.showPanel(frame: frame)) } }
+  func post(_ call: Data) { runner.post(call) }
 
-  func fixBuild() { run(true) { [shell] in shell(.fixBuild) } }
+  func activation(active: Bool, frame: NSRect) { runner.run(true) { [shell] in shell(.activation(active: active, frame: frame)) } }
 
-  /// Theseus acts only on an id it listed, so a longer one is refused here.
-  func revert(to version: String) { run(version.utf8.count <= 64) { [shell] in shell(.revert(version)) } }
+  func showPanel(frame: NSRect) { runner.run(true) { [shell] in shell(.showPanel(frame: frame)) } }
 
-  func chooseTrigger(_ trigger: String) { run(trigger.utf8.count <= 4_096) { [shell] in shell(.chooseTrigger(trigger)) } }
+  func fixBuild() { runner.run(true) { [shell] in shell(.fixBuild) } }
+
+  /// The agent acts only on an id it listed, so a longer one is refused here.
+  func revert(to version: String) { runner.run(version.utf8.count <= 64) { [shell] in shell(.revert(version)) } }
+
+  func chooseTrigger(_ trigger: String) { runner.run(trigger.utf8.count <= 4_096) { [shell] in shell(.chooseTrigger(trigger)) } }
 
   /// The shell sends a drop's files one at a time, so a second import while one runs is refused.
   func importAttachment(name: String, handle: FileHandle, reply: @escaping @Sendable (Data?, String?) -> Void) {
     let fits = name.utf8.count <= 1_024
     let disconnected = "The applet is not connected."
-    let taken = run(fits, alone: true, stopped: { reply(nil, disconnected) }) { [imported] in
+    let taken = runner.run(fits, alone: true, stopped: { reply(nil, disconnected) }) { [imported] in
       do {
         reply(try await imported(name, handle), nil)
       } catch {
@@ -111,7 +118,7 @@ final class AppletShellHost: RunnerHost, AppletShellHostProtocol {
 
   /// The shell waits for the reply, so it comes whether or not the call is taken.
   func hello(reply: @escaping @Sendable () -> Void) {
-    let taken = run(true, stopped: reply) { [greeted] in
+    let taken = runner.run(true, stopped: reply) { [greeted] in
       greeted()
       reply()
     }

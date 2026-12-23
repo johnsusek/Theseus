@@ -5,10 +5,10 @@ import Subprocess
 import TheseusStorage
 
 /// The `.app` that gives a library applet its Dock icon and its own process: a stub that loads the shell from the Theseus that wrote
-/// it. The bundle is ad hoc signed and sandboxed, and its code hash is what Theseus lets connect for the applet.
+/// it. The bundle is ad hoc signed and sandboxed, and its code hash is what the agent lets connect for the applet.
 public enum AppletBundle {
-  /// `bundle.json` beside the applet's folder: where its bundle is, its code hash, and what it was written from, so a later Theseus knows
-  /// to write it again.
+  /// `bundle.json` beside the applet's folder: where its bundle is, its code hash, which the agent reads when the applet's process asks
+  /// for its listener, and what the bundle was written from, so a later Theseus knows to write it again.
   public struct Record: Codable, Equatable, Sendable {
     public var bundle: String
     public var bundleIdentifier: String
@@ -46,14 +46,12 @@ public enum AppletBundle {
   }
 
   public static let folder = URL.homeDirectory.appending(path: "Applications/Theseus Applets", directoryHint: .isDirectory)
-  /// The agent's Mach service a shell asks for its applet's endpoint.
-  public static let rendezvous = "net.johnsolo.Theseus.applets"
   static let recordFilename = "bundle.json"
   static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
   public static func identifier(for id: String) -> String { "net.johnsolo.Theseus.applet.\(id)" }
 
-  /// Where Theseus stages a Dock applet's builds, the one folder of the user's the applet's process may read.
+  /// Where the agent stages a Dock applet's builds, the one folder of the user's the applet's process may read.
   public static func buildFolder(for id: String) -> URL { AppPaths.caches.appending(path: "DockApplets/\(id)", directoryHint: .isDirectory) }
 
   /// The library entry that holds an applet's folder.
@@ -160,11 +158,11 @@ public enum AppletBundle {
   ]
 
   /// The sandbox with no file or network access but reads of the Theseus bundle and the applet's build folder, the one Mach service that
-  /// finds Theseus, and `sandboxRules`.
+  /// finds the agent, and `sandboxRules`.
   public static func entitlements(_ source: Source) throws -> Data {
     let plist: [String: Any] = [
       "com.apple.security.app-sandbox": true,
-      "com.apple.security.temporary-exception.mach-lookup.global-name": [rendezvous],
+      "com.apple.security.temporary-exception.mach-lookup.global-name": [AppletRendezvousNames.shells],
       "com.apple.security.temporary-exception.files.absolute-path.read-only": [source.theseus.standardizedFileURL.path + "/", buildFolder(for: source.id).standardizedFileURL.path + "/"],
       "com.apple.security.temporary-exception.sbpl": sandboxRules
     ]

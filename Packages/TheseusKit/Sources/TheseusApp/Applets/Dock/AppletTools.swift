@@ -35,8 +35,9 @@ public enum AppletTools {
 
     let context = hostTool("tabs_context", "Lists the applet's windows with the ids the other tools take as tabId.", for: session) { [weak services] _, _ in
       guard let services else { throw ToolFailure("Theseus is quitting.") }
+      guard services.appletProcesses.isConnected(folder) else { return "The applet shows no window yet; call build." }
 
-      let windows = try self.windows(of: folder, services: services)
+      let windows = self.windows(try await services.appletProcesses.settle(folder, evenIfHeld: false), of: folder)
       guard !windows.isEmpty else { return "The applet shows no window yet; call build." }
 
       return HostToolResult(windows.map { "- \($0.id): \($0.title)" }.joined(separator: "\n"))
@@ -62,44 +63,41 @@ public enum AppletTools {
   }
 
   /// The windows the running build declares, or one window for its first tab when it declares none, as the applet's shell shows them.
-  private static func windows(of folder: URL, services: AppServices) throws -> [Window] {
-    guard let loaded = services.applets.loadedApplet(at: ArtifactRegistry.key(for: folder)), let contents = loaded.contents else { return [] }
-
+  private static func windows(_ settled: ControlSettled, of folder: URL) -> [Window] {
+    let contents = settled.contents
     let surface: RunnerScene.Surface = contents.windows.isEmpty ? .tab : .window
     let items = contents.windows.isEmpty ? Array(contents.tabs.prefix(1)) : contents.windows
 
     return items.enumerated().map { index, item in
-      Window(id: "window-\(index + 1)", title: item.title.isEmpty ? loaded.name : item.title, scene: RunnerScene(applet: loaded.id, surface: surface, item: item.id, window: "applet", page: ""))
+      Window(id: "window-\(index + 1)", title: item.title.isEmpty ? settled.name : item.title, scene: RunnerScene(applet: LocalArtifact.id(for: folder), surface: surface, item: item.id, window: "applet", page: ""))
     }
   }
 
   private static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, in folder: URL, services: AppServices) async throws -> HostToolResult {
-    let runtime = services.applets
+    let processes = services.appletProcesses
     // Only an applet the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
-    guard runtime.trust.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for applet \(LocalArtifact.id(for: folder)).") }
-    guard runtime.isAppletConnected(folder), let loaded = runtime.loadedApplet(at: ArtifactRegistry.key(for: folder)) else { throw ToolFailure("The applet is not running; call build to open it.") }
+    guard services.applets.trust.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for applet \(LocalArtifact.id(for: folder)).") }
+    guard processes.isConnected(folder) else { throw ToolFailure("The applet is not running; call build to open it.") }
 
+    let settled = try await processes.settle(folder, evenIfHeld: false)
     let id = input["tabId"]?.string ?? "window-1"
-    guard let window = try windows(of: folder, services: services).first(where: { $0.id == id }) else { throw ToolFailure("The applet has no window \(id); tabs_context lists them.") }
+    guard let window = windows(settled, of: folder).first(where: { $0.id == id }) else { throw ToolFailure("The applet has no window \(id); tabs_context lists them.") }
 
-    let driver = SceneDriver(name: "Window \(id)", heading: window.title, loaded: loaded, clipboard: nil) { action in
-      try await runtime.runner(for: folder).act(action, on: window.scene)
+    let driver = SceneDriver(name: "Window \(id)", heading: window.title, console: { try await processes.console(of: folder) }, clipboard: nil) { action in
+      try await processes.act(action, on: window.scene, of: folder)
     }
+    var result = try await driver.perform(tool, input)
 
-    return try await runtime.withSettled(loaded) { errors in
-      var result = try await driver.perform(tool, input)
+    if !settled.errors.isEmpty { result.text = "The newest build failed, and the build before it still runs in the applet's windows:\n\(settled.errors)\n\nThis is from the build before:\n\(result.text)" }
 
-      if !errors.isEmpty { result.text = "The newest build failed, and the build before it still runs in the applet's windows:\n\(LoadedApplet.text(errors))\n\nThis is from the build before:\n\(result.text)" }
-
-      return result
-    }
+    return result
   }
 
   /// Opens the applet when it is not running, builds its newest sources even while the turn holds builds, and says what came of it.
   private static func build(_ folder: URL, services: AppServices) async throws -> String {
-    let runtime = services.applets
-    var notes = try await services.appletProcesses.updateIcon(of: folder).map { "applet.json: \($0)" }
-    let pending = runtime.trust.pendingGrantLines(of: folder)
+    let processes = services.appletProcesses
+    var notes = try await processes.updateIcon(of: folder).map { "applet.json: \($0)" }
+    let pending = services.applets.trust.pendingGrantLines(of: folder)
 
     services.appletSessions.refreshCard(for: folder)
 
@@ -107,27 +105,18 @@ public enum AppletTools {
 
     guard !AppletSources.files(in: folder).isEmpty else { return (notes + ["The applet has no Swift files yet, so there is nothing to build."]).joined(separator: "\n\n") }
 
-    if !runtime.isAppletConnected(folder) {
-      try await services.appletProcesses.open(folder)
+    if !processes.isConnected(folder) { try await processes.open(folder) }
 
-      for _ in 0..<300 where !runtime.isAppletConnected(folder) {
-        try await Task.sleep(for: .milliseconds(100))
-      }
-    }
+    let settled = try await processes.settle(folder, evenIfHeld: true)
+    guard settled.errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the applet's windows:\n\(settled.errors)"]).joined(separator: "\n\n") }
 
-    guard let loaded = runtime.loadedApplet(at: ArtifactRegistry.key(for: folder)), runtime.isAppletConnected(folder) else { throw ToolFailure("The applet did not connect to Theseus.") }
+    let windows = windows(settled, of: folder)
+    var lines = ["Built and loaded."]
 
-    return try await runtime.withSettled(loaded, evenIfHeld: true) { errors in
-      guard errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the applet's windows:\n\(LoadedApplet.text(errors))"]).joined(separator: "\n\n") }
+    lines.append(windows.isEmpty ? "It declares no window." : "Windows:\n" + windows.map { "- \($0.id): \($0.title)" }.joined(separator: "\n"))
 
-      let windows = try windows(of: folder, services: services)
-      var lines = ["Built and loaded."]
+    if let report = describe(try await processes.loadReport(of: folder)) { lines.append(report) }
 
-      lines.append(windows.isEmpty ? "It declares no window." : "Windows:\n" + windows.map { "- \($0.id): \($0.title)" }.joined(separator: "\n"))
-
-      if let report = describe(try await runtime.loadReport(of: folder)) { lines.append(report) }
-
-      return (notes + [lines.joined(separator: "\n")]).joined(separator: "\n\n")
-    }
+    return (notes + [lines.joined(separator: "\n")]).joined(separator: "\n\n")
   }
 }

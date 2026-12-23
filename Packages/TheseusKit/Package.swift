@@ -14,6 +14,7 @@ let package = Package(
     .library(name: "StatsSnapshot", targets: ["StatsSnapshot"]),
     .library(name: "Usage", targets: ["Usage"]),
     .library(name: "TheseusApp", targets: ["TheseusApp"]),
+    .library(name: "AppletHost", targets: ["AppletHost"]),
     .library(name: "WidgetViews", targets: ["WidgetViews"])
   ],
   dependencies: [
@@ -59,6 +60,8 @@ let package = Package(
         .process("Widget/widget-guide.md"), .process("Widget/widget-host.css")
       ]
     ),
+    // Runs the applets in the Dock from the agent, so they need no Theseus: their builds, data files, requests and versions.
+    .target(name: "AppletHost", dependencies: ["TheseusCore", "TheseusStorage", "Triggers"]),
     // The views of the desktop widgets, which the widget extension links.
     .target(name: "WidgetViews", dependencies: ["StatsSnapshot"], resources: [.process("Widgets.xcstrings")]),
     // The applet kit's sources, built here only for its tests; Theseus.app embeds the framework project.yml builds from the same folder.
@@ -74,6 +77,7 @@ let package = Package(
     .testTarget(name: "TheseusUITests", dependencies: ["TestSupport", "TheseusUI"]),
     .testTarget(name: "TheseusAppTests", dependencies: ["TestSupport", "TheseusApp"], exclude: ["Fixtures"]),
     .testTarget(name: "TheseusAppletKitTests", dependencies: ["TheseusApp", "TheseusAppletKit"]),
+    .testTarget(name: "AppletHostTests", dependencies: ["AppletHost", "TheseusCore", "Triggers"]),
     .testTarget(name: "WidgetViewsTests", dependencies: ["WidgetViews"])
   ],
   swiftLanguageModes: [.v6]

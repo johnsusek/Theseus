@@ -2,13 +2,13 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// The applet's way to its Claude panel, which Theseus owns: the toolbar button and menu command that show it, the activation reports
-/// that hide it while another app is in front, and the banner for a build that fails outside a turn.
+/// The applet's way to its Claude panel, which Theseus owns and the agent starts Theseus for: the toolbar button and menu command that
+/// show it, the activation reports that hide it while another app is in front, and the banner for a build that fails outside a turn.
 @MainActor @Observable
 final class ShellClaude {
   static let shared = ShellClaude()
 
-  /// What Theseus said of the newest sources that do not build, nil while they build or a turn runs.
+  /// What the agent said of the newest sources that do not build, nil while they build or a turn runs.
   var buildProblem: String?
   /// A trigger's run works on new files, which the Claude button shows.
   var isWorking = false

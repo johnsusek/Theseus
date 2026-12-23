@@ -5,11 +5,12 @@ import Observation
 import TheseusCore
 import Triggers
 
-/// Theseus runs an applet's triggers itself, confined like every conversation in the applet; the agent skips them. Two seconds after the last
-/// file dropped on an applet's windows, each approved `on: attachments` trigger gets those files: a run is a new conversation in the applet
-/// with the trigger's model and effort, its prompt the trigger's text and up to 20 of the files, and one run works at a time for each
-/// applet. While a run works the applet's Claude button shows it, and the panel comes up only when the run asks a question. The applet's File >
-/// Triggers lists its triggers, and a trigger that waits for approval puts a card in the panel once no turn runs.
+/// Theseus runs an applet's triggers itself, confined like every conversation in the applet; the agent only lists them in the applet's File >
+/// Triggers and starts Theseus for a dropped file that one waits on. Two seconds after the last file dropped on an applet's windows, each
+/// approved `on: attachments` trigger gets those files: a run is a new conversation in the applet with the trigger's model and effort, its
+/// prompt the trigger's text and up to 20 of the files, and one run works at a time for each applet. While a run works the applet's Claude
+/// button shows it, and the panel comes up only when the run asks a question. A trigger that waits for approval puts a card in the panel
+/// once no turn runs.
 @MainActor @Observable
 final class AppletTriggers {
   private struct Run {
@@ -21,7 +22,7 @@ final class AppletTriggers {
   }
 
   private unowned let services: AppServices
-  /// The applets whose processes are connected, by folder path, whose menus and cards follow their triggers.
+  /// The applets whose processes are connected, by folder path, whose cards follow their triggers.
   private var connected: [String: URL] = [:]
   /// The working runs, by folder path.
   private var runs: [String: Run] = [:]
@@ -29,15 +30,14 @@ final class AppletTriggers {
   /// Files dropped since the last runs were queued, by folder path, and the wait that queues them.
   @ObservationIgnored private var imports: [String: [String]] = [:]
   @ObservationIgnored private var settles: [String: Task<Void, Never>] = [:]
-  /// What each applet's File > Triggers and card show now, by folder path, so an unchanged list is not sent again.
-  @ObservationIgnored private var menus: [String: [ShellMenuItem]] = [:]
+  /// The trigger each applet's card shows now, by folder path, so an unchanged card is not made again.
   @ObservationIgnored private var cards: [String: String] = [:]
 
   init(services: AppServices) { self.services = services }
 
   func start() { keepCurrent(self) { $0.follow() } }
 
-  /// The applet's process connected: its trigger files are followed and its menu and button are sent.
+  /// The applet's process connected: its trigger files are followed and its Claude button shows whether a run works.
   func connected(_ folder: URL) {
     let folder = folder.standardizedFileURL
     let files = services.files(in: folder)
@@ -45,9 +45,8 @@ final class AppletTriggers {
     // A first scan before the watch, which only reports changes.
     files.scan(stamp: .now)
     connected[folder.path] = folder
-    menus[folder.path] = nil
     services.watchProjectFiles()
-    services.applets.appletProcess(of: folder)?.runner.setTriggerRunning(runs[folder.path] != nil)
+    services.appletProcesses.setTriggerRunning(runs[folder.path] != nil, in: folder)
   }
 
   /// The applet quit. Its runs and queued files go on, since they work in Theseus.
@@ -58,18 +57,10 @@ final class AppletTriggers {
 
   private func items(in folder: URL) -> [TriggerItem] { services.triggers.items(in: services.files(in: folder)) }
 
-  /// The menus and cards of connected applets, and the end of each working run.
+  /// The cards of connected applets, and the end of each working run.
   private func follow() {
     for (path, folder) in connected {
-      let items = items(in: folder)
-      let menu = items.map(Self.menuItem)
-
-      if menus[path] != menu {
-        menus[path] = menu
-        services.applets.appletProcess(of: folder)?.runner.setTriggers(menu)
-      }
-
-      let waiting = items.first { $0.state == .unapproved || $0.state == .edited }?.path ?? ""
+      let waiting = items(in: folder).first { $0.state == .unapproved || $0.state == .edited }?.path ?? ""
 
       if cards[path] != waiting, !services.appletSessions.isRunning(folder) {
         cards[path] = waiting
@@ -91,29 +82,8 @@ final class AppletTriggers {
     }
   }
 
-  private static func menuItem(_ item: TriggerItem) -> ShellMenuItem {
-    switch item.state {
-    case .approved: ShellMenuItem(id: item.path, title: item.name, isOn: true)
-    case .paused: ShellMenuItem(id: item.path, title: item.name, subtitle: String(localized: .triggerStatePaused))
-    case .pausedAll: ShellMenuItem(id: item.path, title: item.name, subtitle: String(localized: .triggerStatePausedAll))
-    case .unapproved: ShellMenuItem(id: item.path, title: item.name, subtitle: String(localized: .triggerStateUnapproved))
-    case .edited: ShellMenuItem(id: item.path, title: item.name, subtitle: String(localized: .triggerStateEdited))
-    case .problem(let problem): ShellMenuItem(id: item.path, title: item.name, subtitle: problem.localizedDescription, isEnabled: false, help: problem.localizedDescription)
-    }
-  }
-
-  /// File > Triggers: pauses or resumes an approved trigger, or opens the approval sheet for one that waits.
-  func choose(_ path: String, in folder: URL) {
-    guard let item = items(in: folder).first(where: { $0.path == path }) else { return }
-
-    switch item.state {
-    case .approved, .paused, .pausedAll: services.triggers.togglePaused(path)
-    case .unapproved, .edited: approve(path, in: folder)
-    case .problem: return
-    }
-  }
-
-  private func approve(_ path: String, in folder: URL) {
+  /// Opens the approval sheet for a trigger that waits, from the panel's card or the applet's File > Triggers.
+  func approve(_ path: String, in folder: URL) {
     services.appletPanels.show(folder)
     services.appletPanels.panel(for: folder).triggerApproval.approveTrigger(at: path)
   }
@@ -199,7 +169,7 @@ final class AppletTriggers {
       record.session = session.id
       runs[folder.path] = Run(folder: folder, trigger: queued.trigger, session: session, record: record)
       save(record, for: queued.trigger)
-      services.applets.appletProcess(of: folder)?.runner.setTriggerRunning(true)
+      services.appletProcesses.setTriggerRunning(true, in: folder)
       showInPanel(session, of: folder)
 
       guard let live = session.live else { throw ToolFailure("The run's conversation did not start.") }
@@ -242,7 +212,7 @@ final class AppletTriggers {
   /// The working run ended: the next one starts.
   private func done(_ folder: URL) {
     queues[folder.path]?.finish()
-    services.applets.appletProcess(of: folder)?.runner.setTriggerRunning(false)
+    services.appletProcesses.setTriggerRunning(false, in: folder)
     next(folder)
   }
 

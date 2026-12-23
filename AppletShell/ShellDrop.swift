@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Every applet window takes files dropped on it. The shell opens each one, which the drop lets the sandbox do, and hands Theseus its
-/// name and handle; Theseus copies it into the applet's `attachments/`. Files that were refused are named in an alert on the window.
+/// Every applet window takes files dropped on it. The shell opens each one, which the drop lets the sandbox do, and hands the agent its
+/// name and handle; the agent copies it into the applet's `attachments/`. Files that were refused are named in an alert on the window.
 struct ShellDrop: ViewModifier {
-  /// Theseus refuses larger files too; checking first spares sending them.
+  /// The agent refuses larger files too; checking first spares sending them.
   private static let maxBytes = 500 << 20
 
   @State private var refused: [String] = []

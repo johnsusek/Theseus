@@ -1,7 +1,7 @@
 import AppKit
 @_spi(Host) import TheseusAppletKit
 
-/// Theseus's calls to the shell: a runner's, with windows opened after each load, pictures taken with ScreenCaptureKit, and quit.
+/// The agent's calls to the shell: a runner's, with windows opened after each load, pictures taken with ScreenCaptureKit, and quit.
 final class ShellService: RunnerService, AppletShellProtocol, @unchecked Sendable {
   /// SceneTools' own picture leaves out the toolbar and draws the sidebar blank in a real window.
   override func answer(_ call: RunnerCall) async throws -> Data {
@@ -30,7 +30,7 @@ final class ShellService: RunnerService, AppletShellProtocol, @unchecked Sendabl
       do {
         Runner.shared.data(for: applet).setAttachments(try JSONDecoder().decode([TheseusAttachment].self, from: attachments))
       } catch {
-        ShellConnection.shared.note("Theseus sent attachments that do not decode: \(error)")
+        ShellConnection.shared.note("The agent sent attachments that do not decode: \(error)")
       }
     }
   }
@@ -43,11 +43,28 @@ final class ShellService: RunnerService, AppletShellProtocol, @unchecked Sendabl
     do {
       menu.items = try JSONDecoder().decode([ShellMenuItem].self, from: items)
     } catch {
-      ShellConnection.shared.note("Theseus sent menu items that do not decode: \(error)")
+      ShellConnection.shared.note("The agent sent menu items that do not decode: \(error)")
     }
   }
 
   func setTriggerRunning(_ running: Bool) { Task { @MainActor in ShellClaude.shared.isWorking = running } }
+
+  func showProblem(message: String, detail: String) {
+    Task { @MainActor in
+      let alert = NSAlert()
+
+      alert.alertStyle = .warning
+      alert.messageText = message
+      alert.informativeText = detail
+
+
+      if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+        alert.beginSheetModal(for: window, completionHandler: nil)
+      } else {
+        alert.runModal()
+      }
+    }
+  }
 
   func quit(reply: @escaping @Sendable () -> Void) {
     reply()

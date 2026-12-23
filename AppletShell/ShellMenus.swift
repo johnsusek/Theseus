@@ -6,7 +6,7 @@ import AppKit
 enum ShellMenus {
   private static let windowsDelegate = WindowsMenuDelegate()
   private static let claudeCommand = ClaudeCommand()
-  /// File > Revert To, the newest versions Theseus sent.
+  /// File > Revert To, the newest versions the agent sent.
   static let versions = ShellListMenu(empty: .Shell.menuNoVersions) { id in ShellConnection.shared.tell { $0.revert(to: id) } }
   /// File > Triggers, the applet's triggers, checked while they run on new files.
   static let triggers = ShellListMenu(empty: .Shell.menuNoTriggers) { id in ShellConnection.shared.tell { $0.chooseTrigger(id) } }
@@ -108,7 +108,7 @@ enum ShellMenus {
   }
 }
 
-/// A submenu of items Theseus sends, each sending its id back when chosen. With none, it shows one disabled item saying so.
+/// A submenu of items the agent sends, each sending its id back when chosen. With none, it shows one disabled item saying so.
 @MainActor
 final class ShellListMenu: NSObject, NSMenuDelegate {
   var items: [ShellMenuItem] = []

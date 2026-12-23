@@ -1,24 +1,23 @@
 import Foundation
 import Synchronization
-import TheseusCore
 
 /// Serializes a runner's writes with its folder watcher off the main actor.
-actor AppletDataStore {
+package actor AppletDataStore {
   private let folder: URL
   private let limits: ArtifactDataLimits
   private let active = Mutex(true)
   private var snapshot = ArtifactRoutes.Snapshot()
   private var revision = -1
 
-  init(folder: URL) {
+  package init(folder: URL) {
     self.folder = folder
     limits = .of(folder)
   }
 
-  nonisolated func stop() { active.withLock { $0 = false } }
+  package nonisolated func stop() { active.withLock { $0 = false } }
 
   /// Every data file, read again: the snapshot a build loads with.
-  func files() throws -> Data {
+  package func files() throws -> Data {
     guard active.withLock({ $0 }) else { throw CancellationError() }
 
     snapshot = ArtifactRoutes.dataFiles(in: folder, keeping: snapshot)
@@ -27,7 +26,7 @@ actor AppletDataStore {
 
   /// The data files among `names` that changed since the last snapshot or change sent, or among all of them when `names` is nil, as
   /// an encoded RunnerFileChanges; nil when none did. A collection's name lists its folder again.
-  func changes(names: Set<String>?) throws -> Data? {
+  package func changes(names: Set<String>?) throws -> Data? {
     guard active.withLock({ $0 }) else { throw CancellationError() }
 
     let updated = names.map { snapshot.reading($0, in: folder) } ?? ArtifactRoutes.dataFiles(in: folder, keeping: snapshot)
@@ -40,7 +39,7 @@ actor AppletDataStore {
 
   /// Writes a data file, or with nil data removes a record, when it still holds `expected`. Returns the file as it is afterwards, and
   /// why the change failed.
-  func write(_ name: String, data: Data?, expected: Data?) throws -> (Data, String?) {
+  package func write(_ name: String, data: Data?, expected: Data?) throws -> (Data, String?) {
     guard active.withLock({ $0 }) else { throw CancellationError() }
     guard ArtifactRoutes.dataFile(name, in: folder) != nil, data != nil || ArtifactRoutes.record(name) != nil else { throw ToolFailure("\(name) is not a data file name.") }
 
@@ -75,14 +74,14 @@ actor AppletDataStore {
   }
 
   /// An applet's attachments, each unused while no data file in the snapshot holds its path.
-  func attachments() throws -> [AppletAttachments.Attachment] {
+  package func attachments() throws -> [AppletAttachments.Attachment] {
     guard active.withLock({ $0 }) else { throw CancellationError() }
 
     return try AppletAttachments(folder: folder).list(data: snapshot.files)
   }
 
   /// Runs a batch between the runner's own writes, so neither sees the other half done.
-  func writeBatch(_ changes: [String: Data?], replacing expected: [String: Data?]) throws {
+  package func writeBatch(_ changes: [String: Data?], replacing expected: [String: Data?]) throws {
     try active.withLock { running in
       guard running else { throw CancellationError() }
 

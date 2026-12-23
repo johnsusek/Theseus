@@ -27,10 +27,7 @@ extension AppletTools {
       let result = try await DataScript.update(arguments.script, over: collection.records)
       let batch = try AppletDataTools.batch(result, in: collection, named: arguments.collection)
 
-      if !batch.changes.isEmpty {
-        try await services.applets.saveBatch(batch.changes, replacing: batch.expected, in: folder)
-        await services.applets.resendData(folder)
-      }
+      if !batch.changes.isEmpty { try await services.appletProcesses.saveBatch(batch.changes, replacing: batch.expected, in: folder) }
 
       let counts = "\(arguments.collection): \(result.changed.count) changed, \(result.deleted.count) deleted, \(result.unchanged) unchanged."
 
@@ -55,11 +52,13 @@ extension AppletTools {
 
   /// What the running applet's collections hold, from its load report, once its newest build has settled.
   static func collectionsReport(_ folder: URL, services: AppServices) async throws -> String {
-    let runtime = services.applets
-    guard runtime.isAppletConnected(folder), let loaded = runtime.loadedApplet(at: ArtifactRegistry.key(for: folder)) else { return "The applet is not running, so there is no report of its collections; call build to open it." }
+    let processes = services.appletProcesses
+    guard processes.isConnected(folder) else { return "The applet is not running, so there is no report of its collections; call build to open it." }
 
     // Built even during a turn, so a record type changed with the records reports on the new type.
-    return try await runtime.withSettled(loaded, evenIfHeld: true) { _ in describe(try await runtime.loadReport(of: folder)) ?? "The applet's windows have read no collection yet." }
+    _ = try await processes.settle(folder, evenIfHeld: true)
+
+    return describe(try await processes.loadReport(of: folder)) ?? "The applet's windows have read no collection yet."
   }
 
   static func describe(_ report: AppletLoadReport) -> String? {

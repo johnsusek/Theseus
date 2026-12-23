@@ -6,7 +6,7 @@ enum ShellApplet {
   static let name = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? id
 }
 
-/// Runs an applet in its own process: connects to Theseus, opens the applet's windows and owns its menu bar.
+/// Runs an applet in its own process: connects to Theseus's agent, opens the applet's windows and owns its menu bar.
 @MainActor
 final class ShellDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {

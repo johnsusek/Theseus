@@ -4,7 +4,8 @@ import TheseusCore
 
 /// Builds applet folders and loads each build into a runner of the pool, one sandboxed process per applet. A runner that
 /// exits without Theseus asking crashed its applet, which is turned off with a notice. It holds what the user decided (`trust`), what
-/// applets ask of Theseus (`context`) and Claude's changes to applets (`changes`).
+/// applets ask of Theseus (`context`) and Claude's changes to applets (`changes`). An applet in the Dock is the agent's to run, and
+/// Theseus reaches it through `AppletProcesses`.
 @MainActor @Observable
 public final class AppletRuntime {
   @ObservationIgnored private let builds: AppletBuilds
@@ -14,8 +15,8 @@ public final class AppletRuntime {
   @ObservationIgnored public private(set) lazy var trust = AppletTrust(runtime: self, localArtifacts: localArtifacts)
   @ObservationIgnored private(set) lazy var context = ContextService(runtime: self)
   @ObservationIgnored private(set) lazy var changes = AppletChanges(runtime: self)
-  /// What runners and applet processes send, filed by their slot.
-  @ObservationIgnored private(set) lazy var hostCalls = RunnerHostCalls(
+  /// What runners send, filed by their slot.
+  @ObservationIgnored private lazy var hostCalls = RunnerHostCalls(
     log: { [weak self] slot, line in self?.logged(slot, line) },
     write: { [weak self] slot, name, data, expected in await self?.write(slot, name, data, expected) ?? (nil, "Theseus is quitting.") },
     keepDrafts: { [weak self] slot, drafts in self?.keepDrafts(slot, drafts) },
@@ -27,8 +28,6 @@ public final class AppletRuntime {
     exited: { [weak self] slot in self?.runnerExited(slot) }
   )
   @ObservationIgnored private(set) lazy var pool = RunnerPool(calls: hostCalls)
-  /// The applets whose own processes are connected, by folder path.
-  @ObservationIgnored private var dockRunners: [String: ProcessRunner] = [:]
   @ObservationIgnored private var stores: [String: AppletDataStore] = [:]
   @ObservationIgnored private var watches: [String: Task<Void, Never>] = [:]
   /// Every applet met in this launch, by folder path; only those that are on build.
@@ -53,24 +52,18 @@ public final class AppletRuntime {
 
     self.services = services
     localArtifacts = services.localArtifacts
-    builds = AppletBuilds(sdk: sdk, directory: PoolRunner.buildCache, moduleCache: PoolRunner.moduleCache)
+    builds = AppletBuilds(sdk: sdk, directory: PoolRunner.buildCache, moduleCache: AppletBuilds.moduleCache)
   }
 
   /// The runner identity an applet's tab or list shows a scene of, known once its runner has started.
   func identity(of folder: URL) -> AppExtensionIdentity? { pool.identity(of: folder) }
 
   /// The runner that runs the applet now.
-  func runner(for folder: URL) throws -> any AppletRunner {
-    guard let runner = runner(of: folder) else { throw ToolFailure("The applet is not running.") }
+  func runner(for folder: URL) throws -> PoolRunner {
+    guard let runner = pool.runner(of: folder) else { throw ToolFailure("The applet is not running.") }
 
     return runner
   }
-
-  /// An applet's own process, or the pool's runner that holds the applet.
-  func runner(of folder: URL) -> (any AppletRunner)? { dockRunners[ArtifactRegistry.key(for: folder)] ?? pool.runner(of: folder) }
-
-  /// The folder of the runner or applet process that files its messages under `slot`.
-  private func folder(in slot: Int) -> URL? { pool.folder(in: slot) ?? dockRunners.values.first { $0.slot == slot }?.folder }
 
   /// The address of an applet's Viewer tab. The first tab is named by an empty mount, which is how the Artifacts list opens it, so
   /// the applet opening it by id lands in the same tab.
@@ -270,25 +263,21 @@ public final class AppletRuntime {
       return
     }
 
-    let path = loaded.folder.path
-    let started = ContinuousClock.now
-    let claim: (runner: any AppletRunner, evicted: URL?)?
-
-    // A Dock applet runs only in its own process, so its builds wait for that process to connect.
-    if let applet = dockRunners[path] {
-      claim = (applet, nil)
-    } else if AppletBundle.isDocked(loaded.folder) {
+    // A Dock applet runs only in its own process, which the agent builds for.
+    guard !AppletBundle.isDocked(loaded.folder) else {
       if loaded.requested == generation { loaded.requested = loaded.generation }
 
       return
-    } else {
-      claim = pool.claim(loaded.folder) { [loadedApplets] folders in
-        folders.filter { folder in
-          guard let other = loadedApplets[folder.path] else { return true }
+    }
 
-          return other.visiblePages.isEmpty && other.toolUses == 0
-        }.min { (loadedApplets[$0.path]?.lastShown ?? .distantPast) < (loadedApplets[$1.path]?.lastShown ?? .distantPast) }
-      }
+    let path = loaded.folder.path
+    let started = ContinuousClock.now
+    let claim = pool.claim(loaded.folder) { [loadedApplets] folders in
+      folders.filter { folder in
+        guard let other = loadedApplets[folder.path] else { return true }
+
+        return other.visiblePages.isEmpty && other.toolUses == 0
+      }.min { (loadedApplets[$0.path]?.lastShown ?? .distantPast) < (loadedApplets[$1.path]?.lastShown ?? .distantPast) }
     }
 
     guard let (runner, evicted) = claim else {
@@ -318,7 +307,7 @@ public final class AppletRuntime {
     do {
       let capabilities = trust.grants(of: loaded.folder).capabilities
       let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: AppletSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
-        guard self.runner(of: loaded.folder) === runner, trust.mayServe(loaded.folder),
+        guard pool.runner(of: loaded.folder) === runner, trust.mayServe(loaded.folder),
               let store = stores[path] else { throw CancellationError() }
 
         let files = try await store.files()
@@ -327,16 +316,12 @@ public final class AppletRuntime {
         return files
       }
 
-      guard self.runner(of: loaded.folder) === runner else { return }
+      guard pool.runner(of: loaded.folder) === runner else { return }
 
       if trust.mayServe(loaded.folder), generation > loaded.generation {
         loaded.loaded(contents, generation: generation, name: name(of: loaded.folder))
-
-        if runner is ProcessRunner { Task { await sendAttachments(loaded.folder) } }
         log.info("Applet \(loaded.id, privacy: .public) build \(generation) loaded in runner \(runner.slot) in \(started.duration(to: .now), privacy: .public)")
-
-        // A Dock applet shows no lists in Theseus.
-        if !AppletBundle.isDocked(loaded.folder) { trust.recordLists(of: loaded) }
+        trust.recordLists(of: loaded)
       }
     } catch let failure as RunnerLaunchFailure {
       // The slot is at fault, not the applet, so the applet moves to the next slot. A newer build's send makes that move itself.
@@ -358,133 +343,11 @@ public final class AppletRuntime {
     revision += 1
   }
 
-  // MARK: Applets
-
-  /// An applet's own process said hello. Its builds load there, and it keeps the applet awake while it runs, since nothing in Theseus shows
-  /// an applet.
-  func appletConnected(_ runner: ProcessRunner) {
-    let path = runner.folder.path
-    let replaced = dockRunners.updateValue(runner, forKey: path)
-    let loaded = load(runner.folder)
-
-    if replaced == nil { loaded.pages += 1 }
-
-    loaded.idleTask?.cancel()
-    loaded.idleTask = nil
-    // The new process holds no build yet, so the newest one loads again.
-    loaded.runnerExited()
-    loaded.parked = true
-
-    do {
-      try trust.trustApplet(runner)
-    } catch {
-      loaded.print(error.localizedDescription)
-      log.error("Applet \(path, privacy: .public) not trusted: \(error.localizedDescription, privacy: .public)")
-    }
-
-    wake(loaded)
-    revision += 1
-  }
-
-  /// The applet's process quit or crashed; the next one to connect loads the newest build again.
-  func appletDisconnected(_ runner: ProcessRunner) {
-    let path = runner.folder.path
-    guard dockRunners[path] === runner else { return }
-
-    dockRunners[path] = nil
-    guard let loaded = loadedApplets[path] else { return }
-
-    loaded.pages -= 1
-    loaded.runnerExited()
-    loaded.parked = true
-    loaded.announce()
-    revision += 1
-    parkWhenIdle(loaded)
-  }
-
-  func isAppletConnected(_ folder: URL) -> Bool { dockRunners[ArtifactRegistry.key(for: folder)] != nil }
-
-  /// The applet's own process and its data store, while both exist.
-  func appletProcess(of folder: URL) -> (runner: ProcessRunner, store: AppletDataStore)? {
-    let path = ArtifactRegistry.key(for: folder)
-    guard let runner = dockRunners[path], let store = stores[path] else { return nil }
-
-    return (runner, store)
-  }
-
-  /// Sends the applet's process every data file that differs from what it has, after a restore or a data tool changed many at once, and
-  /// the attachments with their unused flags.
-  func resendData(_ folder: URL) async {
-    guard let (runner, store) = appletProcess(of: folder) else { return }
-
-    do {
-      if let changes = try await store.changes(names: nil), appletProcess(of: folder)?.runner === runner { runner.setFileChanges(folder: runner.folder, changes: changes) }
-    } catch is CancellationError {
-      return
-    } catch {
-      log.error("Data of \(folder.path, privacy: .public) not sent: \(error.localizedDescription, privacy: .public)")
-    }
-
-    await sendAttachments(folder)
-  }
-
-  // MARK: Attachments
-
-  /// Copies the file at `url` into the applet in `folder`, such as a file attached to the applet panel's prompt, and returns the copy's
-  /// attachment. Claude reads its preview and writes its path into records.
-  func importAttachment(at url: URL, into folder: URL) async throws -> AppletAttachments.Attachment {
-    let handle = try FileHandle(forReadingFrom: url)
-    defer {
-      do {
-        try handle.close()
-      } catch {
-        log.error("Attachment source not closed: \(error.localizedDescription, privacy: .public)")
-      }
-    }
-
-    return try await importAttachment(handle, named: url.lastPathComponent, into: folder)
-  }
-
-  /// A file dropped on one of the applet's windows, which its shell opened. Returns the encoded attachment and its path in the applet.
-  func importAttachment(named name: String, from handle: FileHandle, into folder: URL) async throws -> (encoded: Data, path: String) {
-    let attachment = try await importAttachment(handle, named: name, into: folder)
-
-    return (try JSONEncoder().encode(Self.kitAttachment(attachment)), attachment.path)
-  }
-
-  private func importAttachment(_ handle: FileHandle, named name: String, into folder: URL) async throws -> AppletAttachments.Attachment {
-    guard AppletBundle.isDocked(folder) else { throw ToolFailure("Only a Dock applet takes attachments.") }
-
-    let attachment = try await Task.detached { try AppletAttachments(folder: folder).importFile(name: name, from: handle) }.value
-
-    await sendAttachments(folder)
-    return attachment
-  }
-
-  /// Sends the applet's process its attachments with their unused flags, when the list changed since the last send.
-  func sendAttachments(_ folder: URL) async {
-    guard let (runner, store) = appletProcess(of: folder) else { return }
-
-    do {
-      let encoded = try JSONEncoder().encode(try await store.attachments().map(Self.kitAttachment))
-      guard appletProcess(of: folder)?.runner === runner else { return }
-
-      runner.setAttachments(encoded)
-    } catch is CancellationError {
-    } catch {
-      log.error("Attachments of \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  private static func kitAttachment(_ attachment: AppletAttachments.Attachment) -> TheseusAttachment {
-    TheseusAttachment(path: attachment.path, name: attachment.name, added: attachment.added, bytes: attachment.bytes, isImage: attachment.isImage, isUnused: attachment.isUnused)
-  }
-
   // MARK: What runners send
 
   /// A line the slot's applet logged, cut to 2,000 characters, and at most 50 lines a second.
   private func logged(_ slot: Int, _ line: String) {
-    guard let folder = folder(in: slot), let loaded = loadedApplets[folder.path] else { return }
+    guard let folder = pool.folder(in: slot), let loaded = loadedApplets[folder.path] else { return }
 
     let second = Int(Date.now.timeIntervalSince1970)
 
@@ -501,12 +364,12 @@ public final class AppletRuntime {
 
   /// Writes a data file the slot's applet set, or with nil data removes a record.
   private func write(_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?) {
-    guard let folder = folder(in: slot), let store = stores[folder.path], let loaded = loadedApplets[folder.path],
+    guard let folder = pool.folder(in: slot), let store = stores[folder.path], let loaded = loadedApplets[folder.path],
           trust.mayServe(folder) else { return (nil, "This applet is stopped.") }
 
     do {
       let (change, failure) = try await store.write(name, data: data, expected: expected)
-      guard stores[folder.path] === store, self.folder(in: slot) == folder else { return (nil, "This applet is stopped.") }
+      guard stores[folder.path] === store, pool.folder(in: slot) == folder else { return (nil, "This applet is stopped.") }
 
       if let failure { loaded.print(failure) }
 
@@ -517,31 +380,28 @@ public final class AppletRuntime {
   }
 
   private func keepDrafts(_ slot: Int, _ drafts: Data) {
-    guard let folder = folder(in: slot) else { return }
+    guard let folder = pool.folder(in: slot) else { return }
 
     self.drafts[folder.path] = drafts.isEmpty ? nil : drafts
   }
 
-  /// Replaces data files as one change, in turn with the runner's writes when the applet has a store.
+  /// Replaces data files as one change, in turn with the runner's writes when the applet has a store. The agent makes the change for an
+  /// applet in the Dock, which it runs.
   func saveBatch(_ changes: [String: Data?], replacing expected: [String: Data?], in folder: URL) async throws {
+    if AppletBundle.isDocked(folder) { return try await dock.saveBatch(changes, replacing: expected, in: folder) }
+
     guard let store = stores[folder.path] else { return try ArtifactRoutes.saveBatch(changes, replacing: expected, in: folder) }
 
     try await store.writeBatch(changes, replacing: expected)
   }
 
   private func answer(slot: Int, windowId: String, request: Data) async throws -> Data {
-    guard let folder = folder(in: slot) else { throw ToolFailure("The applet is not running.") }
+    guard let folder = pool.folder(in: slot) else { throw ToolFailure("The applet is not running.") }
 
     return try await context.answer(folder: folder.path, windowId: windowId, request: request)
   }
 
   // MARK: Applet data
-
-  /// What the running applet's kit found in the collections its views have read: counts, records that do not decode and keys the
-  /// record types do not have.
-  func loadReport(of folder: URL) async throws -> AppletLoadReport {
-    try JSONDecoder().decode(AppletLoadReport.self, from: await runner(for: folder).loadReport(folder: folder))
-  }
 
   /// The same watch handles approval, source builds and data for each visible or tool-used applet.
   private func folderChanged(_ path: String, _ change: TreeFileChange) async {
@@ -581,22 +441,17 @@ public final class AppletRuntime {
       Task { await loaded.build.current() }
     }
 
-    guard let runner = runner(of: loaded.folder), let store = stores[path] else { return }
+    guard names?.isEmpty != true, let runner = pool.runner(of: loaded.folder), let store = stores[path] else { return }
 
-    if names?.isEmpty != true {
-      do {
-        if let changes = try await store.changes(names: names), stores[path] === store, self.runner(of: loaded.folder) === runner {
-          runner.setFileChanges(folder: loaded.folder, changes: changes)
-        }
-      } catch is CancellationError {
-        return
-      } catch {
-        loaded.print(error.localizedDescription)
+    do {
+      if let changes = try await store.changes(names: names), stores[path] === store, pool.runner(of: loaded.folder) === runner {
+        runner.setFileChanges(folder: loaded.folder, changes: changes)
       }
+    } catch is CancellationError {
+      return
+    } catch {
+      loaded.print(error.localizedDescription)
     }
-
-    // A new attachment, or a record that now names one, changes the attachments' unused flags.
-    if runner is ProcessRunner { await sendAttachments(loaded.folder) }
   }
 
   // MARK: Windows
@@ -665,6 +520,16 @@ public final class AppletRuntime {
     case .off: return .off
     case .crashed: return .crashed
     case .on: break
+    }
+
+    // The agent runs an applet in the Dock and reports how its build stands.
+    if AppletBundle.isDocked(folder) {
+      switch dock.build(of: folder) {
+      case .running: return .running
+      case .building: return .building
+      case .failed: return .buildFailed
+      case .idle, nil: return .idle
+      }
     }
 
     guard let loaded = loadedApplets[folder.path] else { return .idle }
@@ -746,6 +611,9 @@ public final class AppletRuntime {
     loaded.build.stopObserving(self)
     park(loaded)
   }
+
+  /// Theseus's side of the applets in the Dock, which the agent runs.
+  var dock: AppletProcesses { services.appletProcesses }
 
   /// Runs a registry edit, then starts or stops each applet met in this launch whose approval the edit changed.
   func followApprovals(_ edit: () -> Bool) -> Bool {

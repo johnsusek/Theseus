@@ -57,7 +57,7 @@ extension ConversationController {
     }, rewound: { [self] prompts in
       refresh()
 
-      if case .appletPanel = host.style { try await services.appletHistory.restore(host.project, before: prompts) }
+      if case .appletPanel = host.style { try await services.appletProcesses.restore(host.project, before: prompts) }
     }, importAttachments: importedIntoApplet, returned: { [self] prompt, prefix, failure in
       restore(prompt, prefix: prefix)
 
@@ -88,7 +88,7 @@ extension ConversationController {
         continue
       }
 
-      let copy = try await services.applets.importAttachment(at: url, into: folder)
+      let copy = try await services.appletProcesses.importAttachment(at: url, into: folder)
       let file = folder.appending(path: copy.path)
 
       imported.append(PromptAttachment(pathOf: file))

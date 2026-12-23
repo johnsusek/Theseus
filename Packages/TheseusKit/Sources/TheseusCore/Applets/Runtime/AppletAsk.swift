@@ -1,35 +1,34 @@
 import ClaudeEngine
 import Foundation
-import TheseusCore
 
 /// Answers an applet's `theseus.ask` with one confined turn. Each applet gets `ArtifactRegistry.dailyAsks` calls a day, counted in the
 /// registry.
 @MainActor
-final class AppletAsk {
-  private let trust: AppletTrust
+package final class AppletAsk {
   private var inFlight: Set<String> = []
   private static let systemPrompt = "You answer questions from a small applet. Reply with the answer only, in plain text, as briefly as the question allows."
 
-  init(trust: AppletTrust) { self.trust = trust }
+  package init() {}
 
-  func ask(_ prompt: String, for loaded: LoadedApplet) async throws -> String {
+  /// Asks for the applet in `folder`, once `spend` has counted the call against the applet's day in the registry.
+  package func ask(_ prompt: String, for folder: URL, spend: () throws -> ArtifactRegistry.AskOutcome) async throws -> String {
     guard prompt.utf8.count <= 64 << 10 else { throw ToolFailure("ask(_:) takes at most 64 KB of text.") }
-    let path = loaded.folder.standardizedFileURL.path
+    let path = folder.standardizedFileURL.path
     guard inFlight.insert(path).inserted else { throw ToolFailure("This applet already has a question in progress.") }
     defer { inFlight.remove(path) }
 
-    switch try trust.spendAsk(by: loaded) {
+    switch try spend() {
     case .counted: break
     case .spent: throw ToolFailure("This applet has asked \(ArtifactRegistry.dailyAsks) questions today, its daily limit.")
     case .unrecorded: throw ToolFailure("The applet is not running.")
     }
 
-    return try await Self.confined(prompt, systemPrompt: Self.systemPrompt, for: loaded.folder.lastPathComponent)
+    return try await Self.confined(prompt, systemPrompt: Self.systemPrompt, for: folder.lastPathComponent)
   }
 
   /// One turn of a Haiku session with no tools, in an empty folder made for the call. Its result text, which never reaches a session
   /// with tools.
-  static func confined(_ prompt: String, systemPrompt: String, for name: String, limit: Duration = .seconds(60)) async throws -> String {
+  package static func confined(_ prompt: String, systemPrompt: String, for name: String, limit: Duration = .seconds(60)) async throws -> String {
     let scratch = FileManager.default.temporaryDirectory.appending(path: "theseus-ask-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     defer { discard(scratch) }
@@ -42,7 +41,7 @@ final class AppletAsk {
   }
 
   /// A session in `folder` with no settings files, no MCP servers, no project instructions, no memory and no saved transcript.
-  static func confinedOptions(in folder: URL) -> SessionOptions {
+  package static func confinedOptions(in folder: URL) -> SessionOptions {
     var options = SessionOptions(workingDirectory: folder)
     options.settingSources = []
     options.strictMcpConfig = true
@@ -53,7 +52,7 @@ final class AppletAsk {
   }
 
   /// Sends one prompt and waits for the result, at most `limit`.
-  static func run(_ prompt: String, options: SessionOptions, for name: String, limit: Duration) async throws -> String {
+  package static func run(_ prompt: String, options: SessionOptions, for name: String, limit: Duration) async throws -> String {
     let session = ClaudeSession(options: options)
     let events = session.events
 

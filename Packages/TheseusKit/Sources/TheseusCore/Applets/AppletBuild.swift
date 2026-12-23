@@ -1,6 +1,7 @@
 import Foundation
 import Subprocess
 import System
+import TheseusStorage
 
 /// How the last compile of an applet ended.
 public enum AppletBuildResult: Equatable, Sendable {
@@ -221,23 +222,28 @@ public final class AppletBuild {
   }
 }
 
-/// Theseus's applet builds, one per folder. Build numbers count up across every applet for the whole launch, so no two
+/// One process's applet builds, one per folder. Build numbers count up across every applet for the whole launch, so no two
 /// builds loaded into the runner share a module name or a file.
 @MainActor
 public final class AppletBuilds {
+  /// The module cache Theseus and its agent share.
+  public static let moduleCache = AppPaths.caches.appending(path: "AppletModules", directoryHint: .isDirectory)
+
   let sdk: AppletSDK
   private let directory: URL
   /// Clang modules the compiler builds from the SDK, shared by every applet's compile.
   let moduleCache: URL
   private var builds: [String: AppletBuild] = [:]
-  private var generation = 0
+  private var generation: Int
 
   /// `directory` holds a folder of builds per applet. What an earlier launch left there is removed, since only builds made in this
   /// launch are ever loaded. `moduleCache` sits outside it and is kept, since building it takes the first compile several seconds.
-  public init(sdk: AppletSDK, directory: URL, moduleCache: URL) {
+  /// Builds are numbered from `generation` up, for a host whose applets' processes outlive it with earlier builds still loaded.
+  public init(sdk: AppletSDK, directory: URL, moduleCache: URL, after generation: Int = 0) {
     self.sdk = sdk
     self.directory = directory
     self.moduleCache = moduleCache
+    self.generation = generation
 
     do {
       if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }

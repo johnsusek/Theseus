@@ -67,10 +67,6 @@ public final class QuitCoordinator {
       await servers
       await services.sessionStores.flush()
       await services.projectStates.flush()
-      // Dock applets run only while Theseus does, and quit before it so none asks the agent to start it again.
-      let applets = services.appletProcesses.connectedFolders
-      await services.appletProcesses.quitAll()
-      await services.appletHistory.commitAll(applets)
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
       sender.reply(toApplicationShouldTerminate: true)

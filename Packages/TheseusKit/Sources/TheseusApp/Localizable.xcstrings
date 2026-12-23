@@ -5608,17 +5608,6 @@
         }
       }
     },
-    "trigger.state.edited": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edited, not approved"
-          }
-        }
-      }
-    },
     "trigger.state.manual": {
       "extractionState": "manual",
       "localizations": {
@@ -5637,39 +5626,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next %(time)@"
-          }
-        }
-      }
-    },
-    "trigger.state.paused": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paused"
-          }
-        }
-      }
-    },
-    "trigger.state.pausedAll": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All Triggers Paused"
-          }
-        }
-      }
-    },
-    "trigger.state.unapproved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not approved"
           }
         }
       }

@@ -68,7 +68,7 @@ These additional packages were written to support Theseus.
 | Target | Folder | Role |
 | --- | --- | --- |
 | Theseus.app | `App/` | App delegate and app-wide strings over the TheseusApp library |
-| TheseusAgent | `Agent/` | Launch agent that runs triggers, collects stats and probes usage |
+| TheseusAgent | `Agent/` | Launch agent that runs triggers and the applets in the Dock, collects stats and probes usage |
 | TheseusWidgets | `DesktopWidgets/` | Desktop widgets drawn from `StatsSnapshot` |
 | TheseusRunner1 to 8 | `Runner/` | Sandboxed processes for applets, one applet each |
 | TheseusAppletKit | `Packages/TheseusKit/Sources/TheseusAppletKit/` | Framework that applets import |
