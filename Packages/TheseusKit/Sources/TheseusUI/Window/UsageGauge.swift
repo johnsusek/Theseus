@@ -4,13 +4,13 @@ import ClaudeEngine
 /// The plan limits in one image: the weekly limit as a ring and the 5-hour limit as a half-tone pie inside it, each in its own limit's
 /// color; a red disc once a limit is used up, unless usage credits are paying, which draws a dashed ring of the credits left with
 /// their count in the center and no pie (the 5-hour limit stops counting then). Past 90% the fullest limit's percent takes the pie's place. In a session whose model has a weekly limit of its own, such as Weekly Fable, the ring
-/// shows whichever weekly limit is fuller. With threshold colors off, every limit takes the normal color. Drawn when shown, so the colors follow the appearance.
+/// shows whichever weekly limit is fuller. Drawn when shown, so the colors follow the appearance.
 @MainActor
-package func planGauge(_ meter: PlanMeter, side: CGFloat, label: String, colored: Bool) -> NSImage {
+package func planGauge(_ meter: PlanMeter, side: CGFloat, label: String) -> NSImage {
   let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
     let center = NSPoint(x: rect.midX, y: rect.midY)
     let fraction = { (limit: PlanUsage.Limit?) in min(max((limit?.percent ?? 0) / 100, 0), 1) }
-    let color = { (limit: PlanUsage.Limit) in (colored ? MeterRow.Level(severity: limit.severity) : .normal).color }
+    let color = { (limit: PlanUsage.Limit) in MeterRow.Level(severity: limit.severity).color }
     let fullest = meter.limits.max { $0.percent < $1.percent }.flatMap { $0.percent > 90 ? $0 : nil }
     let width = 2.0
     let radius = side / 2 - 4 - width / 2
@@ -18,7 +18,7 @@ package func planGauge(_ meter: PlanMeter, side: CGFloat, label: String, colored
     // Credits paying: a dashed ring of the share of this month's credits left, counting down, with the credits left in its center,
     // or "?" while the balance is unknown.
     if meter.isOnCredits, let credits = meter.credits {
-      let level = colored ? MeterRow.Level(severity: credits.severity) : .normal
+      let level = MeterRow.Level(severity: credits.severity)
       let left = meter.creditsFraction
       let track = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
       let dash: [CGFloat] = [2, 1.5]
@@ -44,7 +44,7 @@ package func planGauge(_ meter: PlanMeter, side: CGFloat, label: String, colored
     }
 
     if meter.isFull {
-      (colored ? NSColor.systemRed : MeterRow.Level.normal.color).setFill()
+      NSColor.systemRed.setFill()
       NSBezierPath(ovalIn: rect.insetBy(dx: 4, dy: 4)).fill()
       return true
     }

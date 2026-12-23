@@ -73,7 +73,7 @@ struct PlanMeterTests {
       let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
       NSGraphicsContext.saveGraphicsState()
       NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-      planGauge(meter, side: side, label: "", colored: true).draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
+      planGauge(meter, side: side, label: "").draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
       NSGraphicsContext.restoreGraphicsState()
       return rep
     }
@@ -117,7 +117,7 @@ struct PlanMeterTests {
     let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    planGauge(meter, side: side, label: "", colored: true).draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
+    planGauge(meter, side: side, label: "").draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
     NSGraphicsContext.restoreGraphicsState()
     // Image points start at the bottom left, while bitmap rows run from the top.
     let alpha = { (horizontal: Double, vertical: Double) in rep.colorAt(x: Int(horizontal * scale), y: Int((side - vertical) * scale))?.alphaComponent ?? -1 }

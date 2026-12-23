@@ -22,7 +22,6 @@ struct AppSettingsTests {
 
   @Test(arguments: [
     (AppSettings.Key.promptSuggestions, "PromptSuggestions"),
-    (.usageThresholdColors, "UsageThresholdColors"),
     (.sidebarHiddenLists, "SidebarHiddenLists"),
     (.transcriptFontSize, "TranscriptFontSize"),
     (.activityImageSize, "ActivityImageSize"),

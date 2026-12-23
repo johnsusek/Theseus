@@ -12,9 +12,9 @@ public final class GeneralSettings {
     didSet { AppSettings.shared.write(promptSuggestions, .promptSuggestions) }
   }
 
-  /// Colors the plan usage gauge orange and red as limits near their end. The gauge's context menu changes it.
-  var usageThresholdColors = AppSettings.shared.read(.usageThresholdColors) ?? true {
-    didSet { AppSettings.shared.write(usageThresholdColors, .usageThresholdColors) }
+  /// The prompt row's controls hidden from its context menu, by `PromptBar` key.
+  var promptHiddenControls = Set(AppSettings.shared.read(.promptHiddenControls) as [String]? ?? []) {
+    didSet { AppSettings.shared.write(promptHiddenControls.sorted(), .promptHiddenControls) }
   }
 
   /// Every launch turns on the task tools and leaves thinking text out as the desktop app does.

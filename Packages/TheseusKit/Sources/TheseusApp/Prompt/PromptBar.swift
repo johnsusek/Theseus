@@ -21,7 +21,7 @@ struct PromptPicks: Equatable {
 
 /// The row under the prompt's draft: Attach, Worktree, Model, Effort, the fast mode bolt and Permissions at the leading edge; the context
 /// ring, the plan usage gauge and Send or Stop at the trailing edge.
-final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
+final class PromptBar: NSView, NSMenuDelegate {
   static let height = 32.0
   /// The round buttons' diameter, which the meter images fill.
   static let side = 28.0
@@ -38,9 +38,24 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
-  private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptBar.circle(NSPopUpButton(frame: .zero, pullsDown: true)))
+  private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptBar.circle(RowPullDown(frame: .zero, pullsDown: true)))
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
+  private let leading = NSStackView()
+  private let trailing = NSStackView()
+  /// The controls the row's context menu can hide, in row order: a settings key, the control and its menu title.
+  private lazy var hideable: [(key: String, view: NSView, title: String)] = [
+    ("attach", attach, String(localized: .promptAttach)),
+    ("worktree", worktree, String(localized: .promptWorktree)),
+    ("model", model, String(localized: .menuConversationModel)),
+    ("effort", effort, String(localized: .menuConversationEffort)),
+    ("fast", fast, String(localized: .menuConversationFastMode)),
+    ("mode", mode, String(localized: .conversationSettingsPermissions)),
+    ("transcript", transcript, String(localized: .menuViewTranscript)),
+    ("context", meter, String(localized: .promptContext)),
+    ("usage", usage, String(localized: .promptPlanUsage)),
+    ("send", send, String(localized: .promptSend))
+  ]
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
   var modelMenuOpened: () -> Void = {}
@@ -99,7 +114,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
     usage.isHidden = hidesUsage
-    usage.image = planGauge(plan, side: Self.side, label: label, colored: GeneralSettings.shared.usageThresholdColors)
+    usage.image = planGauge(plan, side: Self.side, label: label)
     usage.toolTip = label
     usage.setAccessibilityValue(label)
   }
@@ -122,9 +137,6 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     meter.setAccessibilityLabel(String(localized: .promptContext))
     usage.isHidden = true
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
-    usage.menu = NSMenu()
-    usage.menu?.addItem(withTitle: String(localized: .promptThresholdColors), action: #selector(toggleThresholdColors), keyEquivalent: "").target = self
-    keepCurrent(self) { $0.showPlan() }
 
     for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
 
@@ -143,8 +155,9 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     // The model's name gives way first when the field is narrow.
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
-    let leading = NSStackView(views: [attach, worktree, model, effort, fast, mode])
-    let trailing = NSStackView(views: [transcript, meter, usage, cancelEdit, send])
+    for view in [attach, worktree, model, effort, fast, mode] { leading.addArrangedSubview(view) }
+
+    for view in [transcript, meter, usage, cancelEdit, send] { trailing.addArrangedSubview(view) }
 
     leading.spacing = 6
     trailing.spacing = 8
@@ -164,6 +177,37 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     ])
 
     showPicks()
+    keepCurrent(self) { $0.showHidden() }
+  }
+
+  /// A stack's visibility priority hides a control whatever its `isHidden` says, so the state that shows and hides it stays as it is.
+  private func showHidden() {
+    let hidden = GeneralSettings.shared.promptHiddenControls
+
+    for (key, view, _) in hideable {
+      let stack = view.superview === leading ? leading : trailing
+      stack.setVisibilityPriority(hidden.contains(key) ? .notVisible : .mustHold, for: view)
+    }
+  }
+
+  override func menu(for event: NSEvent) -> NSMenu? {
+    let menu = NSMenu()
+    let hidden = GeneralSettings.shared.promptHiddenControls
+
+    for (key, _, title) in hideable {
+      let item = menu.addItem(withTitle: title, action: #selector(toggleControl(_:)), keyEquivalent: "")
+      item.target = self
+      item.representedObject = key
+      item.state = hidden.contains(key) ? .off : .on
+    }
+
+    return menu
+  }
+
+  @objc private func toggleControl(_ sender: NSMenuItem) {
+    guard let key = sender.representedObject as? String else { return }
+
+    if GeneralSettings.shared.promptHiddenControls.remove(key) == nil { GeneralSettings.shared.promptHiddenControls.insert(key) }
   }
 
   @available(*, unavailable)
@@ -185,7 +229,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   }
 
   /// A borderless pull-down whose title is its menu's first item.
-  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource, popUp: NSPopUpButton = NSPopUpButton(frame: .zero, pullsDown: true)) -> NSPopUpButton {
+  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource, popUp: NSPopUpButton = RowPullDown(frame: .zero, pullsDown: true)) -> NSPopUpButton {
     popUp.isBordered = false
     popUp.tag = kind.rawValue
     popUp.addItem(withTitle: "")
@@ -194,13 +238,6 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     (popUp.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
     (popUp.cell as? NSPopUpButtonCell)?.lineBreakMode = .byTruncatingTail
     return popUp
-  }
-
-  @objc private func toggleThresholdColors() { GeneralSettings.shared.usageThresholdColors.toggle() }
-
-  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    if menuItem.action == #selector(toggleThresholdColors) { menuItem.state = GeneralSettings.shared.usageThresholdColors ? .on : .off }
-    return true
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
@@ -283,4 +320,9 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     popUp.synchronizeTitleAndSelectedItem()
     popUp.invalidateIntrinsicContentSize()
   }
+}
+
+/// A pull-down whose right-click opens the row's context menu: a pop-up button's `menu` is its pull-down, which a right-click would open.
+private final class RowPullDown: NSPopUpButton {
+  override func menu(for event: NSEvent) -> NSMenu? { nil }
 }

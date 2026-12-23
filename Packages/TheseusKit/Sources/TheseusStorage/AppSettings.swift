@@ -5,9 +5,11 @@ import Foundation
 @MainActor
 public struct AppSettings {
   public enum Key: Sendable, Equatable {
-    case promptSuggestions, usageThresholdColors
+    case promptSuggestions
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
+    /// The keys of the prompt row's controls hidden from its context menu, sorted.
+    case promptHiddenControls
     case transcriptFontSize, activityImageSize
     case viewerHomeIconSize
     /// The Settings window's filter bar picks, by section and control.
@@ -22,9 +24,9 @@ public struct AppSettings {
     var name: String {
       switch self {
       case .promptSuggestions: "PromptSuggestions"
-      case .usageThresholdColors: "UsageThresholdColors"
       case .settingsFilters: "SettingsFilters"
       case .sidebarHiddenLists: "SidebarHiddenLists"
+      case .promptHiddenControls: "PromptHiddenControls"
       case .transcriptFontSize: "TranscriptFontSize"
       case .activityImageSize: "ActivityImageSize"
       case .viewerHomeIconSize: "ViewerHomeIconSize"
