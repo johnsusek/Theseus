@@ -225,13 +225,12 @@ public final class Session: Identifiable {
   }
 }
 
-/// A background Bash command while it runs, and the file the CLI writes its output to.
+/// A background Bash command while it runs. Its output comes from the CLI by `taskId`.
 public struct BackgroundShell: Equatable, Sendable {
   public let taskId: String
   public let toolUseId: String
   public let description: String
-  /// Nil until the call's result names it.
-  public let output: URL?
+  public let command: String?
 
   init?(_ task: ClaudeTask, in transcript: Transcript) {
     guard task.isRunningShell, let taskId = task.taskId, let toolUseId = task.toolUseId else { return nil }
@@ -239,7 +238,6 @@ public struct BackgroundShell: Equatable, Sendable {
     self.taskId = taskId
     self.toolUseId = toolUseId
     description = task.description
-    // The CLI names the file only in the text it gives Claude.
-    output = transcript.toolCall(toolUseId)?.result?.text.firstMatch(of: /Output is being written to: (\S+?\.output)/).map { URL(filePath: String($0.1)) }
+    command = transcript.toolCall(toolUseId)?.input["command"]?.string
   }
 }

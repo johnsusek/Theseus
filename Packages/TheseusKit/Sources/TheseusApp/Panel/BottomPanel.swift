@@ -25,19 +25,13 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
   var selectedTerminal: EmbeddedTerminal? { rows.selectedId.flatMap { terminals[$0] } }
   var selectedServer: PreviewServers.Run? { rows.selectedId.flatMap { server($0) } }
 
-  var selectedShell: BackgroundShell? {
-    guard case .shell(let taskId) = rows.selectedId else { return nil }
-
-    return listedShells.first { $0.taskId == taskId }
-  }
-
   /// The selected server's log or shell's output.
   var selectedLog: PanelLog? {
     if let server = selectedServer { return PanelLog(server, onlyErrors: onlyErrors) }
 
-    guard let shell = selectedShell else { return nil }
+    guard case .shell(let taskId) = rows.selectedId, let running = runningShells.first(where: { $0.shell.taskId == taskId }), let engine = running.session.live?.engine else { return nil }
 
-    return PanelLog(id: "shell/\(shell.taskId)", file: shell.output, header: nil, isRunning: true, onlyErrors: false)
+    return PanelLog(id: "shell/\(taskId)", source: .task(taskId, engine), header: running.shell.command, isRunning: true, onlyErrors: false)
   }
 
   /// The background shells of the project's conversations whose process is attached, with their conversations.

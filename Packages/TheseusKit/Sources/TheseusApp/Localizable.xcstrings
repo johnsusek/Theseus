@@ -3720,13 +3720,25 @@
       }
     },
     "panel.shellNoOutput": {
-      "comment": "Shown in the bottom panel when the CLI did not name a background command's output file.",
+      "comment": "Shown in the bottom panel under a background command that has printed nothing.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No output file was reported for this command."
+            "value": "No output yet"
+          }
+        }
+      }
+    },
+    "panel.shellOutputFailed": {
+      "comment": "Shown in the bottom panel over the error when a background command's output could not be read.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the output"
           }
         }
       }

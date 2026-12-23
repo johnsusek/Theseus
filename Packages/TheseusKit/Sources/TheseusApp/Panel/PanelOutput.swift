@@ -1,11 +1,17 @@
 import AppKit
+import ClaudeEngine
 import TheseusCore
 
-/// A server's log or a background shell's output file, under the command line that started it when there is one.
+/// A server's log or a background shell's output, under the command line that started it when there is one.
 struct PanelLog {
+  enum Source: Sendable {
+    case file(URL)
+    /// A background shell's output, which its session's CLI reads by task id.
+    case task(String, ClaudeSession)
+  }
+
   let id: String
-  /// Nil when the CLI did not name a shell's file.
-  let file: URL?
+  let source: Source
   let header: String?
   let isRunning: Bool
   /// Shows only the lines that look like errors.
@@ -15,7 +21,7 @@ struct PanelLog {
 extension PanelLog {
   @MainActor
   init(_ server: PreviewServers.Run, onlyErrors: Bool) {
-    self.init(id: server.id, file: server.log, header: server.commandLine, isRunning: server.isRunning, onlyErrors: onlyErrors)
+    self.init(id: server.id, source: .file(server.log), header: server.commandLine, isRunning: server.isRunning, onlyErrors: onlyErrors)
   }
 }
 
@@ -137,26 +143,37 @@ final class PanelOutput: NSView {
 
     guard let selection, let server, readingLog == nil else { return }
 
-    guard let file = server.file else {
-      if selection != displayedLog { log.error("No output file for \(server.id, privacy: .public)") }
-
-      return show(String(localized: .panelShellNoOutput), for: selection)
-    }
-
     var stamp: LogStamp?
 
-    do {
-      let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-      stamp = LogStamp(size: attributes[.size] as? UInt64 ?? 0, modified: attributes[.modificationDate] as? Date ?? .distantPast)
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Log not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    if case .file(let file) = server.source {
+      do {
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        stamp = LogStamp(size: attributes[.size] as? UInt64 ?? 0, modified: attributes[.modificationDate] as? Date ?? .distantPast)
+      } catch CocoaError.fileReadNoSuchFile {
+      } catch {
+        log.error("Log not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
+
+      guard selection != displayedLog || stamp != shownStamp else { return }
     }
 
-    guard selection != displayedLog || stamp != shownStamp else { return }
+    readingLog = Task { [weak self, source = server.source, commandLine = server.header] in
+      var output: String
 
-    readingLog = Task { [weak self, commandLine = server.header] in
-      var output = await ServerLog(file).tail(lines: 500, onlyErrors: selection.onlyErrors, search: nil)
+      switch source {
+      case .file(let file):
+        output = await ServerLog(file).tail(lines: 500, onlyErrors: selection.onlyErrors, search: nil)
+      case .task(let taskId, let engine):
+        do {
+          output = try await engine.taskOutput(taskId).output
+        } catch {
+          log.error("Output of task \(taskId, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+          output = String(localized: .panelShellOutputFailed) + "\n" + error.localizedDescription
+        }
+
+        if output.isEmpty { output = String(localized: .panelShellNoOutput) }
+      }
+
       // The command stays the first line when the log's start is cut off or filtered out.
       if let commandLine, !output.hasPrefix(commandLine + "\n") { output = commandLine + "\n" + output }
 
