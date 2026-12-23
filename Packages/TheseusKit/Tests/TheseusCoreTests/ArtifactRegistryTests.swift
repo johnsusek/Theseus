@@ -296,6 +296,32 @@ extension ArtifactRegistry {
     #expect(decisions.notice == nil)
   }
 
+  /// Theseus and its agent each hold the registry, so one sees what the other saved without being told, and neither's save drops the
+  /// other's.
+  @Test @MainActor func twoHoldersShareOneFile() throws {
+    let library = temporaryFolder()
+    let folder = library.appending(path: "home/applet", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(#"{"name": "Home"}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+
+    let theseus = AppletDecisions(library: library)
+    let agent = AppletDecisions(library: library)
+    let key = ArtifactRegistry.key(for: folder)
+
+    #expect(!theseus.mayServe(folder))
+    #expect(agent.edit { $0.artifacts[key, default: .init()].granted = [:] })
+    #expect(theseus.mayServe(folder))
+
+    #expect(theseus.edit { $0.artifacts[key]?.vouch = ["applet.json": "hash"] })
+    #expect(agent.edit { $0.artifacts[key]?.asked = .init(day: "2026-12-23", count: 1) })
+    #expect(theseus.readable?.artifacts[key] == ArtifactRegistry.Entry(vouch: ["applet.json": "hash"], granted: [:], asked: .init(day: "2026-12-23", count: 1)))
+
+    #expect(theseus.edit { $0.artifacts[key]?.enabled = false })
+    #expect(!agent.mayServe(folder))
+  }
+
   /// A web artifact folder: a manifest, an index.html and, when asked, a Swift file, under a new temporary parent.
   private func pageFolder(manifest: String = #"{"name": "Board"}"#) throws -> (parent: URL, folder: URL) {
     let parent = temporaryFolder()
