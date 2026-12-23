@@ -315,7 +315,7 @@
     },
     "projects.servers.noSelection": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Server Selected" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Server or Task Selected" } } }
     },
     "projects.servers.noOutput": {
       "extractionState": "manual",
@@ -500,7 +500,7 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Matcher" } } }
     },
-    "settings.section.hooks": {
+    "projects.section.hooks": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hooks" } } }
     },
@@ -532,7 +532,7 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Disable %(name)@" } } }
     },
-    "settings.section.permissions": {
+    "projects.section.permissions": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Permissions" } } }
     },
@@ -686,10 +686,6 @@
     "projects.doctor.area.settings": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Settings" } } }
-    },
-    "projects.doctor.area.agents": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Agents" } } }
     },
     "projects.doctor.reason.trailingComma": {
       "extractionState": "manual",
@@ -1065,39 +1061,55 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Artifacts" } } }
     },
-    "projects.section.servers": {
+    "projects.section.run": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Servers" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Run" } } }
+    },
+    "projects.run.column.kind": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Kind" } } }
+    },
+    "projects.run.kind.server": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Server" } } }
+    },
+    "projects.run.kind.task": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Task" } } }
     },
     "projects.section.triggers": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Triggers" } } }
     },
-    "settings.section.skills": {
+    "projects.configuration": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Configuration" } } }
+    },
+    "projects.section.skills": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skills" } } }
     },
-    "settings.section.memories": {
+    "projects.section.memories": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Memories" } } }
     },
-    "settings.section.agents": {
+    "projects.section.agents": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Agents" } } }
     },
-    "settings.section.instructions": {
+    "projects.section.instructions": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Instructions" } } }
     },
-    "settings.section.plugins": {
+    "projects.section.plugins": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Plugins" } } }
     },
-    "settings.section.mcpServers": {
+    "projects.section.mcpServers": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "MCP Servers" } } }
     },
-    "settings.section.doctor": {
+    "projects.section.doctor": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Doctor" } } }
     },
@@ -6956,17 +6968,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "State"
-          }
-        }
-      }
-    },
-    "settings.claudeCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude Code"
           }
         }
       }

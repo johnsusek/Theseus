@@ -12,7 +12,7 @@ private final class ShowingView: NSView {
   override func viewDidUnhide() { onShow() }
 }
 
-/// Under the Servers table: the selected server's output as the bottom panel shows it, following it while it runs, or a line saying
+/// Under the Run table: the selected server's or task's output as the bottom panel shows it, following it while it runs, or a line saying
 /// why there is none.
 final class ServerOutput: NSViewController, PanelOutputSource {
   let selectedTerminal: EmbeddedTerminal? = nil

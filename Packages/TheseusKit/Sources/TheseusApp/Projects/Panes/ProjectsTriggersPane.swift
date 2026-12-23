@@ -2,11 +2,10 @@ import AppKit
 import TheseusCore
 
 /// The Triggers row's pane: every project's triggers over the conversation the selected one started last, read only.
-final class ProjectsTriggersPane: NSSplitViewController, ScopedPane, SearchableSection {
+final class ProjectsTriggersPane: NSSplitViewController, SectionPane,SearchableSection {
   private let services: AppServices
   private let table = PaneTable.triggers()
   private let detail: TriggerDetail
-  private var query = ""
   private var clock: Timer?
 
   init(services: AppServices) {
@@ -27,7 +26,7 @@ final class ProjectsTriggersPane: NSSplitViewController, ScopedPane, SearchableS
 
     // The rows show outside this observation, which follows only what they list, not the conversation under them.
     keepCurrent(self) { pane in
-      let rows = pane.rows(matching: pane.query, in: pane.scope)
+      let rows = pane.rows(matching: "", in: pane.scope)
       Task { @MainActor [weak pane] in pane?.show(rows) }
     }
   }
@@ -52,7 +51,7 @@ final class ProjectsTriggersPane: NSSplitViewController, ScopedPane, SearchableS
 
   var scope: String? {
     didSet {
-      if scope != oldValue, isViewLoaded { show(rows(matching: query, in: scope)) }
+      if scope != oldValue, isViewLoaded { show(rows(matching: "", in: scope)) }
     }
   }
 
@@ -66,14 +65,6 @@ final class ProjectsTriggersPane: NSSplitViewController, ScopedPane, SearchableS
   /// Trigger files as the project's window or the search last found them.
   func count(in path: String?) -> Int? {
     services.workspace.projects.filter { path == nil || $0.path.path == path }.reduce(0) { $0 + (services.files(in: $1.path).triggers?.count ?? 0) }
-  }
-
-  func find(_ text: String) {
-    guard text != query else { return }
-
-    query = text
-
-    if isViewLoaded { show(rows(matching: query, in: scope)) }
   }
 
   func searchItems(matching query: String) -> [SearchItem] { rows(matching: query, in: nil).map(SearchItem.trigger) }

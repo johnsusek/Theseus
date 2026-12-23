@@ -5,14 +5,12 @@ import TheseusUI
 
 /// The Artifacts row's pane: every project's artifacts and the library's in a table, over the selected one's page. An applet
 /// of the library or an open project has an On checkbox and a state, and a Dock applet moves to the Trash from its context menu.
-final class ProjectsArtifactsPane: NSSplitViewController, ScopedPane, SearchableSection {
+final class ProjectsArtifactsPane: NSSplitViewController, SectionPane,SearchableSection {
   private let services: AppServices
   private let listing: ArtifactsListing
   private let table: PaneTable<ListedArtifact>
   private let page: ArtifactPage
   private var order: ArtifactOrder
-  /// The toolbar field's text; only artifacts whose name or project contains it list.
-  private var query = ""
   private var clock: Timer?
 
   init(services: AppServices) {
@@ -82,21 +80,13 @@ final class ProjectsArtifactsPane: NSSplitViewController, ScopedPane, Searchable
     return listing.all.filter { $0.projectPath?.path == path }
   }
 
-  func find(_ text: String) {
-    guard text != query else { return }
-
-    query = text
-
-    if isViewLoaded { relist() }
-  }
-
   func searchItems(matching query: String) -> [SearchItem] {
     artifactRows(listing.all, matching: query, order: order, updated: listing.updated).map { .artifact($0, updated: listing.updated[$0.key]) }
   }
 
-  /// Lists the artifacts the query keeps in the order; the page follows the selected one, which may have changed.
+  /// Lists the artifacts in the order; the page follows the selected one, which may have changed.
   private func relist() {
-    table.show(artifactRows(artifacts(in: scope), matching: query, order: order, updated: listing.updated))
+    table.show(artifactRows(artifacts(in: scope), matching: "", order: order, updated: listing.updated))
     page.show(table.selected)
   }
 

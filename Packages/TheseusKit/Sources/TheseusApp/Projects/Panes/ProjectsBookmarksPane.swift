@@ -19,11 +19,10 @@ struct ProjectsBookmark {
 }
 
 /// The Bookmarks row's pane: every bookmark in the Bookmarks menu's order, opened as the menu opens them. A drag puts one in another
-/// place while the search field is empty, and Delete removes the selected one.
-final class ProjectsBookmarksPane: NSViewController, ScopedPane, SearchableSection {
+/// place, and Delete removes the selected one.
+final class ProjectsBookmarksPane: NSViewController, SectionPane,SearchableSection {
   private let services: AppServices
   private let table: PaneTable<ProjectsBookmark>
-  private var query = ""
 
   init(services: AppServices) {
     self.services = services
@@ -50,14 +49,14 @@ final class ProjectsBookmarksPane: NSViewController, ScopedPane, SearchableSecti
     allowMoves()
 
     keepCurrent(self) { pane in
-      let rows = pane.rows(matching: pane.query, in: pane.scope)
+      let rows = pane.rows(matching: "", in: pane.scope)
       Task { @MainActor [weak pane] in pane?.table.show(rows) }
     }
   }
 
   /// Locating finds bookmarked files moved while the pane was hidden, which no observation reports.
   func didShow() {
-    if isViewLoaded { table.show(rows(matching: query, in: scope)) }
+    if isViewLoaded { table.show(rows(matching: "", in: scope)) }
   }
 
   var scope: String? {
@@ -65,7 +64,7 @@ final class ProjectsBookmarksPane: NSViewController, ScopedPane, SearchableSecti
       guard scope != oldValue, isViewLoaded else { return }
 
       allowMoves()
-      table.show(rows(matching: query, in: scope))
+      table.show(rows(matching: "", in: scope))
     }
   }
 
@@ -83,19 +82,9 @@ final class ProjectsBookmarksPane: NSViewController, ScopedPane, SearchableSecti
     return bookmarks.filter { $0.project == path }.count
   }
 
-  func find(_ text: String) {
-    guard text != query else { return }
-
-    query = text
-    guard isViewLoaded else { return }
-
-    allowMoves()
-    table.show(rows(matching: query, in: scope))
-  }
-
-  /// A filtered list has no places to drop between, so rows drag only while the field is empty and every project's bookmarks list.
+  /// One project's bookmarks have no places to drop between, so rows drag only while every project's bookmarks list.
   private func allowMoves() {
-    table.onMove = query.isEmpty && scope == nil ? { [unowned self] offsets, offset in move(offsets, to: offset) } : nil
+    table.onMove = scope == nil ? { [unowned self] offsets, offset in move(offsets, to: offset) } : nil
   }
 
   private func move(_ offsets: IndexSet, to offset: Int) {

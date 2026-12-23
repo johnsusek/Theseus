@@ -5,7 +5,7 @@ import TheseusUI
 
 /// The kinds of thing the Search row finds, in the order their groups list.
 enum SearchKind: String, CaseIterable {
-  case conversations, messages, bookmarks, artifacts, servers, triggers
+  case conversations, messages, bookmarks, artifacts, run, triggers, configuration
 
   var title: String {
     switch self {
@@ -13,19 +13,9 @@ enum SearchKind: String, CaseIterable {
     case .messages: String(localized: .projectsSearchMessages)
     case .bookmarks: String(localized: .projectsSectionBookmarks)
     case .artifacts: String(localized: .projectsSectionArtifacts)
-    case .servers: String(localized: .projectsSectionServers)
+    case .run: String(localized: .projectsSectionRun)
     case .triggers: String(localized: .projectsSectionTriggers)
-    }
-  }
-
-  /// The sidebar row that lists this kind, nil for conversations and messages.
-  var section: ProjectsSection? {
-    switch self {
-    case .conversations, .messages: nil
-    case .bookmarks: .bookmarks
-    case .artifacts: .artifacts
-    case .servers: .servers
-    case .triggers: .triggers
+    case .configuration: String(localized: .projectsConfiguration)
     }
   }
 }
@@ -45,6 +35,8 @@ enum SearchItem {
   case artifact(ListedArtifact, updated: Date?)
   case server(ProjectsServer)
   case trigger(ProjectsTrigger)
+  /// A skill, agent, memory, instructions file, plugin, MCP server, hook or permission rule, with the section that lists it.
+  case config(ProjectsSection, ConfigRow)
 
   struct ID: Hashable {
     let kind: SearchKind
@@ -57,8 +49,21 @@ enum SearchItem {
     case .message: .messages
     case .bookmark: .bookmarks
     case .artifact: .artifacts
-    case .server: .servers
+    case .server: .run
     case .trigger: .triggers
+    case .config: .configuration
+    }
+  }
+
+  /// The sidebar row that lists the thing, nil for a conversation or a message.
+  var section: ProjectsSection? {
+    switch self {
+    case .conversation, .message: nil
+    case .bookmark: .bookmarks
+    case .artifact: .artifacts
+    case .server: .run
+    case .trigger: .triggers
+    case .config(let section, _): section
     }
   }
 
@@ -71,10 +76,16 @@ enum SearchItem {
     case .artifact(let listed, _): listed.key
     case .server(let server): server.id
     case .trigger(let trigger): trigger.id
+    case .config(_, let row): row.id
     }
   }
 
-  var id: ID { ID(kind: kind, key: key) }
+  /// Unique among everything found; two configuration sections can each hold a row of one key.
+  var id: ID {
+    guard case .config(let section, let row) = self else { return ID(kind: kind, key: key) }
+
+    return ID(kind: kind, key: [section.rawValue, row.id])
+  }
 
   var name: String {
     switch self {
@@ -84,6 +95,7 @@ enum SearchItem {
     case .artifact(let listed, _): listed.name
     case .server(let server): server.name
     case .trigger(let trigger): trigger.item.name
+    case .config(_, let row): row.name
     }
   }
 
@@ -95,11 +107,12 @@ enum SearchItem {
     case .artifact(let listed, _): Mark(symbol: listed.artifact.isApplet ? "app.dashed" : "doc.richtext", label: listed.kindTitle)
     case .server(let server): server.mark
     case .trigger(let trigger): trigger.item.mark(agentOn: trigger.agentOn)
+    case .config(let section, _): Mark(symbol: section.symbol, label: section.title)
     }
   }
 
   /// What sets the row apart, other than a message's snippet: a conversation's status, a bookmark's place, an artifact's kind, a
-  /// server's command and a trigger's state.
+  /// server's command, a trigger's state and a configuration item's description, path or command.
   var detail: String {
     switch self {
     case .conversation(let session): SidebarStatus(session).title
@@ -108,9 +121,11 @@ enum SearchItem {
     case .artifact(let listed, _): listed.kindTitle
     case .server(let server): server.problem ?? server.command
     case .trigger(let trigger): triggerStateText(trigger.item, agentOn: trigger.agentOn)
+    case .config(_, let row): row.detail
     }
   }
 
+  /// Empty for a configuration item every project shares.
   var projectPath: String {
     switch self {
     case .conversation(let session): session.project?.path.path ?? ""
@@ -119,6 +134,7 @@ enum SearchItem {
     case .artifact(let listed, _): (listed.projectPath ?? listed.folder).path
     case .server(let server): server.project.path
     case .trigger(let trigger): trigger.project.path
+    case .config(_, let row): row.project?.path ?? ""
     }
   }
 
@@ -130,6 +146,7 @@ enum SearchItem {
     case .artifact(let listed, _): listed.projectName ?? String(localized: .projectsArtifactsLibrary)
     case .server(let server): server.projectName
     case .trigger(let trigger): trigger.projectName
+    case .config(_, let row): row.projectName
     }
   }
 
@@ -140,6 +157,14 @@ enum SearchItem {
     case .bookmark, .server: nil
     case .artifact(_, let updated): updated
     case .trigger(let trigger): trigger.item.runs.first?.started
+    case .config(_, let row): row.date
     }
+  }
+
+  /// Whether the thing lists under the project at `path`: the project's own, and the configuration every project shares.
+  func lists(in path: String) -> Bool {
+    if case .config(_, let row) = self { return row.loads(in: path) }
+
+    return projectPath == path
   }
 }

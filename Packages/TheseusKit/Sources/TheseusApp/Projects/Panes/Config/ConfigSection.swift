@@ -3,7 +3,7 @@ import Foundation
 import TheseusCore
 
 /// How a config pane titles its columns, its empty list and its count.
-extension SettingsSection {
+extension ProjectsSection {
   /// Where the item applies, a memory's type, a server's status, or what a permission rule does.
   var kindTitle: String {
     switch self {

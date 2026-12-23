@@ -62,8 +62,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     search?.beginSearchInteraction()
   }
 
-  /// Shows the window's state on the items: which are enabled, the filter's fill, where New Conversation starts and what the field
-  /// searches.
+  /// Shows the window's state on the items: which are enabled, the filter's fill and where New Conversation starts.
   func refresh() {
     let style = host.style
     let listsConversations = host.pane == nil
@@ -82,7 +81,6 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     items[.sessionForward]?.validate()
     items[.projectsPreview]?.toolTip = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
     items[.newConversation]?.toolTip = withShortcut(host.newConversationProject.map { String(localized: .projectsToolbarNewConversationIn(project: $0.name)) } ?? String(localized: .menuFileNewConversation), #selector(ProjectsWindowController.newConversation(_:)))
-    search?.searchField.placeholderString = String(localized: host.sidebar.section == .search ? .toolbarSearch : .projectsFilter)
     showAttention()
   }
 
@@ -168,6 +166,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.preferredWidthForSearchField = 200
       // The field searches on Return, and on clearing it.
       item.searchField.sendsWholeSearchString = true
+      item.searchField.placeholderString = item.label
       item.searchField.stringValue = host.search
       item.searchField.target = self
       item.searchField.action = #selector(searchChanged(_:))

@@ -73,7 +73,7 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   var scope: ProjectConversations? { projects.first { $0.project.path.path == scopePath } }
 
   init() {
-    super.init(label: String(localized: .projectsTitle), empty: "", opensOn: .selectionChange, id: \.id)
+    super.init(label: String(localized: .projectsTitle), empty: "", headers: .open, opensOn: .selectionChange, id: \.id)
     outline.allowsEmptySelection = false
   }
 
@@ -230,7 +230,8 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
       return [Section(rows: projects.map(ProjectsSidebarRow.folder))]
     }
 
-    return [Section(rows: [.all] + ProjectsSection.allCases.map(ProjectsSidebarRow.section))]
+    let held = ProjectsSection.allCases.filter { !ProjectsSection.configuration.contains($0) }
+    return [Section(rows: [.all] + held.map(ProjectsSidebarRow.section)), Section(String(localized: .projectsConfiguration), rows: ProjectsSection.configuration.map(ProjectsSidebarRow.section))]
   }
 
   override func children(of row: ProjectsSidebarRow) -> [ProjectsSidebarRow] {

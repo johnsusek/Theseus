@@ -40,9 +40,12 @@ struct ConfigRow: Equatable, Sendable {
 
   var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
 
+  /// Whether Claude loads the item in the project at `path`: its own items and the ones every project shares. Every item when nil.
+  func loads(in path: String?) -> Bool { path == nil || project == nil || project?.path == path }
+
   /// Every item of `section` at user scope and in `projects`, read from disk. `transcripts` is the CLI's folder of per-project
   /// folders, which hold the memories; `reports` is what running conversations report about their MCP servers, by project path.
-  static func read(_ section: SettingsSection, projects: [URL], transcripts: URL, reports: [String: [McpServerStatus]]) -> [ConfigRow] {
+  static func read(_ section: ProjectsSection, projects: [URL], transcripts: URL, reports: [String: [McpServerStatus]]) -> [ConfigRow] {
     let config = ClaudePaths.configDirectory
     let files = ClaudeConfig.settingsFiles(config: config, managed: ClaudePaths.managedDirectory, projects: projects)
 
@@ -93,7 +96,7 @@ struct ConfigRow: Equatable, Sendable {
 
         return ConfigRow(id: rule.id, name: rule.rule, kind: rule.resolved?.title ?? "", project: rule.project, detail: rule.sources.map(section.scopeTitle).formatted(.list(type: .and)), file: rule.sources.first.flatMap { rule.files[$0] }, text: entries.joined(separator: "\n"), category: rule.resolved?.key ?? "", permission: rule)
       }
-    case .models, .doctor:
+    default:
       return []
     }
   }

@@ -16,7 +16,7 @@ final class DoctorDetail: NSViewController {
   private let textScroll = NSTextView.scrollableTextView()
   private var textView: NSTextView? { textScroll.documentView as? NSTextView }
   private(set) var problem: DoctorProblem?
-  /// Show In picked the problem's list.
+  /// Show In picked the problem's section.
   var onShow: (DoctorProblem) -> Void = { _ in }
   var onFix: (DoctorProblem) -> Void = { _ in }
 
@@ -116,8 +116,8 @@ final class DoctorDetail: NSViewController {
     titleLabel.stringValue = problem.title
     explanation.stringValue = problem.explanation
     explanation.toolTip = problem.explanation
-    showButton.isHidden = problem.list == nil
-    showButton.title = problem.list.map { String(localized: .projectsDoctorShowIn(list: $0.title)) } ?? ""
+    showButton.isHidden = problem.section == nil
+    showButton.title = problem.section.map { String(localized: .projectsDoctorShowIn(list: $0.title)) } ?? ""
 
     let detail = problem.detail
     separator.isHidden = detail.isEmpty

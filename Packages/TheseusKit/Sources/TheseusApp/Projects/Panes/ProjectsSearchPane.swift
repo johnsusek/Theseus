@@ -6,7 +6,7 @@ import TheseusUI
 /// The Search row's pane: everything the toolbar field's text finds in every project or the one picked, grouped by kind in one table, over the selected
 /// thing's detail. Conversations match by title or project, messages through Spotlight, and the other kinds as their own rows match
 /// the field. Each group lists its first few until Show All.
-final class ProjectsSearchPane: NSSplitViewController, ScopedPane {
+final class ProjectsSearchPane: NSSplitViewController, SectionPane {
   /// How many of a kind list before Show All, while every kind shows.
   private static let limit = 5
   private let services: AppServices
@@ -147,7 +147,7 @@ final class ProjectsSearchPane: NSSplitViewController, ScopedPane {
       for item in section.searchItems(matching: query) { items[item.kind, default: []].append(item) }
     }
 
-    if let scope { items = items.mapValues { $0.filter { $0.projectPath == scope } } }
+    if let scope { items = items.mapValues { $0.filter { $0.lists(in: scope) } } }
 
     return Found(items: items, words: messages.words, emptyText: emptyText)
   }
@@ -216,7 +216,7 @@ final class ProjectsSearchPane: NSSplitViewController, ScopedPane {
   // MARK: Commands
 
   /// Opens the thing as its own section does. A message opens with the words in its Find bar, as a phrase when the turn holds them as
-  /// one; a server shows in Servers, where it starts and stops.
+  /// one; a server or task shows in Run, where it starts and stops, and a configuration item in its own section.
   private func open(_ item: SearchItem) {
     switch item {
     case .conversation(let session):
@@ -230,7 +230,9 @@ final class ProjectsSearchPane: NSSplitViewController, ScopedPane {
     case .artifact(let listed, _):
       services.open(listed)
     case .server:
-      onReveal(.servers, item.key)
+      onReveal(.run, item.key)
+    case .config(let section, _):
+      onReveal(section, item.key)
     case .trigger(let trigger):
       guard let session = trigger.latestSession.flatMap(services.workspace.session) else { return NSSound.beep() }
 
@@ -243,7 +245,7 @@ final class ProjectsSearchPane: NSSplitViewController, ScopedPane {
     let open = NSMenuItem(title: String(localized: .changesOpen), action: #selector(openItem(_:)), keyEquivalent: "")
     var items = [open]
 
-    if let section = item.kind.section {
+    if let section = item.section {
       items.append(NSMenuItem(title: String(localized: .projectsSearchShowIn(section: section.title)), action: #selector(revealItem(_:)), keyEquivalent: ""))
     }
 
@@ -264,7 +266,7 @@ final class ProjectsSearchPane: NSSplitViewController, ScopedPane {
   }
 
   @objc private func revealItem(_ sender: NSMenuItem) {
-    guard let item = item(sender), let section = item.kind.section else { return }
+    guard let item = item(sender), let section = item.section else { return }
 
     onReveal(section, item.key)
   }

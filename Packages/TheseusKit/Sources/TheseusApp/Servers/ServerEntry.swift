@@ -3,7 +3,7 @@ import TheseusCore
 
 extension WindowServers {
   /// A launch configuration, task or leftover run of the project, with its state as it was when the entry was made. The Servers menu,
-  /// the Run sidebar and the Viewer show it, and the Projects window's Servers pane shows a server of any project.
+  /// the Run sidebar and the Viewer show it, and the Projects window's Run pane shows one of any project.
   struct Entry: Equatable, SidebarRow {
     enum State { case stopped, starting, running, failed, done }
 

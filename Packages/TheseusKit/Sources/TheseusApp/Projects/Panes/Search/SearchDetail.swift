@@ -4,12 +4,14 @@ import TheseusCore
 import TheseusUI
 
 /// What shows under the Search results for the selected thing, as its own section shows it: a conversation's transcript, at the turn
-/// for a message and the latest run's for a trigger, an artifact's page or a server's output. A bookmark shows nothing.
+/// for a message and the latest run's for a trigger, an artifact's page, a server's or task's output or a configuration item's file.
+/// A bookmark shows nothing.
 final class SearchDetail: NSViewController {
   private let services: AppServices
   private let conversation: ConversationPreview
   private let artifact: ArtifactPage
   private let server = ServerOutput()
+  private let config = ConfigDetail()
 
   init(services: AppServices) {
     self.services = services
@@ -25,7 +27,7 @@ final class SearchDetail: NSViewController {
   override func loadView() {
     view = NSView()
 
-    for child in [conversation, artifact, server] as [NSViewController] { embed(child) }
+    for child in [conversation, artifact, server, config] as [NSViewController] { embed(child) }
 
     show(nil)
   }
@@ -37,6 +39,7 @@ final class SearchDetail: NSViewController {
     var turn: Int?
     var listed: ListedArtifact?
     var shown: ProjectsServer?
+    var row: ConfigRow?
 
     switch item {
     case .conversation(let session):
@@ -52,6 +55,8 @@ final class SearchDetail: NSViewController {
       listed = found
     case .server(let found):
       shown = found
+    case .config(_, let found):
+      row = found
     case .bookmark, nil:
       break
     }
@@ -60,8 +65,10 @@ final class SearchDetail: NSViewController {
     conversation.show(sessions, rows: item == nil ? 0 : 1, turn: turn)
     artifact.show(listed)
     server.show(shown)
+    config.show(row)
     artifact.view.isHidden = listed == nil
     server.view.isHidden = shown == nil
-    conversation.view.isHidden = listed != nil || shown != nil
+    config.view.isHidden = row == nil
+    conversation.view.isHidden = listed != nil || shown != nil || row != nil
   }
 }

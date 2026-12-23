@@ -152,8 +152,8 @@ public final class PreviewServers {
     offers[key] = nil
   }
 
-  /// A project with neither file offers nothing, and that is no problem.
-  private static func offer(in project: URL) -> Offer {
+  /// What the project's launch.json and tasks.json hold now. A project with neither file offers nothing, and that is no problem.
+  public static func offer(in project: URL) -> Offer {
     let files = LaunchFiles(project)
     let has = { (file: URL) in FileManager.default.fileExists(atPath: file.path) }
 

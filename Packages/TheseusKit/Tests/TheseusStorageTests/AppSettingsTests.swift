@@ -62,14 +62,6 @@ struct AppSettingsTests {
     #expect(settings.read(.sidebarHiddenLists) == ["files", "skills"])
   }
 
-  @Test func filterPicksKeepTheirSectionsAndControls() {
-    let picks = ["memories": ["category": "feedback"], "permissions": ["layout": "levels", "scope": "user"]]
-    settings.write(picks, .settingsFilters)
-
-    #expect(defaults.dictionary(forKey: "SettingsFilters") as? [String: [String: String]] == picks)
-    #expect(settings.read(.settingsFilters) == picks)
-  }
-
   @Test func aValueOfAnotherTypeReadsAsNil() {
     defaults.set("large", forKey: "TranscriptFontSize")
     #expect(settings.read(.transcriptFontSize) as Double? == nil)

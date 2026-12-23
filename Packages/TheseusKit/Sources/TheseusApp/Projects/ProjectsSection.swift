@@ -1,16 +1,30 @@
 import AppKit
 
-/// The sidebar rows under Conversations, each showing its own pane in their place.
-public enum ProjectsSection: String, CaseIterable {
-  case bookmarks, search, artifacts, servers, triggers
+/// The sidebar rows under Conversations, each showing its own pane in their place: what the projects hold and run, then what Claude
+/// is configured with.
+public enum ProjectsSection: String, CaseIterable, Sendable {
+  case bookmarks, artifacts, run, triggers, search
+  case skills, agents, memories, instructions, plugins, mcpServers, hooks, permissions, doctor
+
+  /// The rows under the Configuration header.
+  static let configuration: [ProjectsSection] = [.skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions, .doctor]
 
   var title: String {
     switch self {
     case .bookmarks: String(localized: .projectsSectionBookmarks)
     case .search: String(localized: .projectsSectionSearch)
     case .artifacts: String(localized: .projectsSectionArtifacts)
-    case .servers: String(localized: .projectsSectionServers)
+    case .run: String(localized: .projectsSectionRun)
     case .triggers: String(localized: .projectsSectionTriggers)
+    case .skills: String(localized: .projectsSectionSkills)
+    case .agents: String(localized: .projectsSectionAgents)
+    case .memories: String(localized: .projectsSectionMemories)
+    case .instructions: String(localized: .projectsSectionInstructions)
+    case .plugins: String(localized: .projectsSectionPlugins)
+    case .mcpServers: String(localized: .projectsSectionMcpServers)
+    case .hooks: String(localized: .projectsSectionHooks)
+    case .permissions: String(localized: .projectsSectionPermissions)
+    case .doctor: String(localized: .projectsSectionDoctor)
     }
   }
 
@@ -19,33 +33,40 @@ public enum ProjectsSection: String, CaseIterable {
     case .bookmarks: "bookmark"
     case .search: "magnifyingglass"
     case .artifacts: "fossil.shell"
-    case .servers: "play"
+    case .run: "play"
     case .triggers: "bolt"
+    case .skills: "graduationcap"
+    case .agents: "person.2"
+    case .memories: "brain"
+    case .instructions: "doc.plaintext"
+    case .plugins: "puzzlepiece.extension"
+    case .mcpServers: "point.3.connected.trianglepath.dotted"
+    case .hooks: "terminal"
+    case .permissions: "hand.raised"
+    case .doctor: "stethoscope"
     }
   }
 }
 
-/// A section's pane, which lists one project's things when the sidebar picks the section under that project.
-@MainActor
-protocol ScopedPane: SectionPane {
-  /// The path of the project whose things list, nil for every project's.
-  var scope: String? { get set }
-  /// How many things the project at `path` has, or every project when nil. Nil for a section that counts nothing, whose row always lists.
-  func count(in path: String?) -> Int?
-}
-
-extension ScopedPane {
-  var badge: Int? { count(in: nil).flatMap { $0 == 0 ? nil : $0 } }
-}
-
 extension ProjectsWindowController {
-  func makePane(_ section: ProjectsSection) -> ScopedPane {
+  func makePane(_ section: ProjectsSection) -> SectionPane {
     switch section {
-    case .bookmarks: ProjectsBookmarksPane(services: services)
-    case .search: ProjectsSearchPane(services: services)
-    case .artifacts: ProjectsArtifactsPane(services: services)
-    case .servers: ProjectsServersPane(services: services)
-    case .triggers: ProjectsTriggersPane(services: services)
+    case .bookmarks:
+      return ProjectsBookmarksPane(services: services)
+    case .search:
+      return ProjectsSearchPane(services: services)
+    case .artifacts:
+      return ProjectsArtifactsPane(services: services)
+    case .run:
+      return ProjectsServersPane(services: services)
+    case .triggers:
+      return ProjectsTriggersPane(services: services)
+    case .skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions:
+      return ConfigPane(services: services, section: section)
+    case .doctor:
+      let doctor = DoctorPane(services: services)
+      doctor.onShow = { [unowned self] in sidebar.pick($0) }
+      return doctor
     }
   }
 }

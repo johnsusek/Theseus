@@ -2,22 +2,21 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// The Servers row's pane: every project's launch.json servers over the selected one's output. A project a window shows follows its
-/// launch.json live; FSEvents can't watch them all, so every other one is read again when the pane comes on screen and when the
-/// window becomes key.
-final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSection {
+/// The Run row's pane: every project's launch.json servers and tasks.json tasks over the selected one's output. A project a window
+/// shows follows its files live; FSEvents can't watch them all, so every other one is read again when the pane comes on screen and
+/// when the window becomes key.
+final class ProjectsServersPane: NSSplitViewController, SectionPane,SearchableSection {
   private let services: AppServices
   private let table = PaneTable.servers()
   private let output = ServerOutput()
-  /// The launch.json of each project no window watches, by path, as last read.
+  /// The servers and tasks of each project no window watches, by path, as last read.
   private var scanned: [String: PreviewServers.Offer] = [:]
-  private var query = ""
   private var runner: PreviewServers { services.previewServers }
 
   init(services: AppServices) {
     self.services = services
     super.init(nibName: nil, bundle: nil)
-    // The sidebar's count reads every project's servers before the pane first shows.
+    // The sidebar's count reads every project's servers and tasks before the pane first shows.
     scan()
   }
 
@@ -35,14 +34,14 @@ final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSe
 
     // The rows show outside this observation, which follows only what they list.
     keepCurrent(self) { pane in
-      let rows = pane.rows(matching: pane.query, in: pane.scope)
+      let rows = pane.rows(matching: "", in: pane.scope)
       Task { @MainActor [weak pane] in pane?.show(rows) }
     }
   }
 
   var scope: String? {
     didSet {
-      if scope != oldValue, isViewLoaded { show(rows(matching: query, in: scope)) }
+      if scope != oldValue, isViewLoaded { show(rows(matching: "", in: scope)) }
     }
   }
 
@@ -52,21 +51,13 @@ final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSe
 
   var subtitle: String { String(localized: .projectsServersRunning(count: runningCount)) }
 
-  private var runningCount: Int { runner.runs.filter { $0.isRunning && !$0.job.isTask && (scope == nil || $0.project.path == scope) }.count }
-
-  func find(_ text: String) {
-    guard text != query else { return }
-
-    query = text
-
-    if isViewLoaded { show(rows(matching: query, in: scope)) }
-  }
+  private var runningCount: Int { runner.runs.filter { $0.isRunning && (scope == nil || $0.project.path == scope) }.count }
 
   func searchItems(matching query: String) -> [SearchItem] { rows(matching: query, in: nil).map(SearchItem.server) }
 
-  /// The servers of the project at `project`, or of every project when nil, whose name or project matches `query`.
+  /// The servers and tasks of the project at `project`, or of every project when nil, whose name or project matches `query`.
   private func rows(matching query: String, in project: String?) -> [ProjectsServer] {
-    let servers = projectsServers(services.workspace.projects.filter { project == nil || $0.path.path == project }, runner: runner, scanned: scanned)
+    let servers = projectsServers(services.workspace.projects, runner: runner, scanned: scanned).filter { project == nil || $0.project.path == project }
     guard !query.isEmpty else { return servers }
 
     return servers.filter { $0.name.localizedStandardContains(query) || $0.projectName.localizedStandardContains(query) }
@@ -84,32 +75,29 @@ final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSe
     output.refresh()
   }
 
-  /// Reads the launch.json of every project no window watches.
+  /// Reads the launch.json and tasks.json of every project no window watches.
   private func scan() {
     let watched = Set(runner.offers.keys.map(\.path))
     var found: [String: PreviewServers.Offer] = [:]
 
     for project in services.workspace.projects where !watched.contains(project.path.path) {
-      guard FileManager.default.fileExists(atPath: LaunchFiles(project.path).launchFile.path) else { continue }
+      let offer = PreviewServers.offer(in: project.path)
 
-      do {
-        found[project.path.path] = PreviewServers.Offer(configurations: try LaunchFiles(project.path).configurations())
-      } catch {
-        log.error("launch.json of \(project.path.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-        found[project.path.path] = PreviewServers.Offer(problem: error.localizedDescription)
-      }
+      if let problem = offer.problem { log.error("Servers and tasks of \(project.path.path, privacy: .public) not read: \(problem, privacy: .public)") }
+
+      if offer != PreviewServers.Offer() { found[project.path.path] = offer }
     }
 
     guard found != scanned else { return }
 
     scanned = found
 
-    if isViewLoaded { show(rows(matching: query, in: scope)) }
+    if isViewLoaded { show(rows(matching: "", in: scope)) }
   }
 
   // MARK: Commands
 
-  /// Start or Stop and Restart, then Open Page and Copy Address. A launch.json that can't be read has none.
+  /// Start or Stop and Restart, then a server's Open Page and Copy Address. A file that can't be read has none.
   private func menuItems(_ server: ProjectsServer) -> [NSMenuItem] {
     guard server.problem == nil else { return [] }
 
@@ -117,6 +105,8 @@ final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSe
     var items = [item(isRunning ? .serverStop : .serverStart, isRunning ? #selector(stopServer(_:)) : #selector(startServer(_:)), server)]
 
     if isRunning { items.append(item(.serverRestart, #selector(restartServer(_:)), server)) }
+
+    guard !server.job.isTask else { return items }
 
     items.append(.separator())
 
@@ -132,11 +122,12 @@ final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSe
     return item
   }
 
-  /// A double-click or Return opens a running server's page and starts a stopped one.
+  /// A double-click or Return opens a running server's page and starts a stopped server or task. A running task's output already
+  /// shows under the table.
   private func activate(_ server: ProjectsServer) {
     guard server.problem == nil else { return }
 
-    if server.entry.state == .running { return openPage(server) }
+    if server.entry.state == .running, !server.job.isTask { return openPage(server) }
 
     if !server.entry.isRunning { start(server) }
   }
@@ -147,7 +138,10 @@ final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSe
 
     Task {
       do {
-        _ = try await runner.start(server.name, in: server.project)
+        switch server.job {
+        case .server(let name): _ = try await runner.start(name, in: server.project)
+        case .task(let name): _ = try await runner.runTask(name, in: server.project)
+        }
       } catch {
         guard latestRun(server) === previous, let window = view.window else { return }
 
@@ -159,9 +153,9 @@ final class ProjectsServersPane: NSSplitViewController, ScopedPane, SearchableSe
     }
   }
 
-  /// The server's newest run, which a menu opened before a restart no longer holds.
+  /// The server's or task's newest run, which a menu opened before a restart no longer holds.
   private func latestRun(_ server: ProjectsServer) -> PreviewServers.Run? {
-    runner.runs.last { $0.project.path == server.project.path && $0.job == .server(server.name) }
+    runner.runs.last { $0.project.path == server.project.path && $0.job == server.job }
   }
 
   /// The page in the Viewer of the project's window, which comes forward.

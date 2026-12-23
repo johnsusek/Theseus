@@ -5,22 +5,21 @@ import TheseusCore
 import TheseusUI
 
 /// The pane of Skills, Agents, Memories, Instructions, Plugins, MCP Servers, Hooks or Permissions: a table of the section's items at user scope and in every project,
-/// over the selected item's file, read-only but for the switches of plugins and MCP servers. It reads them again when it shows and when its window comes forward. An MCP server's status
-/// and tools come from a conversation running in its project.
+/// or of everything that loads in the picked project, over the selected item's file, read-only but for the switches of plugins and MCP servers. It reads them again when it shows
+/// and when its window comes forward. An MCP server's status and tools come from a conversation running in its project.
 @Observable
-final class ConfigPane: NSSplitViewController, SectionPane {
+final class ConfigPane: NSSplitViewController, SectionPane,SearchableSection {
   @ObservationIgnored private let services: AppServices
-  let section: SettingsSection
-  /// Every item, before the search field narrows them.
+  let section: ProjectsSection
+  /// Every item, before the picked project and the filter bar narrow them.
   private var rows: [ConfigRow] = []
-  @ObservationIgnored private var query = ""
   @ObservationIgnored private let table: PaneTable<ConfigRow>
   @ObservationIgnored private let detail = ConfigDetail()
   @ObservationIgnored let filterBar: PaneFilterBar?
   /// The read in progress, cancelled by a newer one so an older read never lands last.
   @ObservationIgnored private var reading: Task<Void, Never>?
 
-  init(services: AppServices, section: SettingsSection) {
+  init(services: AppServices, section: ProjectsSection) {
     self.services = services
     self.section = section
     table = PaneTable.config(section)
@@ -29,7 +28,7 @@ final class ConfigPane: NSSplitViewController, SectionPane {
     super.init(nibName: nil, bundle: nil)
     table.bar = filterBar
     filterBar?.onChange = { [unowned self] in relist() }
-    stack(table, over: detail, autosaveName: "SettingsConfigSplit.\(section.rawValue)")
+    stack(table, over: detail, autosaveName: "ProjectsConfigSplit.\(section.rawValue)")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.onOpen = { [unowned self] in open($0) }
     table.onSort = { [unowned self] in relist() }
@@ -50,17 +49,20 @@ final class ConfigPane: NSSplitViewController, SectionPane {
 
   func didShow() { reload() }
 
-  var badge: Int? { rows.count }
+  @ObservationIgnored var scope: String? {
+    didSet {
+      if scope != oldValue { relist() }
+    }
+  }
+
+  func count(in path: String?) -> Int? { rows.filter { $0.loads(in: path) }.count }
 
   var rowTable: RowSelecting { table }
 
-  var subtitle: String { section.count(rows.count) }
+  var subtitle: String { section.count(count(in: scope) ?? 0) }
 
-  func find(_ text: String) {
-    guard text != query else { return }
-
-    query = text
-    relist()
+  func searchItems(matching query: String) -> [SearchItem] {
+    rows.filter { row in [row.name, row.detail, row.note, row.projectName].contains { $0.localizedStandardContains(query) } }.map { .config(section, $0) }
   }
 
   @objc private func windowBecameKey(_ notification: Notification) {
@@ -105,12 +107,11 @@ final class ConfigPane: NSSplitViewController, SectionPane {
     return reports
   }
 
-  /// Lists the items the filter bar and the search field leave, the field matching name, detail, note or project, in the header's
-  /// order.
+  /// Lists the items the picked project and the filter bar leave, in the header's order.
   private func relist() {
     showScopes()
     let category = filterBar?.value("category") ?? ""
-    var scope = ClaudeConfig.Scope(rawValue: filterBar?.value("scope") ?? "")
+    var file = ClaudeConfig.Scope(rawValue: filterBar?.value("scope") ?? "")
 
     // Levels gives every settings file a column, so the settings-file segments rest there.
     if section == .permissions, let filterBar {
@@ -118,12 +119,11 @@ final class ConfigPane: NSSplitViewController, SectionPane {
       table.showColumns(PaneTable.permissionColumnIds(levels: levels, showsManaged: rows.contains { $0.comes(from: .managed) }))
       filterBar.setEnabled("scope", !levels)
 
-      if levels { scope = nil }
+      if levels { file = nil }
     }
 
-    let picked = rows.filter { row in (category.isEmpty || row.category == category) && (scope.map { row.comes(from: $0) } ?? true) }
-    let found = query.isEmpty ? picked : picked.filter { [$0.name, $0.detail, $0.note, $0.projectName].contains { $0.localizedStandardContains(query) } }
-    table.show(ConfigRow.sorted(found, by: table.order))
+    let picked = rows.filter { row in row.loads(in: scope) && (category.isEmpty || row.category == category) && (file.map { row.comes(from: $0) } ?? true) }
+    table.show(ConfigRow.sorted(picked, by: table.order))
 
     if isViewLoaded { detail.show(table.selected) }
   }

@@ -1,16 +1,16 @@
 import AppKit
 import TheseusCore
 
-/// The Doctor row's pane: the problems in Claude's setup for the user and every project, errors first, over the selected one's
-/// explanation, actions and the file behind it. The checks run again when the window comes forward and when the row is picked.
+/// The Doctor row's pane: the problems in Claude's setup for the user and every project, or for the user and the picked project,
+/// errors first, over the selected one's explanation, actions and the file behind it. The checks run again when the window comes
+/// forward and when the row is picked.
 final class DoctorPane: NSSplitViewController, SectionPane {
   private let services: AppServices
-  /// Show in <List>: picks the list that holds what a problem is about.
-  var onShow: (DoctorList) -> Void = { _ in }
+  /// Show in <Section>: picks the section that holds what a problem is about.
+  var onShow: (ProjectsSection) -> Void = { _ in }
   private let findings = DoctorFindings()
   private let table = PaneTable.problems()
   private let detail = DoctorDetail()
-  private var term = ""
   /// All, Errors or Warnings.
   let filterBar: PaneFilterBar? = PaneFilterBar([
     PaneFilter(id: "severity", label: String(localized: .projectsDoctorProblems), options: [
@@ -25,13 +25,15 @@ final class DoctorPane: NSSplitViewController, SectionPane {
     super.init(nibName: nil, bundle: nil)
     table.bar = filterBar
     filterBar?.onChange = { [unowned self] in showRows() }
-    stack(table, over: detail, autosaveName: "SettingsDoctor")
+    stack(table, over: detail, autosaveName: "ProjectsDoctor")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.menuItems = { [unowned self] in menuItems($0) }
-    detail.onShow = { [unowned self] in showList($0) }
+    detail.onShow = { [unowned self] in showSection($0) }
     detail.onFix = { [unowned self] in fix($0) }
     keepCurrent(self) { pane in pane.showRows() }
     NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
+    // The sidebar's count reads the problems before the pane first shows.
+    refresh()
   }
 
   @available(*, unavailable)
@@ -39,24 +41,27 @@ final class DoctorPane: NSSplitViewController, SectionPane {
 
   func didShow() { refresh() }
 
-  var badge: Int? { findings.problems.isEmpty ? nil : findings.problems.count }
+  var scope: String? {
+    didSet {
+      if scope != oldValue { showRows() }
+    }
+  }
+
+  func count(in path: String?) -> Int? { problems(in: path).count }
 
   var rowTable: RowSelecting { table }
 
-  var subtitle: String { doctorLine(findings.problems) }
+  var subtitle: String { doctorLine(problems(in: scope)) }
 
-  func find(_ text: String) {
-    term = text
-    showRows()
+  /// The problems of the user's setup and of the project at `path`, or every problem when nil.
+  private func problems(in path: String?) -> [DoctorProblem] {
+    findings.problems.filter { path == nil || $0.project == nil || $0.project?.path == path }
   }
 
-  /// The problems the filter bar and the search field leave, the field matching what each column shows.
+  /// The picked project's problems the filter bar leaves.
   private func showRows() {
     let severity = filterBar?.value("severity") ?? ""
-    let problems = severity.isEmpty ? findings.problems : findings.problems.filter { $0.kind.isError == (severity == "errors") }
-    guard !term.isEmpty else { return table.show(problems) }
-
-    table.show(problems.filter { problem in [problem.title, problem.item, problem.areaTitle, problem.projectTitle].contains { $0.localizedCaseInsensitiveContains(term) } })
+    table.show(problems(in: scope).filter { severity.isEmpty || $0.kind.isError == (severity == "errors") })
   }
 
   @objc private func windowBecameKey(_ notification: Notification) {
@@ -81,7 +86,7 @@ final class DoctorPane: NSSplitViewController, SectionPane {
 
     var items = [item(String(localized: .projectsDoctorFix), #selector(fixProblem(_:)))]
 
-    if let list = problem.list { items.append(item(String(localized: .projectsDoctorShowIn(list: list.title)), #selector(showProblemList(_:)))) }
+    if let section = problem.section { items.append(item(String(localized: .projectsDoctorShowIn(list: section.title)), #selector(showProblemSection(_:)))) }
 
     if problem.file != nil { items += [.separator(), item(String(localized: .changesReveal), #selector(revealProblem(_:)))] }
 
@@ -94,10 +99,10 @@ final class DoctorPane: NSSplitViewController, SectionPane {
     fix(problem)
   }
 
-  @objc private func showProblemList(_ sender: NSMenuItem) {
+  @objc private func showProblemSection(_ sender: NSMenuItem) {
     guard let problem = sender.representedObject as? DoctorProblem else { return }
 
-    showList(problem)
+    showSection(problem)
   }
 
   @objc private func revealProblem(_ sender: NSMenuItem) {
@@ -106,10 +111,10 @@ final class DoctorPane: NSSplitViewController, SectionPane {
     NSWorkspace.shared.activateFileViewerSelecting([file])
   }
 
-  private func showList(_ problem: DoctorProblem) {
-    guard let list = problem.list else { return }
+  private func showSection(_ problem: DoctorProblem) {
+    guard let section = problem.section else { return }
 
-    onShow(list)
+    onShow(section)
   }
 
   /// Opens a new conversation with the problem as its draft, in the project's window, or in Scratch for the user's own setup. Anything

@@ -1,15 +1,17 @@
 import AppKit
 
-/// A sidebar row's own list over the selected item's detail, which the Projects and Settings windows show while the row is picked.
+/// A sidebar row's own list over the selected item's detail, which the Projects window shows while the row is picked. It lists one
+/// project's things when the sidebar picks the row under that project.
 @MainActor
 protocol SectionPane: NSViewController {
-  /// The count beside the row in the sidebar, nil for none. The window reads it while observing, so an `@Observable` source keeps
-  /// the badge current.
-  var badge: Int? { get }
-  /// The window's subtitle while the pane shows, read while observing like `badge`.
+  /// The path of the project whose things list, nil for every project's.
+  var scope: String? { get set }
+  /// How many things the project at `path` has, or every project when nil, for the count beside the row in the sidebar. Nil for a
+  /// section that counts nothing, whose row always lists. The window reads it while observing, so an `@Observable` source keeps the
+  /// count current.
+  func count(in path: String?) -> Int?
+  /// The window's subtitle while the pane shows, read while observing like the count.
   var subtitle: String { get }
-  /// The toolbar field's text, which the pane's list matches.
-  func find(_ text: String)
   /// The sidebar picked the pane's row, which shows it in place of the window's other content.
   func didShow()
   /// The filters over the pane's table, nil for a section without any.

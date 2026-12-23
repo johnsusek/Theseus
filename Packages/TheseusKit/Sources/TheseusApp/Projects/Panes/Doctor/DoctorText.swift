@@ -2,19 +2,6 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// A list Doctor's Show in List picks: a Settings section, or the Projects window's Servers for a launch configuration.
-enum DoctorList {
-  case settings(SettingsSection)
-  case projects(ProjectsSection)
-
-  var title: String {
-    switch self {
-    case .settings(let section): section.title
-    case .projects(let section): section.title
-    }
-  }
-}
-
 /// How the Doctor pane names and explains a problem.
 extension DoctorProblem {
   var title: String {
@@ -66,16 +53,17 @@ extension DoctorProblem {
     }
   }
 
-  /// The list that holds what the problem is about, nil when none does.
-  var list: DoctorList? {
+  /// The section that holds what the problem is about, nil when none does.
+  var section: ProjectsSection? {
     switch area {
-    case .skills: .settings(.skills)
-    case .plugins: .settings(.plugins)
-    case .mcpServers: .settings(.mcpServers)
-    case .servers: .projects(.servers)
-    case .instructions: .settings(.instructions)
-    case .memories: .settings(.memories)
-    case .installation, .settings, .agents: nil
+    case .skills: .skills
+    case .plugins: .plugins
+    case .mcpServers: .mcpServers
+    case .servers: .run
+    case .instructions: .instructions
+    case .memories: .memories
+    case .agents: .agents
+    case .installation, .settings: nil
     }
   }
 
@@ -83,8 +71,7 @@ extension DoctorProblem {
     switch area {
     case .installation: String(localized: .projectsDoctorAreaInstallation)
     case .settings: String(localized: .projectsDoctorAreaSettings)
-    case .agents: String(localized: .projectsDoctorAreaAgents)
-    default: list?.title ?? ""
+    default: section?.title ?? ""
     }
   }
 

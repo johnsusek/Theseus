@@ -16,13 +16,13 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   private let lower = NSSplitViewController()
   /// The conversations, or the picked section's pane in their place.
   private let body = NSViewController()
-  private(set) var panes: [ProjectsSection: ScopedPane] = [:]
+  private(set) var panes: [ProjectsSection: SectionPane] = [:]
   /// The sidebar rows picked, which Back and Forward move through.
   private(set) lazy var navigator = makeNavigator()
   /// The conversation Back or Forward selects once the place's rows list.
   var wantedSession: AnyHashable?
   private(set) var toolbar: ProjectsToolbar?
-  /// The toolbar field's text, which a pane matches while it shows and the conversations match by title and project otherwise.
+  /// The toolbar field's text as last sent, which the Search section searches for.
   private(set) var search = ""
   private(set) var layout = projectsLayout([]) { _ in true }
   private var groupRows: [String: GroupRow] = [:]
@@ -146,10 +146,10 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   }
 
   /// The pane of the section picked, nil while the conversations show.
-  var pane: ScopedPane? { sidebar.section.flatMap { panes[$0] } }
+  var pane: SectionPane? { sidebar.section.flatMap { panes[$0] } }
 
   /// Shows the picked section's pane in place of the conversations, which show for Conversations and a project. A pane's
-  /// view loads the first time it shows, and the pane lists the picked project's things that match the field's text.
+  /// view loads the first time it shows, and the pane lists the picked project's things.
   private func showPick() {
     let shown = pane
 
@@ -161,7 +161,6 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
 
     shown?.detailItem?.isCollapsed = !style.showsPreview
     shown?.scope = sidebar.scopePath
-    shown?.find(search)
     shown?.didShow()
     toolbar?.refresh()
   }
@@ -173,12 +172,13 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     toolbar?.focusSearch()
   }
 
-  /// The toolbar field's text changed.
+  /// Return in the toolbar field searches in the Search section, and clearing the field clears its results.
   func find(_ text: String) {
     search = text
-    guard let pane else { return watchRows() }
+    (panes[.search] as? ProjectsSearchPane)?.find(text)
+    guard !text.isEmpty, sidebar.section != .search else { return }
 
-    pane.find(text)
+    sidebar.pick(.search)
   }
 
   @available(*, unavailable)
@@ -218,7 +218,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       let style = controller.style
       let layout = projectsLayout(controller.services.workspace.projects, showsArchived: style.showsArchived, exists: listsProjectFolder)
       let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
-      let rows = projectsTable(layout, scope: scope, style: style, search: controller.search, now: .now)
+      let rows = projectsTable(layout, scope: scope, style: style, now: .now)
       // Outside this observation, so the cells it configures are not observed with the rows.
       Task { @MainActor [weak controller] in
         guard let controller, controller.rowsWatch == generation else { return }

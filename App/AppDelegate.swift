@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private let serverMenus = ServersMenuDelegate()
   private lazy var bookmarkMenus = BookmarksMenuDelegate(services: services)
   private lazy var appletMenus = OpenAppletMenuDelegate(services: services)
-  private lazy var settings = SettingsWindowController(services: services) { [unowned self] in projectsWindow.show($0) }
+  private lazy var settings = SettingsWindowController(services: services)
   private lazy var projectsWindow = ProjectsWindowController(services: services)
 
   override init() {
