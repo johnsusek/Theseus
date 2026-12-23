@@ -77,7 +77,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
 
   private static let configuration = {
     var configuration = MarkdownEditorConfiguration.theseus
-    configuration.spellChecking = .init(continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false)
+    configuration.spellChecking = .init(continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false, automaticQuoteSubstitution: false)
     configuration.externalEditUndoName = String(localized: .Components.viewerEditorDiskChange)
     return configuration
   }()
