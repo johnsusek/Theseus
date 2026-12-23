@@ -3,15 +3,47 @@ import Foundation
 /// `/` commands completed in the prompt's first word, the only place the CLI runs one.
 public enum SlashCompletion {
   public struct Row: Equatable, Sendable {
-    /// The name, then the description, as the completion list shows it.
-    public let label: String
+    /// The command's name, without the slash.
+    public let name: String
+    /// The description's first line; empty when the command has none.
+    public let description: String
     /// `/name ` as a pick inserts it.
     public let insertion: String
     /// The command's arguments, such as `[interval] [prompt]`; empty when it takes none.
     public let hint: String
   }
 
-  private static let descriptionLength = 60
+  /// What the prompt's `/` menu lists as the draft and its caret change.
+  public struct Menu: Equatable, Sendable {
+    /// The rows listed; none while the menu is closed.
+    public private(set) var rows: [Row] = []
+    /// Esc closed the menu, which stays closed until the caret leaves the first word.
+    private var isDismissed = false
+
+    public init() {}
+
+    /// Lists the matches for the first word up to the caret. Only typing opens the menu; a caret move filters or closes an open one.
+    public mutating func update(text: String, selection: NSRange, typed: Bool, commands: () -> [SkillSnapshot.Command]) {
+      guard selection.length == 0, let range = SlashCompletion.range(in: text, caret: selection.location) else {
+        rows = []
+        isDismissed = false
+        return
+      }
+
+      guard !isDismissed, typed || !rows.isEmpty else { return }
+
+      rows = SlashCompletion.rows(for: (text as NSString).substring(with: range), in: commands())
+    }
+
+    /// Closes the menu until the next typing in the first word.
+    public mutating func close() { rows = [] }
+
+    /// Closes the menu for as long as the caret stays in the first word.
+    public mutating func dismiss() {
+      rows = []
+      isDismissed = true
+    }
+  }
 
   /// From the slash to the caret, while the draft starts with a slash and the caret is still in that first word.
   public static func range(in text: String, caret: Int) -> NSRange? {
@@ -24,21 +56,21 @@ public enum SlashCompletion {
     return typed
   }
 
-  /// Commands whose name or an alias starts with what follows the slash, by name. Names starting with `__` are the CLI's own plumbing.
-  /// A name typed in full lists nothing, so Return sends it.
+  /// Commands whose name or an alias starts with what follows the slash, by name, those matched by name ahead of those matched by an
+  /// alias. Names starting with `__` are the CLI's own plumbing. A name typed in full lists nothing, so Return sends it.
   public static func rows(for partial: String, in commands: [SkillSnapshot.Command]) -> [Row] {
     let typed = partial.drop { $0 == "/" }.lowercased()
     let listed = commands.filter { !$0.name.hasPrefix("__") }
 
     if !typed.isEmpty, listed.contains(where: { ([$0.name] + $0.aliases).contains { $0.lowercased() == typed } }) { return [] }
 
-    let matches = listed.filter { command in ([command.name] + command.aliases).contains { $0.lowercased().hasPrefix(typed) } }
+    let matches = listed.filter { command in ([command.name] + command.aliases).contains { $0.lowercased().hasPrefix(typed) } }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+    let named = matches.filter { $0.name.lowercased().hasPrefix(typed) }
+    let aliased = matches.filter { !$0.name.lowercased().hasPrefix(typed) }
 
-    return matches.sorted { $0.name.lowercased() < $1.name.lowercased() }.map { command in
-      let line = command.description.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-      let description = line.count > descriptionLength ? line.prefix(descriptionLength - 1).trimmingCharacters(in: .whitespaces) + "…" : line
-      let label = description.isEmpty ? command.name : "\(command.name)  \(description)"
-      return Row(label: label, insertion: "/\(command.name) ", hint: command.argumentHint)
+    return (named + aliased).map { command in
+      let description = command.description.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+      return Row(name: command.name, description: description, insertion: "/\(command.name) ", hint: command.argumentHint)
     }
   }
 }

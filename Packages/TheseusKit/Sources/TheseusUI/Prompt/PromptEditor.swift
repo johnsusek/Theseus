@@ -11,7 +11,6 @@ package final class PromptEditor: NSView {
     var placeholder: NSAttributedString?
     var isEditable = true
     weak var findTarget: NSResponder?
-    var completion: EditorCompletion?
   }
 
   private struct Editor: View {
@@ -21,7 +20,7 @@ package final class PromptEditor: NSView {
     var body: some View {
       let drop = EditorFileDrop(action: { _, _ in .handOff }, markdown: { _ in nil }, handOff: { urls in host?.onDropFiles(urls) })
 
-      NativeTextViewWrapper(text: $model.text, configuration: PromptEditor.configuration, fontName: PromptEditor.font.fontName, fontSize: PromptEditor.font.pointSize, documentId: "prompt", isEditable: model.isEditable, onPaste: { host?.onPaste($0) ?? false }, onCommand: { host?.onCommand($0) ?? false }, findTarget: model.findTarget, fileDrop: drop, placeholder: model.placeholder, completion: model.completion)
+      NativeTextViewWrapper(text: $model.text, configuration: PromptEditor.configuration, fontName: PromptEditor.font.fontName, fontSize: PromptEditor.font.pointSize, documentId: "prompt", isEditable: model.isEditable, onPaste: { host?.onPaste($0) ?? false }, onCommand: { command in host?.slash?.perform(command) == true || host?.onCommand(command) == true }, findTarget: model.findTarget, fileDrop: drop, placeholder: model.placeholder)
     }
   }
 
@@ -64,20 +63,15 @@ package final class PromptEditor: NSView {
     set { model.isEditable = newValue }
   }
 
-  /// What a `/` at the start of the draft completes, read each time the list asks.
+  /// What a `/` at the start of the draft completes, read each time the menu lists them.
   package var commands: () -> [SkillSnapshot.Command] = { [] }
-
-  /// Typing `/` first opens the completion list; a pick shows the command's arguments after the caret until the next edit.
-  private func makeCompletion() -> EditorCompletion {
-    EditorCompletion(triggers: ["/"], range: { text, caret in SlashCompletion.range(in: text, caret: caret) }, items: { [weak self] partial in
-      guard let self else { return [] }
-
-      return SlashCompletion.rows(for: partial, in: commands()).map { EditorCompletion.Item(label: $0.label, insertion: $0.insertion, hint: $0.hint) }
-    })
-  }
 
   /// The engine's text view, built on the first layout.
   package private(set) var textView: NSTextView?
+  /// The `/` menu, which takes its keys ahead of `onCommand` while it is open.
+  private(set) var slash: SlashCommandMenu?
+  /// A draft the app sets opens no menu.
+  private var isReplacing = false
 
   /// The text's height with its insets, which grows as it wraps.
   package var contentHeight: CGFloat {
@@ -110,7 +104,6 @@ package final class PromptEditor: NSView {
 
   package init() {
     super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
-    model.completion = makeCompletion()
     hosting = NSHostingView(rootView: Editor(model: model, host: self))
     hosting.sizingOptions = []
     hosting.safeAreaRegions = []
@@ -123,14 +116,22 @@ package final class PromptEditor: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PromptEditor is built in code") }
 
+  /// A draft taken out of its window with the keyboard ends no editing, so its menu would stay up on that window.
+  override package func viewWillMove(toWindow newWindow: NSWindow?) {
+    super.viewWillMove(toWindow: newWindow)
+    slash?.close()
+  }
+
   override package func layout() {
     let resized = hosting.frame.size != bounds.size
     super.layout()
     hosting.frame = bounds
     hosting.layoutSubtreeIfNeeded()
     findTextView()
+    guard resized else { return }
 
-    if resized { revealCaret() }
+    revealCaret()
+    slash?.reposition()
   }
 
   /// While the text fits, the clip stays at the top, since a scroll made before the prompt grew would stay; once it does not, the caret's
@@ -168,7 +169,9 @@ package final class PromptEditor: NSView {
 
     storage.replaceCharacters(in: range, with: text)
     textView.setSelectedRange(NSRange(location: min(caret, storage.length), length: 0))
+    isReplacing = true
     textView.didChangeText()
+    isReplacing = false
     textView.undoManager?.removeAllActions()
   }
 
@@ -184,7 +187,10 @@ package final class PromptEditor: NSView {
 
       if let found = view as? NSTextView {
         textView = found
+        slash = SlashCommandMenu(textView: found) { [unowned self] in commands() }
         NotificationCenter.default.addObserver(self, selector: #selector(textChanged), name: NSText.didChangeNotification, object: found)
+        NotificationCenter.default.addObserver(self, selector: #selector(caretMoved), name: NSTextView.didChangeSelectionNotification, object: found)
+        NotificationCenter.default.addObserver(self, selector: #selector(editingEnded), name: NSText.didEndEditingNotification, object: found)
         return
       }
 
@@ -195,8 +201,16 @@ package final class PromptEditor: NSView {
   /// The engine reveals the caret during the edit, before its frame grows, and the prompt has no overscroll to make room, so the caret's
   /// new line shows once the edit has settled.
   @objc private func textChanged() {
+    // Read before `onChange`, whose handler can replace the draft again and end the flag.
+    let typed = !isReplacing
     invalidateIntrinsicContentSize()
     onChange()
+    slash?.textChanged(typed: typed)
     DispatchQueue.main.async { [weak self] in self?.revealCaret() }
   }
+
+  @objc private func caretMoved() { slash?.caretMoved() }
+
+  /// The draft gave up the keyboard.
+  @objc private func editingEnded() { slash?.close() }
 }

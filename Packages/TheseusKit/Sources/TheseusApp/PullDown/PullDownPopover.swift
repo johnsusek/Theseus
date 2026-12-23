@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// A list a `PullDownPopover` shows under its filter bar. The popover drives the table's rows like a menu's items, so the list draws
 /// them with `MenuRowView` or its own emphasized row view, and calls `fitPullDown()` after its rows change.

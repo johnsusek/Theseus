@@ -32,19 +32,84 @@ struct SlashCompletionTests {
     #expect(SlashCompletion.rows(for: "/zz", in: commands).isEmpty)
   }
 
+  @Test func namesThatMatchComeBeforeAliasesThatDo() {
+    let commands: [SkillSnapshot.Command] = [.init(name: "config", description: "", aliases: ["settings"]), .init(name: "ship", description: ""), .init(name: "scale", description: "")]
+    #expect(SlashCompletion.rows(for: "/s", in: commands).map(\.name) == ["scale", "ship", "config"])
+  }
+
   @Test func aNameTypedInFullListsNothing() {
     #expect(SlashCompletion.rows(for: "/clear", in: commands).isEmpty)
     #expect(SlashCompletion.rows(for: "/reset", in: commands).isEmpty)
     #expect(SlashCompletion.rows(for: "/__remote-workflow", in: commands).isEmpty)
   }
 
-  @Test func labelsTruncateTheDescriptionAndCarryTheHint() throws {
-    let loop = try #require(SlashCompletion.rows(for: "/loo", in: commands).first)
-    #expect(loop.label == "loop  Run a prompt or slash command on a recurring interval (e.g.…")
-    #expect(loop.hint == "[interval] [prompt]")
+  @Test func rowsCarryTheNameTheDescriptionsFirstLineAndTheHint() throws {
+    let multiline = [SkillSnapshot.Command(name: "plate", description: "Plate a dish \nThen serve it", argumentHint: "<dish>")]
+    let plate = try #require(SlashCompletion.rows(for: "/pl", in: multiline).first)
+    #expect(plate.name == "plate")
+    #expect(plate.description == "Plate a dish")
+    #expect(plate.hint == "<dish>")
 
     let component = try #require(SlashCompletion.rows(for: "/front", in: commands).first)
-    #expect(component.label == "frontend:component")
+    #expect(component.name == "frontend:component")
+    #expect(component.description.isEmpty)
     #expect(component.hint.isEmpty)
+  }
+
+  private func caret(_ location: Int) -> NSRange { NSRange(location: location, length: 0) }
+
+  @Test func typingOpensTheMenuAndFiltersIt() {
+    var menu = SlashCompletion.Menu()
+    menu.update(text: "/", selection: caret(1), typed: true) { commands }
+    #expect(menu.rows.map(\.name) == ["batch", "clear", "frontend:component", "loop"])
+
+    menu.update(text: "/c", selection: caret(2), typed: true) { commands }
+    #expect(menu.rows.map(\.name) == ["clear"])
+
+    menu.update(text: "/clear", selection: caret(6), typed: true) { commands }
+    #expect(menu.rows.isEmpty)
+  }
+
+  @Test func aCaretMoveFiltersAnOpenMenuButOpensNone() {
+    var menu = SlashCompletion.Menu()
+    menu.update(text: "/lo", selection: caret(3), typed: false) { commands }
+    #expect(menu.rows.isEmpty)
+
+    menu.update(text: "/lo", selection: caret(3), typed: true) { commands }
+    menu.update(text: "/lo", selection: caret(1), typed: false) { commands }
+    #expect(menu.rows.count == 4)
+
+    menu.update(text: "/lo", selection: NSRange(location: 1, length: 2), typed: false) { commands }
+    #expect(menu.rows.isEmpty)
+  }
+
+  @Test func leavingTheFirstWordClosesTheMenu() {
+    var menu = SlashCompletion.Menu()
+    menu.update(text: "/lo", selection: caret(3), typed: true) { commands }
+    menu.update(text: "/lo ", selection: caret(4), typed: true) { commands }
+    #expect(menu.rows.isEmpty)
+  }
+
+  @Test func aDismissedMenuStaysClosedUntilTheCaretLeavesTheFirstWord() {
+    var menu = SlashCompletion.Menu()
+    menu.update(text: "/l", selection: caret(2), typed: true) { commands }
+    menu.dismiss()
+    menu.update(text: "/lo", selection: caret(3), typed: true) { commands }
+    #expect(menu.rows.isEmpty)
+
+    menu.update(text: "", selection: caret(0), typed: true) { commands }
+    menu.update(text: "/", selection: caret(1), typed: true) { commands }
+    #expect(menu.rows.count == 4)
+  }
+
+  @Test func aClosedMenuOpensAgainOnTheNextTyping() {
+    var menu = SlashCompletion.Menu()
+    menu.update(text: "/l", selection: caret(2), typed: true) { commands }
+    menu.close()
+    menu.update(text: "/l", selection: caret(1), typed: false) { commands }
+    #expect(menu.rows.isEmpty)
+
+    menu.update(text: "/lo", selection: caret(3), typed: true) { commands }
+    #expect(menu.rows.map(\.name) == ["loop"])
   }
 }

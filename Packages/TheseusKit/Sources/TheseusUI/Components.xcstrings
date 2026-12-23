@@ -255,6 +255,17 @@
         }
       }
     },
+    "prompt.commands": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commands"
+          }
+        }
+      }
+    },
     "status.context": {
       "extractionState": "manual",
       "localizations": {

@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// The projects pull-down: every project with its folder icon and the count of its sessions that need input, a check on the window's
 /// own. Picking one brings its window forward or opens one; the + button opens a folder. One is made per opening, so it stops
