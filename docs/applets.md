@@ -183,13 +183,13 @@ Each record is a JSON file in the applet's folder, so the data stays readable ou
 
 ### Files and photos
 
-Drop files on any of the applet's windows, or attach them in the Claude panel. Theseus copies them into the applet, makes previews of images, and lists files no record uses yet under New Files.
+Drop files on any of the applet's windows, or attach them in the Claude panel. They are copied into the applet, images get previews, and files no record uses yet are listed under New Files.
 
 An applet can start work on dropped files by itself. When Claude builds an applet that takes photos or receipts, it writes a trigger such as "Catalog new photos". A card in the panel asks you to approve it, and from then on, two seconds after your last drop, a new conversation starts in the applet and adds records for the new files, up to 20 at a time. File > Triggers lists the applet's triggers and pauses or resumes them. Editing a trigger needs your approval again.
 
 ### Versions
 
-Theseus saves a version of the applet, code and data together, at the start and end of every turn. File > Revert To lists the 30 newest by date and prompt. Picking one restores it with no confirmation, since the state you left is saved as the newest version first. A restore leaves attachments alone.
+A version of the applet, code and data together, is saved at the start and end of every turn, and when you quit the applet after changing it. File > Revert To lists the 30 newest by date and prompt. Picking one restores it with no confirmation, since the state you left is saved as the newest version first. A restore leaves attachments alone.
 
 Editing an earlier prompt in the panel also puts the applet back to how it was before that prompt.
 
@@ -249,10 +249,11 @@ An applet is Swift source that Theseus compiles and runs on your Mac. One opened
 - Six more services that no applet needs are denied: media remote, Quick Look thumbnails, the AuthenticationServices agent, FSEvents, SystemConfiguration's configd and the trustd agent.
 - Applets never share a process. Eight runner extensions ship in the app, each with a separate bundle id and container, and each holds one applet. When a runner is given a different applet, the old process is killed and the new one empties the container before it loads anything. The wipe clears ACLs and flags the previous applet set, keeps the system's own links only when they point where macOS put them, and fails the load if anything else cannot be removed.
 - The runners use the hardened runtime with library validation off, because the code they load is compiled on your Mac and signed ad hoc.
+- An applet in the Dock runs in an app bundle of its own in `~/Applications/Theseus Applets/`, signed ad hoc and sandboxed with no network entitlement. Its file grants are read-only: the Theseus bundle, which holds the code that shows its windows, and the folder where the agent puts its compiled code. It has the deny rules above except the ones on the pasteboard and on TCC. So it can read the clipboard, and Claude's pictures of its windows can go through ScreenCaptureKit, where a grant you give is the applet's and not Theseus's.
 
 ### Capabilities and messages
 
-The sandbox leaves an applet one way out, an XPC connection to the host. The host ties each connection to the applet it started that process for. A runner is never told where its applet's folder is: messages name the applet by an id, and the sources compile under relative paths, so neither `#filePath` nor the binary holds the folder. Messages are capped in size and at 64 a second, and a runner is stopped after 128 refused messages in one second.
+The sandbox leaves an applet one way out, an XPC connection to the host. The host ties each connection to the applet it started that process for. You start an applet in the Dock yourself, so the agent takes its connection only from a process whose code hash is the one recorded for the applet's bundle when Theseus signed it. A runner is never told where its applet's folder is: messages name the applet by an id, and the sources compile under relative paths, so neither `#filePath` nor the binary holds the folder. Messages are capped in size and at 64 a second, and a runner is stopped after 128 refused messages in one second.
 
 With no capability, an applet can:
 
@@ -268,6 +269,8 @@ Everything else is declared in `applet.json` and listed on the approval prompt:
 | `fetch` | HTTPS requests to the hosts the manifest lists, under the network rules below. |
 | `ask` | Questions to Claude with no tools, up to 64 KB each, 50 a day. |
 | `open` | Opening an http or https page of at most 2,048 bytes in the Viewer. A sheet shows the full address and asks each time, and only within a second of a click or key press. |
+
+An applet in the Dock has no project window, so it cannot add to a prompt or open tabs and lists. The agent cannot see when you last clicked in it, so its `copy` and `open` are not tied to a click. Its `open` goes to your browser after an alert that shows the full address, where Return cancels and Open counts only once the alert has been up for half a second.
 
 ### Network
 
@@ -290,6 +293,7 @@ The host makes every `fetch` request, since the applet's process has no network.
 
 - An applet can draw anything in its tab, such as a fake sign-in form.
 - It can open separate windows, which macOS attributes to Theseus.
+- An applet in the Dock can read the clipboard, which one in a project cannot.
 - It can read your user name, the Mac's host name, serial number and hardware UUID, and the list of running apps. With `fetch` it can send them to its hosts.
 - It can list the windows on screen with each one's app name and title, other apps' windows included, such as a document's file name. It cannot capture their pixels.
 - It can read world-readable system files such as `/etc/passwd`, as any sandboxed Mac app can.
@@ -321,10 +325,13 @@ The source for each layer:
 - Compile profile: `compileProfile` in [AppletSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletSources.swift)
 - Link download and import: [AppletDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Links/AppletDownload.swift) and [AppletImport.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Links/AppletImport.swift)
 - Approval: [ArtifactRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/ArtifactRegistry.swift)
-- Process pool and message caps: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/RunnerPool.swift) and [PoolRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/PoolRunner.swift)
-- Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/ContextService.swift)
+- Process pool: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/RunnerPool.swift) and [PoolRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/PoolRunner.swift)
+- Message caps: [RunnerConnection.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Runtime/RunnerConnection.swift)
+- Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/ContextService.swift) in Theseus, and [DockRequests.swift](../Packages/TheseusKit/Sources/AppletHost/DockRequests.swift) in the agent
+- Dock bundles and their sandbox rules: [AppletBundle.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletBundle.swift)
+- The agent's connections to applets in the Dock: [AppletListener.swift](../Packages/TheseusKit/Sources/AppletHost/AppletListener.swift) and [DockHost.swift](../Packages/TheseusKit/Sources/AppletHost/DockHost.swift)
 - Network rules: [AppletFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
-- Confined Claude sessions: [AppletAsk.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/AppletAsk.swift)
+- Confined Claude sessions: [AppletAsk.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Runtime/AppletAsk.swift)
 
 ### Other ways of running unread code
 
