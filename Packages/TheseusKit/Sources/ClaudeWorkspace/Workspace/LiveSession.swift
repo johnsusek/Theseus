@@ -16,6 +16,8 @@ public final class LiveSession {
     _ = streamingRevision
     return streamingSnapshot
   }
+  /// The `turnOrigin` the CLI records for each prompt sent with an initiator, by uuid. The live echo leaves it out.
+  @ObservationIgnored private var initiatedOrigins: [String: String] = [:]
   public private(set) var initializeInfo: InitializeInfo?
   /// The CLI's own line on what it is doing now, from `system/task_summary`. Nil between turns, and for a host the CLI sends no summaries.
   public private(set) var activity: String?
@@ -155,7 +157,13 @@ public final class LiveSession {
   public func send(_ blocks: [InputBlock], uuid: String = UUID().uuidString.lowercased(), initiator: TurnInitiator? = nil) async throws -> String {
     let sent = try await engine.send(blocks, uuid: uuid, initiator: initiator)
     session?.ask = nil
-    guard initiator == nil else { return sent }
+
+    if let initiator {
+      let origins: [TurnInitiator: String] = [.scheduledTask: "scheduled", .dispatch: "peer"]
+      initiatedOrigins[sent] = origins[initiator] ?? "auto_continuation"
+      return sent
+    }
+
 
     let texts = blocks.compactMap { block in
       guard case .text(let text) = block else { return nil as String? }
@@ -285,7 +293,9 @@ public final class LiveSession {
 
   private func handle(_ event: SessionEvent) {
     switch event {
-    case .message(let message):
+    case .message(var message):
+      if case .user = message.kind, message.turnOrigin == nil, let uuid = message.uuid, let origin = initiatedOrigins.removeValue(forKey: uuid) { message.turnOrigin = origin }
+
       // Both reducers change in one main-actor step, so an observer never sees a block in both or in neither.
       if case .streamEvent(let stream) = message.kind {
         // The task summary describes the last tool call, so it is out of date once the answer starts.
