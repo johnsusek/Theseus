@@ -129,6 +129,12 @@ extension Viewer: NSMenuItemValidation {
     viewController.toggleMarkdownSource()
   }
 
+  @objc func toggleLineWrap(_ sender: Any?) {
+    guard isVisible, viewController.fileView.showsSourceText else { return }
+
+    conversation.host.wrapsLines.toggle()
+  }
+
   @objc func viewerBack(_ sender: Any?) {
     guard canGoBack else { return }
 
@@ -246,6 +252,9 @@ extension Viewer: NSMenuItemValidation {
     case #selector(toggleMarkdownSource(_:)):
       menuItem.state = viewController.showsMarkdownSource ? .on : .off
       return isVisible && selected?.kind == .file && viewController.canShowMarkdownSource
+    case #selector(toggleLineWrap(_:)):
+      menuItem.state = conversation.host.wrapsLines ? .on : .off
+      return isVisible && selected?.kind == .file && viewController.fileView.showsSourceText
     case #selector(viewerBack(_:)):
       return canGoBack
     case #selector(viewerForward(_:)):

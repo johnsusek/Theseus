@@ -122,6 +122,10 @@ package final class ViewerFileView: NSView {
   package var menuItems: () -> [NSMenuItem] = { [] }
   /// Off, every file shows read-only, as files the user cannot write do.
   package var isEditable = true
+  /// Long lines of a file's source wrap. Off, they run on and the source scrolls sideways.
+  package var wrapsLines = true {
+    didSet { (shown as? ViewerSourceView)?.wrapsLines = wrapsLines }
+  }
   private let quickLook = ViewerQuickLookView()
   private lazy var readOnlySource = sourceView()
   private var editors: [String: ViewerFileEditor] = [:]
@@ -143,6 +147,8 @@ package final class ViewerFileView: NSView {
   /// The text view of the editable Markdown file showing, styled or source, whose headings the jump bar lists.
   package var markdownTextView: NSTextView? { canShowSource ? editor?.view.editingText : nil }
   package var showsSource: Bool { canShowSource && editor?.view is ViewerSourceView }
+  /// What shows is a file's source, whose lines wrap or run on.
+  package var showsSourceText: Bool { shown is ViewerSourceView }
   package var hasDirtyDrafts: Bool { editors.values.contains { $0.draft.isDirty } }
   package var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
 
@@ -469,6 +475,8 @@ package final class ViewerFileView: NSView {
   }
 
   private func display(_ view: any ViewerFileContent) {
+    (view as? ViewerSourceView)?.wrapsLines = wrapsLines
+
     if let source = view as? ViewerSourceView, let url { markChanges(in: source, of: url) }
 
     guard shown !== view else { return }

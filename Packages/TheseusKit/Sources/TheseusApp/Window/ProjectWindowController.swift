@@ -39,6 +39,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       if isProject, showsViewer != oldValue { services.windows.saveWindows() }
     }
   }
+  /// Viewer > Wrap Lines, for the source of every file the window shows. New windows copy it.
+  var wrapsLines: Bool {
+    didSet {
+      current?.viewer.viewController.fileView.wrapsLines = wrapsLines
+      services.windows.saveWindows()
+    }
+  }
   /// The Activity list is on screen above the conversation.
   var showsActivity: Bool { split.slot.viewerSplit.activitySplit.isShown }
   var activity: ActivityPanel { split.slot.viewerSplit.activitySplit.activity }
@@ -76,6 +83,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     self.style = style
     let isProject = style == .project
     showsViewer = saved?.showsViewer == true
+    wrapsLines = saved?.wrapsLines ?? true
     let servers = WindowServers(runner: services.previewServers)
     let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore, runtime: services.applets)
     split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true)
@@ -286,6 +294,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let keepsFocus = split.container.map { responder?.isDescendant(of: $0.view) == true } ?? false
 
     conversation.host = self
+    conversation.viewer.viewController.fileView.wrapsLines = wrapsLines
     shown = conversation
 
     guard conversation !== previous else { return }
@@ -774,6 +783,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     state.showsJumpBar = !bars.jumpBar.isHidden
     state.showsHistoryBar = !bars.historyBar.isHidden
     state.showsBottomPanel = panel.isShown
+    state.wrapsLines = wrapsLines
     state.sidebar = projectState.sidebar
     return state
   }

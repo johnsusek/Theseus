@@ -17,6 +17,24 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
   private var updatingStorage = false
   var onEdit: (String) -> Void = { _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
+  /// Long lines wrap at the view's edge. Off, they run on and the view scrolls sideways.
+  var wrapsLines = true {
+    didSet {
+      guard wrapsLines != oldValue else { return }
+
+      hasHorizontalScroller = !wrapsLines
+      textView.isHorizontallyResizable = !wrapsLines
+      textView.textContainer?.widthTracksTextView = wrapsLines
+      guard wrapsLines else {
+        textView.textContainer?.size.width = .greatestFiniteMagnitude
+        return
+      }
+
+      // The text view keeps the width of its longest line until it is given the visible width again.
+      let insets = contentView.contentInsets
+      textView.setFrameSize(NSSize(width: max(contentView.bounds.width - insets.left - insets.right, 0), height: textView.frame.height))
+    }
+  }
 
   init() {
     super.init(frame: .zero)

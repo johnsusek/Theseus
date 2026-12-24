@@ -15,6 +15,8 @@ public struct WindowState: Codable, Equatable, Sendable {
   public var showsJumpBar = false
   public var showsHistoryBar = false
   public var showsBottomPanel = false
+  /// Long lines of a file's source wrap in the Viewer.
+  public var wrapsLines = true
   public var sidebar = SidebarChoices()
 
   public init(project: String, session: String? = nil, frame: CGRect = .zero) {
@@ -33,6 +35,7 @@ public struct WindowState: Codable, Equatable, Sendable {
     showsJumpBar = try container.decode(.showsJumpBar, else: showsJumpBar)
     showsHistoryBar = try container.decode(.showsHistoryBar, else: showsHistoryBar)
     showsBottomPanel = try container.decode(.showsBottomPanel, else: showsBottomPanel)
+    wrapsLines = try container.decode(.wrapsLines, else: wrapsLines)
     sidebar = try container.decode(.sidebar, else: sidebar)
   }
 }

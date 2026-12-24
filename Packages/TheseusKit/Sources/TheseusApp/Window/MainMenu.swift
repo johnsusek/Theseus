@@ -267,6 +267,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),
       item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r"),
       item(.menuViewerMarkdownSource, #selector(Viewer.toggleMarkdownSource(_:)), "u", [.command, .option]),
+      item(.menuViewerWrapLines, #selector(Viewer.toggleLineWrap(_:)), "l", [.command, .control, .shift]),
       .separator(),
       item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
       item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:)))

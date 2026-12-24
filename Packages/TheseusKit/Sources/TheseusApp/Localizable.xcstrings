@@ -3698,6 +3698,17 @@
         }
       }
     },
+    "menu.viewer.wrapLines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrap Lines"
+          }
+        }
+      }
+    },
     "menu.window": {
       "extractionState": "manual",
       "localizations": {

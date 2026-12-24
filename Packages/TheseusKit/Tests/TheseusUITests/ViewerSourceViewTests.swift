@@ -47,4 +47,24 @@ struct ViewerSourceViewTests {
     #expect(first.textView.string == "One")
     #expect(second.textView.string == "two")
   }
+
+  @Test func turningWrappingOffAndOnKeepsTextKit2() throws {
+    let view = ViewerSourceView()
+    view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
+    view.show(String(repeating: "long ", count: 200), language: nil, keepingScroll: false)
+    view.layoutSubtreeIfNeeded()
+    let container = try #require(view.textView.textContainer)
+    let wrappedWidth = view.textView.frame.width
+
+    view.wrapsLines = false
+    view.layoutSubtreeIfNeeded()
+    #expect(!container.widthTracksTextView)
+    #expect(view.textView.frame.width > wrappedWidth)
+
+    view.wrapsLines = true
+    view.layoutSubtreeIfNeeded()
+    #expect(container.widthTracksTextView)
+    #expect(view.textView.frame.width == wrappedWidth)
+    #expect(view.textView.textLayoutManager != nil)
+  }
 }
