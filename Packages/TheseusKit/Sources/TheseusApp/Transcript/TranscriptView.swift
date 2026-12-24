@@ -87,7 +87,6 @@ final class TranscriptView: NSView {
   private var backfill: Task<Void, Never>?
   private var modeChange: Task<Void, Never>?
   private var search: Task<Void, Never>?
-  private var isReplacingDocument = false
 
   /// A conversation's open rows and the reader's place among them.
   struct Place {
@@ -287,9 +286,8 @@ final class TranscriptView: NSView {
     if let arrived, scrollView.isPinned { reveal(TranscriptAttachments.elementId(ofRequest: arrived.requestId)) }
 
     revealSteppedVersion()
-
-    // The first turns loaded may not fill the view, which leaves its top blank until a scroll asks for more.
-    if scrollView.isNearTop || pager.hasLater && scrollView.isNearBottom { scheduleBackfill() }
+    // The update above ran while the place was still suspended, which holds off backfill.
+    scheduleBackfill()
   }
 
   func showStreaming(_ blocks: [StreamingMessage.Block]) {
@@ -337,9 +335,10 @@ final class TranscriptView: NSView {
   }
 
   private func scheduleBackfill() {
-    guard backfill == nil, modeChange == nil, suspendedScroll == nil, !isReplacingDocument, pager.hasMore else { return }
+    guard backfill == nil, modeChange == nil, suspendedScroll == nil, pager.hasMore else { return }
 
-    // Scroll notifications can arrive during TextKit layout. Edit the storage after the notification returns.
+    // Scroll notifications can arrive during TextKit layout. Edit the storage after the notification returns, and after a caller
+    // that replaced the document has put the reader's place back, so the edges are read where the reader will be.
     backfill = Task { [weak self] in
       guard let self, !Task.isCancelled else { return }
 
@@ -445,9 +444,6 @@ final class TranscriptView: NSView {
   private func update(keepsPosition: Bool, streamingOnly: Bool = false, startingAt: Int? = nil, replacesDocument: Bool = false, extendingThrough end: Int? = nil) {
     guard let content = textView.textContentStorage, let storage = content.textStorage else { return assertionFailure("The transcript fell back to TextKit 1") }
 
-    isReplacingDocument = replacesDocument
-    defer { isReplacingDocument = false }
-
     if keepsPosition { scrollView.beginPreservingPosition() }
 
     let (start, elements) = pager.elements(for: input, streamingOnly: streamingOnly, startingAt: startingAt, extendingThrough: end)
@@ -477,6 +473,10 @@ final class TranscriptView: NSView {
 
     // A code block's buttons stay through a streaming reply, moved to where the block now is.
     hover.updateCodeButtons()
+
+    // Text that got shorter, or a window moved to other turns, can leave an edge of the loaded turns in view, where no scroll can
+    // move to ask for more. The clip moves made here are placements, which the scroll view does not report.
+    if !streamingOnly { scheduleBackfill() }
   }
 
   /// Opens or closes an element the reader clicked.
@@ -566,6 +566,7 @@ final class TranscriptView: NSView {
     } anchor: { elementAnchor($0) } find: { elementOffset($0) }
 
     hover.updateCodeButtons()
+    scheduleBackfill()
   }
 
   /// Lays an element out again after a card in it changed its height.
@@ -578,6 +579,7 @@ final class TranscriptView: NSView {
     textView.needsLayout = true
     textView.needsDisplay = true
     scrollView.contentChanged(wasEmpty: false)
+    scheduleBackfill()
   }
 
   // MARK: Prompt commands
