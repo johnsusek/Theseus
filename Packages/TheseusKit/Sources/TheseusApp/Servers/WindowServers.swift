@@ -32,18 +32,18 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
       let id = PreviewServers.JobID.server(configuration.name)
       guard seen.insert(id).inserted else { continue }
 
-      entries.append(Entry(id: id, run: latest[id], configured: true, configuredAddress: configuration.address))
+      entries.append(Entry(id: id, run: latest[id], configured: true, configuredAddress: configuration.address, configuredCommand: configuration.command))
     }
 
     for task in offer.tasks {
       let id = PreviewServers.JobID.task(task.name)
       guard seen.insert(id).inserted else { continue }
 
-      entries.append(Entry(id: id, run: latest[id], configured: true, configuredAddress: nil))
+      entries.append(Entry(id: id, run: latest[id], configured: true, configuredAddress: nil, configuredCommand: task.command))
     }
 
     for run in runs where run.isRunning && seen.insert(run.job).inserted {
-      entries.append(Entry(id: run.job, run: run, configured: false, configuredAddress: nil))
+      entries.append(Entry(id: run.job, run: run, configured: false, configuredAddress: nil, configuredCommand: nil))
     }
 
     return entries

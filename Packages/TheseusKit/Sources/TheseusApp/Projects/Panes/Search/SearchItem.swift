@@ -131,7 +131,7 @@ enum SearchItem {
     case .message: ""
     case .bookmark(let bookmark): bookmark.location
     case .artifact(let listed, _): listed.kindTitle
-    case .server(let server): server.problem ?? server.command
+    case .server(let server): server.problem ?? server.entry.command
     case .trigger(let trigger): triggerStateText(trigger.item, agentOn: trigger.agentOn)
     case .config(_, let row): row.detail
     }

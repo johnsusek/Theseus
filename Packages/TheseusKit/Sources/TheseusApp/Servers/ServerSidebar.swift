@@ -79,14 +79,18 @@ final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarLi
 
   override func typeSelectTitle(of row: WindowServers.Entry) -> String? { row.name }
 
-  /// The status mark and the name, with how it ended or its address as the tooltip.
+  override func lines(of row: WindowServers.Entry) -> Int { 2 }
+
+  /// The status mark, the name, and under it how it ended, its address or its command, with the command as the tooltip.
   override func cell(for row: WindowServers.Entry, shown: NSView?) -> NSView? {
     let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true, showsBookmark: true)
     let mark = row.mark
     cell.iconWidth = 16
     cell.show(icon: NSImage(systemSymbolName: mark.symbol, accessibilityDescription: mark.label)?.withSymbolConfiguration(.init(scale: .small)), tint: mark.color)
-    cell.show(title: row.name)
-    cell.toolTip = row.ending ?? row.host
+    cell.show(title: row.name, subtitle: row.detail)
+    cell.subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    cell.subtitle.lineBreakMode = .byTruncatingMiddle
+    cell.toolTip = row.command.isEmpty ? nil : row.command
     return cell
   }
 }

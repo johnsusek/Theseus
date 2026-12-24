@@ -14,7 +14,7 @@ extension PaneTable where Row == ProjectsServer {
       .text("command", String(localized: .projectsColumnCommand), width: 120, fills: true, style: { label in
         label.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         label.lineBreakMode = .byTruncatingMiddle
-      }, tip: { $0.problem ?? $0.command }) { $0.problem ?? $0.command },
+      }, tip: { $0.problem ?? $0.entry.command }) { $0.problem ?? $0.entry.command },
       .text("port", String(localized: .projectsColumnPort), width: 50, style: { $0.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }) { $0.port }
     ]
 

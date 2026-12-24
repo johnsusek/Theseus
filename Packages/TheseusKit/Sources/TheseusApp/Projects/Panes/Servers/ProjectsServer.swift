@@ -13,14 +13,12 @@ struct ProjectsServer {
   let problem: String?
   /// The server or task and its latest run as the Run list shows them.
   let entry: WindowServers.Entry
-  let command: String
 
   init(project: URL, projectName: String, job: PreviewServers.JobID, configuration: LaunchFiles.Configuration? = nil, task: VSCodeTask? = nil, run: PreviewServers.Run? = nil, problem: String? = nil) {
     self.project = project
     self.projectName = projectName
     self.problem = problem
-    entry = WindowServers.Entry(id: job, run: run, configured: configuration != nil || task != nil, configuredAddress: configuration?.address)
-    command = (configuration?.command ?? task?.command)?.joined(separator: " ") ?? run?.commandLine.map { String($0.trimmingPrefix("$ ")) } ?? ""
+    entry = WindowServers.Entry(id: job, run: run, configured: configuration != nil || task != nil, configuredAddress: configuration?.address, configuredCommand: configuration?.command ?? task?.command)
   }
 
   var job: PreviewServers.JobID { entry.id }
