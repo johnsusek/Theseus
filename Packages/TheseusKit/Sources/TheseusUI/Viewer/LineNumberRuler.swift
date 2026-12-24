@@ -83,7 +83,7 @@ final class LineNumberRuler: NSRulerView {
 
 /// The numbers themselves, each on the baseline of its line's first row.
 private final class LineNumbers: NSView {
-  private static let font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize(for: .mini), weight: .regular)
+  private static let font = NSFont.monospacedSystemFont(ofSize: TranscriptStyle.code.pointSize, weight: .regular)
   private static let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.secondaryLabelColor]
   private static let currentAttributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor]
   static let digitWidth = ("0" as NSString).size(withAttributes: attributes).width

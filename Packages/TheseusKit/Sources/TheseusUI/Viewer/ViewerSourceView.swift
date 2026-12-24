@@ -58,7 +58,8 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     textView.isContinuousSpellCheckingEnabled = false
     textView.smartInsertDeleteEnabled = false
     textView.usesRuler = false
-    textView.textContainerInset = NSSize(width: 8, height: 12)
+    textView.textContainerInset = NSSize(width: 6, height: 12)
+    textView.textContainer?.lineFragmentPadding = 0
     textView.isVerticallyResizable = true
     textView.autoresizingMask = [.width]
     textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
