@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// A project window's artifacts list: the folders in the project with an `artifact.json` or `applet.json`, then the library's, narrowed by the filter
 /// text, the pinned artifacts first under Pinned. Picking a row shows it in the Viewer.
@@ -32,8 +33,23 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     let show = NSMenuItem(title: title, action: #selector(showFolder(_:)), keyEquivalent: "")
     show.target = self
     show.representedObject = artifact.folder
+    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: #selector(trashArtifact(_:)), keyEquivalent: "")
+    trash.target = self
+    trash.representedObject = artifact
     let commands = host?.current?.viewer.artifactCommands.menuItems(folder: artifact.folder) ?? []
-    return linkItems(for: artifact) + [.separator(), show] + commands
+    return linkItems(for: artifact) + [.separator(), show] + commands + [.separator(), trash]
+  }
+
+  @objc private func trashArtifact(_ sender: NSMenuItem) {
+    guard let artifact = sender.representedObject as? LocalArtifact, let host = view.window?.windowController as? ProjectWindowController else { return }
+
+    Task { [weak self, services = host.services] in
+      do {
+        try await services.trashArtifact(artifact.folder)
+      } catch {
+        showError(error, as: String(localized: .appletTrashFailed(name: artifact.manifest.name)), on: self?.view.window)
+      }
+    }
   }
 
   @objc private func showFolder(_ sender: NSMenuItem) {

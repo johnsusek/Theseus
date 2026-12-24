@@ -103,7 +103,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane,Searchable
     let applet = listing.applets[listed.key]
     let open = NSMenuItem(title: String(localized: .projectsArtifactsOpen), action: #selector(openItem(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealItem(_:)), keyEquivalent: "")
-    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: applet?.isDocked == true ? #selector(trashItem(_:)) : nil, keyEquivalent: "")
+    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: #selector(trashItem(_:)), keyEquivalent: "")
     var items = [open, .separator(), reveal, trash]
 
     if let applet {
@@ -130,15 +130,14 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane,Searchable
     services.applets.trust.setEnabled(!applet.isOn, applet.folder, window: view.window)
   }
 
-  /// Quits the applet and moves its bundle and library entry to the Trash together.
   @objc private func trashItem(_ sender: NSMenuItem) {
-    guard let listed = sender.representedObject as? ListedArtifact, let applet = listing.applets[listed.key], applet.isDocked else { return }
+    guard let listed = sender.representedObject as? ListedArtifact else { return }
 
     Task { [weak self, services] in
       do {
-        try await services.appletProcesses.trash(applet.folder)
+        try await services.trashArtifact(listed.folder)
       } catch {
-        showError(error, as: String(localized: .appletTrashFailed(name: applet.name)), on: self?.view.window)
+        showError(error, as: String(localized: .appletTrashFailed(name: listed.name)), on: self?.view.window)
       }
     }
   }

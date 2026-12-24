@@ -82,7 +82,8 @@ public final class WindowRegistry {
   /// Opens the project windows that were open at quit, in their frames and front to back, once `firstScan` has found their sessions.
   /// A session that no longer exists comes back as a blank conversation. A project folder that is missing, as on a drive not mounted,
   /// does not come back, and its window is kept as the project's closed one for when the folder is opened again.
-  public func restoreWindows(after firstScan: Task<Void, Never>) {
+  /// Returns whether any window comes back.
+  public func restoreWindows(after firstScan: Task<Void, Never>) -> Bool {
     let missing = saved.open.filter { entry in
       var isFolder: ObjCBool = false
       return !FileManager.default.fileExists(atPath: entry.project, isDirectory: &isFolder) || !isFolder.boolValue
@@ -102,7 +103,7 @@ public final class WindowRegistry {
     guard !restoring.isEmpty else {
       isRestoring = false
       saveWindows()
-      return
+      return false
     }
 
     Task {
@@ -136,6 +137,8 @@ public final class WindowRegistry {
       isRestoring = false
       saveWindows()
     }
+
+    return true
   }
 
   /// Opens a blank conversation in `folder`, in the project's front window when it has one.

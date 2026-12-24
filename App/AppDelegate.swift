@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     UNUserNotificationCenter.current().delegate = notifications
   }
 
-  /// Launch opens only the project windows that were open at quit.
+  /// Launch opens the project windows that were open at quit, or the Projects window when there are none and the launch opened nothing else.
   func applicationDidFinishLaunching(_ notification: Notification) {
     services.previewServers.onFailure = { [unowned notifications] server in notifications.announce(server) }
     services.previewServers.stopLeftovers()
@@ -103,7 +103,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
     _ = firstScan
     services.sessionStores.viewer.reloadIfUnreadable()
-    services.windows.restoreWindows(after: firstScan)
+    let restored = services.windows.restoreWindows(after: firstScan)
+    // A launch to open a folder, a link or a notification is not the default one.
+    let isDefaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? false
+
+    if !restored, isDefaultLaunch { showProjects(nil) }
+
     quit.resumeQuitTurns(after: firstScan)
     Task { await reportUnreadableWorkspaceFiles() }
 
@@ -144,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-  /// With no window to restore the app shows nothing; File > Open and the Dock menu's recent folders open a project.
+  /// Launch shows the Projects window in place of an untitled file.
   func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 
   /// A click on the Dock icon brings back a minimized window when none is showing, and opens nothing.
