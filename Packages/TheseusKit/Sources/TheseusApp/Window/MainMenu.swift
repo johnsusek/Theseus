@@ -309,6 +309,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     .separator(),
     sessionSubmenu(.Shared.menuConversationModel, .model),
     sessionSubmenu(.Shared.menuConversationEffort, .effort),
+    item(.menuConversationNextEffort, #selector(ConversationController.pickNextEffort(_:)), "e", [.command, .shift]),
     item(.Shared.menuConversationFastMode, #selector(ConversationController.toggleFastMode(_:))),
     sessionSubmenu(.menuConversationPermissionMode, .mode),
     .separator(),

@@ -2103,6 +2103,17 @@
         }
       }
     },
+    "menu.conversation.nextEffort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Effort"
+          }
+        }
+      }
+    },
     "menu.conversation.nextNeedingAttention": {
       "extractionState": "manual",
       "localizations": {

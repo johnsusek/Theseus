@@ -245,6 +245,17 @@ extension ConversationController {
     change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
   }
 
+  /// Moves to the model's next effort level, back to the first after the last. Counts from a pick still pending, so repeated presses advance.
+  @objc package func pickNextEffort(_ sender: Any?) {
+    let applied = conversation.appliedPicks
+    let levels = applied.model?.supportedEffortLevels ?? []
+    guard session?.customModel == nil, !levels.isEmpty else { return }
+
+    let index = conversation.pickState.displayedEffort(applied.settings.effort).flatMap { levels.firstIndex(of: $0) }
+    let level = levels[index.map { ($0 + 1) % levels.count } ?? 0]
+    change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
+  }
+
   /// A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
   @objc func pickPermissionMode(_ sender: NSMenuItem) {
     guard let mode = (sender.representedObject as? String).map(PermissionMode.init(rawValue:)) else { return }
@@ -288,6 +299,10 @@ extension ConversationController {
     case #selector(pickEffort(_:)):
       menuItem.state = pick == conversation.appliedPicks.settings.effort ? .on : .off
       return canPick
+    case #selector(pickNextEffort(_:)):
+      guard let session, session.customModel == nil else { return false }
+
+      return canPick && conversation.appliedPicks.model?.supportedEffortLevels?.isEmpty == false
     case #selector(pickPermissionMode(_:)):
       menuItem.state = pick == conversation.appliedPicks.settings.permissionMode?.rawValue ? .on : .off
       return canPick
