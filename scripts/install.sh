@@ -35,7 +35,7 @@ ditto "$app" "$installed"
 
 # Every build, worktree and scratchpad copy registers itself, and the widget gallery, Dock icons and ExtensionKit pick from them at random, so only the installed copy stays registered.
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-"$lsregister" -dump | sed -nE 's/^path: +(.*\/Theseus\.app) \(0x[0-9a-f]+\)$/\1/p' | sort -u | grep -vxF "$installed" | while read -r stale; do
+"$lsregister" -dump | sed -nE 's/^path: +(.*\/(Theseus|TheseusAgent)\.app) \(0x[0-9a-f]+\)$/\1/p' | sort -u | grep -vxF -e "$installed" -e "$installed/Contents/Library/LoginItems/TheseusAgent.app" | while read -r stale; do
   "$lsregister" -u "$stale" 2>/dev/null || true
 done
 for plugin in net.johnsolo.Theseus.widgets net.johnsolo.Theseus.runner ${runners/#/net.johnsolo.Theseus.runner.}; do
