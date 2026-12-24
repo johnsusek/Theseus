@@ -146,7 +146,7 @@ package struct RunnerContents: Codable, Equatable, Sendable {
   package static let maxMounts = 64
 
   package var isValid: Bool {
-    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && Self.valid(windows, allowsDefault: true)
+    Self.valid(tabs, allowsDefault: true) && Self.valid(windows, allowsDefault: true)
   }
 
   private static func valid(_ items: [Mount], allowsDefault: Bool) -> Bool {
@@ -163,13 +163,11 @@ package struct RunnerContents: Codable, Equatable, Sendable {
   }
 
   package var tabs: [Mount]
-  package var lists: [Mount]
   /// The `AppletWindow`s, which only an applet's shell opens.
   package var windows: [Mount]
 
-  package init(tabs: [Mount], lists: [Mount], windows: [Mount]) {
+  package init(tabs: [Mount], windows: [Mount]) {
     self.tabs = tabs
-    self.lists = lists
     self.windows = windows
   }
 }
@@ -259,14 +257,14 @@ package struct RunnerAnswer: Codable, Sendable {
   }
 }
 
-/// The runner's scene for one Viewer tab or sidebar list. Its id carries the applet's id, surface, item, window and page, so the runner
+/// The runner's scene for one Viewer tab or applet window. Its id carries the applet's id, surface, item, window and page, so the runner
 /// shows the right view, with that window's context, with no message.
 package struct RunnerScene: Equatable, Sendable {
-  package enum Surface: String, Sendable { case tab, list, window }
+  package enum Surface: String, Sendable { case tab, window }
 
   package var applet: String
   package var surface: Surface
-  /// The tab's or list's id.
+  /// The tab's or window's id.
   package var item: String
   package var window: String
   package var page: String

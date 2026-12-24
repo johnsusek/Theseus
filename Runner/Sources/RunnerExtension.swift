@@ -3,7 +3,7 @@ import ExtensionKit
 import SwiftUI
 @_spi(Host) import TheseusAppletKit
 
-/// One sandboxed applet runner. Theseus connects to it to load builds and show the applet's tabs and lists as remote scenes.
+/// One sandboxed applet runner. Theseus connects to it to load builds and show the applet's tabs and windows as remote scenes.
 @main
 struct RunnerExtension: AppExtension {
   var configuration: AppExtensionSceneConfiguration {
@@ -20,7 +20,7 @@ struct RunnerExtension: AppExtension {
   }
 }
 
-/// A scene for every id Theseus names, since an id carries the applet and the tab or list it shows. Declared scenes have fixed ids, so this makes
+/// A scene for every id Theseus names, since an id carries the applet and the tab or window it shows. Declared scenes have fixed ids, so this makes
 /// them through `_makeScene(with:)`, the one requirement that sees the id.
 struct TabScenes: AppExtensionScene {
   var body: Never { fatalError("TabScenes makes its scenes by id") }
@@ -32,7 +32,7 @@ struct TabScenes: AppExtensionScene {
   }
 }
 
-/// The newest build's view for one tab or list, with the applet's context in its window, which an applet that has not loaded yet
+/// The newest build's view for one tab or window, with the applet's context in its window, which an applet that has not loaded yet
 /// leaves empty.
 struct TabRoot: View {
   let scene: RunnerScene

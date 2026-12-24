@@ -14,8 +14,6 @@ public enum ContextRequest: Codable, Sendable {
   case open(URL)
   /// Opens the applet's own Viewer tab with this mount id.
   case openTab(String)
-  /// Shows the applet's own sidebar list with this mount id.
-  case showList(String)
   /// Opens the applet's window with this mount id.
   case openWindow(String)
   /// Sends an HTTPS request; needs ``AppletCapability/fetch``.

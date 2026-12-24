@@ -267,8 +267,8 @@ package struct RunnerWords: Sendable {
   var tooManyMounts: String
   var tooLarge: String
 
-  package static let runner = RunnerWords(timeout: "The applet's runner did not respond. Restart the applet to try again.", disconnected: "The applet's runner is disconnected.", noReply: "The runner did not reply.", tooManyMounts: "The applet declared too many tabs or lists.", tooLarge: "The runner's reply is larger than 32 MB.")
-  package static let applet = RunnerWords(timeout: "The applet did not respond.", disconnected: "The applet is disconnected.", noReply: "The applet did not reply.", tooManyMounts: "The applet declared too many tabs, lists or windows.", tooLarge: "The applet's reply is larger than 32 MB.")
+  package static let runner = RunnerWords(timeout: "The applet's runner did not respond. Restart the applet to try again.", disconnected: "The applet's runner is disconnected.", noReply: "The runner did not reply.", tooManyMounts: "The applet declared too many tabs.", tooLarge: "The runner's reply is larger than 32 MB.")
+  package static let applet = RunnerWords(timeout: "The applet did not respond.", disconnected: "The applet is disconnected.", noReply: "The applet did not reply.", tooManyMounts: "The applet declared too many tabs or windows.", tooLarge: "The applet's reply is larger than 32 MB.")
 }
 
 /// How long a host waits for a runner's or an applet process's reply, and the most it takes.

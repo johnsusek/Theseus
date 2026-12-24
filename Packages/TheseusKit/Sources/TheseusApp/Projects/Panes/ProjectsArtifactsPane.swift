@@ -123,7 +123,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane,Searchable
     if let listed = sender.representedObject as? ListedArtifact { toggle(listed) }
   }
 
-  /// Turns an applet on or off, as its checkbox does; one waiting for approval is opened from its tab or list instead.
+  /// Turns an applet on or off, as its checkbox does; one waiting for approval is opened from its tab instead.
   private func toggle(_ listed: ListedArtifact) {
     guard let applet = listing.applets[listed.key], applet.state != .unapproved else { return }
 

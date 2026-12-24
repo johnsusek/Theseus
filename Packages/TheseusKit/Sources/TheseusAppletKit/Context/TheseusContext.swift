@@ -21,7 +21,7 @@ public protocol AppletHost: AnyObject, Sendable {
   func request(_ request: ContextRequest) async throws -> Data
 }
 
-/// An applet's way to Theseus in one window. Views read it as `@Environment(\.theseus)`. Prompts, tabs and lists are those of the
+/// An applet's way to Theseus in one window. Views read it as `@Environment(\.theseus)`. Prompts and tabs are those of the
 /// window the view is in; data files and the console are the applet's, shared by every window.
 @MainActor @Observable
 public final class TheseusContext {
@@ -101,9 +101,6 @@ public final class TheseusContext {
 
   /// Opens one of the applet's own Viewer tabs, by its id, in the shown conversation's Viewer.
   public func open(tab: String) { perform(.openTab(tab)) }
-
-  /// Shows one of the applet's own sidebar lists, by its id, in the window's sidebar.
-  public func show(list: String) { perform(.showList(list)) }
 
   /// Opens one of an applet's own windows, by its `AppletWindow` id, or brings it to the front when it is open.
   public func openWindow(id: String) { perform(.openWindow(id)) }

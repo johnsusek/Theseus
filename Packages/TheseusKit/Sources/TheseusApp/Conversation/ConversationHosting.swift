@@ -65,7 +65,7 @@ extension ConversationController {
   /// all come through here. A `preview` file takes the Viewer's preview tab.
   func showInViewer(_ target: ViewerTarget, preview: Bool = false) { viewer.show(target, preview: preview) }
 
-  /// Loads an applet and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
+  /// Loads an applet and shows its first Viewer tab, returning the newest build's errors.
   @discardableResult
   func showApplet(_ folder: URL) async throws -> (loaded: LoadedApplet, errors: [CompilerDiagnostic]) {
     let runtime = services.applets
@@ -79,9 +79,7 @@ extension ConversationController {
     if loaded.contents?.tabs.isEmpty != true { viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name) }
 
     return try await runtime.withSettled(loaded) { errors in
-      guard let contents = loaded.contents else { throw ToolFailure("The applet did not load.") }
-
-      if contents.tabs.isEmpty, let first = contents.lists.first { projectWindow.split.showSidebar(.appletList(runtime.address(of: loaded.folder, list: first.id))) }
+      guard loaded.contents != nil else { throw ToolFailure("The applet did not load.") }
 
       return (loaded, errors)
     }

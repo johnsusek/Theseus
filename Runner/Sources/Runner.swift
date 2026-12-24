@@ -53,21 +53,20 @@ final class Runner {
     let main = Unmanaged<AppletBox>.fromOpaque(make()).takeRetainedValue().type.init()
     let contributions = main.contributions
     let tabs = contributions.compactMap { $0 as? ViewerTab }
-    let lists = contributions.compactMap { $0 as? SidebarList }
     let windows = contributions.compactMap { $0 as? AppletWindow }
-    let contents = RunnerContents(tabs: tabs.map(\.mount), lists: lists.map(\.mount), windows: windows.map(\.mount))
-    guard contents.isValid else { throw RunnerFailure(description: "The applet declared invalid tabs, lists or windows.") }
+    let contents = RunnerContents(tabs: tabs.map(\.mount), windows: windows.map(\.mount))
+    guard contents.isValid else { throw RunnerFailure(description: "The applet declared invalid tabs or windows.") }
 
     stopTasks(applet)
     data(for: applet).resetDecoders()
     setCapabilities(capabilities, for: applet)
-    applets[applet] = RunningApplet(tabs: tabs, lists: lists, windows: windows, generation: generation)
+    applets[applet] = RunningApplet(tabs: tabs, windows: windows, generation: generation)
     return contents
   }
 
   /// An applet's shell that reconnects takes the next agent's builds, whatever their numbers.
   func resetGenerations() {
-    applets = applets.mapValues { RunningApplet(tabs: $0.tabs, lists: $0.lists, windows: $0.windows, generation: 0) }
+    applets = applets.mapValues { RunningApplet(tabs: $0.tabs, windows: $0.windows, generation: 0) }
   }
 
   /// The applet's context in a window, made on first use.
@@ -122,19 +121,17 @@ final class Runner {
   }
 }
 
-/// One applet's newest build as its tabs, lists and windows show it.
+/// One applet's newest build as its tabs and windows show it.
 struct RunningApplet {
   let tabs: [ViewerTab]
-  let lists: [SidebarList]
   let windows: [AppletWindow]
   let generation: Int
 
-  /// The view of a scene's tab, list or window, nil once the build no longer declares it.
+  /// The view of a scene's tab or window, nil once the build no longer declares it.
   @MainActor
   func content(for scene: RunnerScene) -> AnyView? {
     switch scene.surface {
     case .tab: tabs.first { $0.mount.id == scene.item }?.content()
-    case .list: lists.first { $0.mount.id == scene.item }?.content()
     case .window: windows.first { $0.mount.id == scene.item }?.content()
     }
   }

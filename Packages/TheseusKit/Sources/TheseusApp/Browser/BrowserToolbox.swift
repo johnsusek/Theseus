@@ -35,11 +35,7 @@ final class BrowserToolbox {
 
     guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 
-    let sidebar = conversation.projectWindow.split.container?.appletLists
-
-    // An applet's sidebar list or tab takes the tools that act on a tab itself. A list is reached only by its id.
-    if BrowserTools.tabTools.contains(tool), let page = tabId.flatMap({ sidebar?.page(withId: $0) }) { return try await page.run(tool, input) }
-
+    // An applet's tab takes the tools that act on a tab itself.
     if BrowserTools.tabTools.contains(tool), let page = viewer.appletTab(tabId) {
       viewer.drive(page)
       return try await page.run(tool, input)
@@ -54,8 +50,7 @@ final class BrowserToolbox {
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
       let appletTabs = viewer.appletPages.loaded.map { "\($0.id)\($0 === viewer.shownAppletPage ? " (in front)" : "")  \($0.toolLabel) (applet tab)" }
-      let lists = (sidebar?.loaded ?? []).map { "\($0.id)\($0 === sidebar?.shown ? " (in the sidebar)" : "")  \($0.toolLabel) (applet sidebar list)" }
-      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + appletTabs + lists
+      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + appletTabs
       return HostToolResult("The Viewer is \(viewer.isVisible ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:
       let tab = viewer.openPage(isUsers: false)
@@ -66,11 +61,6 @@ final class BrowserToolbox {
 
       return HostToolResult("Opened tab \(tab.id). " + (try await Self.load(address, in: tab, viewer: viewer)))
     case .tabsSelect:
-      if let id = tabId, let address = sidebar?.page(withId: id).flatMap({ MountAddress($0.itemId) }) {
-        conversation.projectWindow.split.showSidebar(.appletList(address))
-        return "Sidebar list \(id) is showing."
-      }
-
       if let page = tabId.flatMap(viewer.appletPages.page(withId:)) { viewer.present(page.itemId) } else { viewer.bring(try viewer.livePages.page(tabId)) }
 
       viewer.show()

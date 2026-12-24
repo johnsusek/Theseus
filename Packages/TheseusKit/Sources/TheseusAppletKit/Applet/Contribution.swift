@@ -18,19 +18,6 @@ public struct ViewerTab: Contribution {
   }
 }
 
-/// A list in the project window's sidebar, picked by its own segment above the sidebar, showing the applet's view.
-public struct SidebarList: Contribution {
-  @_spi(Host) public let mount: Mount
-  @_spi(Host) public let content: @MainActor () -> AnyView
-
-  /// Makes a list with `title` and the SF Symbol `systemImage` on its segment. `id`, which `TheseusContext/show(list:)` takes,
-  /// defaults to the title.
-  public init<Content: View>(_ title: String, systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
-    mount = Mount(id: id ?? title, title: title, systemImage: systemImage)
-    self.content = { AnyView(content()) }
-  }
-}
-
 /// A window of an applet that runs in its own process from the Dock. The first opens at launch, titled with the applet's name unless it is given a title;
 /// the others open from the Window menu and with `theseus.openWindow(id:)`. `.toolbar`, `.navigationTitle` and `.searchable` draw in
 /// the window's own toolbar. An applet shown in Theseus's Viewer has no windows.

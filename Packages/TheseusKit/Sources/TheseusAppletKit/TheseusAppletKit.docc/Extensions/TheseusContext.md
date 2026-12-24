@@ -17,7 +17,6 @@
 ### The Applet's Own Places
 
 - ``open(tab:)``
-- ``show(list:)``
 - ``openWindow(id:)``
 
 ### Tasks and the Console

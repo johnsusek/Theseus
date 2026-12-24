@@ -252,7 +252,7 @@ extension ArtifactRegistry {
 
     #expect(try file.read() == nil)
 
-    let registry = ArtifactRegistry(artifacts: ["/a/b": ArtifactRegistry.Entry(lists: [.init(id: "Bills", title: "Bills", systemImage: "list.bullet")], asked: .init(day: "2026-12-21", count: 3))])
+    let registry = ArtifactRegistry(artifacts: ["/a/b": ArtifactRegistry.Entry(asked: .init(day: "2026-12-21", count: 3))])
 
     try file.write(registry)
     #expect(try file.read() == registry)
@@ -418,14 +418,6 @@ extension ArtifactRegistry {
     try Data("{ broken".utf8).write(to: file.url)
     decisions.refresh()
     #expect(throws: ToolFailure.self) { try decisions.askOutcome(by: timers, on: morning) }
-  }
-
-  @Test func aRegistryWrittenWithItsOwnMountTypeStillReads() throws {
-    let written = Data(#"{"artifacts":{"/a/b":{"enabled":true,"lists":[{"id":"Bills","title":"Bills","systemImage":"list.bullet"}],"manifestHash":"abc"}}}"#.utf8)
-    let registry = try JSONDecoder().decode(ArtifactRegistry.self, from: written)
-
-    #expect(registry.artifacts["/a/b"]?.lists == [Mount(id: "Bills", title: "Bills", systemImage: "list.bullet")])
-    #expect(registry.artifacts["/a/b"]?.manifestHash == "abc")
   }
 
   @Test func libraryEntriesAreTheVisibleFolders() throws {

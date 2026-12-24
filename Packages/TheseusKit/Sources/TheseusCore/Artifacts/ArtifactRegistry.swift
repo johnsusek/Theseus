@@ -28,8 +28,6 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
   public struct Entry: Codable, Equatable, Sendable {
     /// Whether the user turned the artifact on.
     public var enabled = true
-    /// The sidebar lists the last build that loaded declared, so a window shows their segments before the artifact builds again.
-    public var lists: [Mount] = []
     /// The hash of the manifest the user approved. Any other manifest opens on the approval page.
     public var manifestHash: String?
     /// What the manifest of `manifestHash` declared, nil before any approval.
@@ -44,9 +42,8 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     public var asked: Asked?
 
     /// Makes an entry; the defaults are an enabled artifact with no approval.
-    public init(enabled: Bool = true, lists: [Mount] = [], manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil, asked: Asked? = nil) {
+    public init(enabled: Bool = true, manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil, asked: Asked? = nil) {
       self.enabled = enabled
-      self.lists = lists
       self.manifestHash = manifestHash
       self.approved = approved
       self.vouch = vouch

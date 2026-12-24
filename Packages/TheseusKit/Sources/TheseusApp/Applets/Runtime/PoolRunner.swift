@@ -87,7 +87,7 @@ final class PoolRunner {
 
     let load = RunnerLoad(applet: applet, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.forRunner, wipe: wipe, files: files, drafts: drafts)
     let contents = try JSONDecoder().decode(RunnerContents.self, from: await call(.load(load), on: connection))
-    guard contents.isValid else { throw ToolFailure("The applet declared invalid tabs or lists.") }
+    guard contents.isValid else { throw ToolFailure("The applet declared invalid tabs.") }
 
     containerApplet = applet
     return contents

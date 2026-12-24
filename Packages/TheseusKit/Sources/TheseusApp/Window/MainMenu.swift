@@ -52,20 +52,6 @@ public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
     let showsProjects = [NSApp.keyWindow, NSApp.mainWindow].contains { $0?.windowController is ProjectsWindowController }
 
     for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.identifier == Self.projectsOnly { item.isHidden = !showsProjects }
-
-    for item in menu.items where item.action == #selector(ProjectWindowController.showAppletList(_:)) {
-      menu.removeItem(item)
-    }
-
-    guard let host = ProjectWindowController.front, let lists = host.split.container?.visibleAppletLists,
-          let anchor = menu.items.firstIndex(where: { $0.action == #selector(ProjectSplitController.showSidebarKind(_:)) && $0.tag == SidebarKind.skills.tag }) else { return }
-
-    for (index, list) in lists.enumerated() {
-      let item = NSMenuItem(title: list.mount.title, action: #selector(ProjectWindowController.showAppletList(_:)), keyEquivalent: "")
-      item.target = host
-      item.representedObject = list.address
-      menu.insertItem(item, at: anchor + index + 1)
-    }
   }
 }
 

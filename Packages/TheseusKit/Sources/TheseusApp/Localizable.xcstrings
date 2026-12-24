@@ -1113,28 +1113,6 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Doctor" } } }
     },
-    "applet.approval.sidebarKnown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previously added sidebar lists: %(titles)@."
-          }
-        }
-      }
-    },
-    "applet.approval.sidebarTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%(title)@”"
-          }
-        }
-      }
-    },
     "applet.approval.notSaved": {
       "extractionState": "manual",
       "localizations": {
@@ -1142,17 +1120,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The approval was not saved."
-          }
-        }
-      }
-    },
-    "applet.approval.sidebarMayAdd": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "May add lists to the sidebar."
           }
         }
       }
@@ -5126,7 +5093,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch away from another applet and select this tab or list again."
+            "value": "Switch away from another applet and select this tab again."
           }
         }
       }

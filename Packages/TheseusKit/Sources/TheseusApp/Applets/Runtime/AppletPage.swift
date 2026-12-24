@@ -3,7 +3,7 @@ import ExtensionKit
 import TheseusCore
 import ToolPages
 
-/// An applet's Viewer tab or sidebar list: a scene of the runner showing the view from the newest build loaded there. The
+/// An applet's Viewer tab: a scene of the runner showing the view from the newest build loaded there. The
 /// view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do
 /// a web page.
 @MainActor
@@ -12,10 +12,9 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   let itemId: String
   var lastUsed = 0
   let loaded: LoadedApplet
-  let surface: RunnerScene.Surface
-  /// The tab's or list's id; empty for the applet's first tab.
+  /// The tab's id; empty for the applet's first tab.
   let item: String
-  /// The tab's or list's `mount://` address.
+  /// The tab's `mount://` address.
   let url: URL
   let view: AppletPageView
   let runtime: AppletRuntime
@@ -26,9 +25,9 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   private let window: () -> ProjectWindowController?
   /// The scene the host shows or is starting, nil when it shows none.
   private(set) var scene: RunnerScene?
-  /// The name its place gives it, such as a list's title; nil or empty leaves the applet's name.
+  /// The name its Viewer item gives it; nil or empty leaves the applet's name.
   var label: () -> String? = { nil }
-  /// The newest build no longer declares the tab or list.
+  /// The newest build no longer declares the tab.
   var onGone: () -> Void = {}
   var title: String { label().flatMap { $0.isEmpty ? nil : $0 } ?? loaded.name }
   var toolLabel: String { runtime.trust.isVouched(loaded.folder) ? "\(title)  \(url.absoluteString)" : "Applet \(loaded.id)" }
@@ -36,11 +35,10 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   var focusView: NSView { view.remote }
   let layout = ViewerPageLayout.belowToolbar
 
-  init(id: String, itemId: String, loaded: LoadedApplet, surface: RunnerScene.Surface = .tab, item: String, url: URL, runtime: AppletRuntime, window: @escaping () -> ProjectWindowController?) {
+  init(id: String, itemId: String, loaded: LoadedApplet, item: String, url: URL, runtime: AppletRuntime, window: @escaping () -> ProjectWindowController?) {
     self.id = id
     self.itemId = itemId
     self.loaded = loaded
-    self.surface = surface
     self.item = item
     self.url = url
     self.runtime = runtime
@@ -108,11 +106,11 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     }
   }
 
-  /// Shows what the newest build makes of this tab or list, or why it cannot. A build that no longer declares it calls `onGone`.
+  /// Shows what the newest build makes of this tab, or why it cannot. A build that no longer declares it calls `onGone`.
   private func refresh() {
     let approval = runtime.trust.approval(of: loaded.folder)
 
-    view.vouchIsStale = surface == .tab && approval == .on && runtime.trust.vouchIsStale(loaded.folder)
+    view.vouchIsStale = approval == .on && runtime.trust.vouchIsStale(loaded.folder)
 
     // An applet that is not on shows no scene, so none of its code runs for the tab. A crashed one offers Restart.
     switch approval {
@@ -156,8 +154,7 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
       return show(nil)
     }
 
-    let mounts = surface == .tab ? contents.tabs : contents.lists
-    guard let mount = surface == .tab && item.isEmpty ? mounts.first : mounts.first(where: { $0.id == item }) else {
+    guard let mount = item.isEmpty ? contents.tabs.first : contents.tabs.first(where: { $0.id == item }) else {
       // The page is in the middle of announcing to its observers.
       Task { [weak self] in self?.onGone() }
       return
@@ -165,7 +162,7 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(applet: loaded.id, surface: surface, item: mount.id, window: runtime.context.windowId(for: window), page: scenePage))
+    show(RunnerScene(applet: loaded.id, surface: .tab, item: mount.id, window: runtime.context.windowId(for: window), page: scenePage))
   }
 
   /// What the manifest declares, or why it cannot open.
@@ -189,12 +186,11 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     }
 
     // The checkbox starts checked only while the applet is vouched for.
-    let lines = from + runtime.trust.approvalLines(for: loaded.folder, grants: check.grants) + [runtime.trust.sidebarApprovalLine(for: loaded.folder)]
+    let lines = from + runtime.trust.approvalLines(for: loaded.folder, grants: check.grants)
     return .approval(name: name, lines: lines, reason: reason, folder: loaded.folder.path, manifestHash: check.hash, vouch: runtime.trust.isVouched(loaded.folder))
   }
 
-  /// Records the manifest as approved, and the user's vouch when the checkbox is on. The applet's first tab then shows its first list
-  /// instead when it has no tab.
+  /// Records the manifest as approved, and the user's vouch when the checkbox is on.
   private func approve() {
     guard case .approval(_, _, _, _, let hash?, let vouch) = view.status else { return }
 
@@ -215,7 +211,7 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
       return
     }
 
-    guard surface == .tab, item.isEmpty, let conversation = window()?.current else { return }
+    guard item.isEmpty, let conversation = window()?.current else { return }
 
     let folder = loaded.folder
 
@@ -315,7 +311,7 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   func hostViewControllerWillDeactivate(_ viewController: EXHostViewController, error: (any Error)?) {
     guard let error else { return }
 
-    log.error("Applet \(self.surface.rawValue, privacy: .public) \(self.url.absoluteString, privacy: .public) lost its scene: \(error.localizedDescription, privacy: .public)")
+    log.error("Applet tab \(self.url.absoluteString, privacy: .public) lost its scene: \(error.localizedDescription, privacy: .public)")
     scene = nil
   }
 }

@@ -33,7 +33,7 @@ struct Main: Applet {
 }
 ```
 
-A ``ViewerTab`` with no title takes the applet's name. Add a ``SidebarList`` for a list with its own segment above the window's sidebar.
+A ``ViewerTab`` with no title takes the applet's name.
 
 ### Keep the data in a file
 

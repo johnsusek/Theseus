@@ -1,6 +1,6 @@
 import Foundation
 
-/// A Viewer tab or sidebar list of an applet: `mount://<applet id>/<mount id>`. An empty mount id names the applet's first
+/// A Viewer tab of an applet: `mount://<applet id>/<mount id>`. An empty mount id names the applet's first
 /// Viewer tab, which is what the Artifacts list and `show_applet` open.
 public struct MountAddress: Hashable, Sendable {
   /// The URL scheme of applet mounts.

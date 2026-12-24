@@ -1,6 +1,6 @@
 # Theseus Applets
 
-A Theseus Applet is a folder with an `applet.json` that names it and Swift files. Theseus compiles it and runs it in a sandboxed process. An applet in a project shows its SwiftUI views in Viewer tabs and sidebar lists of the project window. An applet in the Dock is a Mac app of its own, with a Dock icon, windows and menus, plus a Claude panel that changes the code and works on the data as you use it. Claude can write either, so you can ask for a small tool in a conversation and have it running beside that conversation a few seconds later.
+A Theseus Applet is a folder with an `applet.json` that names it and Swift files. Theseus compiles it and runs it in a sandboxed process. An applet in a project shows its SwiftUI views in Viewer tabs of the project window. An applet in the Dock is a Mac app of its own, with a Dock icon, windows and menus, plus a Claude panel that changes the code and works on the data as you use it. Claude can write either, so you can ask for a small tool in a conversation and have it running beside that conversation a few seconds later.
 
 A folder with an `index.html` is a web artifact instead; see [Artifacts](artifacts.md).
 
@@ -9,8 +9,7 @@ A folder with an `index.html` is a web artifact instead; see [Artifacts](artifac
 ### Features
 
 - The Artifacts sidebar lists every applet and web artifact in the project, then the Library, which holds the applets you use in every project.
-- An applet adds Viewer tabs and sidebar lists, each showing a SwiftUI view. Buttons, menus, popovers and sheets behave as they do in any Mac app.
-- A sidebar list adds a segment to the picker above the sidebar. Right-click the picker to hide any segment, which also takes that list out of the View menu.
+- An applet adds Viewer tabs, each showing a SwiftUI view. Buttons, menus, popovers and sheets behave as they do in any Mac app.
 - Saving a file recompiles an applet in about two seconds and swaps the running views, which resets their `@State`.
 - An applet's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
 - A `theseus://` link opens an applet someone published on GitHub, after you approve what it asks for.
@@ -19,8 +18,8 @@ A folder with an `index.html` is a web artifact instead; see [Artifacts](artifac
 
 Ask in plain words: "Make an applet that scales this recipe to any number of servings." Claude then works in a loop you can watch:
 
-- It writes the folder and calls `show_applet`. The first time, the applet opens on its approval page, where you click Open and check "Let Claude read and control this applet". From then on `show_applet` compiles it and opens its first tab (or its first sidebar list when it has no tab), or replies with the compiler's errors.
-- It reads the text and controls of a tab or sidebar list, takes screenshots, and clicks, types and sets sliders, fields and pop-up menus with the same tools it uses on web pages.
+- It writes the folder and calls `show_applet`. The first time, the applet opens on its approval page, where you click Open and check "Let Claude read and control this applet". From then on `show_applet` compiles it and opens its first tab, or replies with the compiler's errors.
+- It reads the text and controls of a tab, takes screenshots, and clicks, types and sets sliders, fields and pop-up menus with the same tools it uses on web pages.
 - It reads the lines the applet writes with `theseus.log`.
 - After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
 - `send_to_applet` turns files or text into an applet's data: "add these recipes to this applet". A separate Claude turn sees only what is sent and the applet's data files, and writes the new data. Undo Send on the tab's menu puts the old data back.
@@ -39,7 +38,7 @@ Claude's page tools and `show_applet` read and open only an applet you let Claud
 }
 ```
 
-3. Add Swift files. One of them declares `struct Main: Applet`, whose body lists the applet's tabs and lists:
+3. Add Swift files. One of them declares `struct Main: Applet`, whose body lists the applet's tabs:
 
 ```swift
 import SwiftUI
@@ -48,7 +47,6 @@ import TheseusAppletKit
 struct Main: Applet {
   var body: some Contribution {
     ViewerTab(systemImage: "percent") { TipView() }
-    SidebarList("Bills", systemImage: "list.bullet") { BillList() }
   }
 }
 
@@ -71,17 +69,17 @@ struct TipView: View {
 
 4. Open it from Artifacts in the sidebar.
 
-A `ViewerTab` with no title takes the name from `applet.json`. `BillList` can be any view; a `List` with `.listStyle(.sidebar)` matches the other sidebar lists. There is no filter bar under an applet's list, so add a search field to the view if it needs one.
+A `ViewerTab` with no title takes the name from `applet.json`.
 
 Files in subfolders are compiled too, except one whose path inside the folder starts with `-` or `@`. An applet can import the macOS SDK and `TheseusAppletKit`, and no other packages. The name in `applet.json` is at most 64 characters on one line.
 
 ### Data files
 
-`@AppletFile("percent")` stores a `Codable` value in `data/percent.json` inside the applet's folder, and `@AppletText("notes.md")` keeps text in `data/notes.md`. Setting the value writes the file, making `data` on the first write, and when Claude or an editor changes the file, the view updates to match. A missing file reads as the initial value, and so does one that fails to decode. A name is letters, digits, `_` and `-`. A file can hold 1 MB and the applet's files 10 MB together; a larger one that is already in the folder is not read. Every tab and list of the applet, in every window, sees the same files. `data` must be a real folder: when it is a link to somewhere else, the applet reads and writes nothing.
+`@AppletFile("percent")` stores a `Codable` value in `data/percent.json` inside the applet's folder, and `@AppletText("notes.md")` keeps text in `data/notes.md`. Setting the value writes the file, making `data` on the first write, and when Claude or an editor changes the file, the view updates to match. A missing file reads as the initial value, and so does one that fails to decode. A name is letters, digits, `_` and `-`. A file can hold 1 MB and the applet's files 10 MB together; a larger one that is already in the folder is not read. Every tab of the applet, in every window, sees the same files. `data` must be a real folder: when it is a link to somewhere else, the applet reads and writes nothing.
 
 ### Capabilities
 
-An applet can use its own folder, its console, its own tabs and lists, `copy(_:)` and `insertIntoPrompt(_:)` without asking. It can't read your conversations at all. Anything more is listed under `capabilities` in `applet.json`:
+An applet can use its own folder, its console, its own tabs, `copy(_:)` and `insertIntoPrompt(_:)` without asking. It can't read your conversations at all. Anything more is listed under `capabilities` in `applet.json`:
 
 | Capability | What it allows |
 | --- | --- |
@@ -93,7 +91,7 @@ Without the capability, those calls fail and the console says which capability w
 
 ### The `theseus` value
 
-A view reads it with `@Environment(\.theseus) private var theseus`. Each window has its own: the prompt, tabs and lists it acts on are those of the window the view is in. Data files, tasks and the console belong to the applet and are shared by its tabs and lists in every window.
+A view reads it with `@Environment(\.theseus) private var theseus`. Each window has its own: the prompt and tabs it acts on are those of the window the view is in. Data files, tasks and the console belong to the applet and are shared by its tabs in every window.
 
 | Member | Effect |
 | --- | --- |
@@ -103,11 +101,10 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | `ask(_ prompt:) async throws` | Asks Claude (Haiku) and returns the answer as text. Claude sees only the prompt, at most 64 KB of it, with no tools, files or memory. The question runs on your account and carries its email address. |
 | `copy(_ text:)` | Puts text on the clipboard. Applets can't read the clipboard; Command-C, X and V and the Edit menu work in their text fields because Theseus runs them. |
 | `open(tab:)` | Opens one of the applet's own Viewer tabs by its id. |
-| `show(list:)` | Shows one of the applet's own sidebar lists by its id, bringing back its segment if it was hidden. |
 | `task { ... }` | Runs async work that is cancelled when the applet reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the applet's console, where Claude can read it. The console keeps the last 500 lines. |
 
-The actions (`insertIntoPrompt`, both `open`s and `show(list:)`) return immediately; if one fails, the reason goes to the console. Output from `print` goes to the applet's log, which Claude cannot read, so use `log` for anything Claude should see.
+The actions (`insertIntoPrompt` and both `open`s) return immediately; if one fails, the reason goes to the console. Output from `print` goes to the applet's log, which Claude cannot read, so use `log` for anything Claude should see.
 
 ```swift
 struct Snippets: View {
@@ -124,7 +121,7 @@ struct Snippets: View {
 
 ### Approval
 
-Every applet Theseus has not seen before opens on an approval page in its tab or list, whoever wrote it and however it was opened: its name, a line for each capability, a checkbox "Let Claude read and control this applet" (off at first), and Open. Nothing in the folder compiles until you click Open. Theseus records the approval, and the checkbox decides whether Claude may read the applet's tabs and lists, drive them and open it with `show_applet`.
+Every applet Theseus has not seen before opens on an approval page in its tab, whoever wrote it and however it was opened: its name, a line for each capability, a checkbox "Let Claude read and control this applet" (off at first), and Open. Nothing in the folder compiles until you click Open. Theseus records the approval, and the checkbox decides whether Claude may read the applet's tabs, drive them and open it with `show_applet`.
 
 Editing `applet.json` outside Theseus, by hand or with `git pull`, stops the applet and shows the page again, because the new manifest may ask for more. The page marks each capability the new manifest adds. Edits to the Swift files and data files run without a question.
 
@@ -269,7 +266,7 @@ Everything else is declared in `applet.json` and listed on the approval prompt:
 | `ask` | Questions to Claude with no tools, up to 64 KB each, 50 a day. |
 | `open` | Opening an http or https page of at most 2,048 bytes in the Viewer. A sheet shows the full address and asks each time, and only within a second of a click or key press. |
 
-An applet in the Dock has no project window, so it cannot add to a prompt or open tabs and lists. The agent cannot see when you last clicked in it, so its `copy` and `open` are not tied to a click. Its `open` goes to your browser after an alert that shows the full address, where Return cancels and Open counts only once the alert has been up for half a second.
+An applet in the Dock has no project window, so it cannot add to a prompt or open tabs. The agent cannot see when you last clicked in it, so its `copy` and `open` are not tied to a click. Its `open` goes to your browser after an alert that shows the full address, where Return cancels and Open counts only once the alert has been up for half a second.
 
 ### Network
 

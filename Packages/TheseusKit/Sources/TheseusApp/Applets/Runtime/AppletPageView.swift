@@ -38,8 +38,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
   var onOpen: (URL, Int?) -> Void = { _, _ in }
   var onRestart: () -> Void = {}
   var onApprove: () -> Void = {}
-  /// Nil leaves Cancel off the approval page, as in a sidebar list.
-  var onCancel: (() -> Void)?
+  var onCancel: () -> Void = {}
   var menuItems: () -> [NSMenuItem] = { [] }
   var onPresentationChange: () -> Void = {}
   private(set) var isPresented = false
@@ -157,7 +156,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     notice.onOpen = { [unowned self] file, line in onOpen(file, line) }
     notice.onRestart = { [unowned self] in onRestart() }
     notice.onApprove = { [unowned self] in onApprove() }
-    notice.onCancel = { [unowned self] in onCancel?() }
+    notice.onCancel = { [unowned self] in onCancel() }
     _ = Self.inputMonitor
     Self.livePages.add(self)
     setAccessibilityElement(true)
@@ -243,7 +242,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
       notice.show(title: String(localized: .appletStateCrashed), detail: detail, restartable: true)
     case .approval(let name, let lines, let reason, let folder, let manifestHash, let vouch):
       spinner.stopAnimation(nil)
-      notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil, vouch: manifestHash == nil ? nil : vouch)
+      notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: manifestHash != nil, vouch: manifestHash == nil ? nil : vouch)
     }
   }
 

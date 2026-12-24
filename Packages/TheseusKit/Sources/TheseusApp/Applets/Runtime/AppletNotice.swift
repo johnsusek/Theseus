@@ -104,12 +104,12 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
 
   /// The approval page: a line per capability, then why Theseus asks and the folder, beside Cancel and Open. With `vouch`, a checkbox
   /// starting in that state lets Claude read and control the applet.
-  func showApproval(name: String, lines: [String], reason: String, folder: String, canOpen: Bool, canCancel: Bool, vouch checked: Bool?) {
+  func showApproval(name: String, lines: [String], reason: String, folder: String, canOpen: Bool, vouch checked: Bool?) {
     let body = NSMutableAttributedString(string: lines.joined(separator: "\n") + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor])
 
     body.append(NSAttributedString(string: reason + "\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]))
     body.append(NSAttributedString(string: folder, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]))
-    show(String(localized: .appletApprovalTitle(name: name)), body, approvable: canOpen, cancellable: canCancel)
+    show(String(localized: .appletApprovalTitle(name: name)), body, approvable: canOpen, cancellable: true)
     vouch.state = checked == true ? .on : .off
     vouch.isHidden = checked == nil
   }

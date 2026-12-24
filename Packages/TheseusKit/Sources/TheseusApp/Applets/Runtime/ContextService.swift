@@ -57,9 +57,9 @@ final class ContextService {
     guard let window = windows.first(where: { $0.id == windowId })?.window, AppletRuntime.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The applet's window has closed.") }
 
     switch request {
-    case .copy, .insertIntoPrompt, .open, .openTab, .showList:
+    case .copy, .insertIntoPrompt, .open, .openTab:
       guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
-        throw ToolFailure("Interact with this applet before it can copy text, add to the prompt or open a link, tab or list.")
+        throw ToolFailure("Interact with this applet before it can copy text, add to the prompt or open a link or tab.")
       }
     default:
       break
@@ -85,10 +85,6 @@ final class ContextService {
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The applet has no tab with the id \(id).") }
 
       window.current?.viewer.show(runtime.address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
-    case .showList(let id):
-      guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The applet has no sidebar list with the id \(id).") }
-
-      window.split.showSidebar(.appletList(runtime.address(of: loaded.folder, list: id)))
     case .openWindow:
       throw ToolFailure("An applet shown in Theseus has no windows.")
     case .thumbnail, .trashAttachment:

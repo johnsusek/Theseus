@@ -35,8 +35,8 @@ extension DockHost {
       guard let conversations else { throw ToolFailure("The applet's Claude panel is not ready.") }
 
       try conversations.insertIntoPrompt(text, in: applet.folder)
-    case .openTab, .showList:
-      throw ToolFailure("\(name) runs in its own process, which has no project window, tabs or sidebar lists.")
+    case .openTab:
+      throw ToolFailure("\(name) runs in its own process, which has no project window or tabs.")
     case .openWindow:
       throw ToolFailure("\(name)'s process opens its own windows.")
     case .open(let url):

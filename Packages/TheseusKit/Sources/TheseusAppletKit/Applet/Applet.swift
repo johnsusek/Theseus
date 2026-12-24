@@ -6,7 +6,6 @@ import SwiftUI
 /// struct Main: Applet {
 ///   var body: some Contribution {
 ///     ViewerTab(systemImage: "basket") { PantryView() }
-///     SidebarList("Pantry", systemImage: "basket") { PantryList() }
 ///   }
 /// }
 /// ```
@@ -18,7 +17,7 @@ public protocol Applet {
   /// Makes the applet with no arguments, which is how Theseus makes `Main`.
   init()
 
-  /// The applet's Viewer tabs, sidebar lists and windows, in the order they show.
+  /// The applet's Viewer tabs and windows, in the order they show.
   @ContributionBuilder var body: Body { get }
 }
 

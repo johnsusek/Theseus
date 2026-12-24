@@ -87,9 +87,9 @@ final class ProjectSplitController: NSSplitViewController {
 
   /// View > Sessions, Files and Triggers.
   @objc func showSidebarKind(_ sender: NSMenuItem) {
-    guard SidebarKind.builtIns.indices.contains(sender.tag) else { return }
+    guard SidebarKind.allCases.indices.contains(sender.tag) else { return }
 
-    showSidebar(SidebarKind.builtIns[sender.tag])
+    showSidebar(SidebarKind.allCases[sender.tag])
   }
 
   /// View > Transcript, for every conversation in the project without a level of its own from the prompt row.
@@ -121,13 +121,13 @@ final class ProjectSplitController: NSSplitViewController {
       return shows(.files)
     }
 
-    if item.action == #selector(showSidebarKind(_:)), SidebarKind.builtIns.indices.contains(item.tag) {
-      let kind = SidebarKind.builtIns[item.tag]
+    if item.action == #selector(showSidebarKind(_:)), SidebarKind.allCases.indices.contains(item.tag) {
+      let kind = SidebarKind.allCases[item.tag]
       let menuItem = item as? NSMenuItem
 
       menuItem?.state = shows(kind) ? .on : .off
       // A list hidden from the picker leaves the View menu too, and so loses its shortcut.
-      menuItem?.isHidden = SidebarSettings.shared.hiddenLists.contains(kind.key)
+      menuItem?.isHidden = SidebarSettings.shared.hiddenLists.contains(kind.rawValue)
       return menuItem?.isHidden != true
     }
 

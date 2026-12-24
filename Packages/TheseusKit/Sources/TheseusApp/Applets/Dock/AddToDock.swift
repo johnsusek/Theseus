@@ -28,7 +28,6 @@ extension AppServices {
     sessionStores.shownApplets.forget(folder)
 
     for conversation in windows.conversations { conversation.viewer.closeApplet(applet) }
-    for window in Set(windows.all + windows.conversations.map(\.projectWindow)) { window.split.container?.removeApplet(applet) }
 
     let transcript: URL? = if let source { await workspace.transcriptFile(of: source) } else { nil }
 

@@ -9,7 +9,6 @@ extension ContextRequest {
     case .insertIntoPrompt: ("insertIntoPrompt(_:)", nil)
     case .open: ("open(_:)", .open)
     case .openTab: ("open(tab:)", nil)
-    case .showList: ("show(list:)", nil)
     case .openWindow: ("openWindow(id:)", nil)
     case .fetch: ("fetch(_:)", .fetch)
     case .ask: ("ask(_:)", .ask)

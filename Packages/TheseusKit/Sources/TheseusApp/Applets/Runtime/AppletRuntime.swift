@@ -55,7 +55,7 @@ public final class AppletRuntime {
     builds = AppletBuilds(sdk: sdk, directory: PoolRunner.buildCache, moduleCache: AppletBuilds.moduleCache)
   }
 
-  /// The runner identity an applet's tab or list shows a scene of, known once its runner has started.
+  /// The runner identity an applet's tab shows a scene of, known once its runner has started.
   func identity(of folder: URL) -> AppExtensionIdentity? { pool.identity(of: folder) }
 
   /// The runner that runs the applet now.
@@ -71,8 +71,6 @@ public final class AppletRuntime {
     let first = loadedApplets[ArtifactRegistry.key(for: folder)]?.contents?.tabs.first?.id
     return MountAddress(applet: LocalArtifact.id(for: folder), mount: mount == first ? "" : mount)
   }
-
-  func address(of folder: URL, list: String) -> MountAddress { MountAddress(applet: LocalArtifact.id(for: folder), mount: list) }
 
   /// The folder an address names, nil when no applet Theseus knows has its id.
   func folder(for address: MountAddress) -> URL? { loadedApplets.values.first { $0.id == address.applet }?.folder ?? localArtifacts.folder(id: address.applet) }
@@ -179,7 +177,7 @@ public final class AppletRuntime {
     buildChanged(loaded)
   }
 
-  /// A tab or list began showing the applet.
+  /// A tab began showing the applet.
   func attach(_ loaded: LoadedApplet) {
     loaded.pages += 1
     loaded.idleTask?.cancel()
@@ -187,7 +185,7 @@ public final class AppletRuntime {
     monitor(loaded)
   }
 
-  /// A tab or list stopped showing the applet.
+  /// A tab stopped showing the applet.
   func detach(_ loaded: LoadedApplet) {
     loaded.pages -= 1
     parkWhenIdle(loaded)
@@ -321,7 +319,7 @@ public final class AppletRuntime {
       if trust.mayServe(loaded.folder), generation > loaded.generation {
         loaded.loaded(contents, generation: generation, name: name(of: loaded.folder))
         log.info("Applet \(loaded.id, privacy: .public) build \(generation) loaded in runner \(runner.slot) in \(started.duration(to: .now), privacy: .public)")
-        trust.recordLists(of: loaded)
+        trust.record(loaded)
       }
     } catch let failure as RunnerLaunchFailure {
       // The slot is at fault, not the applet, so the applet moves to the next slot. A newer build's send makes that move itself.
@@ -456,15 +454,11 @@ public final class AppletRuntime {
 
   // MARK: Windows
 
-  /// The first time a project window comes to the front it registers the applets in its scope that declared sidebar lists, so their
-  /// segments show; every time, it shows any crash notice waiting for one of them. Restored windows and new ones both pass here, and a
-  /// window hidden at launch loads nothing.
+  /// A project window joins the runtime's windows the first time it comes to the front; every time, it shows any crash notice waiting
+  /// for an applet in its scope. Restored windows and new ones both pass here.
   func windowBecameMain(_ window: ProjectWindowController) {
     if !windows.contains(where: { $0 === window }) {
       windows.append(window)
-
-      for folder in trust.recorded(in: window.project) where trust.mayServe(folder) && !(trust.lists(at: folder.path)?.isEmpty ?? true) { _ = load(folder) }
-
       revision += 1
     }
 
@@ -546,22 +540,6 @@ public final class AppletRuntime {
     if loaded.parked { return .idle }
 
     return loaded.contents == nil ? .building : .running
-  }
-
-  /// The sidebar lists of the applets in the window's scope, as their last loaded builds declared them. One turned off or crashed
-  /// keeps its lists, which then say why it stopped.
-  func sidebarLists(in window: ProjectWindowController) -> [AppletListEntry] {
-    _ = revision
-    guard windows.contains(where: { $0 === window }) else { return [] }
-
-    return trust.recorded(in: window.project).flatMap { folder -> [AppletListEntry] in
-      let lists = trust.lists(at: folder.path) ?? []
-      guard !lists.isEmpty, !AppletBundle.isDocked(folder) else { return [] }
-
-      let name = name(of: folder)
-
-      return lists.map { AppletListEntry(mount: $0, appletName: name, folder: folder, address: address(of: folder, list: $0.id)) }
-    }
   }
 
   // MARK: On and off
@@ -736,12 +714,4 @@ struct AppletEntry: Identifiable {
   var id: String { folder.path }
   /// Whether its On checkbox is checked.
   var isOn: Bool { ![.off, .crashed, .unapproved].contains(state) }
-}
-
-/// A sidebar list of an applet in a window's scope. Its address names the list and keys its segment.
-struct AppletListEntry: Hashable {
-  let mount: TheseusCore.Mount
-  let appletName: String
-  let folder: URL
-  let address: MountAddress
 }

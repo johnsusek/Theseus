@@ -8,10 +8,8 @@ final class LoadedApplet {
   let build: AppletBuild
   /// The manifest's name, read again whenever a build loads.
   private(set) var name: String
-  /// The newest build's tabs and lists as the runner read them, nil until a build loads in the running runner.
+  /// The newest build's tabs as the runner read them, nil until a build loads in the running runner.
   private(set) var contents: RunnerContents?
-  /// The sidebar lists the newest loaded build declared, kept when the runner exits so their segments stay and show why it stopped.
-  private(set) var lists: [Mount] = []
   private(set) var generation = 0
   /// The newest build sent to the runner, loaded or not.
   var requested = 0
@@ -19,18 +17,18 @@ final class LoadedApplet {
   private(set) var failure: (generation: Int, reason: String)?
   /// What the applet logged, the newest last.
   private(set) var console: [String] = []
-  /// Nothing shows the applet, so it holds no runner and its builds wait. A tab or list showing it, or `show_applet`, wakes it.
+  /// Nothing shows the applet, so it holds no runner and its builds wait. A tab showing it, or `show_applet`, wakes it.
   var parked = true
   var capacityLimited = false
   var visiblePages: Set<ObjectIdentifier> = []
-  /// The tabs and lists that show the applet now. When the last one goes, the applet gives up its runner.
+  /// The tabs that show the applet now. When the last one goes, the applet gives up its runner.
   var pages = 0
   var toolUses = 0
   var idleTask: Task<Void, Never>?
   var inUse: Bool { pages > 0 || toolUses > 0 }
   var lastInput: [String: ContinuousClock.Instant] = [:]
   var askingToOpenLink = false
-  /// When a tab or list last showed it, which picks the applet that gives up its runner when every runner is taken.
+  /// When a tab last showed it, which picks the applet that gives up its runner when every runner is taken.
   var lastShown = Date.distantPast
   /// Lines logged in the current second, so a looping applet cannot flood the console.
   var logBudget = (second: 0, count: 0)
@@ -47,7 +45,6 @@ final class LoadedApplet {
   func loaded(_ contents: RunnerContents, generation: Int, name: String) {
     self.contents = contents
     self.name = name
-    lists = contents.lists
     self.generation = generation
     failure = nil
   }

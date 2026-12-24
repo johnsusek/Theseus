@@ -81,9 +81,6 @@ public final class AppletTrust {
     isVouched(folder) ? decisions.readable?.artifacts[ArtifactRegistry.key(for: folder)]?.vouch : nil
   }
 
-  /// The sidebar lists the last loaded build of the applet at `path` declared, nil while it has no record.
-  func lists(at path: String) -> [TheseusCore.Mount]? { decisions.readable?.artifacts[path]?.lists }
-
   /// The recorded applets a project window shows whose folders are still there, sorted by path.
   func recorded(in project: URL) -> [URL] {
     (decisions.readable?.artifacts.keys.sorted() ?? []).map { URL(filePath: $0, directoryHint: .isDirectory) }.filter { folder in
@@ -97,18 +94,9 @@ public final class AppletTrust {
   /// A line per capability of `grants` for the approval page, each one the folder's last approval did not cover marked as new.
   func approvalLines(for folder: URL, grants: AppletGrants) -> [String] { grants.approvalLines(marking: approved(folder)?.added(in: grants) ?? []) }
 
-  /// Each recorded list title is quoted and cut to 40 characters, so none reads as a sentence of the page.
-  func sidebarApprovalLine(for folder: URL) -> String {
-    let known = lists(at: ArtifactRegistry.key(for: folder))?.map(\.title) ?? []
-    let titles = known.map { String(localized: .appletApprovalSidebarTitle(title: String($0.prefix(40)))) }
-    guard !titles.isEmpty else { return String(localized: .appletApprovalSidebarMayAdd) }
-
-    return String(localized: .appletApprovalSidebarKnown(titles: titles.formatted(.list(type: .and))))
-  }
-
   // MARK: Decisions
 
-  /// Turns an applet on or off. Turning on also clears a crash. An applet turned off gives up its runner, and its tabs and lists
+  /// Turns an applet on or off. Turning on also clears a crash. An applet turned off gives up its runner, and its tabs
   /// say it is off. A registry that can't be saved puts up an error on `window`; nil only logs it, for a caller that shows the
   /// registry's notice itself.
   func setEnabled(_ enabled: Bool, _ folder: URL, window: NSWindow?) {
@@ -190,16 +178,12 @@ public final class AppletTrust {
     for key in changed { runtime.loadedApplet(at: key)?.announce() }
   }
 
-  /// Every applet that loads gets a record, which lists it in the Projects window's Artifacts and keeps its sidebar lists across launches. The lists are
-  /// those of the build its runner loaded last.
-  func recordLists(of loaded: LoadedApplet) {
-    guard let contents = loaded.contents else { return }
-
+  /// Every applet that loads gets a record, which lists it in the Projects window's Artifacts.
+  func record(_ loaded: LoadedApplet) {
     let path = loaded.folder.path
-    let lists = contents.lists
-    guard let registry = decisions.readable, registry.artifacts[path]?.lists != lists else { return }
+    guard let registry = decisions.readable, registry.artifacts[path] == nil else { return }
 
-    editRegistry { $0.artifacts[path, default: .init()].lists = lists }
+    editRegistry { $0.artifacts[path] = $0.artifacts[path] ?? .init() }
   }
 
   /// Counts one `ask` call of the running applet against its `ArtifactRegistry.dailyAsks` for today, saved so a relaunch does not

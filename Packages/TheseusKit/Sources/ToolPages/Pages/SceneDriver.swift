@@ -6,7 +6,7 @@ import TheseusUI
 /// Command-C, X or V for a process kept off the clipboard, which its host runs.
 package enum ClipboardAction { case copy, cut, paste }
 
-/// What the browser tools do on an applet's scene, a Viewer tab, a sidebar list or an applet's window, so Claude drives it with
+/// What the browser tools do on an applet's scene, a Viewer tab or an applet's window, so Claude drives it with
 /// the tools it uses on web pages. The view runs in another process, which reads its accessibility elements, draws it and makes its
 /// input. Coordinates are the scene's points from its top left corner, which are a screenshot's pixels unless its reply says it was
 /// scaled.

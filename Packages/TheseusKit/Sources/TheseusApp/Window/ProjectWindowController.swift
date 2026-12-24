@@ -84,7 +84,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     showsViewer = saved?.showsViewer == true
     wrapsLines = saved?.wrapsLines ?? true
     let servers = WindowServers(runner: services.previewServers)
-    let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore, runtime: services.applets)
+    let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore)
     split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true)
     let window: NSWindow
 
@@ -201,13 +201,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
     container.artifacts.library = { [weak self] in self?.services.applets.libraryApplets ?? [] }
-    container.appletLists.window = self
-    container.appletLists.onGone = { [weak container] address in container?.listGone(address) }
-    container.listEntries = { [weak self] in
-      guard let self else { return [] }
-
-      return services.applets.sidebarLists(in: self)
-    }
     container.memories.session = { [unowned self] id in services.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in services.windows.showConversation(session, in: self) }
   }
@@ -650,14 +643,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     split.container?.search.focusField()
   }
 
-  /// View > an applet's sidebar list, which the View menu lists after Skills.
-  @objc func showAppletList(_ sender: NSMenuItem) {
-    guard let address = sender.representedObject as? MountAddress,
-          split.container?.visibleAppletLists.contains(where: { $0.address == address }) == true else { return }
-
-    split.showSidebar(.appletList(address))
-  }
-
   var showsSearchList: Bool { split.shows(.search) }
 
   /// Command-Return in the search field: the Search list with the typed text.
@@ -677,7 +662,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     showArtifact(folder)
   }
 
-  /// Registers the artifact so its address resolves, then shows its page, or an applet's first tab or list.
+  /// Registers the artifact so its address resolves, then shows its page, or an applet's first tab.
   func showArtifact(_ folder: URL) {
     // A Dock applet runs only in its own process, so it opens there.
     if AppletBundle.isDocked(folder) {
@@ -744,7 +729,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case #selector(toggleHistoryBar(_:)):
       menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
       return isProject
-    case #selector(showAppletList(_:)): menuItem.state = (menuItem.representedObject as? MountAddress).map { split.shows(.appletList($0)) } == true ? .on : .off
     default: break
     }
 
@@ -756,10 +740,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   public func windowDidBecomeMain(_ notification: Notification) {
     services.windows.saveWindows()
 
-    if isProject {
-      services.applets.windowBecameMain(self)
-      split.container?.restoreAppletList()
-    }
+    if isProject { services.applets.windowBecameMain(self) }
 
     current?.markReadIfShown()
 
@@ -837,7 +818,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     sidebarTicker?.invalidate()
     sidebarTicker = nil
     split.container?.setShown(false)
-    split.container?.appletLists.keep([])
     closeTerminals()
 
     for conversation in conversations { conversation.close() }

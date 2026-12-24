@@ -77,7 +77,7 @@ final class ProcessRunner {
 
     let load = RunnerLoad(applet: LocalArtifact.id(for: folder), dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.forRunner, wipe: false, files: files, drafts: drafts)
     let contents = try JSONDecoder().decode(RunnerContents.self, from: await call(.load(load)))
-    guard contents.isValid else { throw ToolFailure("The applet declared invalid tabs, lists or windows.") }
+    guard contents.isValid else { throw ToolFailure("The applet declared invalid tabs or windows.") }
 
     return contents
   }

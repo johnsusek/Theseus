@@ -25,9 +25,9 @@ private struct Main: Applet {
 
   @Test func contentsAcceptAnUntitledFirstWindowOnly() {
     let item = { (id: String) in Mount(id: id, title: id, systemImage: "") }
-    let valid = RunnerContents(tabs: [], lists: [], windows: [item(""), item("floor-plan")])
-    let untitledSecond = RunnerContents(tabs: [], lists: [], windows: [item("main"), item("")])
-    let repeated = RunnerContents(tabs: [], lists: [], windows: [item("a"), item("a")])
+    let valid = RunnerContents(tabs: [], windows: [item(""), item("floor-plan")])
+    let untitledSecond = RunnerContents(tabs: [], windows: [item("main"), item("")])
+    let repeated = RunnerContents(tabs: [], windows: [item("a"), item("a")])
 
     #expect(valid.isValid)
     #expect(!untitledSecond.isValid)

@@ -13,7 +13,7 @@ final class AppletChanges {
 
   private static let editPrompt = """
     You edit a Theseus applet in the working directory: SwiftUI files that import SwiftUI and TheseusAppletKit, one declaring \
-    `struct Main: Applet` whose body lists `ViewerTab` and `SidebarList` mounts, with Codable data in JSON files in the folder's \
+    `struct Main: Applet` whose body lists `ViewerTab` mounts, with Codable data in JSON files in the folder's \
     `data` subfolder read through `@AppletFile("name")` and markdown files there through `@AppletText("name.md")`. Change only files in this folder and keep the data files' shapes unless the \
     instruction needs new ones. Leave applet.json alone unless the instruction needs it, since any change to it stops the applet until \
     the user approves it again. The views show inside a Theseus tab with no window of their own, so `.toolbar`, `.searchable` and \

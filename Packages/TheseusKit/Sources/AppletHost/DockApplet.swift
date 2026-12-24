@@ -13,7 +13,7 @@ final class DockApplet {
   /// The applet's data files and the watch on its folder, which exist while its process is connected and it may be served.
   var store: AppletDataStore?
   var watch: Task<Void, Never>?
-  /// The newest build's windows, tabs and lists as the process read them, nil until a build loads in it.
+  /// The newest build's windows and tabs as the process read them, nil until a build loads in it.
   private(set) var contents: RunnerContents?
   private(set) var generation = 0
   /// The newest build sent to the process, loaded or not.
