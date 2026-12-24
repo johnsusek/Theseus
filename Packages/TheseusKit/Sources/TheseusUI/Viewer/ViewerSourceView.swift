@@ -17,6 +17,9 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
   private var updatingStorage = false
   var onEdit: (String) -> Void = { _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
+  private lazy var lineNumbers = LineNumberRuler(scrollView: self, textView: textView)
+  /// Shows the line numbers while the pointer is over the view.
+  private lazy var hover = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
   /// Long lines wrap at the view's edge. Off, they run on and the view scrolls sideways.
   var wrapsLines = true {
     didSet {
@@ -54,7 +57,8 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     textView.isAutomaticSpellingCorrectionEnabled = false
     textView.isContinuousSpellCheckingEnabled = false
     textView.smartInsertDeleteEnabled = false
-    textView.textContainerInset = NSSize(width: 12, height: 12)
+    textView.usesRuler = false
+    textView.textContainerInset = NSSize(width: 8, height: 12)
     textView.isVerticallyResizable = true
     textView.autoresizingMask = [.width]
     textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
@@ -66,6 +70,10 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
       self?.markChanges()
     }
     textView.setAccessibilityLabel(String(localized: .Components.viewerFile))
+    verticalRulerView = lineNumbers
+    hasVerticalRuler = true
+    rulersVisible = true
+    addTrackingArea(hover)
   }
 
   @available(*, unavailable)
@@ -77,7 +85,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 
   func show(_ text: String, language: String?, keepingScroll: Bool) {
     self.language = language
-    let origin = keepingScroll ? contentView.bounds.origin : NSPoint(x: 0, y: -contentInsets.top)
+    let origin = keepingScroll ? contentView.bounds.origin : NSPoint(x: -contentView.contentInsets.left, y: -contentInsets.top)
     let selection = keepingScroll ? textView.selectedRange() : NSRange(location: 0, length: 0)
 
     updatingStorage = true
@@ -90,8 +98,20 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     editingUndo.removeAllActions()
     contentView.scroll(to: origin)
     reflectScrolledClipView(contentView)
+    numberLines()
     highlight()
     markChanges()
+  }
+
+  /// Counts the lines again. The ruler changes width for a longer last number, and the text keeps its place beside it.
+  private func numberLines() {
+    let width = lineNumbers.ruleThickness
+    lineNumbers.textChanged()
+    guard lineNumbers.ruleThickness != width else { return }
+
+    tile()
+    contentView.scroll(to: NSPoint(x: contentView.bounds.minX + width - lineNumbers.ruleThickness, y: contentView.bounds.minY))
+    reflectScrolledClipView(contentView)
   }
 
   /// Applies a change on disk as one undoable edit over the span that differs, so Undo brings the old text back. Compares Unicode scalars,
@@ -125,9 +145,36 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     highlight()
   }
 
+  override func reflectScrolledClipView(_ clipView: NSClipView) {
+    super.reflectScrolledClipView(clipView)
+
+    if hasVerticalRuler { lineNumbers.textMoved() }
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    guard event.trackingArea === hover else { return super.mouseEntered(with: event) }
+
+    lineNumbers.showsNumbers = true
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    guard event.trackingArea === hover else { return super.mouseExited(with: event) }
+
+    lineNumbers.showsNumbers = false
+  }
+
+  /// The pointer can already be over the view when it shows, which sends no event.
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    guard let window else { return }
+
+    lineNumbers.showsNumbers = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+  }
+
   func textDidChange(_ notification: Notification) {
     guard !updatingStorage else { return }
 
+    numberLines()
     onEdit(textView.string)
     highlight(after: .milliseconds(150))
     markChanges(after: .milliseconds(150))

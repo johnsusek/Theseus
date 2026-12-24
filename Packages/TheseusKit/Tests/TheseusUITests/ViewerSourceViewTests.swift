@@ -48,6 +48,30 @@ struct ViewerSourceViewTests {
     #expect(second.textView.string == "two")
   }
 
+  @Test func linesAreNumberedByWhereTheyStart() {
+    let lines = LineStarts("a\n\nb\r\nc\n")
+
+    #expect(lines.count == 5)
+    #expect([0, 1, 2, 3, 5, 6, 7, 8].map(lines.line) == [1, 1, 2, 3, 3, 4, 4, 5])
+    #expect(LineStarts("").count == 1)
+    #expect(LineStarts("a").count == 1)
+  }
+
+  @Test func rulerWidensForALongerLastNumberAndTheTextStaysBesideIt() throws {
+    let view = ViewerSourceView()
+    view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
+    view.wrapsLines = false
+    view.show(String(repeating: "line\n", count: 9), language: nil, keepingScroll: false)
+    view.layoutSubtreeIfNeeded()
+    let ruler = try #require(view.verticalRulerView)
+    let narrow = ruler.ruleThickness
+
+    view.show(String(repeating: "line\n", count: 999), language: nil, keepingScroll: false)
+    view.layoutSubtreeIfNeeded()
+    #expect(ruler.ruleThickness > narrow)
+    #expect(view.contentView.bounds.minX == -ruler.ruleThickness)
+  }
+
   @Test func turningWrappingOffAndOnKeepsTextKit2() throws {
     let view = ViewerSourceView()
     view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
