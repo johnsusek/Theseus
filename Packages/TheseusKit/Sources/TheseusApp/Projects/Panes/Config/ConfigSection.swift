@@ -22,14 +22,14 @@ extension ProjectsSection {
 
     switch self {
     case .memories:
-      let types = Memory.types.map { PaneFilter.Option(value: $0, title: Memory.title(ofType: $0)) }
+      let types = Memory.types.map { PaneFilter.Option(value: $0, title: Memory.title(ofType: $0), symbol: Memory.symbol(ofType: $0)) }
       return [PaneFilter(id: "category", label: kindTitle, options: [all] + types)]
     case .mcpServers:
-      let statuses = ConfigRow.statuses.map { PaneFilter.Option(value: $0, title: ConfigRow.statusTitle($0)) }
+      let statuses = ConfigRow.statuses.map { PaneFilter.Option(value: $0, title: ConfigRow.statusTitle($0), symbol: ConfigRow.statusSymbol($0)) }
       return [PaneFilter(id: "category", label: kindTitle, options: [all] + statuses)] + scope
     case .permissions:
-      let behaviors = ClaudeConfig.Behavior.allCases.map { PaneFilter.Option(value: $0.key, title: $0.title) }
-      let layouts = [PaneFilter.Option(value: "levels", title: String(localized: .projectsPermissionsLevels)), PaneFilter.Option(value: "combined", title: String(localized: .projectsPermissionsCombined))]
+      let behaviors = ClaudeConfig.Behavior.allCases.map { PaneFilter.Option(value: $0.key, title: $0.title, symbol: $0.symbol) }
+      let layouts = [PaneFilter.Option(value: "levels", title: String(localized: .projectsPermissionsLevels), symbol: "list.bullet.indent"), PaneFilter.Option(value: "combined", title: String(localized: .projectsPermissionsCombined), symbol: "list.bullet")]
       return [PaneFilter(id: "category", label: String(localized: .projectsPermissionsColumnResolved), options: [all] + behaviors), PaneFilter(id: "layout", label: String(localized: .projectsPermissionsLayout), options: layouts)] + scope
     default:
       return scope
@@ -48,7 +48,17 @@ extension ProjectsSection {
   /// All, then `scopes` and the extra ones in `present`, in the order the CLI ranks files from user to managed.
   func scopeOptions(adding present: Set<ClaudeConfig.Scope>) -> [PaneFilter.Option] {
     let offered = ClaudeConfig.Scope.allCases.filter { scopes.contains($0) || present.contains($0) }
-    return [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + offered.map { PaneFilter.Option(value: $0.rawValue, title: scopeTitle($0)) }
+    return [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + offered.map { PaneFilter.Option(value: $0.rawValue, title: scopeTitle($0), symbol: scopeSymbol($0)) }
+  }
+
+  private func scopeSymbol(_ scope: ClaudeConfig.Scope) -> String {
+    switch scope {
+    case .user: "person"
+    case .claudeAI: "cloud"
+    case .project: "folder"
+    case .local: "laptopcomputer"
+    case .managed: "building.2"
+    }
   }
 
   /// The file or folder a scope's items come from, for the segments' tooltip; every one of them for All.

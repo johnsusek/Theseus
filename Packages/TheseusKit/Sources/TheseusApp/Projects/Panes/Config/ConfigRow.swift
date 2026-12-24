@@ -143,6 +143,18 @@ struct ConfigRow: Equatable, Sendable {
     default: status
     }
   }
+
+  /// The symbol the status column and the filter draw for a status.
+  static func statusSymbol(_ status: String) -> String? {
+    switch status {
+    case "connected": "checkmark"
+    case "failed": "xmark"
+    case "needs-auth": "key"
+    case "pending": "clock"
+    case "disabled": "minus"
+    default: nil
+    }
+  }
 }
 
 extension ClaudeConfig.Behavior {
@@ -151,6 +163,14 @@ extension ClaudeConfig.Behavior {
     case .allow: String(localized: .projectsPermissionsAllow)
     case .ask: String(localized: .projectsPermissionsAsk)
     case .deny: String(localized: .projectsPermissionsDeny)
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .allow: "checkmark.circle"
+    case .ask: "questionmark.circle"
+    case .deny: "nosign"
     }
   }
 }

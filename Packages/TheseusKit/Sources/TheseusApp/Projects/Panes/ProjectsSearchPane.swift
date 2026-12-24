@@ -16,11 +16,11 @@ final class ProjectsSearchPane: NSSplitViewController, SectionPane {
   private let table = SearchResultsTable()
   private let detail: SearchDetail
   private let bar = PaneFilterBar([
-    PaneFilter(id: "kind", label: String(localized: .projectsSearchKind), options: [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + SearchKind.allCases.map { PaneFilter.Option(value: $0.rawValue, title: $0.title) }),
+    PaneFilter(id: "kind", label: String(localized: .projectsSearchKind), options: [PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll))] + SearchKind.allCases.map { PaneFilter.Option(value: $0.rawValue, title: $0.title, symbol: $0.symbol) }),
     PaneFilter(id: "from", label: String(localized: .projectsSearchColumnFrom), options: [
       PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll)),
-      PaneFilter.Option(value: "you", title: String(localized: .projectsFilterFromYou)),
-      PaneFilter.Option(value: "claude", title: String(localized: .projectsFilterFromClaude))
+      PaneFilter.Option(value: "you", title: String(localized: .projectsFilterFromYou), symbol: "person"),
+      PaneFilter.Option(value: "claude", title: String(localized: .projectsFilterFromClaude), symbol: "sparkle")
     ], isTrailing: true)
   ])
   private var query = ""

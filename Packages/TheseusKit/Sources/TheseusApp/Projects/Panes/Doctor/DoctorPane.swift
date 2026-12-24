@@ -15,8 +15,8 @@ final class DoctorPane: NSSplitViewController, SectionPane {
   let filterBar: PaneFilterBar? = PaneFilterBar([
     PaneFilter(id: "severity", label: String(localized: .projectsDoctorProblems), options: [
       PaneFilter.Option(value: "", title: String(localized: .projectsFilterAll)),
-      PaneFilter.Option(value: "errors", title: String(localized: .projectsFilterErrors)),
-      PaneFilter.Option(value: "warnings", title: String(localized: .projectsFilterWarnings))
+      PaneFilter.Option(value: "errors", title: String(localized: .projectsFilterErrors), symbol: "xmark.octagon"),
+      PaneFilter.Option(value: "warnings", title: String(localized: .projectsFilterWarnings), symbol: "exclamationmark.triangle")
     ])
   ])
 

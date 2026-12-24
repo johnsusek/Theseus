@@ -5,6 +5,8 @@ struct PaneFilter {
   struct Option {
     let value: String
     let title: String
+    /// The SF Symbol before the title.
+    var symbol: String?
   }
 
   let id: String
@@ -94,11 +96,7 @@ final class PaneFilterBar: NSViewController {
 
     filters[id]?.options = options
 
-    if let control = controls[id] {
-      control.segmentCount = options.count
-
-      for (index, option) in options.enumerated() { control.setLabel(option.title, forSegment: index) }
-    }
+    if let control = controls[id] { fill(control, options) }
 
     show(id)
   }
@@ -115,7 +113,8 @@ final class PaneFilterBar: NSViewController {
   }
 
   private func makeControl(_ filter: PaneFilter) -> NSSegmentedControl {
-    let control = NSSegmentedControl(labels: filter.options.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
+    let control = NSSegmentedControl()
+    control.trackingMode = .selectOne
     control.controlSize = .small
     control.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     control.target = self
@@ -124,7 +123,17 @@ final class PaneFilterBar: NSViewController {
     control.setAccessibilityLabel(filter.label)
     control.toolTip = tips[filter.id]
     control.isEnabled = !disabled.contains(filter.id)
+    fill(control, filter.options)
     return control
+  }
+
+  private func fill(_ control: NSSegmentedControl, _ options: [PaneFilter.Option]) {
+    control.segmentCount = options.count
+
+    for (index, option) in options.enumerated() {
+      control.setLabel(option.title, forSegment: index)
+      control.setImage(option.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }, forSegment: index)
+    }
   }
 
   /// Selects the control's option for the current pick.

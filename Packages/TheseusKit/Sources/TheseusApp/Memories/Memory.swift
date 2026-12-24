@@ -15,7 +15,9 @@ struct Memory: Equatable {
   /// The types in the order Group By Type lists them; any other type groups as the last.
   static let types = ["user", "feedback", "project", "reference"]
 
-  var symbol: String {
+  var symbol: String { Self.symbol(ofType: type) }
+
+  static func symbol(ofType type: String) -> String {
     switch type {
     case "user": "person"
     case "feedback": "bubble.left"

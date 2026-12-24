@@ -18,6 +18,18 @@ enum SearchKind: String, CaseIterable {
     case .configuration: String(localized: .projectsConfiguration)
     }
   }
+
+  var symbol: String {
+    switch self {
+    case .conversations: "tray.full"
+    case .messages: "text.bubble"
+    case .bookmarks: ProjectsSection.bookmarks.symbol
+    case .artifacts: ProjectsSection.artifacts.symbol
+    case .run: ProjectsSection.run.symbol
+    case .triggers: ProjectsSection.triggers.symbol
+    case .configuration: "gearshape"
+    }
+  }
 }
 
 /// A section whose rows the Search row lists among its results.

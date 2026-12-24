@@ -28,13 +28,14 @@ extension PaneTable where Row == ConfigRow {
     // An MCP server's status reads as a symbol in a narrow column after the switches, with the status as its tip.
     if section == .mcpServers {
       let status = PaneColumn<ConfigRow>.mark("status", section.kindTitle) { row in
+        guard let symbol = ConfigRow.statusSymbol(row.category) else { return nil }
+
         switch row.category {
-        case "connected": Mark(symbol: "checkmark", tint: .systemGreen, label: row.kind)
-        case "failed": Mark(symbol: "xmark", tint: .systemRed, label: row.kind)
-        case "needs-auth": Mark(symbol: "key", tint: .systemOrange, label: row.kind)
-        case "pending": Mark(symbol: "clock", label: row.kind)
-        case "disabled": Mark(symbol: "minus", tint: .tertiaryLabelColor, label: row.kind)
-        default: nil
+        case "connected": return Mark(symbol: symbol, tint: .systemGreen, label: row.kind)
+        case "failed": return Mark(symbol: symbol, tint: .systemRed, label: row.kind)
+        case "needs-auth": return Mark(symbol: symbol, tint: .systemOrange, label: row.kind)
+        case "disabled": return Mark(symbol: symbol, tint: .tertiaryLabelColor, label: row.kind)
+        default: return Mark(symbol: symbol, label: row.kind)
         }
       }
       columns = [status, name, project, detail, note]
