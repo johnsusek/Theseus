@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds one DocC archive for TheseusKit's library targets (or the targets named as arguments), failing on any warning, and opens it in Xcode.
+# Builds one static DocC site for TheseusKit's library targets (or the targets named as arguments) in build/docs, failing on any warning; the "docs" server in .claude/launch.json serves it.
 set -euo pipefail
 
 root="${0:A:h:h}"
@@ -15,5 +15,4 @@ done
 rm -rf "$out"
 mkdir -p "$out"
 cd "$root/Packages/TheseusKit"
-swift package --allow-writing-to-directory "$out" generate-documentation $flags --enable-experimental-combined-documentation --warnings-as-errors --output-path "$out/TheseusKit.doccarchive"
-open "$out/TheseusKit.doccarchive"
+swift package --allow-writing-to-directory "$out" generate-documentation $flags --enable-experimental-combined-documentation --warnings-as-errors --transform-for-static-hosting --output-path "$out/TheseusKit.doccarchive"

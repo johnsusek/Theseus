@@ -6,9 +6,7 @@ import TheseusUI
 struct PromptPicks: Equatable {
   var mode: String?
   var model: String?
-  /// The effort level, one of `effortLevels`, which the slider steps through.
   var effort: String?
-  var effortLevels: [String] = []
   var isFast = false
   /// Fable tints the Model pull-down yellow.
   var isFable = false
@@ -39,8 +37,7 @@ final class PromptBar: NSView, NSMenuDelegate {
   let usage = PromptBar.circleButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
-  /// Steps through the model's effort levels.
-  private let effort = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
+  private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
   private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptBar.circle(RowPullDown(frame: .zero, pullsDown: true)))
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
@@ -64,7 +61,6 @@ final class PromptBar: NSView, NSMenuDelegate {
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
   var modelMenuOpened: () -> Void = {}
-  var effortPicked: (String) -> Void = { _ in }
 
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
@@ -72,6 +68,8 @@ final class PromptBar: NSView, NSMenuDelegate {
       guard picks != oldValue else { return }
 
       if let was = oldValue?.model, let now = picks?.model, was != now { pulsing.insert(model) }
+
+      if let was = oldValue?.effort, let now = picks?.effort, was != now { pulsing.insert(effort) }
 
       showPicks()
       endPulse()
@@ -139,15 +137,7 @@ final class PromptBar: NSView, NSMenuDelegate {
     meter.setAccessibilityLabel(String(localized: .promptContext))
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
 
-    for popUp in [mode, model, transcript] { popUp.menu?.delegate = self }
-
-    effort.controlSize = .mini
-    effort.allowsTickMarkValuesOnly = true
-    effort.isContinuous = false
-    effort.target = self
-    effort.action = #selector(pickEffortLevel(_:))
-    effort.setAccessibilityLabel(String(localized: .menuConversationEffort))
-    effort.widthAnchor.constraint(equalToConstant: 56).isActive = true
+    for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
 
     transcript.itemArray.first?.image = NSImage(systemSymbolName: "text.line.3.summary", accessibilityDescription: String(localized: .menuViewTranscript))?.withSymbolConfiguration(small)
     (transcript.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
@@ -256,17 +246,9 @@ final class PromptBar: NSView, NSMenuDelegate {
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    guard let popUp = [mode, model, transcript].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
+    guard let popUp = [mode, model, effort, transcript].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
 
     menu.items = [title] + menuItems(kind)
-  }
-
-  @objc private func pickEffortLevel(_ sender: NSSlider) {
-    guard let levels = picks?.effortLevels, levels.indices.contains(sender.integerValue) else { return }
-
-    effortPicked(levels[sender.integerValue])
-    // A refused pick leaves the picks as they were, so the slider goes back to the level in force.
-    showPicks()
   }
 
   func menuWillOpen(_ menu: NSMenu) {
@@ -328,24 +310,12 @@ final class PromptBar: NSView, NSMenuDelegate {
     model.itemArray.first?.image = picks.fallback == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: warning)?.withSymbolConfiguration(.init(pointSize: NSFont.smallSystemFontSize, weight: .medium))
     model.toolTip = picks.fallback ?? String(localized: .menuConversationModel)
     title(model, picks.model, color: modelColor)
-    showEffort(picks)
+    title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     show(fast, picks.isFast)
     show(usage, !hidesUsage)
     mode.isEnabled = picks.canPick
     model.isEnabled = picks.canPick && !picks.locksModel
     effort.isEnabled = picks.canPick
-  }
-
-  private func showEffort(_ picks: PromptPicks) {
-    let levels = picks.effortLevels
-    let level = picks.effort.flatMap { levels.firstIndex(of: $0) }
-    let name = picks.effort.map(effortName) ?? ""
-    show(effort, level != nil)
-    effort.numberOfTickMarks = levels.count
-    effort.maxValue = Double(max(levels.count - 1, 1))
-    effort.integerValue = level ?? 0
-    effort.toolTip = String(localized: .promptEffortNamed(level: name))
-    effort.setAccessibilityValueDescription(name)
   }
 
   private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {

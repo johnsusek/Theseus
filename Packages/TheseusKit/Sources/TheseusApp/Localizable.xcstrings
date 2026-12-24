@@ -4987,17 +4987,6 @@
         }
       }
     },
-    "prompt.effortNamed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effort: %(level)@"
-          }
-        }
-      }
-    },
     "prompt.context": {
       "extractionState": "manual",
       "localizations": {
