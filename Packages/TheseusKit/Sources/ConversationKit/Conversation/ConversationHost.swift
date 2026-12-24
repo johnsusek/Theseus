@@ -49,6 +49,8 @@ package protocol ConversationHost: AnyObject {
   var blankPlaceholder: String? { get }
   /// Whether the prompt row offers the permission mode.
   var picksMode: Bool { get }
+  /// Whether a blank conversation shows the handoffs at the roots of its project and added folders.
+  var showsStartScreen: Bool { get }
   /// Lists what `conversation` did in an Activity panel, while it shows the conversation on screen.
   func feedActivity(from conversation: ConversationController)
   /// The session a relaunch would reopen the conversation with changed.
@@ -65,6 +67,7 @@ package extension ConversationHost {
   var restoreFolder: ((_ prompts: [String]) async throws -> Void)? { nil }
   var blankPlaceholder: String? { nil }
   var picksMode: Bool { true }
+  var showsStartScreen: Bool { false }
   func feedActivity(from conversation: ConversationController) {}
   func restorableSessionChanged() {}
 }

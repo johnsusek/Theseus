@@ -25,6 +25,11 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``SentPrompt``
 - ``SessionStores``
 
+### Handoffs
+
+- ``Handoff``
+- ``HandoffTask``
+
 ### Prompt Drafts and Attachments
 
 - ``Draft``

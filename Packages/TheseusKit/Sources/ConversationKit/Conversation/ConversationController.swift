@@ -49,6 +49,9 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
+  /// Whether the start screen is up, which reads the handoffs again each time it goes from down to up.
+  private var showsStart = false
+  private var handoffLoad: Task<Void, Never>?
   @Observable fileprivate final class Display {
     var isShown = false
     var isLoadingHistory = false
@@ -125,6 +128,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.cards.onSendNow = { [unowned self] in stopSession(nil) }
     content.transcript.cards.onEditQueued = { [unowned self] in editQueued() }
+    content.startScreen.onOpen = { [unowned self] in host.open(.file($0), for: self) }
+    content.startScreen.onSend = { [unowned self] in send($0) }
     content.prompt.bar.worktree.target = self
     content.prompt.bar.worktree.action = #selector(toggleWorktree(_:))
     content.prompt.bar.meter.target = self
@@ -266,6 +271,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
       }
     }
 
+    refreshStartScreen()
+
     if isShown {
       historyRelease?.cancel()
       historyRelease = nil
@@ -377,6 +384,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
   /// Updates the transcript and prompt after a change to the visible session.
   package func refresh() {
+    refreshStartScreen()
     guard !isClosed, display.isShown, !display.isLoadingHistory, let session else { return }
 
     let live = session.live
@@ -501,6 +509,30 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
         report(error, as: String(localized: .conversationForkFailed))
       }
+    }
+  }
+
+  // MARK: Start
+
+  /// A blank conversation on screen, in a host that asks for it, shows the handoffs found at its roots, read off the main actor each
+  /// time it comes up. Anything sent takes it down.
+  private func refreshStartScreen() {
+    let wanted = host.showsStartScreen && !isClosed && display.isShown && !display.isLoadingHistory && isBlank && sent.isEmpty && session?.agent == nil && session?.owner == nil
+    guard wanted != showsStart else { return }
+
+    showsStart = wanted
+    handoffLoad?.cancel()
+    handoffLoad = nil
+    content.startScreen.handoffs = []
+    guard wanted else { return }
+
+    let roots = [project] + host.workspace.addedFolders(for: project)
+    handoffLoad = Task { [weak self] in
+      let found = await Handoff.find(in: roots)
+      guard let self, !Task.isCancelled else { return }
+
+      handoffLoad = nil
+      content.startScreen.handoffs = found
     }
   }
 

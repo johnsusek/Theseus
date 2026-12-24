@@ -10,6 +10,7 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
   package var modelServers: ModelServerCatalog { services.modelServers }
   package var historySessions: [Session] { services.workspace.projects.flatMap(\.sessions) }
   package var folderMenuItems: [NSMenuItem]? { sessionCommands.folderMenuItems(nil) }
+  package var showsStartScreen: Bool { true }
 
   package func transcriptLevel(in folder: URL) -> TranscriptLevel { services.projectStates.state(of: folder).transcriptLevel }
 

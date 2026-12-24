@@ -1,6 +1,50 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "start.continueWork": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue Work"
+          }
+        }
+      }
+    },
+    "start.handoff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handoff"
+          }
+        }
+      }
+    },
+    "start.promptContinue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %(path)@ and continue the work it describes."
+          }
+        }
+      }
+    },
+    "start.promptTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %(path)@ and do this item from it: %(task)@"
+          }
+        }
+      }
+    },
     "card.close": {
       "extractionState": "manual",
       "localizations": {

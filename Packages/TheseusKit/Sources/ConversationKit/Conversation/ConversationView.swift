@@ -15,6 +15,7 @@ package final class ConversationView: NSView {
   package let transcript = TranscriptView()
   package let prompt = PromptField()
   let historyPage = HistoryPage()
+  let startScreen = StartScreen()
   private let backdrop = NSBox()
   /// How far the prompt field sits above the bottom edge.
   package static let promptMargin = 8.0
@@ -52,7 +53,7 @@ package final class ConversationView: NSView {
     showsHistory = false
     registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier)])
 
-    for view in [transcript, prompt, backdrop, historyPage, dropRing, pictureBox] {
+    for view in [transcript, startScreen, prompt, backdrop, historyPage, dropRing, pictureBox] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -70,6 +71,10 @@ package final class ConversationView: NSView {
       prompt.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
       prompt.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
       prompt.bottomAnchor.constraint(equalTo: transcript.bottomAnchor),
+      startScreen.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
+      startScreen.leadingAnchor.constraint(equalTo: leadingAnchor),
+      startScreen.trailingAnchor.constraint(equalTo: trailingAnchor),
+      startScreen.bottomAnchor.constraint(equalTo: prompt.topAnchor),
       historyPage.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
       historyPage.leadingAnchor.constraint(equalTo: leadingAnchor),
       historyPage.trailingAnchor.constraint(equalTo: trailingAnchor),
