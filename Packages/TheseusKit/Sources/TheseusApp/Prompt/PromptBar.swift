@@ -6,7 +6,7 @@ import TheseusUI
 struct PromptPicks: Equatable {
   var mode: String?
   var model: String?
-  /// The effort level, one of `effortLevels`, which the level indicator steps through.
+  /// The effort level, one of `effortLevels`, which the slider steps through.
   var effort: String?
   var effortLevels: [String] = []
   var isFast = false
@@ -39,8 +39,8 @@ final class PromptBar: NSView, NSMenuDelegate {
   let usage = PromptBar.circleButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
-  /// One segment per effort level of the model, the top two in the warning and critical tiers.
-  private let effort = NSLevelIndicator()
+  /// Steps through the model's effort levels.
+  private let effort = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
   private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptBar.circle(RowPullDown(frame: .zero, pullsDown: true)))
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
@@ -141,13 +141,9 @@ final class PromptBar: NSView, NSMenuDelegate {
 
     for popUp in [mode, model, transcript] { popUp.menu?.delegate = self }
 
-    effort.levelIndicatorStyle = .discreteCapacity
-    effort.isEditable = true
-    effort.drawsTieredCapacityLevels = true
-    effort.placeholderVisibility = .always
-    effort.fillColor = .tertiaryLabelColor
-    effort.warningFillColor = .secondaryLabelColor
-    effort.criticalFillColor = .systemYellow
+    effort.controlSize = .mini
+    effort.allowsTickMarkValuesOnly = true
+    effort.isContinuous = false
     effort.target = self
     effort.action = #selector(pickEffortLevel(_:))
     effort.setAccessibilityLabel(String(localized: .menuConversationEffort))
@@ -265,12 +261,11 @@ final class PromptBar: NSView, NSMenuDelegate {
     menu.items = [title] + menuItems(kind)
   }
 
-  /// Segment N is level N - 1; a click left of the first segment, value 0, picks nothing.
-  @objc private func pickEffortLevel(_ sender: NSLevelIndicator) {
-    guard let levels = picks?.effortLevels, levels.indices.contains(sender.integerValue - 1) else { return showPicks() }
+  @objc private func pickEffortLevel(_ sender: NSSlider) {
+    guard let levels = picks?.effortLevels, levels.indices.contains(sender.integerValue) else { return }
 
-    effortPicked(levels[sender.integerValue - 1])
-    // A refused pick leaves the picks as they were, so the indicator goes back to the level in force.
+    effortPicked(levels[sender.integerValue])
+    // A refused pick leaves the picks as they were, so the slider goes back to the level in force.
     showPicks()
   }
 
@@ -346,11 +341,9 @@ final class PromptBar: NSView, NSMenuDelegate {
     let level = picks.effort.flatMap { levels.firstIndex(of: $0) }
     let name = picks.effort.map(effortName) ?? ""
     show(effort, level != nil)
-    effort.maxValue = Double(levels.count)
-    effort.warningValue = Double(levels.count - 1)
-    effort.criticalValue = Double(levels.count)
-    effort.numberOfMajorTickMarks = levels.count + 1
-    effort.integerValue = (level ?? 0) + 1
+    effort.numberOfTickMarks = levels.count
+    effort.maxValue = Double(max(levels.count - 1, 1))
+    effort.integerValue = level ?? 0
     effort.toolTip = String(localized: .promptEffortNamed(level: name))
     effort.setAccessibilityValueDescription(name)
   }

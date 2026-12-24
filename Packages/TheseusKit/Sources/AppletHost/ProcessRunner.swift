@@ -89,7 +89,7 @@ final class ProcessRunner {
     guard let connection else { return }
 
     let (stream, answered) = AsyncStream<Void>.makeStream()
-    let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable _ in answered.finish() } as? AppletShellProtocol
+    let proxy = connection.remoteObjectProxyWithErrorHandler { _ in answered.finish() } as? AppletShellProtocol
     let deadline = Task {
       try await Task.sleep(for: .seconds(1))
       answered.finish()

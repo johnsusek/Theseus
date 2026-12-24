@@ -3,7 +3,8 @@
 set -euo pipefail
 
 root="${0:A:h:h}"
-targets=(${@:-TheseusStorage ClaudeWorkspace TheseusCore TheseusRenderer Triggers StatsSnapshot Usage WidgetViews TheseusAppletKit})
+targets=("$@")
+(( $#targets )) || targets=(TheseusStorage ClaudeWorkspace TheseusCore TheseusRenderer Triggers StatsSnapshot Usage WidgetViews TheseusAppletKit)
 out="$root/build/docs"
 flags=()
 

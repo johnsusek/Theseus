@@ -21,7 +21,7 @@ final class ShellWindows: NSObject, NSWindowDelegate {
 
   private var applet: String?
   private var windows: [String: NSWindow] = [:]
-  private(set) var hasOpened = false
+  private var hasOpened = false
 
   var declared: [Entry] {
     guard let applet, let running = Runner.shared.applets[applet] else { return [] }
@@ -43,6 +43,7 @@ final class ShellWindows: NSObject, NSWindowDelegate {
 
     guard !hasOpened, let first = declared.first else { return }
 
+    hasOpened = true
     show(first)
     NSApp.activate()
   }
@@ -77,7 +78,6 @@ final class ShellWindows: NSObject, NSWindowDelegate {
 
     window.setFrameAutosaveName(autosave)
     windows[entry.id] = window
-    hasOpened = true
     window.makeKeyAndOrderFront(nil)
     warmUp(entry.scene.id)
 
