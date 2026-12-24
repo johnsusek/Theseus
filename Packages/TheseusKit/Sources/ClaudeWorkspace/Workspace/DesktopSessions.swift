@@ -2,6 +2,7 @@ import Foundation
 
 /// What the Claude desktop app knows about whether a session was read: when its last turn ended there, and until when it was on screen.
 public struct DesktopMarks: Sendable, Equatable {
+  /// When the session's last turn ended in the app, from its `lastTurnEdgeAt`.
   public var turnEndedAt: Date?
   /// The moment the app switched to another session after this one; `distantFuture` while this one is still shown. Nil if it was never shown.
   public var seenUntil: Date?

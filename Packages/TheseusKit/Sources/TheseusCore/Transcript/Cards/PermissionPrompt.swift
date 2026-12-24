@@ -4,23 +4,35 @@ import Foundation
 
 /// What a permission card says: a title, what the tool would do, and the words for its checkbox and buttons.
 public struct PermissionPrompt: Equatable {
+  /// What the tool would do, as the card shows it.
   public enum Body: Equatable {
     /// Patch lines, each starting with a space, `+` or `-`, colored as `language`.
     case diff([String], language: String? = nil)
+    /// Monospaced text, such as a command or a file's new contents, colored as `language`.
     case code(String, language: String? = nil)
+    /// A plan, as Markdown.
     case markdown(String)
+    /// Plain text, such as the tool's own description of the call.
     case text(String)
   }
 
+  /// The card's heading, such as "Edit main.swift?".
   public var title: String
+  /// The SF Symbol name beside the title.
   public var symbol: String
+  /// What the tool would do.
   public var body: Body
   /// The label for saving the CLI's suggested rules with the answer. Nil when it suggested none.
   public var checkbox: String?
+  /// The button that allows the call.
   public var allowTitle = String(localized: .permissionAllow)
+  /// The button that denies the call.
   public var denyTitle = String(localized: .permissionDeny)
+  /// The card asks to approve a plan, for leaving plan mode.
   public var isPlan = false
 
+  /// Reads what the card says from the call's tool and input. `fileExists` tells a Write that replaces a file from one that creates
+  /// it, and `projectName` goes in the checkbox label for rules the CLI would save in the project.
   public init(toolName: String, displayName: String?, input: JSONValue, description: String?, suggestions: [PermissionUpdate], projectName: String, fileExists: Bool) {
     let kind = ToolKind(name: toolName, input: input)
     let file = toolPath(kind, input: input).map { URL(filePath: $0).lastPathComponent } ?? ""
@@ -67,6 +79,7 @@ public struct PermissionPrompt: Equatable {
 }
 
 extension PermissionPrompt {
+  /// Reads what the card says from a permission request, checking whether its `file_path` exists.
   public init(_ request: PermissionRequest, projectName: String) {
     let exists = request.input["file_path"]?.string.map { FileManager.default.fileExists(atPath: $0) } ?? false
     self.init(toolName: request.toolName, displayName: request.displayName, input: request.input, description: request.description, suggestions: request.suggestions, projectName: projectName, fileExists: exists)

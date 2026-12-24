@@ -3,6 +3,7 @@ import Foundation
 
 /// Entries a conversation keeps even after their pages unload.
 public struct ViewerItemHistory {
+  /// The pages and files the user opened, in order.
   public private(set) var opened: [ViewerEntry] = []
   private var places: [String: ViewerEntry] = [:]
   private var keptItems: [ViewerItem] = []
@@ -10,18 +11,24 @@ public struct ViewerItemHistory {
 
   public init() {}
 
+  /// Where the item `id` last was, with its title.
   public func place(for id: String) -> ViewerEntry? { places[id] }
 
+  /// Records where the item `entry.id` is now.
   public mutating func setPlace(_ entry: ViewerEntry) { places[entry.id] = entry }
 
+  /// Makes the next read build the kept items from the transcript again.
   public mutating func invalidateTranscript() { keptNeedsUpdate = true }
 
+  /// Puts `saved` before the entries opened since launch, dropping those `saved` repeats.
   public mutating func restoreOpened(_ saved: [ViewerEntry]) {
     let savedIds = Set(saved.map(\.id))
     opened = saved + opened.filter { !savedIds.contains($0.id) }
     keptNeedsUpdate = true
   }
 
+  /// The items the conversation keeps, as ``ViewerItems/kept(in:opened:folder:exists:)`` lists them, built again only after the
+  /// transcript changed. A nil transcript keeps the last list.
   public mutating func kept(in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> [ViewerItem] {
     if keptNeedsUpdate, let transcript = transcript() {
       keptItems = ViewerItems.kept(in: transcript, opened: opened, folder: folder())
@@ -47,6 +54,7 @@ public struct ViewerItemHistory {
     return item
   }
 
+  /// Adds `entry` to what the user opened. False when the item is kept already.
   @discardableResult
   public mutating func keep(_ entry: ViewerEntry, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> Bool {
     guard !kept(in: transcript(), folder: folder()).contains(where: { $0.id == entry.id }) else { return false }
@@ -56,11 +64,13 @@ public struct ViewerItemHistory {
     return true
   }
 
+  /// Moves the item `id` to the renamed file's `entry`, as ``ViewerItems/rename(_:to:opened:kept:)`` does.
   public mutating func rename(_ id: String, to entry: ViewerEntry) {
     setPlace(entry)
     ViewerItems.rename(id, to: entry, opened: &opened, kept: &keptItems)
   }
 
+  /// Records `entry` as where its item is, in its place and among what the user opened. False when nothing changed.
   @discardableResult
   public mutating func remember(_ entry: ViewerEntry) -> Bool {
     let index = opened.firstIndex(where: { $0.id == entry.id })

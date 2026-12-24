@@ -11,8 +11,10 @@ import SwiftUI
 /// }
 /// ```
 public protocol AppletRecord: Codable, Identifiable, Sendable where ID == String {
+  /// The record's id, the name of its file without `.json`. An empty id on insert gets a new one.
   var id: String { get set }
 
+  /// Makes a record with the default of every field, which a file that lacks a field reads.
   init()
 }
 
@@ -33,8 +35,10 @@ public struct AppletCollection<Record: AppletRecord>: DynamicProperty {
   /// `name` is the collection's folder: lowercase letters, digits, `-` and `_`, at most 64 characters, and not `attachments`.
   public init(_ name: String) { self.name = name }
 
+  /// The collection's records that decode, with any unsaved edits, sorted by id.
   public var wrappedValue: [Record] { theseus.data.records(name, as: Record.self) }
 
+  /// The changes you make to the collection, as `$items.insert(record)`.
   public var projectedValue: Records { Records(data: theseus.data, collection: name) }
 
   /// Changes to a collection, each written to its record's own file. Keys in a record's file that `Record` does not have are kept.
@@ -43,6 +47,7 @@ public struct AppletCollection<Record: AppletRecord>: DynamicProperty {
     let data: AppletData
     let collection: String
 
+    /// Makes the changes to `collection` in `data`.
     @_spi(Host) public init(data: AppletData, collection: String) {
       self.data = data
       self.collection = collection

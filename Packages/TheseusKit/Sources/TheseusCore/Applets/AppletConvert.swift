@@ -2,6 +2,7 @@ import Foundation
 
 /// Convert, the confined turn behind `send_to_applet`: the prompt it gets, and the checks on its reply before any data file changes.
 public enum AppletConvert {
+  /// The system prompt of a Convert turn.
   public static let systemPrompt = """
     You turn material into an applet's data files. The message holds an instruction, then the material, then each of the applet's current \
     data files. Reply with one JSON object and nothing else: each key is the name of a current data file you change, and its value is \
@@ -13,16 +14,22 @@ public enum AppletConvert {
   /// The most UTF-8 bytes of text sent into one Convert turn.
   public static let promptLimit = 400_000
 
+  /// One piece of text to convert, such as a file's contents.
   public struct Material: Sendable {
+    /// The heading the text goes under in the prompt, such as a file name.
     public let name: String
+    /// The text itself.
     public let text: String
 
+    /// Makes a piece of material.
     public init(name: String, text: String) {
       self.name = name
       self.text = text
     }
   }
 
+  /// The turn's message: the instruction, then each piece of material, then each current data file by name. Throws when it passes
+  /// ``promptLimit`` bytes.
   public static func prompt(instruction: String, material: [Material], data: [String: Data]) throws -> String {
     var prompt = "Instruction:\n\(instruction)\n\nMaterial:\n"
 

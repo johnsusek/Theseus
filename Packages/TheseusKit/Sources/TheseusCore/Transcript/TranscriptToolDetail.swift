@@ -11,7 +11,9 @@ extension TranscriptElement {
 
 /// A unified diff's hunk header, "@@ -3,2 +3,3 @@": the lines its hunk starts at in the old file and the new.
 public struct HunkHeader {
+  /// The first line of the hunk in the old file.
   public let oldStart: Int
+  /// The first line of the hunk in the new file.
   public let newStart: Int
 
   /// Nil for a line that is not a hunk header.

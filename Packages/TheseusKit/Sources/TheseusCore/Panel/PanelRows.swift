@@ -3,31 +3,39 @@ import Foundation
 /// The bottom panel's rows and the one selected: the project's servers that have run, then Claude's background shells while they run,
 /// then the window's terminals, each in the order it first appeared. A row is selected whenever there is one.
 public struct PanelRows: Equatable {
+  /// What a row shows, which is also its id.
   public enum Source: Hashable {
+    /// A `.claude/launch.json` server.
     case job(PreviewServers.JobID)
     /// A background Bash command, by its CLI task id.
     case shell(String)
+    /// A terminal, numbered in the order the window opened them.
     case terminal(Int)
   }
 
+  /// One row of the panel's list.
   public struct Row: Equatable, Identifiable {
     public let id: Source
+    /// The row's title.
     public var name: String
     /// False once a server has quit or a terminal's shell has exited.
     public var isRunning = true
 
+    /// The row shows a server.
     public var isJob: Bool {
       if case .job = id { return true }
 
       return false
     }
 
+    /// The row shows a background shell.
     public var isShell: Bool {
       if case .shell = id { return true }
 
       return false
     }
 
+    /// Makes a row, running unless told otherwise.
     public init(id: Source, name: String, isRunning: Bool = true) {
       self.id = id
       self.name = name
@@ -35,20 +43,26 @@ public struct PanelRows: Equatable {
     }
   }
 
+  /// A server as ``showJobs(_:)`` takes it.
   public struct Job: Equatable {
     public var id: PreviewServers.JobID
+    /// The server's process is running.
     public var isRunning: Bool
 
+    /// Makes a server entry.
     public init(id: PreviewServers.JobID, isRunning: Bool) {
       self.id = id
       self.isRunning = isRunning
     }
   }
 
+  /// The rows in the order the panel lists them.
   public private(set) var list: [Row] = []
+  /// The selected row's id; nil only when there are no rows.
   public private(set) var selectedId: Source?
   private var terminalCount = 0
 
+  /// The selected row.
   public var selected: Row? { list.first { $0.id == selectedId } }
 
   /// A terminal's name when it runs a command: the command's first line, at most 60 characters.
@@ -110,10 +124,12 @@ public struct PanelRows: Equatable {
     list[index].isRunning = false
   }
 
+  /// Removes the row, selecting the one that takes its place.
   public mutating func close(_ id: Source) {
     replace(with: list.filter { $0.id != id })
   }
 
+  /// Selects the row with `id`; does nothing when no row has it.
   public mutating func select(_ id: Source) {
     guard list.contains(where: { $0.id == id }) else { return }
 
@@ -129,5 +145,6 @@ public struct PanelRows: Equatable {
     if selected == nil { selectedId = rows.isEmpty ? nil : rows[min(index, rows.count - 1)].id }
   }
 
+  /// Makes an empty list.
   public init() {}
 }

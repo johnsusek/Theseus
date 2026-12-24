@@ -5,11 +5,15 @@ import TheseusStorage
 /// Every change of a plan limit as one JSON line in `usage.jsonl`, so a window's percent outlives its reset. The app and the agent both
 /// append, so each append holds a lock on the file while it finds each limit's last line.
 public enum UsageHistory {
+  /// One reading of a limit, or of the credits for a `credits` line.
   public struct Line: Codable, Equatable, Sendable {
+    /// When the reading was taken.
     public var at: Date
+    /// The limit's kind, such as `weekly_all` or `session`, or `credits`.
     public var kind: String
     /// The model a scoped limit covers.
     public var scope: String?
+    /// Percent of the limit used; for a `credits` line, percent of the monthly cap spent.
     public var percent: Double
     /// Rounded to the second, since the CLI's fractional seconds vary between readings of one window.
     public var resetsAt: Date?
@@ -24,6 +28,7 @@ public enum UsageHistory {
     var key: String { "\(kind)/\(scope ?? "")" }
   }
 
+  /// `Stats/usage.jsonl` in Theseus's Application Support folder.
   public static let file = AppPaths.support.appending(path: "Stats/usage.jsonl")
 
   /// Every line in the file, oldest first; an unreadable line is skipped and a missing file reads as none.

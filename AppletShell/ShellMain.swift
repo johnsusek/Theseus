@@ -15,8 +15,8 @@ final class ShellDelegate: NSObject, NSApplicationDelegate {
     ShellConnection.shared.connect()
   }
 
-  /// An applet with no window yet stays open; closing its last window quits it.
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  /// An applet with no window yet stays open, since AppKit also asks when a menu closes; closing its last window quits it.
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { ShellWindows.shared.hasOpened }
 
   func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 }

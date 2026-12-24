@@ -1,5 +1,7 @@
 import Foundation
 
+/// A memory index (`MEMORY.md`) with every link to one memory file taken out, and what it takes to put them back, so deleting a
+/// memory can be undone. A list item that is only the link goes whole; a link inside other text leaves its title as plain text.
 public struct MemoryIndexRemoval {
   private struct Edit {
     let offset: Int
@@ -8,10 +10,13 @@ public struct MemoryIndexRemoval {
     let links: [String]
   }
 
+  /// The index without the links.
   public let text: String
   private let edits: [Edit]
+  /// Whether the index had no link to the file.
   public var isEmpty: Bool { edits.isEmpty }
 
+  /// Takes the links to `filename` out of the index `text`.
   public init(removing filename: String, from text: String) {
     let link = /\[([^\[\]]*)\]\(([^)]*)\)/
     var edits: [Edit] = []
@@ -49,6 +54,8 @@ public struct MemoryIndexRemoval {
     self.edits = edits
   }
 
+  /// Puts the removed lines back into `current`, the index as it is now, near where they were among the lines that survived. A link
+  /// whose line was since edited away is added at the end as a list item.
   public func restoring(in current: String) -> String {
     guard !edits.isEmpty else { return current }
 

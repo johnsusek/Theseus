@@ -20,6 +20,7 @@ public enum ClaudeConfig {
 
   /// An instruction file or a skill.
   public struct File: Sendable, Equatable, Identifiable {
+    /// The file's path.
     public var id: String { url.path }
     /// A skill's name, or an instruction file's path below the folder it was found in, such as `.claude/rules/swift.md`.
     public let name: String
@@ -29,26 +30,35 @@ public enum ClaudeConfig {
     public let url: URL
     /// A skill's description; empty for an instruction file.
     public let summary: String
+    /// When the file last changed.
     public let modified: Date
   }
 
+  /// An installed plugin, from `installed_plugins.json` or a claude.ai account's synced manifest.
   public struct Plugin: Sendable, Equatable, Identifiable {
+    /// The plugin's name, marketplace, scope and project together, since one plugin can be installed at several scopes.
     public var id: String { "\(name)@\(marketplace)#\(scope.rawValue)#\(project?.path ?? "")" }
     public let name: String
     /// Empty for a claude.ai plugin.
     public let marketplace: String
     public let scope: Scope
+    /// The project a project or local plugin is installed in; nil otherwise.
     public let project: URL?
+    /// The installed version; empty when the listing gives none.
     public let version: String
+    /// The plugin's description.
     public let summary: String
     /// Its README.md, else its `.claude-plugin/plugin.json`; nil when it has neither.
     public let file: URL?
   }
 
+  /// An MCP server defined in `.claude.json` or a project's `.mcp.json`.
   public struct Server: Sendable, Equatable, Identifiable {
+    /// The defining file, project and name together.
     public var id: String { "\(file.path)#\(project?.path ?? "")#\(name)" }
     public let name: String
     public let scope: Scope
+    /// The project a project or local server belongs to; nil for a user one.
     public let project: URL?
     /// `.claude.json` for a user or local server, the project's `.mcp.json` for a project one.
     public let file: URL
@@ -71,7 +81,7 @@ public enum ClaudeConfig {
 
   // MARK: Instructions
 
-  /// `config` is the CLI's config folder and `managed` the folder of the Mac's managed CLAUDE.md. A project's AGENTS.md lists beside
+  /// The instruction files that exist at user and managed scope and in each of `projects`. `config` is the CLI's config folder and `managed` the folder of the Mac's managed CLAUDE.md. A project's AGENTS.md lists beside
   /// its CLAUDE.md, though the CLI by default reads it only where the project has no CLAUDE.md.
   public static func instructions(config: URL, managed: URL, projects: [URL]) -> [File] {
     var files = existing(["CLAUDE.md"] + markdownPaths(in: config, below: "rules"), in: config, scope: .user, project: nil)

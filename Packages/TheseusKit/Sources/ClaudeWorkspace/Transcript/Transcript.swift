@@ -3,7 +3,9 @@ import Foundation
 
 /// The lines a file tool added and removed.
 public struct LineDelta: Sendable, Hashable {
+  /// The count of `+` lines.
   public let added: Int
+  /// The count of `-` lines.
   public let removed: Int
 
   /// Counts the `+` and `-` lines of `patchLines(output)`. Nil for output with no patch.
@@ -52,17 +54,23 @@ func createdFileLines(_ content: String) -> [String] {
 
 /// A tool_use block paired with its tool_result.
 public struct ToolCall: Sendable, Identifiable {
+  /// Where a call stands: waiting on its result, or done with a result that is or is not an error.
   public enum Status: String, Sendable {
     case running, completed, failed
   }
 
+  /// The tool_use id.
   public let id: String
+  /// The tool's name as the model called it.
   public let name: String
   public let input: JSONValue
+  /// The kind made from `name` and `input`.
   public let kind: ToolKind
   /// The Agent tool_use id when a subagent made this call.
   public let parentToolUseId: String?
+  /// The tool_result's content; nil until it arrives.
   public internal(set) var result: [ContentBlock]?
+  /// Whether the tool_result is an error.
   public internal(set) var isError = false
   /// The tool's structured output (`tool_use_result`), when it sends one.
   public internal(set) var output: JSONValue?
@@ -78,7 +86,9 @@ public struct ToolCall: Sendable, Identifiable {
   /// The `_meta` the call's MCP tool returned with its result.
   public internal(set) var meta: JSONValue?
 
+  /// Running until a result arrives, then failed or completed by `isError`.
   public var status: Status { result == nil ? .running : isError ? .failed : .completed }
+  /// The time from `startedAt` to `endedAt`; nil while either is missing.
   public var duration: Duration? { Duration(from: startedAt, to: endedAt) }
 
   init(id: String, name: String, input: JSONValue, parentToolUseId: String?, startedAt: Date?) {
@@ -92,6 +102,7 @@ public struct ToolCall: Sendable, Identifiable {
 }
 
 extension ToolCall {
+  /// Why a call did not run to its end.
   public enum Halt: Sendable {
     /// Refused before it ran: by the user, a rule, a hook or the auto mode classifier.
     case denied
@@ -127,6 +138,7 @@ public struct Handback: Sendable, Hashable {
 
 /// One piece of a turn's main-thread content.
 public struct TurnItem: Sendable, Hashable, Identifiable {
+  /// What an item holds.
   public enum Content: Sendable, Hashable {
     /// A text block as the model wrote it, which can be empty or only whitespace.
     case text(String)
@@ -147,12 +159,14 @@ public struct TurnItem: Sendable, Hashable, Identifiable {
   public let id: String
   /// The uuid of the message the item came from, or its place in `Transcript.messages` for a message without one.
   public let messageId: String
+  /// What the item holds.
   public let content: Content
 }
 
 /// The main-thread frames from a turn's start through its result.
 /// A turn opens on the first init, assistant or user frame after the previous result.
 public struct Turn: Sendable, Identifiable {
+  /// Where a turn stands.
   public enum Status: String, Sendable {
     /// `ended` is a turn closed without a result frame, as every turn loaded from history is, or one the host interrupted, whose
     /// error result reports the stop rather than a failure.
@@ -179,6 +193,7 @@ public struct Turn: Sendable, Identifiable {
   public internal(set) var toolCallIds: [String] = []
   /// What Claude wrote and did on the main thread, in order: one item per assistant content block.
   public internal(set) var items: [TurnItem] = []
+  /// The result frame that closed the turn; nil while it runs and for a turn that ended without one.
   public internal(set) var result: ResultMessage?
   /// The date on the turn's first dated frame, which is the prompt when the session replays user messages.
   public internal(set) var startedAt: Date?
@@ -188,6 +203,7 @@ public struct Turn: Sendable, Identifiable {
   var isEnded = false
   var isInterrupted = false
 
+  /// Running until a result arrives, then completed or failed by the result, or ended when no result came or the host interrupted it.
   public var status: Status {
     if isInterrupted, result?.isError != false { return .ended }
 
@@ -225,7 +241,9 @@ public struct Transcript: Sendable {
   /// The notices of a switch the CLI made to another model on its own.
   public static let modelFallbackTypes: Set = ["model_fallback", "model_consent_fallback", "model_refusal_fallback"]
 
+  /// The main thread's messages in the order they came, without stream events.
   public private(set) var messages: [Message] = []
+  /// The main thread's turns, oldest first.
   public private(set) var turns: [Turn] = []
   /// Every tool call in the session, subagents' included.
   public private(set) var toolCalls: [ToolCall] = []
@@ -245,10 +263,13 @@ public struct Transcript: Sendable {
   var earlierVersionPrompt: String?
   private var turnIsOpen: Bool { turns.last.map { $0.result == nil && !$0.isEnded } ?? false }
 
+  /// Makes an empty transcript.
   public init() {}
 
+  /// The tool call with this tool_use id.
   public func toolCall(_ id: String) -> ToolCall? { toolCallIndex[id].map { toolCalls[$0] } }
 
+  /// The task with this `ClaudeTask.id`.
   public func task(_ id: String) -> ClaudeTask? { tasks.first { $0.id == id } }
 
   /// Closes the open turn without a result, as a process that exits mid-turn leaves it. Its status becomes `ended`.

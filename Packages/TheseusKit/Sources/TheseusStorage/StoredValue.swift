@@ -4,11 +4,15 @@ import Foundation
 /// read is kept for the user to repair: the value stays as it was, the error stays in `readError`, and every save throws it until a
 /// `reload()` reads the file.
 public struct StoredValue<Value: Codable> {
+  /// The file the value reads from and saves to.
   public let file: StoreFile<Value>
+  /// The value in memory; changing it writes nothing until a save.
   public var value: Value
+  /// Why the file did not read, nil once it reads.
   public private(set) var readError: (any Error)?
   private let defaultValue: Value
 
+  /// Reads `file`, or takes `defaultValue` when it is missing.
   public init(_ file: StoreFile<Value>, default defaultValue: Value) {
     self.file = file
     self.defaultValue = defaultValue

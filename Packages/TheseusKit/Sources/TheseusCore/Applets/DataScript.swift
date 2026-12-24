@@ -5,7 +5,9 @@ import Subprocess
 /// Runs an applet's data scripts: a JavaScript function body over a collection's records, in `jsc` under `sandbox-exec` with no network and
 /// no file access. It only computes; writing the changes is the caller's job.
 public enum DataScript {
+  /// How long a script may run before it is stopped.
   public static let timeLimit: Duration = .seconds(10)
+  /// The most bytes of JSON a query may return, 100 KB.
   public static let resultLimit = 100 << 10
   static let outputLimit = 64 << 20
   static let marker = "\u{1}"
@@ -27,8 +29,11 @@ public enum DataScript {
 
   /// What an update script changed: the records it returned, the ids it deleted and how many it left alone.
   public struct Update: Equatable, Sendable {
+    /// The records the script returned changed, in record order.
     public var changed: [JSONValue] = []
+    /// The ids of the records the script deleted.
     public var deleted: [String] = []
+    /// How many records the script kept or returned unchanged.
     public var unchanged = 0
   }
 

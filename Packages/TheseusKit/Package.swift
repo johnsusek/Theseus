@@ -23,7 +23,8 @@ let package = Package(
     .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.4"),
     .package(url: "https://github.com/johnsusek/FolderKit", exact: "0.5.0"),
     .package(url: "https://github.com/johnsusek/TabKit", exact: "0.3.5"),
-    .package(url: "https://github.com/johnsusek/swift-markdown-engine", exact: "0.16.0-theseus.5")
+    .package(url: "https://github.com/johnsusek/swift-markdown-engine", exact: "0.16.0-theseus.5"),
+    .package(url: "https://github.com/swiftlang/swift-docc-plugin.git", from: "1.5.0")
   ],
   targets: [
     // Where Theseus keeps its files and how it reads and writes them; Foundation only, so every process and extension can link it.

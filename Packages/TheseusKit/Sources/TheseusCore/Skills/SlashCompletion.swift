@@ -2,6 +2,7 @@ import Foundation
 
 /// `/` commands completed in the prompt's first word, the only place the CLI runs one.
 public enum SlashCompletion {
+  /// One command the `/` menu lists.
   public struct Row: Equatable, Sendable {
     /// The command's name, without the slash.
     public let name: String

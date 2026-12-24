@@ -11,6 +11,7 @@ public struct ViewerTab: Contribution {
   @_spi(Host) public let mount: Mount
   @_spi(Host) public let content: @MainActor () -> AnyView
 
+  /// Makes a tab with `title` and the SF Symbol `systemImage`. `id`, which `TheseusContext/open(tab:)` takes, defaults to the title.
   public init<Content: View>(_ title: String = "", systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
     mount = Mount(id: id ?? title, title: title, systemImage: systemImage)
     self.content = { AnyView(content()) }
@@ -22,6 +23,8 @@ public struct SidebarList: Contribution {
   @_spi(Host) public let mount: Mount
   @_spi(Host) public let content: @MainActor () -> AnyView
 
+  /// Makes a list with `title` and the SF Symbol `systemImage` on its segment. `id`, which `TheseusContext/show(list:)` takes,
+  /// defaults to the title.
   public init<Content: View>(_ title: String, systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
     mount = Mount(id: id ?? title, title: title, systemImage: systemImage)
     self.content = { AnyView(content()) }
@@ -35,6 +38,7 @@ public struct AppletWindow: Contribution {
   @_spi(Host) public let mount: Mount
   @_spi(Host) public let content: @MainActor () -> AnyView
 
+  /// Makes a window with `title`. `id`, which `TheseusContext/openWindow(id:)` takes, defaults to the title.
   public init<Content: View>(_ title: String = "", id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
     mount = Mount(id: id ?? title, title: title, systemImage: "")
     self.content = { AnyView(content()) }
@@ -46,6 +50,7 @@ public struct ContributionGroup: Contribution {
   let parts: [any Contribution]
 }
 
+/// Builds an applet's `body` from the contributions listed in it, with `if`, `switch` and `for` allowed.
 @resultBuilder
 public enum ContributionBuilder {
   public static func buildExpression(_ contribution: some Contribution) -> [any Contribution] { [contribution] }

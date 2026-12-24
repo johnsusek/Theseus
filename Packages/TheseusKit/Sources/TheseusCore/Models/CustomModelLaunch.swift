@@ -59,6 +59,8 @@ extension CustomModelLaunch {
 }
 
 extension ModelServerCatalog: CustomModelSource {
+  /// Sets `options` to launch on the server and model `ref` names. Throws when the list or that server's cached models did not
+  /// read, or the server is gone.
   public func apply(_ ref: CustomModelRef, to options: inout SessionOptions) throws {
     rereadIfUnreadable()
     guard let server = server(ref.serverId) else { throw serversError ?? CustomModelLaunch.Failure.serverMissing(ref) }

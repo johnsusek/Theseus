@@ -4,15 +4,21 @@ import TheseusStorage
 /// A `theseus://github.com/<owner>/<repo>/<path>?ref=<ref>` address naming an applet folder in a public GitHub repo. With no `ref` the
 /// repo's default branch is meant.
 public struct AppletLink: Equatable, Sendable {
+  /// The repo's owner on GitHub.
   public let owner: String
+  /// The repo's name.
   public let repo: String
   /// The applet folder's path in the repo, empty for its root.
   public let path: String
+  /// The branch or tag the link names, nil for the default branch.
   public let ref: String?
 
+  /// The URL scheme of applet links.
   public static let scheme = "theseus"
+  /// The one host applet links name.
   public static let host = "github.com"
 
+  /// Parses an applet link; nil when the scheme or host differs, a path part is not a plain name, or `ref` is unsafe or a commit id.
   public init?(_ url: URL) {
     guard url.scheme == Self.scheme, url.host() == Self.host, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
 
@@ -57,6 +63,7 @@ public struct AppletLink: Equatable, Sendable {
 
   /// The library entry that holds the applet's folder beside `source.json`, and the applet's folder.
   public var entry: URL { LocalArtifacts.library.appending(path: id, directoryHint: .isDirectory) }
+  /// The applet's folder, `applet/` inside ``entry``.
   public var folder: URL { entry.appending(path: "applet", directoryHint: .isDirectory) }
 }
 
@@ -64,13 +71,18 @@ public struct AppletLink: Equatable, Sendable {
 public struct AppletSource: Codable, Equatable, Sendable {
   /// The link without its ref.
   public var address: String
+  /// The branch or tag the link named, nil for the default branch.
   public var ref: String?
+  /// The commit the applet's files came from.
   public var commit: String
+  /// The full ref GitHub resolved, such as `refs/heads/main`; nil when it was not checked.
   public var resolvedRef: String?
+  /// Whether `resolvedRef` is the repo's default branch; nil when it was not checked.
   public var isDefaultBranch: Bool?
   /// Set once the user's agent edited the applet, which then stops taking updates.
   public var edited: Bool
 
+  /// Makes a source record; `edited` starts false.
   public init(address: String, ref: String?, commit: String, resolvedRef: String? = nil, isDefaultBranch: Bool? = nil, edited: Bool = false) {
     self.address = address
     self.ref = ref
@@ -80,6 +92,7 @@ public struct AppletSource: Codable, Equatable, Sendable {
     self.edited = edited
   }
 
+  /// The `source.json` file in a library entry.
   public static func file(in entry: URL) -> URL { entry.appending(path: "source.json") }
 
   /// The source of the applet in `folder`, nil for one that did not come from a link.
@@ -93,9 +106,12 @@ public struct AppletSource: Codable, Equatable, Sendable {
     return try StoreFile(file(in: entry)).read()
   }
 
+  /// Writes the record to `source.json` in `entry`.
   public func write(in entry: URL) throws { try StoreFile(Self.file(in: entry)).write(self) }
 
+  /// Whether `other` names and resolved the same ref, whatever commit it is at.
   public func matchesRef(of other: Self) -> Bool { ref == other.ref && resolvedRef == other.resolvedRef && isDefaultBranch == other.isDefaultBranch }
 
+  /// The first 7 characters of ``commit``.
   public var shortCommit: String { String(commit.prefix(7)) }
 }

@@ -5,6 +5,7 @@ import Foundation
 public enum EnglishMarkers {
   /// A session the desktop app started, from its note to the session that started it.
   public struct FinishedSession: Sendable, Hashable {
+    /// The session id, `local_` and a UUID.
     public let id: String
     public let title: String
     /// The start of the report its turn ended with.
@@ -13,7 +14,9 @@ public enum EnglishMarkers {
 
   /// A session the desktop app lists as linked to this one, by the short name it was started with.
   public struct LinkedSession: Sendable, Hashable {
+    /// The short name it was started with.
     public let name: String
+    /// The session id, `local_` and a UUID.
     public let id: String
     /// What it is doing: `idle`, `working`, `needs the user`, `failed` or `archived`.
     public let state: String

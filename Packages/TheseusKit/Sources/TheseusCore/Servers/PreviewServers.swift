@@ -6,16 +6,21 @@ import Subprocess
 @MainActor
 @Observable
 public final class PreviewServers {
+  /// A job by its kind and name: a launch.json configuration or a tasks.json task.
   public enum JobID: Hashable, Sendable {
+    /// A launch.json configuration by name.
     case server(String)
+    /// A tasks.json task by name.
     case task(String)
 
+    /// The configuration's or task's name.
     public var name: String {
       switch self {
       case .server(let name), .task(let name): name
       }
     }
 
+    /// Whether the job is a tasks.json task.
     public var isTask: Bool {
       if case .task = self { return true }
 
@@ -23,6 +28,7 @@ public final class PreviewServers {
     }
   }
 
+  /// Asks the user before a server's command runs, given its name, command line, folder and added environment; throws to refuse.
   public typealias Approval = @MainActor (String, [String], URL, [String: String]) async throws -> Void
 
   private struct StartKey: Hashable {
@@ -37,10 +43,14 @@ public final class PreviewServers {
 
   /// What a project's launch.json offers: its configurations, or why it cannot be read.
   public struct Offer: Equatable {
+    /// The launch.json configurations.
     public var configurations: [LaunchFiles.Configuration] = []
+    /// The tasks.json tasks that run a command.
     public var tasks: [VSCodeTask] = []
+    /// Why a file could not be read, nil when both read or are missing.
     public var problem: String?
 
+    /// Makes an offer from what the files hold.
     public init(configurations: [LaunchFiles.Configuration] = [], tasks: [VSCodeTask] = [], problem: String? = nil) {
       self.configurations = configurations
       self.tasks = tasks
@@ -48,36 +58,49 @@ public final class PreviewServers {
     }
   }
 
+  /// One start of a server or task: its process, address, log and how it ended.
   @MainActor
   @Observable
   public final class Run {
+    /// The run's id, such as `server-3`, which `preview_*` tools take.
     public let id: String
+    /// The configuration or task this run started.
     public let job: JobID
+    /// The project folder, standardized.
     public let project: URL
     /// The preview address, which can move to a free port.
     public fileprivate(set) var url: URL?
+    /// The run's log file.
     public let log: URL
     fileprivate let runsCommand: Bool
+    /// When the run began.
     public let started = Date.now
     /// The command as its log's first line shows it; nil for a server Theseus only attached to.
     public fileprivate(set) var commandLine: String?
+    /// The id of the process that leads the run's process group; nil before it starts and once it ends.
     public fileprivate(set) var processId: pid_t?
     /// Whether the server answered or the task started.
     public fileprivate(set) var isReady = false
     /// How the process ended; nil while it runs, and for a server Theseus only attached to.
     public fileprivate(set) var ending: String?
+    /// When the run ended; nil while it runs.
     public fileprivate(set) var ended: Date?
     /// Nil while it runs, and when no process of its own ran or started.
     public fileprivate(set) var exitCode: Int32?
+    /// Whether someone asked the run to stop.
     public fileprivate(set) var isStopping = false
     /// Why its start failed; nil when it answered, or was stopped before it did.
     public fileprivate(set) var startFailure: String?
     /// The user has seen how it ended.
     public fileprivate(set) var isDismissed = false
 
+    /// The configuration's or task's name.
     public var name: String { job.name }
+    /// Whether the run has not ended.
     public var isRunning: Bool { ending == nil }
+    /// Whether a task ran to an exit code of 0; always false for a server.
     public var succeeded: Bool { job.isTask && !isRunning && startFailure == nil && exitCode == 0 }
+    /// Whether the run ended in a failed start, or ended without being asked to and without succeeding.
     public var failed: Bool { !isRunning && (startFailure != nil || !isStopping && !succeeded) }
     /// A failure the user has not seen yet.
     public var needsAttention: Bool { failed && !isDismissed }
@@ -91,9 +114,11 @@ public final class PreviewServers {
       self.runsCommand = runsCommand
     }
 
+    /// Marks how the run ended as seen.
     public func dismiss() { isDismissed = true }
   }
 
+  /// Every run started since launch, oldest first, ended ones included.
   public private(set) var runs: [Run] = []
   /// The launch.json and tasks.json of each project a window shows, read again whenever either changes.
   public private(set) var offers: [URL: Offer] = [:]
@@ -164,6 +189,7 @@ public final class PreviewServers {
     }
   }
 
+  /// The latest run of `job` in `project`, running or not.
   public func run(_ job: JobID, in project: URL) -> Run? {
     let key = project.standardizedFileURL
     return runs.last { $0.project == key && $0.job == job }
@@ -429,6 +455,7 @@ public final class PreviewServers {
     }
   }
 
+  /// Stops every run in `project`.
   public func stopAll(in project: URL) {
     for server in runs where server.project == project.standardizedFileURL { stop(server) }
   }
@@ -449,6 +476,7 @@ public final class PreviewServers {
     _ = await starting[StartKey(project: server.project, job: server.job)]?.result
   }
 
+  /// The server run with `id` in `project`; throws a failure that points to `preview_list` when there is none.
   public func server(_ id: String, in project: URL) throws -> Run {
     let key = project.standardizedFileURL
     guard let server = runs.first(where: { $0.project == key && !$0.job.isTask && $0.id == id }) else {

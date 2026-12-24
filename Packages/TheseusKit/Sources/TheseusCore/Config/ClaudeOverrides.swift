@@ -5,10 +5,13 @@ import Foundation
 extension ClaudeConfig {
   /// An item that shares its name with others. A lower `rank` wins.
   public struct Contender: Sendable, Equatable {
+    /// The item's own id, such as a skill file's path.
     public let id: String
+    /// The name items compete for.
     public let name: String
     /// Nil for an item every project shares.
     public let project: URL?
+    /// Where the CLI ranks it among items of its name, lowest first.
     public let rank: Int
 
     public init(id: String, name: String, project: URL?, rank: Int) {
@@ -21,7 +24,9 @@ extension ClaudeConfig {
 
   /// How an item loses: everywhere it applies, to `winner`, or, for a global item, only in `projects`, where project items win.
   public enum Override: Sendable, Equatable {
+    /// The item never applies, because the item with id `winner` beats it.
     case everywhere(winner: String)
+    /// A global item that loses only in these projects.
     case inProjects([URL])
   }
 

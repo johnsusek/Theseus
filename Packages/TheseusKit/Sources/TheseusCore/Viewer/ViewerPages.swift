@@ -1,8 +1,11 @@
 /// A loaded page has a stable browser tab ID and can move between Viewer items as it navigates.
 @MainActor
 public protocol ViewerPage: AnyObject {
+  /// The browser tab ID that Claude's browser tools name it by.
   var id: String { get }
+  /// The id of the Viewer item it shows now.
   var itemId: String { get }
+  /// A count that grows each time the page is shown or driven.
   var lastUsed: Int { get set }
 }
 
@@ -10,12 +13,14 @@ public protocol ViewerPage: AnyObject {
 /// `ViewerPage`, which `identity` reads it as.
 @MainActor
 public final class ViewerPages<Page> {
+  /// The loaded pages, in the order they opened.
   public private(set) var loaded: [Page] = []
   private let identity: (Page) -> any ViewerPage
   private var driven: Set<String> = []
   private var pageCounts: [AnyHashable: Int] = [:]
   private var uses = 0
 
+  /// Reads each page as a ``ViewerPage`` through `identity`.
   public init(_ identity: @escaping (Page) -> any ViewerPage) { self.identity = identity }
 
   /// The id for the next page of `group`, a count of its own that starts at 1.
@@ -26,30 +31,37 @@ public final class ViewerPages<Page> {
     return String(count)
   }
 
+  /// Adds `page` to the loaded pages, calls `attach` with it and marks it used.
   public func open(_ page: Page, attach: (Page) -> Void) {
     loaded.append(page)
     attach(page)
     use(page)
   }
 
+  /// The loaded page with the tab ID `id`.
   public func page(withId id: String) -> Page? { loaded.first { identity($0).id == id } }
 
+  /// The most recently used loaded page that shows the item `itemId`.
   public func mostRecent(for itemId: String) -> Page? {
     loaded.filter { identity($0).itemId == itemId }.max { identity($0).lastUsed < identity($1).lastUsed }
   }
 
+  /// Whether `page` is loaded.
   public func contains(_ page: Page) -> Bool { loaded.contains { identity($0) === identity(page) } }
 
+  /// Marks `page` as the most recently used.
   public func use(_ page: Page) {
     uses += 1
     identity(page).lastUsed = uses
   }
 
+  /// Marks `page` as used by a tool in the running turn, which keeps it loaded until ``finishDriving()``.
   public func drive(_ page: Page) {
     driven.insert(identity(page).id)
     use(page)
   }
 
+  /// Lets the pages the turn drove be cooled again. False when it drove none.
   public func finishDriving() -> Bool {
     guard !driven.isEmpty else { return false }
 
@@ -73,6 +85,7 @@ public final class ViewerPages<Page> {
     return coolingCandidates(shown: shown, limit: limit, among: picks).contains { identity($0) === identity(page) }
   }
 
+  /// Removes `page` from the loaded pages. False when it was not loaded.
   @discardableResult
   public func remove(_ page: Page) -> Bool {
     guard let index = loaded.firstIndex(where: { identity($0) === identity(page) }) else { return false }
@@ -82,6 +95,7 @@ public final class ViewerPages<Page> {
     return true
   }
 
+  /// Removes every loaded page that shows `itemId`, or every page for nil, calling `beforeRemoving` with each first.
   public func removeAll(for itemId: String? = nil, beforeRemoving: (Page) -> Void) {
     let matches = { (page: Page) in itemId == nil || self.identity(page).itemId == itemId }
 

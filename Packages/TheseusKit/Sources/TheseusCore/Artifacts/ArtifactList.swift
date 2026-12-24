@@ -31,6 +31,7 @@ public actor ArtifactDiscovery {
   private let project: URL
   private var snapshot: ArtifactFolders?
 
+  /// Makes a discovery for the project folder at `project`.
   public init(project: URL) { self.project = project }
 
   /// The artifacts in the project and in `folders`, the folders added to it.

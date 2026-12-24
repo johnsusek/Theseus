@@ -6,16 +6,22 @@ import UniformTypeIdentifiers
 /// A file, image or long text dropped or pasted into a draft, shown as a tile above the text until it is sent.
 /// Images, PDFs and pasted text go to Claude as content; any other file goes as its path.
 public struct PromptAttachment: Equatable, Codable, Sendable {
+  /// What the attachment sends.
   public enum Content: Equatable, Codable, Sendable {
+    /// Image bytes the API takes, with their MIME type.
     case image(Data, mediaType: String)
+    /// A PDF's bytes.
     case pdf(Data)
+    /// Only the file's path, on the prompt's first line.
     case path
+    /// Pasted text, sent as a block of its own.
     case text(String)
   }
 
   public var id = UUID()
   /// Nil for an image or text pasted from the clipboard.
   public var url: URL?
+  /// What goes to Claude.
   public var content: Content
 
   /// Images the API takes as they are, within its limits.
@@ -31,18 +37,22 @@ public struct PromptAttachment: Equatable, Codable, Sendable {
   /// Pasted text longer than this many characters becomes an attachment rather than text in the draft.
   public static let pastedTextLimit = 1000
 
+  /// The image's bytes; nil for any other content.
   public var imageData: Data? {
     guard case .image(let data, _) = content else { return nil }
 
     return data
   }
 
+  /// The pasted text; nil for any other content.
   public var pastedText: String? {
     guard case .text(let text) = content else { return nil }
 
     return text
   }
 
+  /// Reads the file at `url`. An image or PDF within the API's limits goes as content, scaled down to JPEG when too large; anything
+  /// else, or a file that does not read, goes as its path.
   public init(url: URL) {
     self.url = url
     let type = UTType(filenameExtension: url.pathExtension)
@@ -89,10 +99,12 @@ public struct PromptAttachment: Equatable, Codable, Sendable {
     content = .path
   }
 
+  /// Text pasted from the clipboard.
   public init(pastedText: String) {
     content = .text(pastedText)
   }
 
+  /// An image pasted from the clipboard, converted or scaled to fit the API; nil when it cannot be made to fit.
   public init?(imageData data: Data, type: UTType) {
     guard let image = Self.sendable(data, type: type) else { return nil }
 

@@ -4,13 +4,17 @@ import Foundation
 /// any Codable value as JSON data. Settings belong to the UI, so they are read and written on the main actor.
 @MainActor
 public struct AppSettings {
+  /// A setting's key, which names its UserDefaults entry and says whether it holds JSON.
   public enum Key: Sendable, Equatable {
+    /// Whether the prompt suggests a next prompt after a turn.
     case promptSuggestions
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
     /// The keys of the prompt row's controls hidden from its context menu, sorted.
     case promptHiddenControls
+    /// The transcript's font size and the Activity panel's image size, in points.
     case transcriptFontSize, activityImageSize
+    /// The size of the icons on the Viewer's Start Page, in points.
     case viewerHomeIconSize
     /// The Projects window's `ProjectsStyle`, as JSON.
     case projectsStyle
@@ -36,9 +40,11 @@ public struct AppSettings {
     var isJSON: Bool { [.projectsStyle, .projectsArtifactsOrder, .windows].contains(self) }
   }
 
+  /// The settings in the standard UserDefaults.
   public static let shared = AppSettings(.standard)
   private let defaults: UserDefaults
 
+  /// Settings kept in `defaults`, such as a suite of its own in tests.
   public init(_ defaults: UserDefaults) { self.defaults = defaults }
 
   /// Nil when nothing is stored under `key`, or what is stored is not a `Value`. JSON that does not decode is logged.

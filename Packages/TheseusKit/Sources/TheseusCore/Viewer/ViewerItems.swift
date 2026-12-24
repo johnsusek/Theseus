@@ -4,6 +4,7 @@ import Foundation
 
 /// A page or file in a conversation's Viewer by its id, where it last was and its title, as the Viewer keeps it with the conversation.
 public struct ViewerEntry: Codable, Equatable, Sendable {
+  /// The item's id, as ``ViewerItems`` makes it.
   public var id: String
   /// A page's address, or a file's path.
   public var address: String
@@ -70,6 +71,7 @@ public struct ViewerItem: Equatable, Identifiable {
     /// The address resolves only inside the app, so its tab offers no address field.
     public var isInternal: Bool { [.webArtifact, .applet, .mod].contains(self) }
 
+    /// Whether the address opens in the user's browser; only a web page's does.
     public var canOpenInBrowser: Bool { self == .web }
 
     /// The symbol that stands for an item with no picture.
@@ -91,7 +93,9 @@ public struct ViewerItem: Equatable, Identifiable {
     public var isFromClaude: Bool { [.preview, .showFile, .sendFile].contains(self) }
   }
 
+  /// A page's `page:` id or a file's `file:` id, as ``ViewerItems`` makes them.
   public let id: String
+  /// What showed it.
   public var origin: Origin
   /// A page's address as last loaded, or a file's path.
   public var address: String
@@ -102,13 +106,16 @@ public struct ViewerItem: Equatable, Identifiable {
   /// The picture of the page its `preview_start` call returned.
   public var picture: Thumbnail?
 
+  /// Whether the transcript showed it, as its origin says.
   public var isFromClaude: Bool { origin.isFromClaude }
 
   /// A file's id starts `file:`, and a page's kind follows its address.
   public var kind: Kind { id.hasPrefix("file:") ? .file : Kind(pageAddress: address) }
 
+  /// A file's location, nil for a page.
   public var fileURL: URL? { kind == .file ? URL(filePath: address) : nil }
 
+  /// The entry that keeps the item with the conversation.
   public var entry: ViewerEntry { ViewerEntry(id: id, address: address, title: title) }
 
   /// A page's site, or a file page's name.
@@ -137,9 +144,11 @@ public struct ViewerItem: Equatable, Identifiable {
 
 /// A launch.json server the start page lists by its configuration's name, which a double click starts or opens.
 public struct ViewerServer: Equatable {
+  /// The configuration's name.
   public var name: String
   /// Where the running server answers, or where its configuration says it will.
   public var address: String
+  /// Whether the server is up.
   public var isRunning: Bool
 
   /// The server's page, whose picture its icon shows.
@@ -156,6 +165,7 @@ public struct ViewerServer: Equatable {
 
 /// A pinned file, artifact, trigger, server or task the start page lists first.
 public struct ViewerPin: Equatable {
+  /// What the pin opens.
   public var link: ItemLink
   /// A pinned server's page and state, for its icon.
   public var server: ViewerServer?
@@ -169,9 +179,13 @@ public struct ViewerPin: Equatable {
 /// What the start page lists: the conversation's mod panes, the project's pins, the project's other servers, and the tabs open in
 /// its other conversations.
 public struct ViewerHomeContent: Equatable {
+  /// The conversation's mod panes.
   public var mods: [ViewerItem] = []
+  /// The project's pins.
   public var pinned: [ViewerPin] = []
+  /// The project's servers that are not pinned.
   public var servers: [ViewerServer] = []
+  /// Tabs open in the project's other conversations.
   public var elsewhere: [ViewerItem] = []
 
   public init(mods: [ViewerItem] = [], pinned: [ViewerPin] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = []) {
@@ -204,6 +218,7 @@ public enum ViewerItems {
     return "page:" + (url.port.map { "\(host):\($0)" } ?? host)
   }
 
+  /// The id of the file at `url`: `file:` and its standardized path.
   public static func fileId(_ url: URL) -> String { "file:" + url.standardizedFileURL.path }
 
   /// The id of the item at `address`: a file's for a path, a page's for anything else, nil for a page with no site. Paths are taken as

@@ -9,7 +9,9 @@ import TheseusCore
 @_spi(Host)
 @MainActor
 public protocol AppletHost: AnyObject, Sendable {
+  /// Adds a line to the applet's console.
   func log(_ line: String)
+  /// Writes `data` to the data file `name` if the file still holds `expected`.
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws
   /// Removes a record that still holds `expected`.
   func remove(_ name: String, replacing expected: Data?) async throws
@@ -30,6 +32,7 @@ public final class TheseusContext {
   /// The members called without their capability, each logged once.
   @ObservationIgnored private var refused: Set<String> = []
 
+  /// Makes the context of one window, whose requests go to `host`.
   @_spi(Host) public init(host: any AppletHost, data: AppletData) {
     self.host = host
     self.data = data
@@ -121,6 +124,7 @@ public final class TheseusContext {
   /// which nothing reads.
   public func log(_ line: String) { host?.log(line) }
 
+  /// Cancels every task `task(_:)` started.
   @_spi(Host) public func cancelTasks() {
     for task in tasks.values { task.cancel() }
 
@@ -173,6 +177,7 @@ extension ContextRequest {
 #endif
 
 extension EnvironmentValues {
+  /// The applet's context in the view's window. Outside Theseus, as in a preview, it does nothing.
   @Entry public var theseus = TheseusContext.unloaded
 }
 

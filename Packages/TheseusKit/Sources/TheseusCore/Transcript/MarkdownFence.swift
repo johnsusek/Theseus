@@ -2,6 +2,7 @@ import Foundation
 
 /// Tracks top-level fenced code in a sequence of Markdown lines.
 public struct MarkdownFence {
+  /// What a line is, read in order: outside a fence, a fence's opening line, inside a fence, or its closing line.
   public enum Line {
     case prose, opening, code, closing
   }
@@ -9,10 +10,14 @@ public struct MarkdownFence {
   private var marker: Character?
   private var length = 0
 
+  /// The lines read so far left a fence open.
   public var isOpen: Bool { marker != nil }
 
+  /// Makes a tracker outside any fence.
   public init() {}
 
+  /// Reads the next line and says what it is. A fence opens with three or more backticks or tildes, indented at most three
+  /// spaces, and closes with at least as many of the same character and nothing else on the line.
   public mutating func consume(_ line: Substring) -> Line {
     let content: Line = isOpen ? .code : .prose
     let trimmed = line.drop { $0 == " " }

@@ -4,6 +4,7 @@
 public protocol SessionStateStore: AnyObject {
   /// Every session it keeps something for, which a reload forgets when the session is gone.
   var sessionIds: Set<String> { get }
+  /// Drops what it keeps for these session ids.
   func forget(_ sessions: Set<String>)
   /// `fork` started with `source`'s conversation, so it keeps what goes with the prompts it carries once `source` is forgotten.
   func forked(_ source: String, as fork: String)

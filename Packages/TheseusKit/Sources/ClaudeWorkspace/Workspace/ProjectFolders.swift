@@ -6,6 +6,7 @@ import Foundation
 public enum ProjectFolders {
   private static let key = ["permissions", "additionalDirectories"]
 
+  /// The project's `.claude/settings.local.json`.
   public static func settings(of project: URL) -> URL { project.appending(path: ".claude/settings.local.json") }
 
   /// The added folders in the file's order, with `~` and paths relative to the project resolved. None when the file is missing, and
@@ -17,6 +18,7 @@ public enum ProjectFolders {
     folders(of: project).filter { FileManager.default.fileExists(atPath: $0.path) }.flatMap { ["--add-dir", $0.path] }
   }
 
+  /// Adds `folder` to the project's `permissions.additionalDirectories`.
   public static func add(_ folder: URL, to project: URL) async throws {
     try await ClaudeJSONFile.update(settings(of: project), [.insert(folder.standardizedFileURL.path, into: key)])
   }

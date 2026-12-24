@@ -1,11 +1,14 @@
+/// How the Memories list sorts memories.
 public enum MemoryOrder: Int, CaseIterable, Codable, Sendable {
   case name, modified
 }
 
+/// How the Memories list splits memories into sections.
 public enum MemoryGrouping: Int, CaseIterable, Codable, Sendable {
   case none, type, date
 }
 
+/// How the Skills list splits skills into sections.
 public enum SkillGrouping: Int, CaseIterable, Codable, Sendable {
   case none, source
 }
@@ -15,9 +18,11 @@ public enum SkillGrouping: Int, CaseIterable, Codable, Sendable {
 public struct SidebarChoices: Codable, Equatable, Sendable {
   /// The picked list's key; nil for the conversations.
   public var list: String?
+  /// The conversations list's sort, grouping and rows.
   public var sessions = SidebarStyle()
   /// The conversations pull-down's sort and grouping.
   public var picker = SidebarStyle()
+  /// Whether the filter bar shows under the list.
   public var showsFilterBar = true
   public var memoryOrder = MemoryOrder.name
   public var memoryGrouping = MemoryGrouping.none

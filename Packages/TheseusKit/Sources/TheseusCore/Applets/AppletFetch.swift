@@ -2,7 +2,9 @@ import Foundation
 
 /// What `theseus.fetch` may reach: HTTPS to a host the manifest lists, never an address on this Mac or its local network.
 public enum FetchRules {
+  /// Why a fetch was refused, as the applet sees it.
   public struct Refusal: LocalizedError, Equatable {
+    /// The refusal's message.
     public let errorDescription: String?
 
     init(_ message: String) { errorDescription = message }
@@ -118,19 +120,28 @@ public enum FetchRules {
 
 /// One applet's fetches, with at most four requests at a time and no shared cookies, credentials or cache.
 public actor AppletFetcher {
+  /// A fetch's final response, after any redirects.
   public struct Response: Sendable {
+    /// The HTTP status code.
     public var status: Int
+    /// The response headers by name.
     public var headers: [String: String]
+    /// The response body.
     public var body: Data
   }
 
+  /// The largest response body a fetch takes, 10 MB.
   public static let byteLimit = 10 << 20
+  /// How many fetches may run at once for one applet.
   public static let concurrentLimit = 4
   private let hosts: [String]
   private var running = 0
 
+  /// Makes a fetcher that reaches only `hosts`, as the manifest lists them.
   public init(hosts: [String]) { self.hosts = hosts }
 
+  /// Sends one request and follows up to 10 redirects, checking every hop's host against the list and its addresses against this
+  /// Mac's networks. Gives up after 30 seconds in all; refuses a call while ``concurrentLimit`` others run.
   public func fetch(_ url: URL, method: String, headers: [String: String], body: Data?) async throws -> Response {
     guard running < Self.concurrentLimit else { throw FetchRules.Refusal("Four fetches are already running for this applet.") }
 

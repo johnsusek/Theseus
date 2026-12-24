@@ -8,9 +8,11 @@ import TheseusStorage
 /// The custom attributes every item carries, which queries filter and fetch by. `text` is the item's text again, stored for snippets,
 /// since Core Spotlight indexes `textContent` without keeping it.
 public enum SearchKey {
+  /// The path of the project the item belongs to.
   public static let project = key("theseusProject")
   /// The item's identifier, which a query cannot otherwise filter by.
   public static let id = key("theseusId")
+  /// The item's text, kept for snippets and not searched.
   public static let text = key("theseusText", searchable: false)
 
   private static func key(_ name: String, searchable: Bool = true) -> CSCustomAttributeKey {
@@ -22,10 +24,13 @@ public enum SearchKey {
 
 /// A root session to index: what the main actor knows about it, so the transcript can be read anywhere.
 public struct SearchSource: Sendable {
+  /// A subagent of the session.
   public struct Agent: Sendable {
     public var id: String
+    /// The Agent tool call that started it.
     public var toolUseId: String
     public var title: String
+    /// Its own transcript file, which the indexer stamps to notice changes.
     public var file: URL?
 
     public init(id: String, toolUseId: String, title: String, file: URL? = nil) {
@@ -37,7 +42,9 @@ public struct SearchSource: Sendable {
   }
 
   public var id: String
+  /// The session's transcript.
   public var file: URL
+  /// The project folder.
   public var project: URL
   public var projectName: String
   public var title: String
@@ -59,8 +66,11 @@ public struct SearchSource: Sendable {
 /// How far the first pass over the transcripts has come, for the results popover.
 @MainActor @Observable
 public final class SearchProgress {
+  /// Transcripts the pass has indexed or found up to date.
   public var done = 0
+  /// Transcripts in the pass.
   public var total = 0
+  /// Whether a pass is under way.
   public var isIndexing: Bool { done < total }
 
   public init() {}
@@ -131,10 +141,12 @@ public actor SearchIndexer {
   private var isRunning = false
   /// The last index batch written, which can outlast its call when Core Spotlight stalls.
   private var lastBatch: Task<Result<Void, any Error>, Never>?
+  /// How far the current pass has come.
   public let progress: SearchProgress
 
   private let delegate = SearchIndexDelegate()
 
+  /// Keeps its cursor in `directory` and reads transcripts from `transcriptsDirectory`.
   public init(directory: URL, transcriptsDirectory: URL, progress: SearchProgress) {
     cursorFile = StoreFile(directory.appending(path: "search.json"), format: .compactJSON)
     journal = SearchCursorJournal(file: directory.appending(path: "search-batches.jsonl"))
@@ -563,6 +575,7 @@ public actor SearchIndexer {
 
 /// A Core Spotlight call that did not return in time.
 public struct SearchStall: LocalizedError {
+  /// What the call was doing, such as "emptying the index".
   public var call: String
   public var errorDescription: String? { "Core Spotlight did not finish \(call) within two minutes" }
 }
@@ -594,11 +607,15 @@ private func spotlight<T: Sendable>(_ call: String, _ body: @escaping @Sendable 
 
 /// An artifact or trigger as an index item: found by its name and text, and opened by its target.
 public struct SearchNamed: Sendable {
+  /// What opening the result shows.
   public var target: SearchTarget
+  /// The project folder.
   public var project: URL
   public var title: String
+  /// The text the item is found by.
   public var text: String
 
+  /// The item to index.
   public var item: CSSearchableItem {
     let attributes = CSSearchableItemAttributeSet(contentType: .text)
     attributes.title = title
@@ -623,9 +640,12 @@ public struct SearchNamed: Sendable {
 
 /// Hears Spotlight ask for items again: all of them when it lost the index, or some it could not keep.
 public final class SearchIndexDelegate: NSObject, CSSearchableIndexDelegate, @unchecked Sendable {
+  /// The indexer that handles the requests.
   public weak var indexer: SearchIndexer?
+  /// Runs after each request is handled, to start a pass.
   public var onReindex: @Sendable () -> Void = {}
 
+  /// Resets the indexer so the next pass rebuilds the whole index.
   public func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
     nonisolated(unsafe) let acknowledge = acknowledgementHandler
 
@@ -636,6 +656,7 @@ public final class SearchIndexDelegate: NSObject, CSSearchableIndexDelegate, @un
     }
   }
 
+  /// Makes the indexer index the items with `identifiers` again on its next pass.
   public func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexSearchableItemsWithIdentifiers identifiers: [String], acknowledgementHandler: @escaping () -> Void) {
     nonisolated(unsafe) let acknowledge = acknowledgementHandler
 

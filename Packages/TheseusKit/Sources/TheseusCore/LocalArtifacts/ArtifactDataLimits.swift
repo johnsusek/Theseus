@@ -12,9 +12,12 @@ public struct ArtifactDataLimits: Equatable, Sendable {
   /// All the data files together, nil for no cap.
   public var folder: Int?
 
+  /// The limits for an artifact in a project: records as large as a data file, and a cap on the folder.
   public static let artifact = ArtifactDataLimits(record: ArtifactRoutes.fileLimit, folder: ArtifactRoutes.folderLimit)
+  /// The limits for an applet in the library: records up to 256 KB and no cap on the folder.
   public static let library = ArtifactDataLimits(record: 256 << 10, folder: nil)
 
+  /// The limits for the artifact in `folder`, by whether it is in the library.
   public static func of(_ folder: URL) -> ArtifactDataLimits { LocalArtifacts.isInLibrary(folder) ? .library : .artifact }
 
   /// The largest the data file `name` may be: a record's limit or a data file's.

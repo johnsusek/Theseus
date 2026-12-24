@@ -15,6 +15,7 @@ public final class ViewerSession {
   private let store: ViewerStore
   private let project: ProjectState
 
+  /// Saves tabs in `store` and pins in `project`.
   public init(store: ViewerStore, project: ProjectState) {
     self.store = store
     self.project = project
@@ -69,6 +70,7 @@ public final class ViewerSession {
     return sessions.flatMap { store[$0]?.tabs ?? [] }.filter { $0.id != Self.homeId && !$0.address.isEmpty && seen.insert($0.id).inserted }
   }
 
+  /// The store's ``ViewerStore/tabsRevision``, bumped whenever any conversation's tabs change.
   public var tabsRevision: Int { store.tabsRevision }
 
   // MARK: Pins
@@ -76,6 +78,7 @@ public final class ViewerSession {
   /// The project's pinned tabs in order, each where it was when pinned. Reading them inside `keepCurrent` follows their changes.
   public var pins: [ViewerEntry] { project.pinnedTabs.compactMap(ViewerEntry.init(tab:)) }
 
+  /// Whether the tab `id` is one of the project's pins.
   public func isPinned(_ id: String) -> Bool { pins.contains { $0.id == id } }
 
   /// The pinned tab `id`, where it was when pinned.

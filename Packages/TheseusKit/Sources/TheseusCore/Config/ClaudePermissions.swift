@@ -15,12 +15,14 @@ extension ClaudeConfig {
       }
     }
 
+    /// Orders allow before ask before deny, the weakest first.
     public static func < (first: Behavior, second: Behavior) -> Bool { first.rawValue < second.rawValue }
   }
 
   /// One rule as the settings files give it: for every project when only the user's or the managed file has it, else for one project,
   /// with the user's and the managed file's behavior beside the project's own.
   public struct Permission: Sendable, Equatable, Identifiable {
+    /// The project's path, or `~` for every project, and the rule together.
     public var id: String { "\(project?.path ?? "~")#\(rule)" }
     /// Such as `Bash(git push:*)`.
     public let rule: String

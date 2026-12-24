@@ -4,11 +4,15 @@ import Foundation
 /// files and folders are passed over; a symlink, hard link, device or other special file anywhere else under the applet's path refuses
 /// the whole applet.
 public enum AppletImport {
+  /// The most files an applet may bring across.
   public static let fileLimit = 200
+  /// The most bytes the applet's files may hold together, 5 MB.
   public static let byteLimit = 5 << 20
   static let kept: Set = ["swift", "json", "md"]
 
+  /// Why an applet's files were refused.
   public struct Refusal: LocalizedError, Equatable {
+    /// The refusal's message.
     public let errorDescription: String?
 
     init(_ message: String) { errorDescription = message }

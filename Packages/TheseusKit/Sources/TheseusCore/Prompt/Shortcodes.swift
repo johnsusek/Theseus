@@ -4,11 +4,13 @@ import ClaudeWorkspace
 /// A code typed before a colon at the start of a draft, which picks a model for that send, and an effort unless it is the model's
 /// letter alone: `o`, `oh`, `omax`. A custom model has its letter alone: `q` for `qwen3-coder`.
 public struct Shortcode: Hashable {
+  /// What is typed before the colon, such as `oh`.
   public var code: String
   /// A `value` from the current models, or a custom model's id.
   public var model: String
   /// Nil for the model's letter alone, which keeps the session's effort.
   public var effort: String?
+  /// The custom model the code picks; nil for a Claude model.
   public var customModel: CustomModelRef?
 
   /// Every current model's codes: its name's first letter, then that letter with each effort level's. A level whose letter an
@@ -41,7 +43,8 @@ public struct Shortcode: Hashable {
     return codes
   }
 
-  /// A known `code: ` and its prefix length.
+  /// The known `code: ` that opens `draft` and its prefix length, which counts the spaces after the colon; nil when the draft opens
+  /// with no known code.
   public static func prefix(of draft: String, among models: [InitializeInfo.Model], custom: [CustomModelRef] = []) -> (shortcode: Shortcode, length: Int)? {
     guard let colon = draft.firstIndex(of: ":") else { return nil }
 

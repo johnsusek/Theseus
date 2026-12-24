@@ -198,9 +198,11 @@ public struct TranscriptText {
     entries.first { $0.element.id == id }.map { NSRange(location: $0.start, length: min($0.length, length - $0.start)) }
   }
 
+  /// The element whose text holds the UTF-16 `offset`, or the last element for an offset past the end.
   public func element(at offset: Int) -> TranscriptElement? {
     (entries.first { offset < $0.start + $0.length } ?? entries.last)?.element
   }
 
+  /// Makes empty text, holding no elements.
   public init() {}
 }

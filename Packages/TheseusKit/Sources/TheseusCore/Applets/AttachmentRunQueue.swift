@@ -1,16 +1,19 @@
 /// One applet's runs of its `on: attachments` triggers. Imports wait for every trigger approved when they came in, a run takes at most 20
 /// of one trigger's waiting attachments, only one run works at a time, and what comes in during a run waits for the next.
 public struct AttachmentRunQueue: Equatable, Sendable {
+  /// The most attachments one run takes.
   public static let batchSize = 20
   /// How long after the last import the runs start.
   public static let settle: Duration = .seconds(2)
 
+  /// One trigger's attachments, waiting or in a run.
   public struct Run: Equatable, Sendable {
     /// The trigger file's path.
     public var trigger: String
     /// Attachment paths in the applet's folder, such as `attachments/IMG_2031.heic`.
     public var attachments: [String]
 
+    /// Makes a run of `trigger` over `attachments`.
     public init(trigger: String, attachments: [String]) {
       self.trigger = trigger
       self.attachments = attachments
@@ -19,10 +22,13 @@ public struct AttachmentRunQueue: Equatable, Sendable {
 
   /// Each trigger's waiting attachments in import order, the trigger whose turn is next first.
   public private(set) var waiting: [Run] = []
+  /// The run working now, nil when none is.
   public private(set) var running: Run?
 
+  /// Makes an empty queue.
   public init() {}
 
+  /// Whether nothing waits and no run works.
   public var isIdle: Bool { waiting.isEmpty && running == nil }
 
   /// New imports for each of `triggers`. An attachment already waiting for a trigger waits once.

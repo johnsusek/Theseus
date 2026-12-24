@@ -6,6 +6,7 @@ public struct LargeContextsView: View {
   let contexts: [LargeContext]
   let rows: Int
 
+  /// A view listing the first `rows` of `contexts`.
   public init(contexts: [LargeContext], rows: Int) {
     self.contexts = contexts
     self.rows = rows

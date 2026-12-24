@@ -1,7 +1,9 @@
 import ClaudeEngine
 import Foundation
 
+/// One task in a session's task list, as TaskCreate and TaskUpdate left it.
 public struct TaskItem: Sendable, Hashable, Identifiable {
+  /// Where a task stands.
   public enum Status: String, Sendable {
     case pending
     case inProgress = "in_progress"
@@ -14,18 +16,23 @@ public struct TaskItem: Sendable, Hashable, Identifiable {
   /// Present-tense label for a task in progress, such as "Running tests".
   public var activeForm: String?
   public var status: Status
+  /// The agent that claimed the task.
   public var owner: String?
+  /// The ids of tasks that wait on this one.
   public var blocks: [String]
+  /// The ids of tasks this one waits on.
   public var blockedBy: [String]
 }
 
 /// The session's task list, rebuilt from TaskCreate, TaskUpdate, TaskList and TaskGet
 /// calls in the message stream. Requires `SessionOptions.enableTaskTools`.
 public struct TaskList: Sendable {
+  /// The tasks in the order they were created.
   public private(set) var tasks: [TaskItem] = []
   private var calls: [String: (name: String, input: JSONValue)] = [:]
   private static let toolNames: Set<String> = ["TaskCreate", "TaskUpdate", "TaskList", "TaskGet"]
 
+  /// Makes an empty list.
   public init() {}
 
   /// The list a loaded transcript's task calls leave behind. The main thread's and the subagents' frames are replayed

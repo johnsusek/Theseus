@@ -2,6 +2,7 @@ import ClaudeEngine
 
 /// What a tool call is to the places that treat some tools apart from the rest, made once from the call's name and input.
 public enum ToolKind: Sendable, Equatable {
+  /// What a file tool does to its file.
   public enum FileAccess: Sendable {
     case read, write, edit
   }
@@ -14,11 +15,15 @@ public enum ToolKind: Sendable, Equatable {
   case file(FileAccess)
   /// Agent, or Task, its earlier name.
   case agent
+  /// TaskOutput, which reads a background task's output.
   case taskOutput
+  /// SendMessage.
   case message
+  /// AskUserQuestion.
   case question
   /// ExitPlanMode, which asks the user to approve a plan.
   case plan
+  /// SendUserFile.
   case sentFile
   /// ReportFindings.
   case review
@@ -26,6 +31,7 @@ public enum ToolKind: Sendable, Equatable {
   case widget
   /// The Viewer browser's `preview_start`, which opens a page; the older preview server's is `generic`.
   case page
+  /// Theseus's `show_file`.
   case shownFile
   /// Theseus's or the desktop app's `wrap_up`: the turn's recap, question and reply choices.
   case wrapUp
@@ -35,10 +41,14 @@ public enum ToolKind: Sendable, Equatable {
   case startSession
   /// A tool that acts on another session by its id: any of the desktop app's session management tools, and Theseus's archive and unarchive.
   case sessionAction
+  /// Theseus's `set_permission_mode`.
   case permissionMode
+  /// WebFetch.
   case fetch
+  /// Any other tool.
   case generic
 
+  /// The kind of a call to the tool `name` with `input`.
   public init(name: String, input: JSONValue) {
     switch name {
     case ToolName.bash: self = .shell

@@ -37,7 +37,9 @@ public struct LargeContextScanner: Sendable {
     let message: Message?
   }
 
+  /// The context, in tokens, a reply has to go above to count.
   public static let threshold = 200_000
+  /// How far back a scan looks, in seconds.
   public static let span: TimeInterval = 7 * 86400
 
   private let projectsDirectory: URL

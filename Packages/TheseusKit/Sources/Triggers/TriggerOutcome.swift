@@ -1,6 +1,7 @@
 import Foundation
 
 extension TriggerRun.Outcome {
+  /// The outcome's name as a list shows it.
   public var title: String {
     switch self {
     case .running: String(localized: .triggerOutcomeRunning)

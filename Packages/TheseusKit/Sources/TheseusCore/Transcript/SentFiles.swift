@@ -5,14 +5,18 @@ import Foundation
 /// Where a file SendUserFile sent shows: drawn in the transcript, opened in the Viewer, or as a file card the user can drag out.
 /// `display` is the call's own pick; left out, files the transcript or the Viewer can draw render and the rest attach.
 public enum SentFileShowing: Equatable {
+  /// An image drawn large in the transcript.
   case inline
+  /// A page or document opened in the Viewer.
   case viewer(ViewerTarget)
+  /// A file card the user can drag out or open.
   case card
 
   private static let images: Set = ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "bmp"]
   private static let pages: Set = ["html", "htm", "svg", "pdf"]
   private static let documents: Set = ["md", "markdown"]
 
+  /// Where the file at `url` shows: `display` set to `render` draws it when its type allows, any other value makes it a card.
   public init(_ url: URL, display: String?) {
     let type = url.pathExtension.lowercased()
     let renders = display.map { $0 == "render" } ?? (Self.images.contains(type) || Self.pages.contains(type) || Self.documents.contains(type))

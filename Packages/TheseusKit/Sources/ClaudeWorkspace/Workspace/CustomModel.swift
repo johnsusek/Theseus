@@ -3,9 +3,12 @@ import Foundation
 
 /// The server and model a conversation runs on, fixed at its first message.
 public struct CustomModelRef: Codable, Sendable, Hashable {
+  /// The id of the server entry in Settings.
   public var serverId: UUID
+  /// The model's id on that server.
   public var modelId: String
 
+  /// Makes a reference to `modelId` on the server `serverId`.
   public init(serverId: UUID, modelId: String) {
     self.serverId = serverId
     self.modelId = modelId
@@ -24,6 +27,7 @@ public protocol CustomModelSource {
 /// Points a launch at a `ModelServer` instead of Claude. Rebuilt from the current server entry on every launch and resume, so an
 /// edited URL or key applies to existing conversations.
 public enum CustomModelLaunch {
+  /// Why a custom-model launch could not be set up.
   public enum Failure: Error, Sendable, Equatable {
     /// The conversation's server was deleted from Settings.
     case serverMissing(CustomModelRef)

@@ -1,9 +1,11 @@
 /// A window's back and forward list. An entry can appear more than once, as a page does in a browser's history, but never twice in a row.
 public struct NavigationHistory<Entry: AnyObject> {
+  /// Every entry in the order visited, repeats included.
   public private(set) var entries: [Entry] = []
   /// The current entry's position, or -1 when there is none.
   public private(set) var index = -1
 
+  /// The entry at ``index``, nil when there is none.
   public var current: Entry? { entries.indices.contains(index) ? entries[index] : nil }
 
   /// Every entry once, in the order first visited.
@@ -28,6 +30,7 @@ public struct NavigationHistory<Entry: AnyObject> {
   /// Positions ahead of the current entry, nearest first, each entry once and never the current one.
   public var forward: [Int] { positions(Array((index + 1)..<max(entries.count, index + 1))) }
 
+  /// Makes the entry at `position` current, keeping the entries ahead of it. A position out of range does nothing.
   public mutating func move(to position: Int) {
     guard entries.indices.contains(position) else { return }
 

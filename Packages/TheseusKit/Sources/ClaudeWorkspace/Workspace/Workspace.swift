@@ -5,6 +5,7 @@ import Foundation
 /// Subagents are sessions too, filed under the session or agent that started them.
 @MainActor @Observable
 public final class Workspace {
+  /// Approves a launch in a working directory, or throws to refuse it.
   public typealias LaunchAuthorization = @MainActor (URL) async throws -> Void
 
   /// In no particular order.
@@ -14,14 +15,18 @@ public final class Workspace {
   /// Why `records.json` failed to decode on the last `reload`. While set, nothing writes the file, so the records in it survive for the
   /// user to repair.
   public var recordsError: (any Error)? { records.recordsError }
+  /// Why `folders.json` failed to read on the last `reload`.
   public var foldersError: (any Error)? { records.foldersError }
 
+  /// The CLI's `projects` folder, `~/.claude/projects` unless the init names another.
   @ObservationIgnored public let projectsDirectory: URL
   /// Where every running CLI registers itself as `<pid>.json`.
   @ObservationIgnored public let sessionsDirectory: URL
+  /// The `records.json` file in the records directory.
   public var recordsURL: URL { records.recordsURL }
   /// The CLIs this app launched, for `OrphanRecovery`.
   @ObservationIgnored public let launchesURL: URL
+  /// The `folders.json` file in the records directory, which holds each project's session folders.
   public var foldersURL: URL { records.foldersURL }
   /// The Scratch project. Sessions run in any `scratch-<date>-<hex>` folder, such as the desktop app's "This computer" sessions, file
   /// under it, and `start(in:)` makes it on first use.
@@ -126,6 +131,7 @@ public final class Workspace {
   /// The folders added to the project that `directory` files under.
   public func addedFolders(for directory: URL) -> [URL] { ProjectFolders.folders(of: Self.project(of: directory, scratch: scratchDirectory)) }
 
+  /// The session with this id, subagents included.
   public func session(_ id: String) -> Session? { index.sessions[id] }
 
   /// The titles set through `rename`, by session id, from `records.json` in `recordsDirectory`; empty before the first record is saved.
@@ -247,6 +253,7 @@ public final class Workspace {
   /// Keeps one recently hidden history for quick switches between conversations.
   public func deferHistoryRelease(_ session: Session) { history.deferRelease(session) }
 
+  /// Cancels a release that `deferHistoryRelease` set up, so the session's history stays loaded.
   public func retainHistory(_ session: Session) { history.retain(session) }
 
   /// Reads when each session's last turn ended in the desktop app and whether it was on screen since. Call it again when the desktop
@@ -285,6 +292,7 @@ public final class Workspace {
     launcher.closeIdle(idleFor: { isShown($0) ? Self.shownIdleLifetime : Self.hiddenIdleLifetime })
   }
 
+  /// Pins or unpins the session and saves it to its record.
   public func setPinned(_ session: Session, _ isPinned: Bool) throws { try records.setPinned(session, isPinned) }
 
   /// Sets the raw value of the session's own transcript level; nil goes back to its project's.
@@ -308,6 +316,7 @@ public final class Workspace {
   @discardableResult
   public func createFolder(in project: Project, named name: String) throws -> SessionFolder { try records.createFolder(in: project, named: name) }
 
+  /// Renames the folder `id` in `project`.
   public func renameFolder(_ id: String, in project: Project, to name: String) throws { try records.renameFolder(id, in: project, to: name) }
 
   /// Removes the folder from `project`; the sessions in it go back to being unfiled.

@@ -10,6 +10,7 @@ public final class AttachedPaths {
   /// Every session's prompts' paths by prompt uuid.
   public private(set) var byPrompt: [String: [String]] = [:]
 
+  /// Reads `prompt-paths.json` in `directory`.
   public init(directory: URL) {
     stored = StoredValue(StoreFile(directory.appending(path: "prompt-paths.json")), default: [:])
     byPrompt = Self.flatten(stored.value)

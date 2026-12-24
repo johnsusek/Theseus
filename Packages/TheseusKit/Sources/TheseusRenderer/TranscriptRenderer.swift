@@ -12,10 +12,12 @@ public enum RunningMark {
 public struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
   public var columnWidth: CGFloat
+  /// Whether the text is for the conversation or the Activity panel.
   public var style = RenderStyle.conversation
   /// Makes the views the text holds. Without one, as in a test, each is an empty attachment.
   public weak var attachments: (any AttachmentSource)?
 
+  /// Makes a renderer for a column `columnWidth` points wide.
   public init(columnWidth: CGFloat = TranscriptStyle.columnWidth) {
     self.columnWidth = columnWidth
   }

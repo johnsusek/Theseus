@@ -6,22 +6,27 @@ import TheseusStorage
 /// A folder on disk that Theseus shows: a web artifact at `artifact://<id>/`, named by its `artifact.json`, or an applet, named by its
 /// `applet.json`.
 public struct LocalArtifact: Equatable, Sendable {
+  /// What `artifact.json` or `applet.json` declares: a name, capabilities and a Dock icon.
   public struct Manifest: Codable, Equatable, Sendable {
     /// A capability's settings, such as `fetch`'s hosts, which later capabilities read.
     public struct Options: Codable, Equatable, Sendable {
       /// For `fetch`, the hosts the applet may reach; a leading `*.` matches subdomains.
       public var hosts: [String]?
 
+      /// Makes options with the given `fetch` hosts.
       public init(hosts: [String]? = nil) { self.hosts = hosts }
     }
 
+    /// The name Theseus shows for the artifact.
     public var name: String
+    /// Each declared capability's settings, by capability name; nil when the manifest declares none.
     public var capabilities: [String: Options]?
     /// An SF Symbol name for a Dock applet's icon, drawn in white on a tile in `tint`.
     public var symbol: String?
     /// One of `AppletTint`'s names.
     public var tint: String?
 
+    /// Makes a manifest without checking `name`; decoding is where a bad name is refused.
     public init(name: String, capabilities: [String: Options]? = nil, symbol: String? = nil, tint: String? = nil) {
       self.name = name
       self.capabilities = capabilities
@@ -53,29 +58,35 @@ public struct LocalArtifact: Equatable, Sendable {
       }
     }
 
+    /// The declared capabilities sorted into known capabilities, `fetch` hosts and unknown names.
     public var grants: AppletGrants { AppletGrants(declared: capabilities ?? [:]) }
   }
 
   static let nameLimit = 64
   /// The largest manifest Theseus reads.
   static let manifestLimit = 64 << 10
+  /// The URL scheme web artifacts are served under.
   public static let scheme = "artifact"
   /// A web artifact's manifest.
   public static let pageManifest = "artifact.json"
   /// An applet's manifest, which makes its folder an applet.
   public static let appletManifest = "applet.json"
 
+  /// The artifact's folder.
   public var folder: URL
+  /// The folder's decoded manifest.
   public var manifest: Manifest
   /// Whether the folder holds `applet.json`, so it runs as compiled SwiftUI views rather than a web page.
   public var isApplet: Bool
 
+  /// Makes an artifact for `folder`, checking the disk for `applet.json` to set ``isApplet``.
   public init(folder: URL, manifest: Manifest) {
     self.folder = folder
     self.manifest = manifest
     isApplet = Self.isApplet(folder)
   }
 
+  /// Whether `folder` holds an `applet.json`.
   public static func isApplet(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: appletManifest).path) }
 
   /// A hash of the folder's path, so each artifact is its own origin and keeps its address across launches.
@@ -83,6 +94,7 @@ public struct LocalArtifact: Equatable, Sendable {
   /// A web artifact's `artifact://` page, or an applet's first tab.
   public var url: URL { isApplet ? MountAddress(applet: id).url : URL(string: "\(Self.scheme)://\(id)/")! }
 
+  /// The id of the artifact in `folder`, from the folder's real path.
   public static func id(for folder: URL) -> String { folderId(canonicalFolder(folder).path) }
 
   /// 16 hex characters of the SHA-256 of `key`, which names an artifact's folder by its real path or a linked applet by its address.
@@ -137,6 +149,7 @@ public struct LocalArtifact: Equatable, Sendable {
     return data
   }
 
+  /// Reads and decodes the folder's manifest; throws when it is missing, too large or invalid.
   public static func read(_ folder: URL) throws -> LocalArtifact {
     LocalArtifact(folder: folder, manifest: try JSONDecoder().decode(Manifest.self, from: try manifestData(in: folder)))
   }

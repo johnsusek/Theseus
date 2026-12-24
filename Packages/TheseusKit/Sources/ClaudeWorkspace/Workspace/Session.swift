@@ -3,17 +3,20 @@ import Foundation
 
 /// Another process that has a session open, such as `claude` in a terminal or the Claude app, from the CLI's `sessions/<pid>.json`.
 public struct SessionOwner: Sendable, Equatable {
+  /// The process id the file is named for.
   public var pid: Int32
   /// `idle`, `busy`, or `waiting` while it asks its user something.
   public var status: String
   /// How the process was started: `cli`, `claude-desktop` and others.
   public var entrypoint: String?
 
+  /// Whether the process is doing anything but waiting for a prompt.
   public var isBusy: Bool { status != "idle" }
 }
 
 /// The subagent a session is: the Agent call that started it, from the agent's `agent-<id>.meta.json`.
 public struct SessionAgent: Sendable, Equatable {
+  /// The id of the Agent call that started the agent.
   public let toolUseId: String
   /// The agent's type, such as `Explore`.
   public let type: String?
@@ -33,7 +36,9 @@ struct HistoryStamp: Equatable, Sendable {
 /// the session that started it, on disk as `<session id>/subagents/agent-<id>.jsonl`; its transcript comes from its parent's.
 @MainActor @Observable
 public final class Session: Identifiable {
+  /// The CLI's session id, or `agent-<id>` for a subagent.
   public let id: String
+  /// The project the session is filed under.
   @ObservationIgnored public internal(set) weak var project: Project?
   /// `<id>.jsonl`, once the CLI has written it.
   public internal(set) var transcriptFile: URL?
@@ -46,6 +51,7 @@ public final class Session: Identifiable {
       for child in children where child.agent != nil && child.historyLoad != nil { refreshAgentHistory(child) }
     }
   }
+  /// Goes up by one with every change to `transcript`, so a view can tell an unchanged transcript without comparing it.
   @ObservationIgnored public private(set) var transcriptRevision = 0
 
   /// The directory the CLI ran in: the project, or one of its worktrees.
@@ -54,11 +60,15 @@ public final class Session: Identifiable {
   }
   /// The worktree name when the session ran in `<project>/.claude/worktrees/<name>`.
   public private(set) var worktree: String?
+  /// The git branch the transcript's first line records.
   public private(set) var gitBranch: String?
+  /// The date on the transcript's first line, or when the session started here.
   public internal(set) var createdAt: Date?
+  /// When the transcript file last changed. A process run here moves it forward at most every 30 seconds while frames arrive.
   public internal(set) var updatedAt: Date
   /// The title the CLI saved, from `/rename` or its own naming.
   public internal(set) var customTitle: String?
+  /// The last prompt the user typed.
   public internal(set) var lastPrompt: String?
   /// The last turn's `wrap_up` recap, else its last reply. Nil before any reply.
   public internal(set) var closing: String?
@@ -126,14 +136,17 @@ public final class Session: Identifiable {
   /// The last turn's status and start, kept apart from `transcript` so lists that sort or mark by them do not run again on every
   /// streamed frame.
   public private(set) var lastTurnStatus: Turn.Status?
+  /// When the last turn started.
   public private(set) var lastTurnStartedAt: Date?
   /// How many background tasks of each kind are active, kept apart from `transcript` for the same reason.
   public private(set) var backgroundWork: [ClaudeTask.Kind: Int] = [:]
   /// The background Bash commands that are running, kept apart from `transcript` for the same reason.
   public private(set) var backgroundShells: [BackgroundShell] = []
 
+  /// The text of the first prompt, from the summary read on `reload` until the history loads.
   public var firstPrompt: String? { unloadedHistory?.firstPrompt ?? transcript.turns.lazy.compactMap { $0.prompt?.text }.first }
 
+  /// The app's title, else the CLI's custom title, else the last prompt.
   public var title: String? { appTitle ?? customTitle ?? lastPrompt }
 
   func refreshAgentHistory(_ child: Session) {
@@ -227,9 +240,13 @@ public final class Session: Identifiable {
 
 /// A background Bash command while it runs. Its output comes from the CLI by `taskId`.
 public struct BackgroundShell: Equatable, Sendable {
+  /// The CLI's task id, which `stopTask` and `taskOutput` take.
   public let taskId: String
+  /// The id of the Bash call that started the command.
   public let toolUseId: String
+  /// The Bash call's description.
   public let description: String
+  /// The command line from the Bash call's input.
   public let command: String?
 
   init?(_ task: ClaudeTask, in transcript: Transcript) {

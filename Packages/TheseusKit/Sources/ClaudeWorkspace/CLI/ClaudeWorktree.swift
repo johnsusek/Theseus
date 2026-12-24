@@ -4,8 +4,11 @@ import Foundation
 /// A git worktree that `claude --worktree` created under `<repo>/.claude/worktrees/`.
 public struct ClaudeWorktree: Sendable, Hashable {
   public let path: URL
+  /// The folder name under `.claude/worktrees/`.
   public let name: String
+  /// The checked-out branch without `refs/heads/`, or nil for a detached HEAD.
   public let branch: String?
+  /// The commit hash the worktree has checked out.
   public let head: String
   /// Claude locks a worktree with its session pid. The lock outlives the process.
   public let lockReason: String?
@@ -16,6 +19,7 @@ public struct ClaudeWorktree: Sendable, Hashable {
     return kill(pid, 0) == 0
   }
 
+  /// The repository's worktrees that sit under a `.claude/worktrees/` folder, read from `git worktree list --porcelain`.
   public static func list(in repository: URL) async throws -> [ClaudeWorktree] {
     let output = try await runCommand(gitExecutable, ["worktree", "list", "--porcelain"], in: repository)
 

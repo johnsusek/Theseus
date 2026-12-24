@@ -329,7 +329,7 @@ public final class AppletProcesses {
     let message = try call.message()
 
     return try await withCheckedThrowingContinuation { continuation in
-      let proxy = agent.remoteObjectProxyWithErrorHandler { error in continuation.resume(throwing: error) } as? AppletControlProtocol
+      let proxy = agent.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? AppletControlProtocol
       guard let proxy else { return continuation.resume(throwing: ToolFailure("Theseus's agent is not running.")) }
 
       proxy.send(message) { data, failure in

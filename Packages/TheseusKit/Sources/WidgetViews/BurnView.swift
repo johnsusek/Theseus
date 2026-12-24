@@ -9,6 +9,7 @@ public struct BurnView: View {
   let title: LocalizedStringResource
   let isMedium: Bool
 
+  /// A view of `curve` under `title`, at the medium size when `isMedium` and the small size otherwise.
   public init(curve: BurnCurve, title: LocalizedStringResource, isMedium: Bool) {
     self.curve = curve
     self.title = title

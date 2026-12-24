@@ -3,13 +3,17 @@ import TheseusStorage
 
 /// An unsent prompt: its text and the files, images and pasted text attached to it.
 public struct Draft: Equatable, Sendable {
+  /// The draft's text; empty when none.
   public var text = ""
+  /// The tiles above the text.
   public var attachments: [PromptAttachment] = []
 }
 
 /// Whose draft: a session's, or a project's new conversation's before it sends its first prompt.
 public enum DraftKey: Hashable, Sendable {
+  /// The draft of the session with this id.
   case session(String)
+  /// The draft of a conversation in `project` that has not sent its first prompt.
   case newConversation(project: URL)
 }
 
@@ -45,14 +49,16 @@ public final class Drafts {
   /// Both files, each with its read error, which blocks its writes.
   public var files: [(url: URL, readError: (any Error)?)] { [(texts.url, texts.readError), (attachments.url, attachments.readError)] }
 
+  /// Reads both files in `directory`.
   public init(directory: URL) {
     texts = DebouncedValue(StoreFile(directory.appending(path: "draft-text.json")), default: DraftParts(), delay: .seconds(1))
     attachments = DebouncedValue(StoreFile(directory.appending(path: "draft-attachments.plist"), format: .binaryPropertyList), default: DraftParts(), delay: .zero)
   }
 
+  /// The draft kept under `key`; an empty one when there is none.
   public subscript(key: DraftKey) -> Draft { Draft(text: texts.value[key] ?? "", attachments: attachments.value[key] ?? []) }
 
-  /// Text that is only whitespace saves as none.
+  /// Saves the draft's text a second later. Text that is only whitespace saves as none.
   public func setText(_ text: String, for key: DraftKey) {
     let text = text.allSatisfy(\.isWhitespace) ? "" : text
     guard text != self[key].text else { return }
@@ -60,6 +66,7 @@ public final class Drafts {
     texts.change { $0[key] = text.isEmpty ? nil : text }
   }
 
+  /// Saves the draft's attachments at once. No attachments removes the entry.
   public func setAttachments(_ attachments: [PromptAttachment], for key: DraftKey) {
     guard attachments != self[key].attachments else { return }
 

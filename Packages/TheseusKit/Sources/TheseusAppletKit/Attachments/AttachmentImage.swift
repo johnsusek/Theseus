@@ -20,6 +20,7 @@ public struct AttachmentImage: View {
   private let path: String
   private let size: CGFloat
 
+  /// Shows the attachment at `path`, such as `attachments/IMG_2031.heic`, in a square `size` points wide.
   public init(_ path: String, size: CGFloat = 64) {
     self.path = path
     self.size = size

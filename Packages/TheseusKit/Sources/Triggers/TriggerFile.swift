@@ -4,7 +4,9 @@ import TheseusStorage
 
 /// A trigger file: Markdown whose frontmatter names the event and how the run goes, and whose body is the run's prompt.
 public struct TriggerFile: Equatable, Sendable {
+  /// What starts a run, from the frontmatter's `on` key.
   public enum Event: Equatable, Sendable {
+    /// A time the schedule names.
     case schedule(Schedule)
     /// Changes inside a file or folder.
     case file(URL)
@@ -14,13 +16,19 @@ public struct TriggerFile: Equatable, Sendable {
     case attachments
   }
 
+  /// Why a trigger file does not read.
   public enum Problem: Error, Equatable, Sendable {
+    /// The file does not open with a `---` frontmatter block.
     case noFrontmatter
+    /// The file could not be read.
     case unreadable
+    /// A required key is missing.
     case missingKey(String)
+    /// A key holds a value it does not take.
     case badValue(key: String, value: String)
     /// A key an applet trigger may not carry, since Theseus runs it confined like any applet session.
     case appletKey(String)
+    /// An `on: attachments` trigger outside an applet.
     case attachmentsOutsideApplet
   }
 
@@ -36,20 +44,29 @@ public struct TriggerFile: Equatable, Sendable {
 
   /// The file's absolute path, which identifies the trigger everywhere.
   public var path: String
+  /// The `name` key, or the file's name without its extension.
   public var name: String
   public var event: Event
+  /// The model the run uses, such as `opus`; nil for the CLI's default.
   public var model: String?
+  /// The run's reasoning effort, such as `medium`; nil for the CLI's default.
   public var effort: String?
+  /// The CLI permission mode the run takes, `dontAsk` unless the file names another.
   public var permissionMode: String
+  /// Tools the run may use without asking, passed to the CLI as `--allowedTools`.
   public var allow: [String]
+  /// A shell command run in the project before the model; a nonzero exit skips the run, and its output joins the prompt.
   public var gate: String?
+  /// Whether a run that succeeds posts a notification; failed and blocked runs always do.
   public var notify: Bool
   /// Lists each run's session among the project's conversations instead of only under the trigger.
   public var listRuns: Bool
+  /// The file's body after the frontmatter, trimmed.
   public var prompt: String
   /// The project the run works in, the folder holding `.claude/triggers`.
   public var project: URL { URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() }
 
+  /// The SHA-256 of `data` as lowercase hex.
   public static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
   /// The hash covers the project files the gate names too, so a pulled commit that rewrites a gate script needs a new approval.
@@ -100,6 +117,7 @@ public struct TriggerFile: Equatable, Sendable {
   /// The trigger folders of a project.
   public static func folder(in project: URL) -> URL { project.appending(path: ".claude/triggers", directoryHint: .isDirectory) }
 
+  /// The Markdown files in the project's trigger folder, sorted by name; empty when there is no folder.
   public static func files(in project: URL) -> [URL] {
     let folder = folder(in: project)
     let urls: [URL]
@@ -125,6 +143,7 @@ public struct TriggerFile: Equatable, Sendable {
     return inner.contains(quote) ? value : String(inner)
   }
 
+  /// Reads a trigger file's `text` as if it were at `path`, throwing the first ``Problem`` found.
   public static func parse(_ text: String, path: String, library: URL = TriggerFile.library) throws -> TriggerFile {
     let lines = text.components(separatedBy: "\n")
 

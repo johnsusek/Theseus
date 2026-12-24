@@ -14,16 +14,20 @@ public struct ModelServer: Codable, Sendable, Hashable, Identifiable {
   public var id: UUID
   /// The picker's group title, such as "LM Studio".
   public var name: String
+  /// The API's root, which `v1/messages` and `v1/models` are appended to.
   public var baseURL: URL
+  /// How the API key is sent.
   public var auth: Auth
   /// The context window of models whose own is unknown.
   public var contextTokens: Int?
+  /// The most tokens a reply may take; nil for a quarter of the context, at most 32,000.
   public var outputTokens: Int?
   /// Launches with the CLI's small tool set and none of this app's extras, for local models with small contexts.
   public var lean: Bool
   /// Whether models whose own type is unknown take images.
   public var images: Bool
 
+  /// Makes a server entry; a new one is lean and takes no images unless told otherwise.
   public init(id: UUID = UUID(), name: String, baseURL: URL, auth: Auth = .apiKey, contextTokens: Int? = nil, outputTokens: Int? = nil, lean: Bool = true, images: Bool = false) {
     self.id = id
     self.name = name
@@ -65,6 +69,7 @@ public struct ServerModel: Codable, Sendable, Hashable, Identifiable {
   /// LM Studio's `type == "vlm"`.
   public var images: Bool?
 
+  /// Makes a model entry with whatever the server reported.
   public init(id: String, contextTokens: Int? = nil, images: Bool? = nil) {
     self.id = id
     self.contextTokens = contextTokens

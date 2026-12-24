@@ -12,18 +12,23 @@ import SwiftUI
 /// ```
 @MainActor
 public protocol Applet {
+  /// The type of the contributions `body` lists.
   associatedtype Body: Contribution
 
+  /// Makes the applet with no arguments, which is how Theseus makes `Main`.
   init()
 
+  /// The applet's Viewer tabs, sidebar lists and windows, in the order they show.
   @ContributionBuilder var body: Body { get }
 }
 
 /// What a compiled applet hands Theseus: the type of its `Main`. Theseus writes the function that returns it, so an applet never
 /// makes one itself.
 public final class AppletBox {
+  /// The applet's `Main` type.
   public let type: any Applet.Type
 
+  /// Wraps the applet's `Main` type.
   public init(_ type: any Applet.Type) { self.type = type }
 }
 
@@ -42,11 +47,13 @@ public struct AppletFile<Value: Codable>: DynamicProperty {
     self.name = name.hasSuffix(".json") ? name : name + ".json"
   }
 
+  /// The file's value with any unsaved edit. Setting it saves the new value to the file.
   public var wrappedValue: Value {
     get { theseus.data.value(name, initial: initial) }
     nonmutating set { theseus.data.set(newValue, name) }
   }
 
+  /// A binding to the value, for a control that edits it.
   public var projectedValue: Binding<Value> {
     let data = theseus.data
     let name = name
@@ -66,11 +73,13 @@ public struct AppletText: DynamicProperty {
   /// `name` is the file's name, with or without `.md`: letters, digits, `_` and `-`.
   public init(_ name: String) { self.name = name.hasSuffix(".md") ? name : name + ".md" }
 
+  /// The file's text with any unsaved edit. Setting it saves the new text to the file.
   public var wrappedValue: String {
     get { theseus.data.text(name) }
     nonmutating set { theseus.data.setText(newValue, name) }
   }
 
+  /// A binding to the text, for a `TextEditor` or `TextField`.
   public var projectedValue: Binding<String> {
     let data = theseus.data
     let name = name

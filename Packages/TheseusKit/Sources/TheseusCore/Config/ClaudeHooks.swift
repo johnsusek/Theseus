@@ -3,7 +3,9 @@ import Foundation
 extension ClaudeConfig {
   /// One handler under the `hooks` setting of a settings file: `{"<Event>": [{"matcher": "...", "hooks": [{"type": ..., ...}]}]}`.
   public struct Hook: Sendable, Equatable, Identifiable {
+    /// The file, event and the handler's place in the event's list together.
     public var id: String { "\(file.path)#\(event)#\(group)#\(index)" }
+    /// The event's name, such as `PreToolUse`.
     public let event: String
     /// Empty when the group has none, which matches every occurrence of the event.
     public let matcher: String
@@ -11,8 +13,11 @@ extension ClaudeConfig {
     public let type: String
     /// What the handler runs: a command and its arguments, an address, a server's tool or a prompt.
     public let command: String
+    /// The scope of the settings file it is in.
     public let scope: Scope
+    /// The project of a project or local settings file; nil otherwise.
     public let project: URL?
+    /// The settings file it is in.
     public let file: URL
     /// The group's matcher with this one handler, as JSON with every header value hidden.
     public let definition: String

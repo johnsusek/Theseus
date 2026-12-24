@@ -40,9 +40,12 @@ extension PreviewServers.Run {
 /// A project's servers as the window counts them: how many run, the failures nobody has seen, and one line of status.
 @MainActor
 public struct ServerActivity {
+  /// The project's server runs.
   public var servers: [PreviewServers.Run]
 
+  /// How many servers run now.
   public var runningCount: Int { servers.count(where: \.isRunning) }
+  /// Whether any server failed and nobody has seen it yet.
   public var needsAttention: Bool { servers.contains(where: \.needsAttention) }
 
   /// The servers starting up, else the failures not yet seen. Servers that run say nothing: that is the normal state of a project.
@@ -58,6 +61,7 @@ public struct ServerActivity {
     return failed.first.map { String(localized: .serverStatusQuit(server: $0.name)) }
   }
 
+  /// Counts the given runs.
   public init(servers: [PreviewServers.Run]) {
     self.servers = servers
   }

@@ -6,7 +6,9 @@ import Observation
 /// What the login shell says about `claude`, with the PATH it searched. Commands are looked up on that PATH, since a GUI app's own has
 /// no node or npx.
 public enum ClaudeLookup: Sendable {
+  /// The shell found `claude` on `searchPath`.
   case found(searchPath: String)
+  /// The shell did not find `claude` on `searchPath`.
   case missing(searchPath: String)
   /// The shell did not answer, so commands named without a path go unchecked.
   case unknown
@@ -36,6 +38,7 @@ private actor ClaudeSearch {
 /// The problems Doctor found on its last run.
 @MainActor @Observable
 public final class DoctorFindings {
+  /// The problems the last finished run found.
   public private(set) var problems: [DoctorProblem] = []
   @ObservationIgnored private var isChecking = false
 

@@ -24,16 +24,21 @@ public struct Skill: Equatable, Sendable {
 
   /// The full name, which is what gets sent, such as `typesafe:typesafe-ai`.
   public let name: String
+  /// Where the skill comes from.
   public let group: Group
   /// The SKILL.md or command file; nil for a built-in or a skill found nowhere.
   public let file: URL?
+  /// The frontmatter's description and `when_to_use`, else what the CLI reports.
   public let description: String
+  /// The arguments it takes, such as `[file]`; empty when it takes none.
   public let argumentHint: String
+  /// Other names it runs by.
   public let aliases: [String]
   /// The user can run it with a slash.
   public let userInvocable: Bool
   /// Claude can load it by itself.
   public let modelInvocable: Bool
+  /// Whether it has an argument hint or declares arguments.
   public let takesArguments: Bool
 
   /// The name after its last colon.

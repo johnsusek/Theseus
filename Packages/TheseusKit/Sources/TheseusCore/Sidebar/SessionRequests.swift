@@ -6,6 +6,7 @@ import Foundation
 public enum RequestKind {
   case permission, question, plan
 
+  /// Reads the kind from the request's tool: questions and plans by name, anything else as a permission.
   public init(_ request: PermissionRequest) {
     switch ToolKind(name: request.toolName, input: request.input) {
     case .question: self = .question
@@ -17,7 +18,9 @@ public enum RequestKind {
 
 /// A question a sidebar row answers with a button per choice.
 public struct RowQuestion: Equatable {
+  /// The question.
   public let text: String
+  /// The labels of the buttons, in order.
   public let choices: [String]
   /// The request a choice answers; nil for a `wrap_up` question, which a choice answers as the next prompt.
   public let requestId: String?

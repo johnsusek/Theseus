@@ -1,11 +1,14 @@
 /// The capabilities an applet's manifest declares, which a running applet gets once Theseus wrote or the user approved the manifest.
 public struct AppletGrants: Equatable, Sendable {
+  /// The declared capabilities this Theseus knows; `fetch` is left out when a listed host is invalid.
   public var capabilities: Set<AppletCapability>
   /// Declared names this Theseus does not know, which keep the applet from opening.
   public var unknown: [String]
   /// The validated hosts `fetch` may reach.
   public var hosts: [String]
 
+  /// Sorts a manifest's `capabilities` into known capabilities, unknown names and `fetch` hosts. An invalid host drops `fetch` and
+  /// adds an unknown entry, so the manifest is never approved.
   public init(declared: [String: LocalArtifact.Manifest.Options]) {
     capabilities = Set(declared.keys.compactMap(AppletCapability.init(rawValue:)))
     unknown = declared.keys.filter { AppletCapability(rawValue: $0) == nil }.sorted()

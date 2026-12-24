@@ -44,8 +44,10 @@ public final class ShownApplets {
   private let defaults: UserDefaults
   private let key = "shownAppletSessions"
 
+  /// Keeps its records in `defaults`.
   public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
+  /// Records `session` as the conversation that last showed `folder`.
   public func record(_ folder: URL, session: String) {
     var sessions = all
 
@@ -56,6 +58,7 @@ public final class ShownApplets {
   /// The id of the conversation that last showed `folder`.
   public func session(for folder: URL) -> String? { all[folder.standardizedFileURL.path] }
 
+  /// Drops the record for `folder`.
   public func forget(_ folder: URL) {
     var sessions = all
 
@@ -63,6 +66,7 @@ public final class ShownApplets {
     defaults.set(sessions, forKey: key)
   }
 
+  /// The ids of every conversation that last showed some folder.
   public var sessionIds: Set<String> { Set(all.values) }
 
   /// Drops the folders whose last showing conversation is one of `sessions`.

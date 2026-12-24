@@ -14,6 +14,7 @@ public final class AccountUsage {
   @ObservationIgnored private let historyFile: URL
   @ObservationIgnored private let readBalance: @Sendable () async throws -> Double
 
+  /// Usage that records to `historyFile` and reads the credit balance with `readBalance`, which tests replace.
   public init(historyFile: URL = UsageHistory.file, readBalance: @escaping @Sendable () async throws -> Double = PrepaidCredits.balance) {
     self.historyFile = historyFile
     self.readBalance = readBalance

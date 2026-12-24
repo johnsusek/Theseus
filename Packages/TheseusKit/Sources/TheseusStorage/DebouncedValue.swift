@@ -12,10 +12,14 @@ public final class DebouncedValue<Value: Codable & Sendable> {
   private var diskWrite: Task<Void, Never>?
   private var revision = 0
 
+  /// The value in memory, with every change made so far.
   public var value: Value { stored.value }
+  /// Why the file did not read, nil once it reads; while set, nothing is written.
   public var readError: (any Error)? { stored.readError }
+  /// The file's location.
   public var url: URL { stored.file.url }
 
+  /// Reads `file`, or takes `defaultValue` when it is missing, and writes each change `delay` after it.
   public init(_ file: StoreFile<Value>, default defaultValue: Value, delay: Duration) {
     stored = StoredValue(file, default: defaultValue)
     self.delay = delay

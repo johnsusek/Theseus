@@ -7,10 +7,14 @@ import TheseusStorage
 public struct SkillSnapshot: Codable, Equatable, Sendable {
   /// An `initialize` or `commands_changed` entry, trimmed to the fields the catalog uses.
   public struct Command: Codable, Equatable, Sendable {
+    /// The command's name, without the slash.
     public let name: String
     public let description: String
+    /// The command's arguments, such as `[interval] [prompt]`; empty when it takes none.
     public let argumentHint: String
+    /// Other names the command runs by.
     public let aliases: [String]
+    /// Whether the CLI builds the command in.
     public let builtin: Bool
 
     public init(name: String, description: String, argumentHint: String = "", aliases: [String] = [], builtin: Bool = false) {
@@ -21,6 +25,7 @@ public struct SkillSnapshot: Codable, Equatable, Sendable {
       self.builtin = builtin
     }
 
+    /// Trims the CLI's `SlashCommand`.
     public init(_ command: SlashCommand) { self.init(name: command.name, description: command.description, argumentHint: command.argumentHint, aliases: command.aliases ?? [], builtin: command.builtin ?? false) }
   }
 
@@ -34,6 +39,7 @@ public struct SkillSnapshot: Codable, Equatable, Sendable {
     self.commands = commands
   }
 
+  /// The folder that holds every project's snapshot.
   public static let folder = AppPaths.support.appending(path: "Skills", directoryHint: .isDirectory)
 
   /// One file per project, named for a hash of its path so paths that differ only in punctuation keep separate files.
@@ -42,6 +48,7 @@ public struct SkillSnapshot: Codable, Equatable, Sendable {
     return folder.appending(path: "\(hash).json")
   }
 
+  /// The project's saved snapshot. Nil when there is none or it cannot be read, which is logged.
   public static func load(for project: URL, in folder: URL = folder) -> SkillSnapshot? {
     let url = file(for: project, in: folder)
 

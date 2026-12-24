@@ -9,6 +9,7 @@ public struct SessionSettings: Codable, Sendable, Hashable {
   public var permissionMode: PermissionMode?
   public var fastMode: Bool?
 
+  /// Makes settings from picks; a nil pick leaves the CLI's default.
   public init(model: String? = nil, effort: String? = nil, permissionMode: PermissionMode? = nil, fastMode: Bool? = nil) {
     self.model = model
     self.effort = effort

@@ -21,11 +21,20 @@ func treeChanges(in directory: URL, matching subtree: URL?, filter: TreeEventFil
   }
 }
 
+/// What a detailed tree watch reports.
 public enum TreeFileChange: Sendable {
-  case watching, rescan, unavailable
+  /// The stream started.
+  case watching
+  /// FSEvents lost track of what changed, so everything under the subtree may have.
+  case rescan
+  /// The stream could not start, or its root moved or its volume went away.
+  case unavailable
+  /// Files that changed, and folders created, removed or renamed, as paths relative to the subtree.
   case paths(files: Set<String>, subtrees: Set<String>)
 }
 
+/// Yields ``TreeFileChange/watching`` or ``TreeFileChange/unavailable`` first, then what changed under `subtree`, or `directory` when
+/// nil. Ending the iteration releases the stream.
 public func treeFileChanges(in directory: URL, matching subtree: URL? = nil) -> AsyncStream<TreeFileChange> {
   AsyncStream { continuation in
     let watch = TreeWatch(directory: directory, subtree: subtree ?? directory, filter: nil, detailed: true) { change in continuation.yield(change) }

@@ -2,6 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
+/// Whether a session waits on the user, runs a turn or does neither.
 public enum SessionActivityState {
   case waiting, working, idle
 
@@ -12,6 +13,7 @@ public enum SessionActivityState {
 /// A session's status in one value, read from its process here, the app that has it open or its subagent task. Every status a
 /// list shows is made from it: `RowStatus`, `StatusMark`, `SessionMark`, the sidebar's status and `AttentionCounts`.
 public struct SessionState: Equatable {
+  /// Whether it waits, works or is idle.
   public let activity: SessionActivityState
   /// The last turn failed, the process here died, or a subagent's task failed.
   public let isFailed: Bool
@@ -29,7 +31,7 @@ public struct SessionState: Equatable {
 public enum RowStatus {
   case waiting, failed, running, finished, closed
 
-  /// Closed without a process; finished once a process, here or in another app, is up and idle; failed when the last turn failed or the process died.
+  /// Made from `state`. Closed without a process; finished once a process, here or in another app, is up and idle; failed when the last turn failed or the process died.
   public init(_ state: SessionState) {
     if state.activity == .waiting {
       self = .waiting
@@ -52,6 +54,7 @@ extension Session {
   /// session another app has open never keeps it awake.
   public var shouldStayAwake: Bool { activityState.isBusy && owner == nil }
 
+  /// Whether the session waits, works or is idle, read from its subagent task, the app that has it open or its process here.
   public var activityState: SessionActivityState {
     if agent != nil { return isAgentRunning ? .working : .idle }
 
@@ -68,7 +71,7 @@ extension Session {
     return live.state == .running ? .working : .idle
   }
 
-  /// Read once per use; a subagent is never open or waiting, and a session another app has open never fails here.
+  /// The session's status in one value. Read once per use; a subagent is never open or waiting, and a session another app has open never fails here.
   public var state: SessionState {
     let (failed, open): (Bool, Bool) = if agent != nil {
       (agentTask?.status == .failed, false)
@@ -127,7 +130,12 @@ extension Session {
 
 /// The mark a session shows wherever it is listed: its status, and for a working session what it works on and how far it has come.
 public enum SessionMark: Equatable {
-  case waiting, failed, unread
+  /// Waiting on the user.
+  case waiting
+  /// The last turn or the process failed.
+  case failed
+  /// Holding a reply not yet read.
+  case unread
   /// Working with nothing to count.
   case streaming
   /// Working through a task list, steps done of all its steps.
@@ -155,6 +163,7 @@ public enum SessionMark: Equatable {
     }
   }
 
+  /// The status mark it shows, with every working case as running.
   public var status: StatusMark {
     switch self {
     case .waiting: .waiting
@@ -164,7 +173,7 @@ public enum SessionMark: Equatable {
     }
   }
 
-  /// The share of the counted work done.
+  /// The share of the counted work done, from 0 to 1. Nil when nothing is counted.
   public var fraction: Double? {
     switch self {
     case .tasks(let done, let total), .agents(let done, let total): Double(done) / Double(total)

@@ -4,6 +4,7 @@ import Foundation
 public enum TriggerState: Equatable, Sendable {
   /// `paused` is the trigger's own pause; `pausedAll` is an active trigger held by Pause All.
   case unapproved, edited, approved, paused, pausedAll
+  /// The file does not read, for this reason.
   case problem(TriggerFile.Problem)
 
   /// What a list says beside the trigger's name, nil for one that is approved and runs.

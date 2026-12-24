@@ -7,6 +7,7 @@ extension ClaudeConfig {
     public let scope: Scope
     /// Nil for the user's and the managed files, which every project reads.
     public let project: URL?
+    /// The file's location, which may not exist.
     public let url: URL
 
     /// The file's top-level object; empty when it is missing, and logged and empty when it does not parse.

@@ -5,6 +5,7 @@ import TheseusStorage
 
 /// How the last compile of an applet ended.
 public enum AppletBuildResult: Equatable, Sendable {
+  /// The compile made `dylib`, the build numbered `generation` in this launch.
   case built(dylib: URL, generation: Int)
   /// The compiler refused the sources. `output` is everything it printed.
   case failed(diagnostics: [CompilerDiagnostic], output: String)
@@ -16,12 +17,15 @@ public enum AppletBuildResult: Equatable, Sendable {
 /// changes there were.
 @MainActor
 public final class AppletBuild {
+  /// The applet's folder, standardized.
   public let folder: URL
   /// The applet's id, a hash of its folder's path, so folders of one name never share builds.
   public let id: String
   private let directory: URL
   private unowned let builds: AppletBuilds
+  /// How the last compile ended, nil before the first one.
   public private(set) var result: AppletBuildResult?
+  /// Whether a compile runs now.
   public private(set) var isBuilding = false
   /// `result` was built from the folder's current sources. False after a cold start until `current()` checks, and during a build.
   public var isCurrent: Bool { verified && !isBuilding }
@@ -49,6 +53,7 @@ public final class AppletBuild {
     observers[ObjectIdentifier(observer)] = changed
   }
 
+  /// Stops calling `observer`'s closure. Once no observer is left, changes no longer start builds.
   public func stopObserving(_ observer: AnyObject) {
     observers[ObjectIdentifier(observer)] = nil
     guard observers.isEmpty else { return }
@@ -75,6 +80,7 @@ public final class AppletBuild {
     await withCheckedContinuation { idleWaiters.append($0) }
   }
 
+  /// Compiles the folder again even when its sources did not change, unless ``isHeld``.
   public func rebuild() {
     builtStamp = nil
     guard !isHeld else { return }
@@ -137,6 +143,7 @@ public final class AppletBuild {
     }
   }
 
+  /// Drops `dylib` when it is the newest build, as after a failed load, so the next ``current(evenIfHeld:)`` compiles again.
   public func reject(_ dylib: URL) {
     guard latestBuild == dylib else { return }
 
@@ -291,6 +298,7 @@ public final class AppletBuilds {
     return file
   }
 
+  /// The one build object for `folder`, made on first use.
   public func build(for folder: URL) -> AppletBuild {
     let folder = folder.standardizedFileURL
 

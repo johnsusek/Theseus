@@ -26,6 +26,7 @@ public struct RecordGroup: Hashable, Sendable {
 /// The record browser's choices as plain functions: groups, the rows a scope, search and order leave, and sample records.
 @_spi(Host)
 public enum RecordBrowsing {
+  /// The start of a sample record's id.
   public static let samplePrefix = "sample-"
 
   /// Each value of `key` with its count, in Finder's name order, the empty value last.
@@ -69,5 +70,6 @@ public enum RecordBrowsing {
   /// The ids of the records Claude made as samples, which start `sample-`.
   public static func samples<Record: AppletRecord>(_ records: [Record]) -> [String] { records.map(\.id).filter { $0.hasPrefix(samplePrefix) } }
 
+  /// The attachments no record or data file holds.
   public static func unused(_ attachments: [TheseusAttachment]) -> [TheseusAttachment] { attachments.filter(\.isUnused) }
 }

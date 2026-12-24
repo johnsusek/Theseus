@@ -4,15 +4,20 @@ import Foundation
 /// The plain parts of the applet server's `query_data` and `update_data`: their arguments, a collection's records as the scripts take
 /// them, and the batch an update writes. Running the scripts is `DataScript`'s job, writing the batch the data store's.
 public enum AppletDataTools {
+  /// The most UTF-8 bytes a script may hold, 100 KB.
   public static let scriptLimit = 100 << 10
 
+  /// The checked arguments of a `query_data` or `update_data` call.
   public struct Arguments: Equatable, Sendable {
+    /// The collection's name.
     public var collection: String
+    /// The body of the JavaScript function to run.
     public var script: String
   }
 
   /// A collection's records, sorted by id, each with `id` set from its file's name as the kit sets it.
   public struct Collection: Equatable, Sendable {
+    /// The readable records, each a JSON object.
     public var records: [JSONValue] = []
     /// Each record's file as it was read, by data name, which a batch expects to find unchanged.
     public var files: [String: Data] = [:]
@@ -22,10 +27,14 @@ public enum AppletDataTools {
 
   /// The changes an update writes as one batch, by data name (nil removes the record), and the bytes each file has to hold until then.
   public struct Batch: Equatable, Sendable {
+    /// Each record file's new bytes by data name; nil removes the file.
     public var changes: [String: Data?] = [:]
+    /// Each record file's bytes as read by data name; nil for a file that did not exist.
     public var expected: [String: Data?] = [:]
   }
 
+  /// Checks a call's input: a valid collection name and a non-empty script within ``scriptLimit``. Throws a failure that says what is
+  /// wrong.
   public static func arguments(_ input: JSONValue) throws -> Arguments {
     guard let collection = input["collection"]?.string, !collection.isEmpty else { throw ToolFailure("collection is required: the name of a collection folder, such as items.") }
     guard ArtifactRoutes.isCollection(collection) else { throw ToolFailure("\(collection) is not a collection name: lowercase letters, digits, - and _, at most 64 characters, and not attachments.") }

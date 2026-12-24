@@ -43,16 +43,23 @@ private struct TasksFile: Decodable {
   var tasks: [Entry]?
 }
 
+/// A task from tasks.json that runs a command, with its `osx` overrides applied.
 public struct VSCodeTask: Equatable {
+  /// The task's label, or `npm: <script>` for an npm task without one.
   public let name: String
+  /// The command line: a process task's command and arguments, `npm run <script>`, or a shell task run with `zsh -c`.
   public let command: [String]
+  /// The task's working folder as written, relative to the project.
   public let cwd: String?
+  /// Variables added to the task's environment.
   public let env: [String: String]?
 
+  /// The folder the command runs in: `cwd` resolved against `project`.
   public func directory(in project: URL) -> URL { LaunchFiles.directory(cwd, in: project) }
 }
 
 extension LaunchFiles {
+  /// Reads tasks.json's tasks that run a command, allowing JSON5 comments; throws when the file is missing or does not decode.
   public func tasks() throws -> [VSCodeTask] {
     let entries: [TasksFile.Entry]
 

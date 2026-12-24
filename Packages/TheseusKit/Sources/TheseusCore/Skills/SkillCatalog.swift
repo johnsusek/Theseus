@@ -4,6 +4,7 @@ import Foundation
 /// Joins a snapshot's two lists into skills. What the CLI reports is the source of truth; disk is read only for frontmatter, and for the file of a
 /// skill only the user can run, which the CLI reports without a path.
 public enum SkillCatalog {
+  /// The project's skills, sorted by group and then title: every one Claude can load, then the user-only commands the CLI did not build in.
   public static func skills(from snapshot: SkillSnapshot, project: URL, config: URL = ClaudePaths.configDirectory) -> [Skill] {
     let commands = Dictionary(snapshot.commands.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
     let loadableNames = Set(snapshot.loadable.map(\.name))

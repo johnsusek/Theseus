@@ -3,10 +3,13 @@ import Foundation
 
 /// One turn's text as the collapsed transcript shows it, for the search index.
 public struct TurnText: Equatable {
+  /// The turn's number in its transcript.
   public var turn: Int
+  /// When the turn started.
   public var date: Date?
   /// The turn's prompt, which a result row and system Spotlight show under the title.
   public var prompt: String
+  /// Every element's words, one per line.
   public var text: String
 
   public init(turn: Int, date: Date? = nil, prompt: String, text: String) {
@@ -24,6 +27,7 @@ public enum SearchText {
   /// The most characters an index item holds. Spotlight stalls on items much larger than this.
   public static let partLimit = 8000
 
+  /// The text of each turn that shows any, in transcript order.
   public static func turns(of transcript: Transcript) -> [TurnText] {
     var builder = TranscriptBuilder()
     let elements = builder.elements(for: TranscriptInput(transcript: transcript))

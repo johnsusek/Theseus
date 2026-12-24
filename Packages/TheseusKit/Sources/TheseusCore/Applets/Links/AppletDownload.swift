@@ -6,15 +6,19 @@ import Subprocess
 public struct AppletDownload: Sendable {
   /// GitHub's REST API. A test passes a `file://` folder laid out the same way.
   public var base: URL
+  /// The address of GitHub's REST API, the default ``base``.
   public static let github = URL(string: "https://api.github.com")!
   static let archiveLimit = 50 << 20
   private static let listingLimit = 8 << 20
 
+  /// Makes a downloader that talks to `base`.
   public init(base: URL = Self.github) { self.base = base }
 
   /// The unpacked repo at the link's commit: the folder holding its files, and the commit.
   public struct Staged: Sendable {
+    /// The folder holding the repo's files.
     public var root: URL
+    /// The commit's hash.
     public var commit: String
     /// The staging folder to remove once the files are copied.
     public var staging: URL

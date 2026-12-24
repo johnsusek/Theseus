@@ -24,10 +24,13 @@ public struct DoctorProblem: Sendable, Equatable, Identifiable {
     case text(String)
     /// Foundation reads JSON with a comma before `]` or `}`, but the CLI does not.
     case trailingComma(line: Int)
+    /// The file parses but its top level is not a JSON object.
     case notObject
   }
 
+  /// What is wrong.
   public let kind: Kind
+  /// What kind of thing it is about.
   public let area: Area
   /// The file, skill, plugin or server it is about, as the table names it.
   public let item: String
@@ -35,6 +38,7 @@ public struct DoctorProblem: Sendable, Equatable, Identifiable {
   public let project: URL?
   /// The file to fix.
   public let file: URL?
+  /// More detail on what went wrong, when there is any.
   public let reason: Reason?
   /// What the detail shows under the explanation: the file, or the entry or listing behind the problem.
   public let text: String?
@@ -49,5 +53,6 @@ public struct DoctorProblem: Sendable, Equatable, Identifiable {
     self.text = text
   }
 
+  /// The kind, project, file, item and reason together.
   public var id: String { [kind.rawValue, project?.path ?? "~", file?.path ?? "", item, reason.map { "\($0)" } ?? ""].joined(separator: "|") }
 }

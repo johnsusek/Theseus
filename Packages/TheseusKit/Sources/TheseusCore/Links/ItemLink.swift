@@ -4,8 +4,10 @@ import Foundation
 /// a tasks.json task, a web page or a Viewer tab. Conversations and pages are bookmarked only, and a tab is only pinned in the Viewer's
 /// strip.
 public struct ItemLink: Codable, Equatable, Sendable {
+  /// The sort of thing a link points to.
   public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page, tab }
 
+  /// The sort of thing this link points to.
   public var kind: Kind
   /// The project folder's path.
   public var project: String
@@ -19,8 +21,10 @@ public struct ItemLink: Codable, Equatable, Sendable {
 
   /// Two links are the same link when their ids match.
   public var id: String { "\(kind.rawValue)|\(project)|\(key)" }
+  /// Whether the link points to something on disk (a file, artifact or trigger) and carries bookmark data.
   public var isFileBacked: Bool { kind == .file || kind == .artifact || kind == .trigger }
 
+  /// Makes a link with standardized paths. A file-backed link also records bookmark data for `key`, which reads the file system.
   public init(_ kind: Kind, project: URL, key: String, title: String) {
     self.kind = kind
     self.project = project.standardizedFileURL.path
@@ -35,6 +39,7 @@ public struct ItemLink: Codable, Equatable, Sendable {
   /// A file's link, titled with its name.
   public static func file(_ url: URL, project: URL) -> ItemLink { ItemLink(.file, project: project, key: url.path, title: url.lastPathComponent) }
 
+  /// An artifact folder's link with the given title.
   public static func artifact(_ folder: URL, project: URL, title: String) -> ItemLink { ItemLink(.artifact, project: project, key: folder.path, title: title) }
 
   private static func bookmark(_ path: String) -> Data? {

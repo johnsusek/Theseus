@@ -6,8 +6,11 @@
 @_spi(Host)
 #endif
 public struct AppletLoadReport: Codable, Equatable, Sendable {
+  /// A record file that did not decode.
   public struct Failure: Codable, Equatable, Sendable {
+    /// The record's data name, such as `items/abc.json`.
     public var path: String
+    /// The decoding error's description.
     public var reason: String
 
     #if SWIFT_PACKAGE
@@ -18,12 +21,15 @@ public struct AppletLoadReport: Codable, Equatable, Sendable {
     #endif
   }
 
+  /// What the kit found in one collection.
   public struct Collection: Codable, Equatable, Sendable {
+    /// The collection's name.
     public var name: String
     /// The records that decode.
     public var records: Int
     /// The first ten records that do not decode, by path, and how many there are in all.
     public var undecodable: [Failure]
+    /// How many records do not decode, including those past the first ten.
     public var undecodableCount: Int
     /// The keys records carry that the record type does not have, with how many records carry each.
     public var unknownKeys: [String: Int]
@@ -54,6 +60,7 @@ public struct AppletLoadReport: Codable, Equatable, Sendable {
     }
   }
 
+  /// Each collection the views have read.
   public var collections: [Collection]
 
   #if SWIFT_PACKAGE

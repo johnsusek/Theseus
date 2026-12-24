@@ -1,8 +1,11 @@
 /// Which live pages a Viewer lets go of. A live page holds a web view and its process, so only a few stay.
 public enum ViewerCooling {
+  /// The most live pages a Viewer keeps when it can.
   public static let limit = 4
 
+  /// A live page as cooling sees it.
   public struct Page: Equatable {
+    /// The page's tab ID.
     public var id: String
     /// A count that grows each time a page is shown or driven.
     public var lastUsed: Int

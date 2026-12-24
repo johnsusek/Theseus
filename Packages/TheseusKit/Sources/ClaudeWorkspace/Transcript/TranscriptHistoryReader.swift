@@ -66,6 +66,7 @@ public struct TranscriptHistoryReader: Sendable {
   /// A prompt on the branch to read, when it is not the newest.
   private var pin: String?
 
+  /// Makes a reader that has read nothing yet.
   public init() {}
 
   /// The history of `file` up to and including the message `messageId`, which a fork at that message starts with.

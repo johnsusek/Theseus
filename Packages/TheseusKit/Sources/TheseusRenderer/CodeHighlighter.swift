@@ -4,6 +4,7 @@ import TheseusCore
 
 /// Colors code with highlight.js, run in JavaScriptCore, in Atom One colors that follow light and dark mode.
 public final class CodeHighlighter {
+  /// A stretch of code and the color it takes.
   public typealias Run = (range: NSRange, color: NSColor)
 
   @MainActor private static let transcript = CodeHighlighter()

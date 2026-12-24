@@ -4,7 +4,9 @@ import Foundation
 
 /// How a tool call reads as a finished row, as a running row, as a row that did not run, and in a group's summary sentence.
 public struct ToolPhrase: Equatable, Sendable {
+  /// A finished row's verb, such as "Edited".
   public let past: String
+  /// A running row's verb, such as "Editing".
   public let present: String
   /// A call that failed before it did anything, such as one that was denied.
   public let failed: String
@@ -14,6 +16,7 @@ public struct ToolPhrase: Equatable, Sendable {
   public let many: String
   let showsRawInput: Bool
 
+  /// Makes a phrase from its five forms. `showsRawInput` puts the call's input, as JSON, at the top of the row's detail.
   public init(_ past: String, _ present: String, _ failed: String, _ one: String, _ many: String, showsRawInput: Bool = false) {
     self.past = past
     self.present = present

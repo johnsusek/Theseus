@@ -3,20 +3,27 @@ import CoreGraphics
 /// A project window as it was last seen: its project, the session it showed once that had a turn, its frame, the panes it shows and
 /// its sidebar.
 public struct WindowState: Codable, Equatable, Sendable {
+  /// The project folder's path.
   public var project: String
+  /// The id of the session it shows, nil for a new conversation.
   public var session: String?
   /// Empty for a window that has never been on screen, which opens at its default size.
   public var frame: CGRect
+  /// Whether the sidebar is open.
   public var showsSidebar = true
   /// The right panel is open, on the Viewer or the Activity list.
   public var showsViewer = false
   /// The right panel shows the Activity list in place of the Viewer.
   public var showsActivity = false
+  /// Whether the jump bar shows above the transcript.
   public var showsJumpBar = false
+  /// Whether the history bar shows.
   public var showsHistoryBar = false
+  /// Whether the bottom panel of servers and terminals is open.
   public var showsBottomPanel = false
   /// Long lines of a file's source wrap in the Viewer.
   public var wrapsLines = true
+  /// What the sidebar lists and how.
   public var sidebar = SidebarChoices()
 
   public init(project: String, session: String? = nil, frame: CGRect = .zero) {
@@ -54,7 +61,9 @@ public func onScreen(_ frame: CGRect, screens: [CGRect]) -> CGRect { screens.con
 public struct SavedWindows: Codable, Equatable, Sendable {
   /// How many closed windows are kept, one per project.
   public static let closedLimit = 50
+  /// The open windows, front to back.
   public var open: [WindowState] = []
+  /// Each project's last closed window, most recently closed first.
   public var closed: [WindowState] = []
 
   public init(open: [WindowState] = [], closed: [WindowState] = []) {

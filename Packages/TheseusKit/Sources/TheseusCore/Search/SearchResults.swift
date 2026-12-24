@@ -2,11 +2,16 @@ import Foundation
 
 /// What an index item points at, as its identifier spells it.
 public enum SearchTarget: Hashable, Sendable {
+  /// One part of a turn's text, since a long turn is indexed in several.
   case turn(session: String, turn: Int, part: Int)
+  /// A conversation, found by its title.
   case conversation(session: String)
+  /// A local artifact, by its folder path.
   case artifact(folder: String)
+  /// A trigger, by its file path.
   case trigger(file: String)
 
+  /// Reads an identifier that ``identifier`` wrote. Nil for any other string.
   public init?(identifier: String) {
     let pieces = identifier.split(separator: "/", maxSplits: 1).map(String.init)
     guard pieces.count == 2 else { return nil }
@@ -24,6 +29,7 @@ public enum SearchTarget: Hashable, Sendable {
     }
   }
 
+  /// The index item's unique identifier, such as `turn/SESSION/3/0`.
   public var identifier: String {
     switch self {
     case .turn(let session, let turn, let part): "turn/\(session)/\(turn)/\(part)"
@@ -57,9 +63,11 @@ public struct SearchGroup: Equatable, Sendable {
   public var project: String
   public var title: String
   public var date: Date?
+  /// The session's matching turns, newest first. Empty for a name match.
   public var turns: [SearchHit] = []
 }
 
+/// Builds Spotlight queries from typed text and sorts and cuts what they find for the results list.
 public enum SearchResults {
   /// A query that finds items whose text or title has every typed word at a word start, ignoring case and diacritics. A turn also needs
   /// one word in its text, since every turn carries its conversation's title and the conversation item stands for a title match. Nil
@@ -76,6 +84,7 @@ public enum SearchResults {
   /// Text inside a query's quotes, with its quotes, backslashes and wildcards taken literally.
   public static func escaped(_ text: String) -> String { text.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"").replacing("*", with: "\\*") }
 
+  /// The typed text split at whitespace.
   public static func words(_ typed: String) -> [String] { typed.split(whereSeparator: \.isWhitespace).map(String.init) }
 
   /// The results for `hits`, the window's `project` first and then the others. Names come first in each, then sessions newest first.

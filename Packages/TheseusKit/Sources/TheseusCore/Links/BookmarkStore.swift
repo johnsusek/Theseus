@@ -7,11 +7,13 @@ import TheseusStorage
 public final class BookmarkStore {
   @ObservationIgnored private var stored: StoredValue<[ItemLink]>
 
+  /// Every bookmark in the order added, as stored.
   public var bookmarks: [ItemLink] {
     access(keyPath: \.bookmarks)
     return stored.value
   }
 
+  /// Reads the bookmarks from `bookmarks.json` in `directory`.
   public init(directory: URL) { stored = StoredValue(StoreFile(directory.appending(path: "bookmarks.json")), default: []) }
 
   /// Every bookmark in order, each file-backed one at where its thing is now, with that path, or nil when its thing is missing.
@@ -32,6 +34,7 @@ public final class BookmarkStore {
     return Array(zip(links, paths))
   }
 
+  /// Whether a bookmark with the same id as `link` exists.
   public func isBookmarked(_ link: ItemLink) -> Bool { bookmarks.contains { $0.id == link.id } }
 
   /// Whether the thing a list row shows is bookmarked, without making its link, which reads a file's bookmark data.
@@ -59,6 +62,7 @@ public final class BookmarkStore {
     try setBookmarks(bookmarks.filter { !ids.contains($0.id) })
   }
 
+  /// Removes the bookmark with the same id as `link` and saves.
   public func removeBookmark(_ link: ItemLink) throws { try setBookmarks(bookmarks.filter { $0.id != link.id }) }
 
   /// Moves the bookmarks at `offsets` to before the bookmark at `destination`, as a list's drag does.

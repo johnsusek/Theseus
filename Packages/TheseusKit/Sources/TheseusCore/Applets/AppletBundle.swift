@@ -10,30 +10,45 @@ public enum AppletBundle {
   /// `bundle.json` beside the applet's folder: where its bundle is, its code hash, which the agent reads when the applet's process asks
   /// for its listener, and what the bundle was written from, so a later Theseus knows to write it again.
   public struct Record: Codable, Equatable, Sendable {
+    /// The bundle's path.
     public var bundle: String
+    /// The bundle's `CFBundleIdentifier`.
     public var bundleIdentifier: String
+    /// The signed bundle's code directory hash, in hex.
     public var codeHash: String
+    /// The path of the Theseus app the bundle loads its shell from.
     public var theseus: String
     /// Hashes of the stub's code, the entitlements and the Info.plist the bundle was written with.
     public var stub: String
+    /// The SHA-256 of the entitlements the bundle was signed with.
     public var entitlements: String
+    /// The SHA-256 of the bundle's Info.plist.
     public var info: String
+    /// The SHA-256 of the bundle's icon file.
     public var icon: String
 
+    /// The bundle's path as a URL.
     public var bundleURL: URL { URL(filePath: bundle, directoryHint: .isDirectory) }
   }
 
   /// What a bundle is written from.
   public struct Source: Sendable {
+    /// The applet's library id.
     public var id: String
+    /// The name the bundle shows in Finder and the Dock.
     public var name: String
+    /// The Theseus app the stub loads the shell from.
     public var theseus: URL
+    /// The signed stub executable to copy into the bundle.
     public var stub: URL
+    /// The `.icns` file to copy into the bundle.
     public var icon: URL
+    /// The bundle's `LSMinimumSystemVersion`.
     public var minimumSystemVersion: String
     /// The stub's alert when Theseus is gone. The stub has no strings of its own, so the bundle carries it.
     public var missingMessage: String
 
+    /// Makes a source from its parts.
     public init(id: String, name: String, theseus: URL, stub: URL, icon: URL, minimumSystemVersion: String, missingMessage: String) {
       self.id = id
       self.name = name
@@ -45,10 +60,12 @@ public enum AppletBundle {
     }
   }
 
+  /// Where Dock applet bundles go: `~/Applications/Theseus Applets`.
   public static let folder = URL.homeDirectory.appending(path: "Applications/Theseus Applets", directoryHint: .isDirectory)
   static let recordFilename = "bundle.json"
   static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
+  /// The bundle identifier for the applet with library id `id`.
   public static func identifier(for id: String) -> String { "net.johnsolo.Theseus.applet.\(id)" }
 
   /// Where the agent stages a Dock applet's builds, the one folder of the user's the applet's process may read.
@@ -57,8 +74,10 @@ public enum AppletBundle {
   /// The library entry that holds an applet's folder.
   public static func entry(of folder: URL) -> URL { folder.standardizedFileURL.deletingLastPathComponent() }
 
+  /// The library id of the applet in `folder`: its entry folder's name.
   public static func id(of folder: URL) -> String { entry(of: folder).lastPathComponent }
 
+  /// The `bundle.json` file in a library entry.
   public static func recordFile(in entry: URL) -> URL { entry.appending(path: recordFilename) }
 
   /// A library entry with `bundle.json` is in the Dock, so it runs only in its own process.
@@ -124,6 +143,7 @@ public enum AppletBundle {
     }
   }
 
+  /// The bundle's Info.plist as XML, naming the applet and the Theseus that wrote it.
   public static func info(_ source: Source) throws -> Data {
     let plist: [String: Any] = [
       "CFBundleName": source.name,

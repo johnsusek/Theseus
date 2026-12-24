@@ -49,8 +49,11 @@ public func isIgnored(_ path: String, isFolder: Bool, in ignored: Set<String>, r
 /// A line of a project's `.ignore` file, which search tools such as ripgrep read over `.gitignore` and git leaves alone, so `!notes/`
 /// keeps a git-ignored folder searchable.
 public struct IgnoreRule: Equatable {
+  /// The line's glob as a regular expression over a project-relative path.
   public let pattern: NSRegularExpression
+  /// Whether the line starts with `!`, which keeps what it covers.
   public let negated: Bool
+  /// Whether the line ends with `/`, which covers only folders.
   public let folderOnly: Bool
 
   /// Whether the rule covers `path`, relative to the project.

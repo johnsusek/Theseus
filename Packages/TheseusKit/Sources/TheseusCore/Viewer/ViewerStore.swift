@@ -3,11 +3,13 @@ import TheseusStorage
 
 /// What a conversation's Viewer keeps across launches: what the user opened, and its tabs.
 public struct ViewerState: Codable, Equatable, Sendable {
+  /// The pages and files the user opened.
   public var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
   public var tabs: [ViewerEntry] = []
   /// Local addresses and titles for project tabs that differ from where they were pinned.
   public var places: [ViewerEntry]?
+  /// The selected tab's id.
   public var selection: String?
 
   public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], places: [ViewerEntry]? = nil, selection: String? = nil) {
@@ -29,8 +31,10 @@ public final class ViewerStore {
 
   /// The file's read error, which blocks its writes.
   public var readError: (any Error)? { states.readError }
+  /// The location of `viewer-tabs.json`.
   public var url: URL { states.url }
 
+  /// Reads `viewer-tabs.json` in `directory`.
   public init(directory: URL) { states = DebouncedValue(StoreFile(directory.appending(path: "viewer-tabs.json")), default: [:], delay: .milliseconds(350)) }
 
   /// Retries the file when its writes are blocked. A healthy one can have newer state waiting to be saved.
@@ -41,6 +45,7 @@ public final class ViewerStore {
     if states.readError == nil { tabsRevision += 1 }
   }
 
+  /// The Viewer state of `session`. Setting it saves after a short delay, and does nothing while the file's read error blocks writes.
   public subscript(session: String) -> ViewerState? {
     get { states.value[session] }
     set {

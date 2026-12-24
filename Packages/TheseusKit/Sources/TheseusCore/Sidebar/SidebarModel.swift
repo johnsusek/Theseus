@@ -3,9 +3,11 @@ import Foundation
 import Observation
 import TheseusStorage
 
+/// Where a session stands for the sidebar, in the order Attention sorts by: waiting on the user, running, unread, then idle.
 public enum SidebarStatus: Int, CaseIterable, Codable, Sendable {
   case waiting, working, unread, idle
 
+  /// The localized name, as a status group's header shows it.
   public var title: String {
     switch self {
     case .waiting: String(localized: .sidebarStatusWaiting)
@@ -33,21 +35,27 @@ public enum SidebarStatus: Int, CaseIterable, Codable, Sendable {
 /// The conversations the filter keeps while it is on: any with a checked status, and pinned ones when Pinned is checked. The Projects
 /// window and each project window's sidebar have their own.
 public struct ConversationFilter: Codable, Equatable, Sendable {
+  /// Whether the filter is on; off, it keeps every conversation.
   public var isOn = false
+  /// The checked statuses.
   public var statuses: Set<SidebarStatus> = [.waiting, .unread]
+  /// Whether Pinned is checked.
   public var keepsPinned = false
 
   public init() {}
 
+  /// Whether the filter lists `session`.
   @MainActor
   public func keeps(_ session: Session) -> Bool { !isOn || statuses.contains(SidebarStatus(session)) || (keepsPinned && session.isPinned) }
 }
 
 /// How a project window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
 public struct SidebarStyle: Codable, Equatable, Sendable {
+  /// How the sidebar splits sessions into sections.
   public enum Grouping: Int, CaseIterable, Codable, Sendable {
     case none, date, status
 
+    /// The localized name.
     public var title: String {
       switch self {
       case .none: String(localized: .sidebarGroupingNone)
@@ -57,9 +65,11 @@ public struct SidebarStyle: Codable, Equatable, Sendable {
     }
   }
 
+  /// How the sidebar sorts sessions within a section.
   public enum Order: Int, CaseIterable, Codable, Sendable {
     case attention, lastActive, created, title
 
+    /// The localized name.
     public var title: String {
       switch self {
       case .attention: String(localized: .sidebarOrderAttention)
@@ -70,10 +80,12 @@ public struct SidebarStyle: Codable, Equatable, Sendable {
     }
   }
 
+  /// The style a new window starts with.
   public static let standard = SidebarStyle()
 
   public var grouping = Grouping.none
   public var order = Order.attention
+  /// Whether a row shows the conversation's last prompt.
   public var showsPrompt = true
   /// Lines of the last response, none to leave it out; rows that show it also get a bold title and separators.
   public var responseLines = 2
@@ -102,6 +114,7 @@ extension SidebarStyle {
 /// What every window's sidebar shares: the lists hidden from the picker, and the sessions read while on screen.
 @MainActor @Observable
 public final class SidebarSettings {
+  /// The one instance the app uses.
   public static let shared = SidebarSettings()
 
   /// The sidebar lists left out of the picker and the View menu, by key, in every window.
@@ -117,17 +130,26 @@ public final class SidebarSettings {
 
 /// A run of sidebar rows under an optional header, or a folder's sessions under the folder's row.
 public struct SidebarSection {
+  /// The header over ungrouped sessions when other sections sit above them.
   public static var sessionsTitle: LocalizedStringResource { .sidebarSessions }
+  /// The header over archived sessions.
   public static var archiveTitle: LocalizedStringResource { .sidebarSectionArchive }
+  /// The header over pinned sessions.
   public static var pinnedTitle: LocalizedStringResource { .sidebarSectionPinned }
+  /// The header over folders.
   public static var foldersTitle: LocalizedStringResource { .sidebarSectionFolders }
+  /// The header, or nil for a run of rows with none.
   public let title: String?
+  /// The top-level sessions in the section, in list order.
   public let sessions: [Session]
+  /// The folder the section shows, or nil for an ordinary section.
   public var folder: SessionFolder?
 }
 
+/// What a sidebar lists: its sections, and the subsessions nested under each listed session.
 public struct SidebarLayout {
   public let sections: [SidebarSection]
+  /// The listed subsessions of each session that has any, oldest first.
   public let children: [ObjectIdentifier: [Session]]
 
   /// Every listed session followed by its descendants, independent of which rows are expanded.

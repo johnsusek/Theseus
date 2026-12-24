@@ -35,6 +35,7 @@ public struct TranscriptBuilder {
     self.calendar = calendar
   }
 
+  /// Forgets every built turn and everything they were built from, so the next call builds them all again.
   public mutating func discardCache() { forget(everything: true) }
 
   /// Forgets the turns built, which a new level or a toggled row changes. `everything` also forgets the rows, details, prose and files
@@ -136,8 +137,11 @@ public struct TranscriptBuilder {
     forget()
   }
 
+  /// How many turns come before the first one built.
   public var unloadedTurnCount: Int { tail?.firstTurn ?? 0 }
 
+  /// Builds the turns from `firstTurn` up to `lastTurn`, or through the last turn when nil, as a new visible range. Out-of-range
+  /// bounds are clamped to the transcript.
   public mutating func elements(for input: TranscriptInput, startingAt firstTurn: Int = 0, endingBefore lastTurn: Int? = nil) -> [TranscriptElement] {
     let turns = input.transcript.turns
     let firstTurn = min(max(0, firstTurn), max(0, turns.count - 1))

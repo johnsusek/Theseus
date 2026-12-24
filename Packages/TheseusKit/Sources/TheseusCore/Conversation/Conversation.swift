@@ -7,13 +7,16 @@ import Foundation
 /// model by starting over with nothing lost.
 @MainActor @Observable
 public final class Conversation {
+  /// Hears how a start ended, with the generation of the start it reports on.
   public typealias Settled = @MainActor (_ result: Result<Session, any Error>, _ generation: Int) -> Void
 
+  /// The project folder the conversation belongs to.
   public let project: URL
   /// Nil while the process starts, and after a failed start.
   public private(set) var session: Session?
   /// The newest start, or the session a conversation that already existed was given.
   @ObservationIgnored public private(set) var starting: Task<Session, any Error>?
+  /// True after the newest start failed, until the next start.
   @ObservationIgnored public private(set) var startFailed = false
   /// The worktree a new conversation's process starts in, under `<repo>/.claude/worktrees/`.
   @ObservationIgnored public private(set) var worktree: String?
@@ -21,6 +24,7 @@ public final class Conversation {
   @ObservationIgnored public private(set) var customModel: CustomModelRef?
   /// The project folder a new conversation's session is filed in when it starts.
   @ObservationIgnored public var folderId: String?
+  /// True once a prompt has gone out, or the conversation took a session that already existed.
   @ObservationIgnored public private(set) var hasSent = false
   /// The last send, so prompts reach the CLI in the order they were typed.
   @ObservationIgnored public private(set) var sending: Task<Void, Never>?
@@ -30,7 +34,9 @@ public final class Conversation {
   @ObservationIgnored public private(set) var edit: PromptEdit?
   /// The edit a send is taking the conversation back for, which keeps the later turns out of sight until the session has let them go.
   @ObservationIgnored public private(set) var rewinding: PromptEdit?
+  /// True once the window has closed the conversation.
   @ObservationIgnored public private(set) var isClosed = false
+  /// The picks the process has not answered yet, which the prompt bar shows in place of the applied ones.
   @ObservationIgnored public let pickState = ConversationPickState()
   /// Counts the starts, so only the newest one's session becomes the conversation's.
   @ObservationIgnored public private(set) var generation = 0
@@ -300,6 +306,7 @@ public final class Conversation {
 
     return session?.live?.initializeInfo?.models ?? InitializeInfo.Model.lastReported
   }
+  /// The picks in effect: the ones changed in the prompt bar over the session's own settings.
   public var appliedPicks: ConversationPickState.Values { pickState.applied(to: session, among: models) }
 
   /// A running process takes picks once it has answered `initialize`. A stopped one takes them until a prompt is on its way, since its launch reads them then.

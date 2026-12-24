@@ -5,9 +5,13 @@ import System
 /// An applet folder's versions: commits in `history.git` beside the folder, which is the commits' work tree. The git directory sits outside
 /// the folder, so nothing the applet or its Claude writes can plant a hook or a config in it.
 public struct AppletVersions: Sendable {
+  /// One saved version: a commit in `history.git`.
   public struct Version: Equatable, Sendable {
+    /// The commit's hash.
     public var id: String
+    /// When the commit was made.
     public var date: Date
+    /// The commit's message, without its prompt line.
     public var message: String
     /// The message uuid of the prompt whose turn made this version.
     public var prompt: String?
@@ -15,11 +19,15 @@ public struct AppletVersions: Sendable {
 
   /// A version as File > Revert To lists it: its message with its date under it, or the date alone when it has no message.
   public struct MenuEntry: Equatable, Sendable {
+    /// The version's commit hash.
     public var id: String
+    /// The menu item's title.
     public var title: String
+    /// The date under the title, nil when the title is the date.
     public var subtitle: String?
   }
 
+  /// The folder paths no version holds, written to the git directory's exclude list.
   public static let excluded = ["attachments/", ".previews/"]
   /// How many of the newest versions File > Revert To lists.
   public static let menuLimit = 30
@@ -28,9 +36,12 @@ public struct AppletVersions: Sendable {
   static let timeLimit: Duration = .seconds(60)
   static let separators = (field: "\u{1f}", record: "\u{1e}")
 
+  /// The applet's folder, the commits' work tree.
   public let folder: URL
+  /// `history.git` beside the folder.
   public let gitDirectory: URL
 
+  /// Points at the versions of `folder`; nothing is created until a call needs it.
   public init(folder: URL) {
     self.folder = folder
     gitDirectory = folder.deletingLastPathComponent().appending(path: "history.git", directoryHint: .isDirectory)

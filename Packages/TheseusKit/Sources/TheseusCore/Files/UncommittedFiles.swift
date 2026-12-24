@@ -6,9 +6,11 @@ import Foundation
 /// whose file would set off another change.
 @MainActor @Observable
 public final class UncommittedFiles {
+  /// The uncommitted files by absolute path.
   public private(set) var paths: [String: FileChange] = [:]
   @ObservationIgnored private var watch: Task<Void, Never>?
 
+  /// Starts watching the repository that holds `root`, listing only the files under `root`.
   public init(root: URL) {
     watch = Task { [weak self] in
       var lines: [String] = []

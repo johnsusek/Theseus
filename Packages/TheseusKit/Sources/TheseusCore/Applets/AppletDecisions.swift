@@ -11,10 +11,12 @@ public final class AppletDecisions {
   private var pendingStops: Set<String> = []
   /// The applets that crashed their runner in this launch and were not restarted, by registry key.
   private var crashes: Set<String> = []
+  /// Why the registry last failed to read or save, nil once it reads and saves again.
   public private(set) var failure: String?
   /// The file as it was when last read or saved: its number, size and modification time, empty while it is missing.
   private var stamp: String
 
+  /// Reads the registry file in `library`.
   public init(library: URL) {
     stored = StoredValue(ArtifactRegistry.file(in: library), default: ArtifactRegistry())
     stamp = Self.stamp(of: stored.file.url)
@@ -50,8 +52,10 @@ public final class AppletDecisions {
     return readable?.approval(of: folder) ?? .off
   }
 
+  /// Marks the applet with registry key `path` as crashed for this launch, so it does not run until ``clearCrash(at:)``.
   public func recordCrash(at path: String) { crashes.insert(path) }
 
+  /// Lets the applet with registry key `path` run again after a crash.
   public func clearCrash(at path: String) { crashes.remove(path) }
 
   /// Whether an applet may run now: not stopped in this launch, a registry that reads, and `ArtifactRegistry.mayServe`.
@@ -68,6 +72,7 @@ public final class AppletDecisions {
     return registry.spendAsk(by: folder, on: date)
   }
 
+  /// Reads the registry file again and returns whether it read.
   @discardableResult
   public func refresh() -> Bool {
     let wasUnreadable = stored.readError != nil
@@ -90,6 +95,10 @@ public final class AppletDecisions {
     return false
   }
 
+  /// Applies `change` to the registry as it is on disk and saves it, under a lock shared with the other process. Returns whether the
+  /// read and save worked.
+  ///
+  /// `stop` names a registry key to turn off. It stays off for this launch even when the save fails, and later edits save it.
   @discardableResult
   public func edit(stopping stop: String? = nil, _ change: (inout ArtifactRegistry) -> Void) -> Bool {
     if let stop { pendingStops.insert(stop) }
@@ -134,6 +143,7 @@ public final class AppletDecisions {
     }
   }
 
+  /// The text to show for ``failure``, saying so when a stop is in force but not saved; nil when there is no failure.
   public var notice: String? {
     guard let failure else { return nil }
 

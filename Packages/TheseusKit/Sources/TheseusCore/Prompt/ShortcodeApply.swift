@@ -1,7 +1,7 @@
 import ClaudeWorkspace
 
 extension LiveSession {
-  /// The model first, since a model change can reset the effort.
+  /// Sets the shortcode's model, then its effort when it has one. The model goes first, since a model change can reset the effort.
   public func apply(_ code: Shortcode) async throws {
     try await setModel(code.model)
 

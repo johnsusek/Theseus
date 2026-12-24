@@ -6,8 +6,11 @@ import Synchronization
 /// OAuth `prepaid/credits` endpoint with the Claude Code sign-in from the Keychain.
 /// The token is read for each fetch and never kept, logged or refreshed: a refresh rotates the refresh token the CLI holds and can sign it out.
 public enum PrepaidCredits {
+  /// Why the balance did not read.
   public enum Failure: Error, LocalizedError {
+    /// The Keychain has no Claude Code sign-in; the value is what `security` printed.
     case notSignedIn(String)
+    /// An endpoint answered with this HTTP status instead of 200.
     case status(Int)
 
     public var errorDescription: String? {

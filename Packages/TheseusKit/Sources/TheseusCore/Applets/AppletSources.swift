@@ -2,15 +2,21 @@ import Foundation
 
 /// One message from the compiler, with the place in the source it points at.
 public struct CompilerDiagnostic: Equatable, Sendable {
+  /// How serious a compiler message is.
   public enum Severity: String, Sendable {
     case error, warning, note
   }
 
+  /// The source file the message points at; nil when it names no file or one outside the build.
   public var file: URL?
+  /// The 1-based line in `file`, nil when the message names no line.
   public var line: Int?
+  /// Whether the message is an error, a warning or a note.
   public var severity: Severity
+  /// The compiler's text, without its location.
   public var message: String
 
+  /// Makes a diagnostic.
   public init(file: URL? = nil, line: Int? = nil, severity: Severity, message: String) {
     self.file = file
     self.line = line
@@ -21,9 +27,12 @@ public struct CompilerDiagnostic: Equatable, Sendable {
 
 /// Where the applet compiler finds the kit: the module copied out of Theseus's bundle and the framework Theseus embeds.
 public struct AppletSDK: Sendable {
+  /// The folder holding the kit's Swift module, passed to the compiler with `-I`.
   public var modules: URL
+  /// The folder holding the kit's framework, passed to the compiler with `-F`.
   public var frameworks: URL
 
+  /// Makes an SDK from the module and framework folders.
   public init(modules: URL, frameworks: URL) {
     self.modules = modules
     self.frameworks = frameworks
@@ -34,9 +43,11 @@ public struct AppletSDK: Sendable {
 public enum AppletSources {
   /// The type an applet declares for Theseus to load.
   public static let entryType = "Main"
+  /// The name of the file Theseus writes with ``entrySource`` beside an applet's sources to compile.
   public static let entryFilename = "AppletEntry.swift"
   /// The one function Theseus calls in a compiled applet.
   public static let entrySymbol = "theseusApplet"
+  /// The module and framework every applet imports.
   public static let kitName = "TheseusAppletKit"
 
   /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, dependencies, build output and the files the
@@ -140,9 +151,12 @@ public enum AppletSources {
 
   /// The compiler and SDK `xcrun` finds, looked up outside the sandbox, since `xcrun` writes a cache the sandbox refuses.
   public struct Toolchain: Equatable, Sendable {
+    /// The `swiftc` binary.
     public var swiftc: URL
+    /// The macOS SDK folder.
     public var sdk: URL
 
+    /// Makes a toolchain from the compiler and SDK paths.
     public init(swiftc: URL, sdk: URL) {
       self.swiftc = swiftc
       self.sdk = sdk

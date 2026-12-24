@@ -5,9 +5,12 @@ import Foundation
 /// for Claude Desktop draw their full UI. It speaks the CLI's `ui_*` control requests and takes its `ui_*` pushes.
 @MainActor @Observable
 public final class ModSurface {
+  /// Sends a control request with a subtype and fields and returns its reply.
   public typealias Request = @MainActor (String, [String: JSONValue]) async throws -> JSONValue
 
+  /// The surface name sent with every `ui_*` request.
   public static let surface = "desktop"
+  /// The client id sent with every `ui_*` request.
   public static let clientId = "theseus"
   static let attachViewport = ModViewport(columns: 80, rows: 30)
 
@@ -17,9 +20,11 @@ public final class ModSurface {
   public private(set) var hasRoster = false
   /// The pane the mods want shown, which changes when one opens or asks to be shown.
   public private(set) var shownId: String?
+  /// The pane the mods asked to give keyboard focus, from the latest roster.
   public private(set) var focusRequestedId: String?
   /// What each mounted pane shows, by pane id.
   public private(set) var drawings: [String: ModDrawing] = [:]
+  /// Whether `attach()` succeeded. Until it does, the surface sends nothing.
   public private(set) var isAttached = false
   /// Why the CLI refused to attach: it is too old, or its mod surface is turned off.
   public private(set) var attachFailure: String?
@@ -48,6 +53,7 @@ public final class ModSurface {
     self.report = report
   }
 
+  /// The pane in the roster with this id.
   public func pane(_ id: String) -> ModPane? { panes.first { $0.id == id } }
 
   /// Attaches as `desktop`. A CLI that has no mod surface, or has it turned off, refuses, and the surface stays inert.
@@ -92,6 +98,7 @@ public final class ModSurface {
     render(paneId)
   }
 
+  /// A pane left the screen. It stops rendering and its drawing is dropped.
   public func unmount(_ paneId: String) {
     mounted[paneId] = nil
     drawings[paneId] = nil
@@ -132,6 +139,7 @@ public final class ModSurface {
     return .tree(tree)
   }
 
+  /// Sends `ui_press` for a node, with the link it opened when there is one. A node without a `press` handle does nothing.
   public func press(_ node: ModNode, href: String? = nil) {
     guard let press = node.press else { return }
 
@@ -185,6 +193,7 @@ public final class ModSurface {
     }
   }
 
+  /// Sends `ui_select` with the value picked in a node of the pane.
   public func select(_ node: ModNode, value: String, paneId: String) {
     guard let press = node.press else { return }
 
@@ -198,6 +207,7 @@ public final class ModSurface {
   /// Closing a pane's tab closes the pane; the roster that follows drops it.
   public func close(_ paneId: String) { send("ui_close", ["id": .string(paneId)]) }
 
+  /// Asks the mods to show this pane.
   public func show(_ paneId: String) { send("ui_pane_show", ["id": .string(paneId)]) }
 
   private func sendInput(_ node: ModNode, kind: String, value: String, paneId: String) {

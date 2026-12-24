@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 /// text, unsaved state and conflict through Observation.
 @MainActor @Observable
 public final class ViewerFileDraft {
+  /// The draft and its revision at one moment, to tell later whether the editor still holds that same text.
   public struct DiscardCheck {
     private let draft: ViewerFileDraft
     private let revision: Int
@@ -16,14 +17,19 @@ public final class ViewerFileDraft {
       self.revision = draft.revision
     }
 
+    /// Whether `current` is the same draft at the same revision.
     @MainActor public func matches(_ current: ViewerFileDraft?) -> Bool {
       current === draft && draft.revision == revision
     }
   }
 
+  /// Why a file cannot be read or saved as a draft.
   public enum Failure: LocalizedError, Equatable {
+    /// Not a regular text file in UTF-8, or larger than ``ViewerFileDraft/sizeLimit``.
     case unsupported
+    /// The file or its folder cannot be written.
     case readOnly
+    /// The file on disk is no longer the version the draft was based on.
     case changedOnDisk
 
     public var errorDescription: String? {
@@ -77,12 +83,15 @@ public final class ViewerFileDraft {
   /// The largest file the editor takes, since it reads the whole file on the main thread. A larger one is unsupported, which the
   /// Viewer shows with Quick Look.
   public static let sizeLimit: off_t = 4 << 20
+  /// The file the draft edits, as it was opened.
   public let url: URL
+  /// The text in the editor, saved or not.
   public var text: String {
     didSet { revision += 1 }
   }
   /// Counts changes to `text`, so an editor can tell whether it shows the latest.
   public private(set) var revision = 0
+  /// A check taken now, to match against the draft later.
   public var discardCheck: DiscardCheck { DiscardCheck(self) }
   /// The last save or disk read found a version on disk that the unsaved edits could not take in.
   public var hasConflict = false
@@ -93,6 +102,7 @@ public final class ViewerFileDraft {
   /// followed, since `isDirty` writes it while an observer reads.
   @ObservationIgnored private var dirtyCheck: (revision: Int, isDirty: Bool)?
 
+  /// Whether `text` differs, byte for byte, from the version on disk it was based on.
   public var isDirty: Bool {
     // Read first, so an observer also follows a save or a disk read, which change the baseline and not the text.
     let baseline = self.baseline
@@ -104,6 +114,7 @@ public final class ViewerFileDraft {
     dirtyCheck = (revision, isDirty)
     return isDirty
   }
+  /// Whether the file and its folder can be written.
   public var isWritable: Bool {
     let manager = FileManager.default
     let destination = baseline.destination
@@ -111,6 +122,7 @@ public final class ViewerFileDraft {
     return manager.isWritableFile(atPath: destination.path) && manager.isWritableFile(atPath: destination.deletingLastPathComponent().path)
   }
 
+  /// Reads the file at `url`. Throws ``Failure/unsupported`` for a file that is not text or is too large.
   public init(contentsOf url: URL) throws {
     let snapshot = try Self.snapshot(at: url)
 
@@ -257,7 +269,8 @@ public final class ViewerFileDraft {
     hasConflict = false
   }
 
-  /// Takes a disk change into the draft, merging it with unsaved edits when the two touch different lines.
+  /// Takes a disk change into the draft, merging it with unsaved edits when the two touch different lines. False when the disk had
+  /// not changed; throws ``Failure/changedOnDisk`` when the edits and the change cannot be merged.
   @discardableResult
   public func refreshFromDisk() async throws -> Bool {
     try await refreshFromDisk { base, ours, theirs in

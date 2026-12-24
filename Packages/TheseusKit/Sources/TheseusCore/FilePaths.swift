@@ -100,6 +100,7 @@ public enum FilePaths {
 
 /// A place in a file a link points to.
 public enum FilePlace: Equatable, Sendable {
+  /// A line number, counted from 1.
   case line(Int)
   /// A Markdown heading's GitHub-style anchor, without `#`.
   case anchor(String)

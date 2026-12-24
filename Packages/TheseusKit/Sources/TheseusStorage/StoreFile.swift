@@ -2,6 +2,7 @@ import Foundation
 
 /// A file holding one encoded value. It keeps no state, so any number of readers and writers can share one.
 public struct StoreFile<Value: Codable>: Sendable {
+  /// How the value is encoded on disk.
   public enum Format: Sendable {
     /// Sorted, pretty-printed JSON, with dates as JSONEncoder's default number.
     case json
@@ -10,12 +11,15 @@ public struct StoreFile<Value: Codable>: Sendable {
     /// Unsorted JSON on one line, with dates as JSONEncoder's default number, for a large file rewritten often, where sorting and
     /// indenting cost more than a person reading it gains.
     case compactJSON
+    /// A binary property list.
     case binaryPropertyList
   }
 
+  /// The file's location.
   public let url: URL
   public let format: Format
 
+  /// The file at `url`, encoded in `format`.
   public init(_ url: URL, format: Format = .json) {
     self.url = url
     self.format = format

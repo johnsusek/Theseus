@@ -4,7 +4,9 @@ import Foundation
 /// What every session in an applet's folder launches with: file tools only, none of the person's settings, no MCP server but the host's
 /// own, and the guide plus the applet's `CLAUDE.md` as its system prompt addition.
 public enum AppletConfinement {
+  /// The only built-in tools a confined session may use.
   public static let tools = ["Read", "Write", "Edit", "Glob", "Grep", "AskUserQuestion"]
+  /// Variables that turn off claude.ai MCP servers, `CLAUDE.md` loading and auto memory.
   public static let environment = ["ENABLE_CLAUDEAI_MCP_SERVERS": "false", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"]
 
   /// Applies the confinement to `options`, reading `CLAUDE.md` from `folder` now.

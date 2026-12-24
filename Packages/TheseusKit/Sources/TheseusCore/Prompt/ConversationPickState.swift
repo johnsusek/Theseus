@@ -5,11 +5,13 @@ import Foundation
 /// Keeps a conversation's pending picks visible until the process has answered them all, and the picks a new conversation starts with.
 @MainActor
 public final class ConversationPickState {
+  /// A conversation's settings and the model entry its model pick matches, nil when none does.
   public typealias Values = (settings: SessionSettings, model: InitializeInfo.Model?)
 
   private var held: SessionSettings?
   private var applying = 0
 
+  /// Makes a state with no pending picks.
   public init() {}
 
   /// What a new conversation starts with: the model, effort, permission mode and fast mode last picked in any conversation.
@@ -44,6 +46,7 @@ public final class ConversationPickState {
     return (settings, models.model(value: settings.model))
   }
 
+  /// The pending effort pick, else `applied`.
   public func displayedEffort(_ applied: String?) -> String? { held?.effort ?? applied }
 
   /// Pending picks override the applied settings. `code`, a shortcode still in the draft, overrides the model and effort.

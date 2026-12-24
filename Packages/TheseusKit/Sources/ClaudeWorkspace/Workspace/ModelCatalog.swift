@@ -1,6 +1,7 @@
 import ClaudeEngine
 
 extension InitializeInfo.Model {
+  /// The model id the entry resolves to, or its `value` when it reports none.
   public var resolvedID: String { resolvedModel ?? value }
 }
 
@@ -11,6 +12,7 @@ extension Collection where Element == InitializeInfo.Model {
   /// The versions picked by their own id, such as `claude-opus-4-8`.
   public var older: [Element] { filter { $0.value != "default" && $0.resolvedID == $0.value } }
 
+  /// The entry whose `value` is `value`.
   public func model(value: String?) -> Element? { first { $0.value == value } }
 
   /// Finds a reported id in catalog order, including the default entry.
@@ -19,6 +21,7 @@ extension Collection where Element == InitializeInfo.Model {
   /// Resolves a transcript's model id, preferring an exact value over an alias.
   public func model(restoring id: String) -> Element? { model(value: id) ?? alias(resolving: id) }
 
+  /// The first entry other than the default that resolves to `id`.
   public func alias(resolving id: String?) -> Element? { first { $0.value != "default" && $0.resolvedModel == id } }
 
   /// Finds the menu entry for a pick, including an exact version if the default resolves to it.

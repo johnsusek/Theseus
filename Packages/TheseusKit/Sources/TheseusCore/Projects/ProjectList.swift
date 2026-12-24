@@ -5,6 +5,7 @@ import Foundation
 public enum StatusMark: Int, CaseIterable {
   case waiting, failed, running, unread
 
+  /// The localized name.
   public var title: String {
     switch self {
     case .waiting: String(localized: .statusNeedsInput)
@@ -30,7 +31,9 @@ public enum StatusMark: Int, CaseIterable {
 
 /// A project as the project menus and the projects popover list it.
 public struct ProjectEntry: Equatable {
+  /// The project folder.
   public let path: URL
+  /// The folder's name.
   public var name: String
   /// One mark per distinct status among the project's sessions, in strip order.
   public let marks: [StatusMark]
@@ -60,6 +63,7 @@ public func projectMarks(_ sessions: [Session]) -> (marks: [StatusMark], waiting
   return (counts.marks.keys.sorted { $0.rawValue < $1.rawValue }, counts[.waiting])
 }
 
+/// The entry for the project folder at `path`, with the marks and counts of `project`'s sessions; nil `project` makes one with none.
 @MainActor
 public func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> ProjectEntry {
   let folder = URL(filePath: path, directoryHint: .isDirectory)

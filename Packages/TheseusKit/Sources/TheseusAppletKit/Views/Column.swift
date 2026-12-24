@@ -20,6 +20,7 @@ public struct Column<Record: AppletRecord>: Identifiable {
     case attachments(WritableKeyPath<Record, [String]>)
   }
 
+  /// The column's header, and the label of its field in the inspector.
   public let title: String
   let field: Field
   /// Its place among the browser's columns, which two columns with one title still tell apart.
@@ -27,14 +28,19 @@ public struct Column<Record: AppletRecord>: Identifiable {
 
   public var id: Int { index }
 
+  /// A text field.
   public init(_ title: String, _ key: WritableKeyPath<Record, String>) { self.init(title, field: .text(key)) }
 
+  /// A number field.
   public init(_ title: String, _ key: WritableKeyPath<Record, Double>) { self.init(title, field: .number(key)) }
 
+  /// A whole number field.
   public init(_ title: String, _ key: WritableKeyPath<Record, Int>) { self.init(title, field: .integer(key)) }
 
+  /// A field shown as a switch.
   public init(_ title: String, _ key: WritableKeyPath<Record, Bool>) { self.init(title, field: .flag(key)) }
 
+  /// A date field, edited without the time of day.
   public init(_ title: String, _ key: WritableKeyPath<Record, Date>) { self.init(title, field: .date(key)) }
 
   /// A field holding one attachment's path.
@@ -96,6 +102,7 @@ public struct RecordOrder<Record: AppletRecord>: SortComparator {
   let field: Column<Record>.Field
   public var order: SortOrder
 
+  /// Orders records by `column`'s field in `order`.
   public init(_ column: Column<Record>, order: SortOrder = .forward) {
     field = column.field
     self.order = order
@@ -113,6 +120,7 @@ public struct RecordOrder<Record: AppletRecord>: SortComparator {
   }
 }
 
+/// Builds a `RecordBrowser`'s columns from the `Column` values listed in its closure, with `if` and `switch` allowed.
 @resultBuilder
 public enum ColumnBuilder<Record: AppletRecord> {
   public static func buildExpression(_ column: Column<Record>) -> [Column<Record>] { [column] }

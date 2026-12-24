@@ -11,6 +11,7 @@ public struct TurnTail: Codable, Equatable, Sendable {
     case failed
   }
 
+  /// How the last turn stopped early; nil when it ran to its end.
   public var stop: Stop?
   /// The tokens the newest reply's request held, and the model that answered it.
   public var contextTokens: Int?
@@ -57,6 +58,7 @@ extension TurnTail {
 /// model's window was, so the windows come from the context usage that running processes report.
 @MainActor
 public enum ContextWindows {
+  /// The window size in tokens, by model id. Saved in user defaults under `ContextWindows`.
   public internal(set) static var tokens = UserDefaults.standard.dictionary(forKey: "ContextWindows") as? [String: Int] ?? [:]
 
   static func note(_ model: String, tokens window: Int) {

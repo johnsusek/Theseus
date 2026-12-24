@@ -1,5 +1,6 @@
 import Foundation
 
+/// The file and folder names a file search skips unless told otherwise.
 public let skippedFileNames: Set<String> = [".git", ".DS_Store"]
 
 /// The words of a file search: the query split at spaces and the separators file names use, so "code review" finds `code-review.md`.

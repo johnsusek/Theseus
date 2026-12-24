@@ -8,6 +8,7 @@ extension ConversationController {
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
     content.prompt.bar.modelMenuOpened = { [unowned self] in services.modelServers.fetchAll() }
+    content.prompt.bar.effortPicked = { [unowned self] in pick(effort: $0) }
   }
 
   /// Whether the session menu has items, without building the Model menu's server sections.
@@ -94,7 +95,8 @@ extension ConversationController {
 
     picks.mode = mode.map(modeName) ?? (conversation.awaitsLaunch ? nil : String(localized: .conversationUnknownMode))
     picks.model = settings.model.map { modelName(model, id: $0, among: models) }
-    picks.effort = levels.isEmpty ? nil : settings.effort.map(effortName)
+    picks.effort = levels.isEmpty ? nil : settings.effort
+    picks.effortLevels = levels
     picks.isFast = settings.fastMode == true
     picks.isFable = settings.model?.localizedCaseInsensitiveContains("fable") == true
     picks.fallback = conversation.modelFallback?.fallback.reason
@@ -127,7 +129,7 @@ extension ConversationController {
     let effort = call?.input["effort"]?.string ?? root?.live?.applied.effort ?? root?.settings.effort
     let model = modelId.flatMap { models.model(matching: $0) }
 
-    return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName), isFable: modelId?.localizedCaseInsensitiveContains("fable") == true)
+    return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort, effortLevels: model?.supportedEffortLevels ?? [], isFable: modelId?.localizedCaseInsensitiveContains("fable") == true)
   }
 
   /// The Model pull-down lists the models, then Fast Mode for Claude; the others list what the Conversation menu does.
@@ -242,6 +244,10 @@ extension ConversationController {
   @objc func pickEffort(_ sender: NSMenuItem) {
     guard let level = sender.representedObject as? String else { return }
 
+    pick(effort: level)
+  }
+
+  func pick(effort level: String) {
     change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
   }
 

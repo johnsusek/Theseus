@@ -66,6 +66,7 @@ public final class ProjectState {
     return links.indices.filter { paths[$0] != nil }.map { links[$0] }
   }
 
+  /// Whether `link` is among the pins, found or missing.
   public func isPinned(_ link: ItemLink) -> Bool {
     access(keyPath: \.pins)
     return storedPins.contains { $0.id == link.id }
@@ -155,10 +156,13 @@ public final class ProjectStates {
 
   /// The file's read error, which blocks every save.
   public var readError: (any Error)? { stored.readError }
+  /// The location of `project-state.json`.
   public var url: URL { stored.file.url }
 
+  /// Reads `project-state.json` in `directory`.
   public init(directory: URL) { stored = StoredValue(StoreFile(directory.appending(path: "project-state.json"), format: .jsonISO8601), default: [:]) }
 
+  /// The one state of the project folder `project`, made on first use.
   public func state(of project: URL) -> ProjectState {
     let path = project.standardizedFileURL.path
     if let state = states[path] { return state }
@@ -171,6 +175,7 @@ public final class ProjectStates {
   /// When a window last opened each project, by standardized path.
   public var openedDates: [String: Date] { stored.value.compactMapValues(\.openedAt) }
 
+  /// Whether `link` is pinned in its own project.
   public func isPinned(_ link: ItemLink) -> Bool { state(of: URL(filePath: link.project)).isPinned(link) }
 
   /// Pins every link in its own project, or unpins them all when each is pinned already. A project's change is kept only once it is

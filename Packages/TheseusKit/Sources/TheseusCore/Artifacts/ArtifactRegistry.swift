@@ -20,10 +20,13 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
   public struct Asked: Codable, Equatable, Sendable {
     /// The day as `yyyy-MM-dd`.
     public var day: String
+    /// How many `ask` calls the applet made that day.
     public var count: Int
   }
 
+  /// What the registry holds for one artifact folder.
   public struct Entry: Codable, Equatable, Sendable {
+    /// Whether the user turned the artifact on.
     public var enabled = true
     /// The sidebar lists the last build that loaded declared, so a window shows their segments before the artifact builds again.
     public var lists: [Mount] = []
@@ -40,6 +43,7 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     /// The applet's `ask` calls on the last day it made one.
     public var asked: Asked?
 
+    /// Makes an entry; the defaults are an enabled artifact with no approval.
     public init(enabled: Bool = true, lists: [Mount] = [], manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil, asked: Asked? = nil) {
       self.enabled = enabled
       self.lists = lists
@@ -53,9 +57,12 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
 
   /// The capabilities and fetch hosts of an approved manifest, so the page for a changed one can mark what it adds.
   public struct Approved: Codable, Equatable, Sendable {
+    /// The capabilities the approved manifest declared.
     public var capabilities: Set<AppletCapability>
+    /// The hosts the approved manifest declared for `fetch`.
     public var hosts: Set<String>
 
+    /// Records the capabilities and hosts of `grants`.
     public init(_ grants: AppletGrants) {
       capabilities = grants.capabilities
       hosts = Set(grants.hosts)
@@ -76,8 +83,10 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
   /// How many `ask` calls an applet may make a day. A day starts at local midnight.
   public static let dailyAsks = 50
 
+  /// Each folder's entry, keyed by ``key(for:)``.
   public var artifacts: [String: Entry] = [:]
 
+  /// Makes a registry with the given entries.
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
   /// The registry's file in `library`. A missing file is an empty registry, which approves nothing.

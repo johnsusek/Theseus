@@ -11,7 +11,9 @@ extension ClaudeConfig {
 
   /// A switch, and whether a file the app does not write decides it, so its checkbox cannot change it.
   public struct SwitchState: Sendable, Equatable {
+    /// Whether the item is on, off or mixed across projects.
     public let value: Switch
+    /// Whether a file the app does not write decides the value.
     public let isLocked: Bool
   }
 

@@ -2,19 +2,25 @@ import Foundation
 
 /// Lists a server's models from `GET /v1/models`, filled in from LM Studio's `GET /api/v0/models` when the server answers it.
 public enum ModelListFetch {
+  /// Answers one request, as `URLSession.data(for:)` does; tests pass their own.
   public typealias Load = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
   /// `/v1/models` answered with something other than 200.
   public struct Failure: Error, Sendable, Equatable {
+    /// The request that failed.
     public let url: URL
+    /// The HTTP status, or 0 when the response was not HTTP.
     public let status: Int
 
+    /// Makes a failure for `url` with `status`.
     public init(url: URL, status: Int) {
       self.url = url
       self.status = status
     }
   }
 
+  /// The server's models, with context size and image support where LM Studio reports them. Throws ``Failure`` when
+  /// `/v1/models` answers with a status other than 200.
   public static func models(of server: ModelServer, apiKey: String?, load: Load = { try await URLSession.shared.data(for: $0) }) async throws -> [ServerModel] {
     let listed = try await get(server.baseURL.appending(path: "v1/models"), server: server, apiKey: apiKey, load: load)
     let ids = try JSONDecoder().decode(List<Listed>.self, from: listed).data.map(\.id)

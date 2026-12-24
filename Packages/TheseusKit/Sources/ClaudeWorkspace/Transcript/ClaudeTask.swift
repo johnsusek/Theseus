@@ -9,9 +9,13 @@ public struct ClaudeTask: Sendable, Identifiable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
 
+    /// A subagent started by the Agent tool.
     public static let agent = Kind(rawValue: "local_agent")
+    /// A Bash command, which is a task once it runs in the background.
     public static let bash = Kind(rawValue: "local_bash")
+    /// A workflow script.
     public static let workflow = Kind(rawValue: "local_workflow")
+    /// A Monitor tool watch.
     public static let monitor = Kind(rawValue: "monitor")
   }
 
@@ -28,12 +32,15 @@ public struct ClaudeTask: Sendable, Identifiable {
     public static let killed = Status(rawValue: "killed")
     public static let stopped = Status(rawValue: "stopped")
 
+    /// Whether the task is pending, running or paused.
     public var isActive: Bool { [.pending, .running, .paused].contains(self) }
   }
 
+  /// What a task has used so far, from its progress and notification frames.
   public struct Usage: Sendable, Hashable {
     public let totalTokens: Int
     public let toolUses: Int
+    /// How long the task has run, in milliseconds.
     public let durationMs: Int
   }
 
@@ -41,23 +48,33 @@ public struct ClaudeTask: Sendable, Identifiable {
   public let id: String
   /// Identifies these frames and metadata even when history is read again into a new transcript.
   var revision = UUID()
+  /// The id of the tool call that started the task.
   public internal(set) var toolUseId: String?
   /// The CLI's id, for `stopTask` and `taskOutput`. An agent's task id is its agent id.
   public internal(set) var taskId: String?
   /// The `id` of the task that started this one, for nested agents.
   public internal(set) var parentId: String?
+  /// Nil until a frame names the type.
   public internal(set) var kind: Kind?
+  /// The CLI's short description, such as an Agent call's `description`.
   public internal(set) var description = ""
+  /// The prompt an agent was given.
   public internal(set) var prompt: String?
+  /// The agent type an Agent call asked for.
   public internal(set) var subagentType: String?
+  /// The workflow a workflow task runs.
   public internal(set) var workflowName: String?
   public internal(set) var status = Status.running
+  /// Whether the task runs in the background while the turn goes on.
   public internal(set) var isBackground = false
+  /// The tool an agent called most recently, from `task_progress`.
   public internal(set) var lastToolName: String?
   public internal(set) var usage: Usage?
   /// The final report, or the error when a foreground agent failed.
   public internal(set) var summary: String?
+  /// The error `task_updated` reported.
   public internal(set) var error: String?
+  /// The file the CLI wrote the task's output to, from its notification.
   public internal(set) var outputFile: String?
   /// The subagent's messages, for agents.
   public internal(set) var messages: [Message] = []
@@ -67,6 +84,7 @@ public struct ClaudeTask: Sendable, Identifiable {
   /// or the last dated frame before it. Nil while the task is active.
   public internal(set) var endedAt: Date?
 
+  /// The time from `startedAt` to `endedAt`; nil while either is missing.
   public var duration: Duration? { Duration(from: startedAt, to: endedAt) }
 
   /// A background Bash command that still runs.

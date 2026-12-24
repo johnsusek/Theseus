@@ -24,6 +24,7 @@ public enum RecordCoding {
     Set(Mirror(reflecting: record).children.compactMap(\.label)).union(defaults.keys)
   }
 
+  /// The record in `data` laid over `defaults`, with its id set to `id`; `keys` are the ones the type has.
   public static func read<Record: AppletRecord>(_ data: Data, id: String, defaults: [String: Any], keys: Set<String>) -> RecordFile<Record> {
     let held: [String: Any]
 

@@ -17,6 +17,7 @@ public enum FileChange: Equatable {
     }
   }
 
+  /// The localized name.
   public var title: String {
     switch self {
       case .added: String(localized: .filesAdded)

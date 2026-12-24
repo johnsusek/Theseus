@@ -2,6 +2,7 @@ import Foundation
 
 /// Starts the toggle id of a row whose click shows its file in the Viewer, before the file's path.
 public let openFilePrefix = "open-file:"
+/// Starts the toggle id of an Agent row, whose click shows its subagent's conversation, before the Agent call's id.
 public let openAgentPrefix = "open-agent:"
 /// A link to the session a prompt @-mentions, by its title.
 public let sessionLinkScheme = "theseus-session"

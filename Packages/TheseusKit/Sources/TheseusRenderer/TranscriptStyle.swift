@@ -21,6 +21,7 @@ public extension NSAttributedString.Key {
 
 /// What the layout draws behind one paragraph: a slice of a bubble, code block or diff, a group's border, quote bars, a rule.
 public struct Decoration: Hashable, Sendable, Codable {
+  /// A decoration that draws nothing.
   public static let empty = Decoration()
 
   /// The corner radii every rounded shape in the transcript picks from: chips and diff lines, tiles and code blocks, cards and bubbles.
@@ -28,9 +29,11 @@ public struct Decoration: Hashable, Sendable, Codable {
     case chip = 4, tile = 8, card = 12
   }
 
+  /// The rounded shape behind a paragraph: a prompt's bubble, a code block, or a diff's added or removed line.
   public enum Fill: Hashable, Sendable, Codable {
     case bubble, code, added, removed
 
+    /// The corner radius of the fill, in points.
     public var radius: CGFloat {
       switch self {
       case .bubble: Corner.card.rawValue
@@ -49,14 +52,20 @@ public struct Decoration: Hashable, Sendable, Codable {
     }
   }
 
+  /// A paragraph's place in a group's border, which the layout draws around the group's paragraphs.
   public struct Box: Hashable, Sendable, Codable {
+    /// The paragraph opens the group, so the border's top edge runs above it.
     public internal(set) var isFirst = false
+    /// The paragraph ends the group, so the border's bottom edge runs below it.
     public internal(set) var isLast = false
     /// Space kept clear above the border, on the first paragraph.
     public internal(set) var topGap: CGFloat = 0
+    /// A line divides the paragraph from the row above it in the group.
     public internal(set) var hasDivider = false
   }
 
+  /// A horizontal line drawn with a paragraph: under a table row (`below`), through a thematic break (`middle`), or over a
+  /// heading (`above`).
   public enum Rule: Hashable, Sendable, Codable {
     /// `above` sits midway through the paragraph's spacing before, and is left out at the top of the text.
     case below, middle, above
@@ -64,6 +73,7 @@ public struct Decoration: Hashable, Sendable, Codable {
 
   /// A bubble leaves at least `bubbleLead` of the column free on its left, and pads its text by `bubbleInset`.
   static let bubbleLead = 80.0
+  /// How far a prompt bubble pads its text, in points.
   public static let bubbleInset = 16.0
   /// Rows and their detail sit this far inside a group's border.
   public static let boxInset = 12.0
@@ -74,14 +84,20 @@ public struct Decoration: Hashable, Sendable, Codable {
   /// A code block's text sits this far inside its border.
   public static let codeInset = 16.0
 
+  /// The shape filled behind the paragraph, nil for none.
   public internal(set) var fill: Fill?
   /// The fill's left edge in the column, and how far its right edge stops short of the column's. A bubble starts at its text instead.
   public internal(set) var left: CGFloat = 0
   public internal(set) var right: CGFloat = 0
+  /// The fill's top corners are rounded, on the first paragraph of its shape.
   public internal(set) var roundsTop = false
+  /// The fill's bottom corners are rounded, on the last paragraph of its shape.
   public internal(set) var roundsBottom = false
+  /// The paragraph's place in a group's border, nil outside a group.
   public internal(set) var box: Box?
+  /// The left edge of each block quote bar the paragraph sits in, one per level of nesting.
   public internal(set) var quoteBars: [CGFloat] = []
+  /// The horizontal line drawn with the paragraph, nil for none.
   public internal(set) var rule: Rule?
   /// An SF Symbol drawn at the right end of a code block's first line, such as a command output's terminal.
   public internal(set) var symbol: String?
@@ -202,14 +218,20 @@ extension [Paragraph] {
   }
 }
 
+/// The fonts, sizes and paragraph styles the transcript's text is set in.
 @MainActor
 public enum TranscriptStyle {
+  /// The widest the transcript's column gets, in points.
   public static let columnWidth = 920.0
+  /// The space kept on each side of the column, in points.
   public static let columnMargin = 20.0
+  /// The body font, at the size the View menu sets.
   public static var font: NSFont { TranscriptSettings.shared.font }
+  /// The body font with monospaced digits, for times and counts.
   public static var digits: NSFont { TranscriptSettings.shared.digits }
   /// The space between the lines of a body paragraph.
   static var lineSpacing: CGFloat { TranscriptSettings.shared.lineSpacing }
+  /// The 12 pt system font of the transcript's small text.
   public static let callout = NSFont.systemFont(ofSize: 12)
   /// An image a tool call returned, at the right edge of its row in the conversation.
   static let thumbnailSize = NSSize(width: 34, height: 20)
@@ -236,7 +258,9 @@ public enum TranscriptStyle {
   }
   /// A file attached to a prompt, as the tile the prompt field showed.
   public static let promptFileSide = 56.0
+  /// `callout` with monospaced digits.
   public static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+  /// The font of code blocks and diffs in the conversation.
   public static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
   /// A diff's text in the Activity panel.
   public static let activityDiff = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
@@ -244,9 +268,12 @@ public enum TranscriptStyle {
   public static func isShell(_ language: String?) -> Bool { ["bash", "sh", "zsh", "shell", "console"].contains(language?.lowercased() ?? "") }
   /// How wide a code block's buttons are: Copy, and Run for a shell block.
   public static func codeButtonsWidth(language: String?) -> CGFloat { isShell(language) ? 44 : 22 }
+  /// The space between a code block's lines, in points.
   public static let codeLineSpacing = 3.0
   private static var symbols: [String: NSTextAttachment] = [:]
 
+  /// A paragraph style with spacing `before` and `after`, both edges of its lines indented by `indent` from the left and `tail`
+  /// from the right, and `lineSpacing` between lines.
   public static func paragraph(before: CGFloat = 0, after: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, lineSpacing: CGFloat = 0) -> NSMutableParagraphStyle {
     let style = NSMutableParagraphStyle()
     style.paragraphSpacingBefore = before
@@ -319,6 +346,7 @@ private final class DecodedThumbnail {
 @MainActor private let decodedThumbnails = NSCache<NSString, DecodedThumbnail>()
 
 extension Thumbnail {
+  /// The image decoded at most 320 pixels on its long side, nil when it does not decode.
   @MainActor public var image: CGImage? { image(maxPixels: 320) }
 
   /// The image's full size in pixels, read from its header without decoding it.

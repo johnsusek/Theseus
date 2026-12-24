@@ -37,6 +37,7 @@ public final class LocalArtifacts {
   /// The folder an address's artifact id names: a registered one, or one in the library.
   public func folder(id: String) -> URL? { byId[id] }
 
+  /// Drops a folder from the registered artifacts, so its address no longer finds it.
   public func forget(_ folder: URL) {
     byId[LocalArtifact.id(for: folder)] = nil
 
@@ -50,8 +51,11 @@ public final class LocalArtifacts {
     AppletSources.folders(in: library).map { $0.appending(path: "applet", directoryHint: .isDirectory).standardizedFileURL }.filter(LocalArtifact.isApplet)
   }
 
+  /// Whether `folder` is inside ``library``.
   nonisolated public static func isInLibrary(_ folder: URL) -> Bool { folder.standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/") }
 
+  /// Loads the registered folders from user defaults, dropping any in the library or without a manifest, and indexes them with the
+  /// library's applets.
   public init() {
     let paths = UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []
     let folders = paths.map { LocalArtifact.canonicalFolder(URL(filePath: $0, directoryHint: .isDirectory)) }.filter {

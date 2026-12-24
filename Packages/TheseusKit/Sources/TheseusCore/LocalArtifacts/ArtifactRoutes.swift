@@ -4,12 +4,16 @@ import UniformTypeIdentifiers
 
 /// What the app does with a request: answer it, or keep it open as a change-event stream.
 public enum ArtifactReply: Equatable, Sendable {
+  /// A whole response with its status, MIME type and body.
   case response(status: Int, type: String, body: Data)
+  /// A file in the folder to stream, with its MIME type and size; the handle is nil for a `HEAD` request.
   case asset(type: String, size: Int64, handle: FileHandle?)
+  /// A request for the change-event stream of the folder's data files.
   case events
 
   private static let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 500: "Internal Server Error"]
 
+  /// A plain-text response with the status code's reason as its body, empty for 204.
   public static func status(_ code: Int) -> ArtifactReply { .response(status: code, type: "text/plain; charset=utf-8", body: code == 204 ? Data() : Data((reasons[code] ?? "").utf8)) }
 }
 
@@ -22,14 +26,18 @@ public enum ArtifactRoutes {
   /// The subfolder of an artifact's folder that holds its data files, the only place an artifact reads or writes them.
   public static let dataFolderName = "data"
 
+  /// The `data` subfolder of `folder`.
   public static func dataFolder(of folder: URL) -> URL { folder.appending(path: dataFolderName, directoryHint: .isDirectory) }
 
   /// The largest data file an applet reads or writes, and all its data files together.
   public static let fileLimit = 1 << 20
+  /// The most bytes an artifact's data files may hold together, 10 MB.
   public static let folderLimit = 10 << 20
   /// Why a data file is not held once the artifact's data files together pass `folderLimit`.
   public static let folderLimitFailure = "the artifact's data files pass 10 MB"
 
+  /// Answers a request for `path` in `folder`: a data bridge call under `/_data/`, or a `GET` or `HEAD` of a file. Hidden files and
+  /// paths that resolve outside the folder answer 404.
   public static func reply(method: String, path: String, body: Data, folder: URL) -> ArtifactReply {
     if path.hasPrefix("/_data/") { return data(method: method, name: String(path.dropFirst("/_data/".count)), body: body, folder: folder) }
 
@@ -134,11 +142,16 @@ public enum ArtifactRoutes {
     })
   }
 
+  /// The data files of a folder as last read, with each read failure.
   public struct Snapshot: Equatable, Sendable {
+    /// Each data file's bytes by data name.
     public var files: [String: Data] = [:]
+    /// Why a data file or collection did not read, by its name.
     public var failures: [String: String] = [:]
+    /// Why the `data` folder could not be listed, nil when it was.
     public var listingFailure: String?
 
+    /// Makes an empty snapshot.
     public init() {}
 
     /// The snapshot with the named data files read again and the named collections listed again. Other names are left out, and a
@@ -169,6 +182,8 @@ public enum ArtifactRoutes {
     }
   }
 
+  /// Reads every data file and collection in the folder's `data` subfolder.
+  ///
   /// Preserves the last readable bytes for files whose read fails. A successful listing can confirm removals. When the folder's limits
   /// cap its data and the files held pass that cap, the file that passed it and every later one, by name, are failures with nothing
   /// held.

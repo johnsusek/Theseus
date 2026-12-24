@@ -4,20 +4,26 @@ import Foundation
 /// A running `claude` process for a session. Messages go to the session's `transcript`; the rest is state a UI can bind to.
 @MainActor @Observable
 public final class LiveSession {
+  /// The engine session that runs the process.
   public let engine: ClaudeSession
+  /// The session whose transcript this process feeds.
   @ObservationIgnored public private(set) weak var session: Session?
+  /// The engine's state, as its last event reported it.
   public private(set) var state = SessionState.idle
+  /// The task list, seeded from the loaded history and updated by every message.
   public private(set) var taskList = TaskList()
   /// The reply being written. Its blocks follow the session's `transcript` with no overlap.
   private var streamingRevision = 0
   /// The current stream without observing deltas, for callers with a separate stream display.
   @ObservationIgnored public private(set) var streamingSnapshot = StreamingMessage()
+  /// The reply being written, observed with every delta.
   public var streaming: StreamingMessage {
     _ = streamingRevision
     return streamingSnapshot
   }
   /// The `turnOrigin` the CLI records for each prompt sent with an initiator, by uuid. The live echo leaves it out.
   @ObservationIgnored private var initiatedOrigins: [String: String] = [:]
+  /// The `initialize` reply; nil until it arrives.
   public private(set) var initializeInfo: InitializeInfo?
   /// The CLI's own line on what it is doing now, from `system/task_summary`. Nil between turns, and for a host the CLI sends no summaries.
   public private(set) var activity: String?
@@ -36,6 +42,7 @@ public final class LiveSession {
   public private(set) var pendingPermissions: [PermissionRequest] = []
   /// Protocol errors and requests the engine could not serve.
   public private(set) var issues: [String] = []
+  /// How the process ended; nil while it runs.
   public private(set) var exit: ProcessExit?
   /// Set once `close` has closed the process's input; the process may still be finishing a turn or a background task.
   @ObservationIgnored public private(set) var isClosing = false
@@ -44,6 +51,7 @@ public final class LiveSession {
   /// The panes mods open in this session. Made with the process, because the CLI sends the first roster before `initialize` returns.
   public let mods: ModSurface
 
+  /// Whether the process has not exited.
   public var isRunning: Bool { exit == nil }
 
   /// The entry of `initializeInfo.models` in force: the one picked through `setModel` when it resolves to the applied model, else the first that does.
@@ -128,12 +136,14 @@ public final class LiveSession {
     try record { $0.effort = level }
   }
 
+  /// Changes the permission mode and saves it to the session's record.
   public func setPermissionMode(_ mode: PermissionMode) async throws {
     try await engine.setPermissionMode(mode)
     applied.permissionMode = mode
     try record { $0.permissionMode = mode }
   }
 
+  /// Turns fast mode on or off and saves it to the session's record.
   public func setFastMode(_ enabled: Bool) async throws {
     try await engine.setFastMode(enabled)
     applied.fastMode = enabled
@@ -146,6 +156,7 @@ public final class LiveSession {
     try saveSettings(session, change)
   }
 
+  /// Sends a text prompt and returns its uuid.
   @discardableResult
   public func send(_ text: String, uuid: String = UUID().uuidString.lowercased(), initiator: TurnInitiator? = nil) async throws -> String {
     try await send([.text(text)], uuid: uuid, initiator: initiator)
@@ -198,6 +209,7 @@ public final class LiveSession {
     try await engine.cancelQueued(uuid)
   }
 
+  /// Stops the running turn. The turn reads `ended` rather than `failed` when the CLI's error result arrives.
   public func interrupt() async throws {
     session?.transcript.interruptTurn()
     try await engine.interrupt()

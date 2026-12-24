@@ -6,8 +6,11 @@ import Foundation
 public struct TheseusAttachment: Codable, Hashable, Sendable, Identifiable {
   /// Relative to the applet's folder, `attachments/<name>`.
   public var path: String
+  /// The file's name.
   public var name: String
+  /// When the file was copied in.
   public var added: Date
+  /// The file's size in bytes.
   public var bytes: Int
   /// Theseus made a preview of it, so `AttachmentImage` can show it.
   public var isImage: Bool
@@ -16,6 +19,7 @@ public struct TheseusAttachment: Codable, Hashable, Sendable, Identifiable {
 
   public var id: String { path }
 
+  /// Makes an attachment from its parts.
   #if !SWIFT_PACKAGE
   @_spi(Host)
   #endif

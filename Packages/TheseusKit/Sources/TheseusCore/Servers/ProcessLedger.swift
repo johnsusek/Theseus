@@ -95,6 +95,7 @@ final class ProcessLedger {
 
 /// A process, told apart from a later one given the same id by when it started.
 public struct ProcessMark: Codable, Hashable {
+  /// The process id.
   public var id: pid_t
   /// Microseconds since 1970.
   public var started: Int64
@@ -109,6 +110,7 @@ public struct ProcessMark: Codable, Hashable {
     started = Int64(info.pbi_start_tvsec) * 1_000_000 + Int64(info.pbi_start_tvusec)
   }
 
+  /// Whether this same process still runs, not a later one with its id.
   public var isAlive: Bool { ProcessMark(id) == self }
 
   /// Whether the process group this process led still has members: the leader runs, or it is gone and others remain. The system

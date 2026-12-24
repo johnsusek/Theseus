@@ -176,7 +176,9 @@ public final class ModelServerCatalog {
   }
 }
 
+/// A Keychain call that failed, with the message Security gives for its status.
 public struct KeychainError: LocalizedError, Sendable {
+  /// The status the Keychain call returned.
   public let status: OSStatus
   public var errorDescription: String? { SecCopyErrorMessageString(status, nil) as String? }
 }

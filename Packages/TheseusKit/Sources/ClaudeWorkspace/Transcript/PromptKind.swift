@@ -10,6 +10,7 @@ public struct PromptKind: Sendable, Hashable {
   /// Each `<task-notification>` block that names its task, read from the text as written.
   public let notices: [TaskNotice]
 
+  /// Reads a user message's text.
   public init(_ text: String) {
     shell = ShellRun(prompt: text)
     // Most prompts hold no command or notice, and unwrapping or the pattern would read the whole of a long one.
@@ -20,11 +21,13 @@ public struct PromptKind: Sendable, Hashable {
 
 /// One `<task-notification>` block: the CLI's word that a background agent, command or monitor ended.
 public struct TaskNotice: Sendable, Hashable {
+  /// The CLI's id for the task that ended.
   public let taskId: String
   /// `completed`, `failed` or `killed`.
   public let status: String?
   /// One line, such as `Agent "Scan" finished`.
   public let summary: String?
+  /// How long the task ran, from `<duration_ms>`.
   public let duration: Duration?
   /// The branch and folder of the worktree an agent worked in.
   public let worktreeBranch: String?
@@ -49,9 +52,12 @@ public struct TaskNotice: Sendable, Hashable {
 /// A command the user ran from the desktop app, which records it as a prompt of its own: `<bash-input>` with its output. A command
 /// run remotely records only its output and `<bash-exit-code>`.
 public struct ShellRun: Sendable, Hashable {
+  /// The command, with HTML entities decoded; nil when only the output was recorded.
   public var command: String?
+  /// Standard output and standard error on separate lines, then `Exit code N` when the command failed.
   public var output: String
 
+  /// Reads a prompt that starts with `<bash-input>` or `<bash-stdout>`; nil for any other prompt.
   public init?(prompt: String?) {
     guard let prompt, prompt.hasPrefix("<bash-input>") || prompt.hasPrefix("<bash-stdout>") else { return nil }
     guard let match = prompt.firstMatch(of: /^(?:<bash-input>([\s\S]*?)<\/bash-input>)?(?:<bash-stdout>([\s\S]*?)<\/bash-stdout>)?(?:<bash-stderr>([\s\S]*?)<\/bash-stderr>)?(?:<bash-exit-code>(\d+)<\/bash-exit-code>)?/) else { return nil }
@@ -81,6 +87,7 @@ nonisolated(unsafe) private let sessionContext = /^\s*<session-context nonce="([
 
 extension String {
   // A notification that lands mid-turn has no origin, so its tags are dropped here too.
+  /// The text without its `<system-reminder>`, `<task-notification>` and `<local-command-caveat>` blocks.
   public var withoutPromptNotices: String {
     guard contains("<system-reminder>") || contains("<task-notification>") || contains("<local-command-caveat>") else { return self }
 

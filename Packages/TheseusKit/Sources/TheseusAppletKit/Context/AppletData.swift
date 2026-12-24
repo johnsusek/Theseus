@@ -23,6 +23,7 @@ public final class AppletData {
     public var expected: Data?
   }
 
+  /// A data file that does not decode as the type a view reads it as, with the decoder's message.
   public struct DecodeFailure: Identifiable {
     public let id = UUID()
     public let name: String
@@ -63,23 +64,28 @@ public final class AppletData {
   @ObservationIgnored var loggedReports: [String: AppletLoadReport.Collection] = [:]
   @ObservationIgnored var reportCheck: Task<Void, Never>?
 
+  /// Makes the data of an applet whose edits go to `host`.
   public init(host: any AppletHost) { self.host = host }
 
   nonisolated init() { host = nil }
 
+  /// The files that could not be read, each as `name: reason`, or only the failure to list the folder.
   public var readFailures: [String] {
     if let listingFailure { return [listingFailure] }
 
     return failures.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
   }
 
+  /// The names of the files with edits not yet saved.
   public var unsaved: [String] { edits.keys.sorted() }
 
+  /// The data files that do not decode, leaving out those the user chose to discard.
   public var decodeFailures: [DecodeFailure] {
     _ = decodeFailureRevision
     return incompatible.values.filter { !$0.discarded }.sorted { $0.name < $1.name }
   }
 
+  /// Lets the next value set replace a file that does not decode, once the user chooses to discard what it holds.
   public func discardSavedData(_ failure: DecodeFailure) {
     guard incompatible[failure.name]?.id == failure.id else { return }
 
@@ -87,8 +93,10 @@ public final class AppletData {
     decodeFailureRevision += 1
   }
 
+  /// Why the last save of `name` failed, nil when it did not.
   public func saveFailure(for name: String) -> String? { edits[name]?.failure }
 
+  /// Saves a failed edit of `name` again.
   public func retry(_ name: String) {
     guard let host, let edit = edits[name], edit.failure != nil, canReplace(name, validate: edit.validate) else { return }
 
@@ -97,6 +105,7 @@ public final class AppletData {
     Task { await save(name, host: host) }
   }
 
+  /// Drops a failed edit of `name`, so views read the file as saved.
   public func discard(_ name: String) {
     guard edits[name]?.failure != nil else { return }
 
@@ -118,6 +127,7 @@ public final class AppletData {
     }
   }
 
+  /// Takes every data file's bytes and read failure at `revision`, ignoring a snapshot older than the last one taken.
   public func setFiles(_ files: [String: Data], failures: [String: String], listingFailure: String?, revision: Int) {
     guard revision > self.revision else { return }
 

@@ -5,23 +5,32 @@ import UniformTypeIdentifiers
 /// The files the person handed an applet, kept as copies in `attachments/` in the applet's folder, each image with a JPEG preview in
 /// `.previews/` that Claude reads instead of the original.
 public struct AppletAttachments: Sendable {
+  /// One attachment as the attachments list shows it.
   public struct Attachment: Equatable, Sendable {
     /// Relative to the applet's folder: `attachments/<name>`. This is what records hold.
     public var path: String
+    /// The file's name in `attachments/`.
     public var name: String
+    /// When the file was copied in.
     public var added: Date
+    /// The file's size in bytes.
     public var bytes: Int
+    /// Whether the file has a JPEG preview, so ImageIO read it as an image.
     public var isImage: Bool
     /// No record or data file holds `path` as a string.
     public var isUnused: Bool
   }
 
+  /// The largest file an import copies by default, 500 MB.
   public static let maxBytes = 500 << 20
+  /// The long edge of an image's preview, in pixels.
   public static let previewEdge = 1568
+  /// The largest long edge a thumbnail may have, in points.
   public static let thumbnailEdge = 1024
   static let folderName = "attachments"
   static let previewsName = ".previews"
 
+  /// The applet's folder.
   public let folder: URL
   let cap: Int
 

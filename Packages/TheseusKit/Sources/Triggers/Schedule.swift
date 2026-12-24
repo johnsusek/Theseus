@@ -2,7 +2,9 @@ import Foundation
 
 /// When a scheduled trigger fires: a cron expression, which `every` and `at` compile to, or one moment.
 public enum Schedule: Equatable, Sendable {
+  /// Fires at every minute the cron expression matches.
   case cron(Cron)
+  /// Fires once, at the given moment.
   case once(Date)
 
   private static let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
@@ -90,14 +92,22 @@ public enum Schedule: Equatable, Sendable {
 /// A five-field cron expression: minute, hour, day of month, month, day of week (0 or 7 is Sunday), each `*`, a number, a range,
 /// a list and a `/step`. As in cron, when both day fields are restricted a day matching either one fires.
 public struct Cron: Equatable, Sendable {
+  /// The minutes it matches, 0 to 59.
   public let minutes: Set<Int>
+  /// The hours it matches, 0 to 23.
   public let hours: Set<Int>
+  /// The days of the month it matches, 1 to 31.
   public let days: Set<Int>
+  /// The months it matches, 1 to 12.
   public let months: Set<Int>
+  /// The days of the week it matches, 0 (Sunday) to 6.
   public let weekdays: Set<Int>
+  /// Whether the day of month field is `*`.
   public let anyDay: Bool
+  /// Whether the day of week field is `*`.
   public let anyWeekday: Bool
 
+  /// Parses a five-field expression; nil when a field is malformed or out of range.
   public init?(_ expression: String) {
     let fields = expression.split(separator: " ").map(String.init)
 

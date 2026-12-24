@@ -19,6 +19,7 @@ public struct ActivityBuilder: TurnBuilding {
   private var files = ActivityFileCache()
   var memos: [any Forgetting] { [calls.rows, calls.details, files.turns] }
 
+  /// Makes a builder that formats with `locale` and checks files with `fileExists`; tests pass their own.
   public init(locale: Locale = .current, fileExists: @escaping (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) {
     self.locale = locale
     self.fileExists = fileExists

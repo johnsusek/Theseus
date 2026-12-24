@@ -29,7 +29,7 @@ final class ShellConnection {
       self.rendezvous = rendezvous
     }
 
-    let proxy = rendezvous.remoteObjectProxyWithErrorHandler { error in
+    let proxy = rendezvous.remoteObjectProxyWithErrorHandler { @Sendable error in
       Task { @MainActor in ShellConnection.shared.failed("The agent did not answer: \(error.localizedDescription)") }
     } as? AppletRendezvousProtocol
 
@@ -57,7 +57,7 @@ final class ShellConnection {
     Runner.shared.resetGenerations()
     Runner.shared.host = connection
 
-    let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+    let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in
       Task { @MainActor in
         ShellConnection.shared.note("Hello to the agent failed: \(error.localizedDescription)")
         ShellConnection.shared.lost(id)
@@ -86,7 +86,7 @@ final class ShellConnection {
 
   /// Sends the agent a message once it accepted the connection; before that, and while reconnecting, the message is dropped.
   func tell(_ send: (AppletShellHostProtocol) -> Void) {
-    guard let host, greeted == ObjectIdentifier(host), let proxy = host.remoteObjectProxyWithErrorHandler({ error in
+    guard let host, greeted == ObjectIdentifier(host), let proxy = host.remoteObjectProxyWithErrorHandler({ @Sendable error in
       Task { @MainActor in ShellConnection.shared.note("A message to the agent failed: \(error.localizedDescription)") }
     }) as? AppletShellHostProtocol else { return }
 

@@ -1,16 +1,19 @@
 /// A window's back and forward list of places, such as the rows of a sidebar, each with the row selected there when the window left
 /// it. A place can appear more than once but never twice in a row; selecting rows within a place adds nothing.
 public struct PlaceHistory<Place: Hashable> {
+  /// A place and the row last selected there.
   public struct Entry {
     public let place: Place
     /// The row selected there, which Back and Forward select again.
     public var selection: AnyHashable?
   }
 
+  /// Every entry in the order visited, repeats included.
   public private(set) var entries: [Entry] = []
   /// The current entry's position, or -1 when there is none.
   public private(set) var index = -1
 
+  /// The entry at ``index``, nil when there is none.
   public var current: Entry? { entries.indices.contains(index) ? entries[index] : nil }
 
   /// Makes `place` current, dropping whatever was ahead. The current place stays as it is.

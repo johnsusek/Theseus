@@ -4,6 +4,7 @@ import ClaudeEngine
 /// `blocks` holds only what no `assistant` frame has delivered yet, so a UI that shows a
 /// `Transcript` followed by `blocks` never shows a block twice and never shows a gap.
 public struct StreamingMessage: Sendable {
+  /// A content block the stream has started.
   public enum Block: Sendable, Hashable {
     case text(String)
     case thinking(String)
@@ -20,6 +21,7 @@ public struct StreamingMessage: Sendable {
   /// Undelivered blocks, oldest first.
   public var blocks: [Block] { entries.map(\.block) }
 
+  /// Makes an empty message.
   public init() {}
 
   /// Feeds one message. Returns true when `blocks` changed.

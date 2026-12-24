@@ -5,8 +5,10 @@ public struct ServerLog: Sendable {
   /// Every run's log, each named for the pid of the Theseus that wrote it.
   static let folder = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
 
+  /// The log file.
   public let file: URL
 
+  /// Points at an existing log file.
   public init(_ file: URL) { self.file = file }
 
   /// The log of this Theseus's `number`th start, in a folder made for it.
