@@ -5,8 +5,8 @@ import TheseusUI
 /// Fills the Bookmarks menu below its commands when it opens: a section per project with bookmarks, the front window's project first.
 @MainActor
 public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
-  /// Add Bookmark, Pin, Edit Bookmarks and the separator below them, which stay as built.
-  static let commandCount = 4
+  /// Add Bookmark, Edit Bookmarks and the separator below them, which stay as built.
+  static let commandCount = 3
   private let services: AppServices
 
   public init(services: AppServices) { self.services = services }

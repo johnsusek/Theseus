@@ -95,21 +95,21 @@ final class Viewer: NSObject {
     }
   }
 
-  /// What the start page lists. A pinned server lists only among the pins.
+  /// What the start page lists. A bookmarked server lists only among the bookmarks.
   var home: ViewerHomeContent {
     let servers = servers
     let tasks = Set(projectWindow.servers.entries.filter(\.id.isTask).map(\.name))
-    let pinned = services.projectStates.state(of: folder).pins.compactMap { link -> ViewerPin? in
+    let bookmarked = services.bookmarkStore.bookmarks(in: folder).compactMap { link -> ViewerBookmark? in
       switch link.kind {
-      case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
-      case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil
-      case .file, .artifact, .trigger: ViewerPin(link: link)
+      case .server: servers.first { $0.name == link.key }.map { ViewerBookmark(link: link, server: $0) }
+      case .task: tasks.contains(link.key) ? ViewerBookmark(link: link) : nil
+      case .file, .artifact, .trigger: ViewerBookmark(link: link)
       case .conversation, .page, .tab, .command: nil
       }
     }
-    let pinnedServers = Set(pinned.compactMap(\.server?.name))
+    let bookmarkedServers = Set(bookmarked.compactMap(\.server?.name))
 
-    return ViewerHomeContent(mods: modTabs.compactMap { item($0.id) }, pinned: pinned, servers: servers.filter { !pinnedServers.contains($0.name) })
+    return ViewerHomeContent(mods: modTabs.compactMap { item($0.id) }, bookmarked: bookmarked, servers: servers.filter { !bookmarkedServers.contains($0.name) })
   }
 
   /// What the transcripts showed and what the user opened, resolved when the start page or an item needs it.

@@ -3,7 +3,7 @@ import TheseusCore
 import Triggers
 
 /// A project window's triggers list: each trigger file with its state and its latest runs under it, or a line saying there are none.
-/// Pinned triggers list first under Pinned, with the rest under the list's name. A click on a trigger shows its file; a click on a run opens the run's session.
+/// Bookmarked triggers list first under Bookmarks, with the rest under the list's name. A click on a trigger shows its file; a click on a run opens the run's session.
 final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, LinkSource {
   private static let triggerCell = NSUserInterfaceItemIdentifier("TriggerCell")
   private static let runCell = NSUserInterfaceItemIdentifier("TriggerRunCell")
@@ -12,15 +12,15 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
   var onTrigger: (TriggerItem) -> Void = { _ in }
   var onRun: (TriggerRun) -> Void = { _ in }
   weak var commandTarget: AnyObject?
-  /// The window's session commands, which carry out a row's Pin and Add Bookmark.
+  /// The window's session commands, which carry out a row's Add Bookmark.
   weak var linkTarget: AnyObject?
   private var all: [TriggerItem] = []
   private var agentOn = true
 
-  init(files: ProjectFiles, triggers: Triggers, links: SidebarLinks) {
+  init(files: ProjectFiles, triggers: Triggers, bookmarks: BookmarkStore) {
     self.files = files
     self.triggers = triggers
-    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .selection, links: links, id: \.id)
+    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .selection, bookmarks: bookmarks, id: \.id)
   }
 
   @available(*, unavailable)
@@ -86,7 +86,7 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
   override func cell(for row: TriggerListRow, shown: NSView?) -> NSView? {
     switch row {
     case .trigger(let item):
-      let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.triggerCell, showsBookmark: true)
+      let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.triggerCell)
       cell.show(mark: item.mark(agentOn: agentOn))
       cell.show(title: item.name, subtitle: triggerStateText(item, agentOn: agentOn))
       cell.toolTip = item.registryError ?? item.path

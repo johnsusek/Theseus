@@ -10,9 +10,9 @@ final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarLi
   private let problem = NSButton(title: String(localized: .serverProblemMenu), target: nil, action: nil)
   private var shown: [WindowServers.Entry] = []
 
-  init(servers: WindowServers, links: SidebarLinks) {
+  init(servers: WindowServers, bookmarks: BookmarkStore) {
     self.servers = servers
-    super.init(label: String(localized: .sidebarRun), empty: String(localized: .sidebarRunNone), headers: .open, opensOn: [.doubleClick, .returnKey], rowSize: .custom, links: links, id: \.id)
+    super.init(label: String(localized: .sidebarRun), empty: String(localized: .sidebarRunNone), headers: .open, opensOn: [.doubleClick, .returnKey], rowSize: .custom, bookmarks: bookmarks, id: \.id)
   }
 
   @available(*, unavailable)
@@ -83,7 +83,7 @@ final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarLi
 
   /// The status mark, the name, and under it how it ended, its address or its command, with the command as the tooltip.
   override func cell(for row: WindowServers.Entry, shown: NSView?) -> NSView? {
-    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true, showsBookmark: true)
+    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true)
     let mark = row.mark
     cell.iconWidth = 16
     cell.show(icon: NSImage(systemSymbolName: mark.symbol, accessibilityDescription: mark.label)?.withSymbolConfiguration(.init(scale: .small)), tint: mark.color)

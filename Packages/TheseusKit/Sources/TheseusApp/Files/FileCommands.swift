@@ -189,7 +189,7 @@ extension FileSidebar: NSMenuItemValidation {
   func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
     if let node = item as? FileNode { return isAddedFolder(node) ? nil : node.url as NSURL }
 
-    return (item as? PinnedFileRow)?.url as NSURL?
+    return (item as? BookmarkedFileRow)?.url as NSURL?
   }
 
   /// Drops land in a folder: on a folder row, or in the folder holding the row or gap under the pointer. Folders from outside the

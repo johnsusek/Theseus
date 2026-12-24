@@ -5,24 +5,19 @@ import Observation
 import TheseusCore
 import TheseusUI
 
-/// A list or view whose selection Pin and Add Bookmark act on, found by walking the responder chain from the window's first responder.
+/// A list or view whose selection Add Bookmark acts on, found by walking the responder chain from the window's first responder.
 @MainActor
 protocol LinkSource: AnyObject {
   var selectedLinks: [ItemLink] { get }
 }
 
-/// Pin or Unpin and Add or Remove Bookmark items for `links`, which `SessionCommands` titles as it validates them. A page or command has
-/// no Pin.
+/// An Add or Remove Bookmark item for `links`, which `SessionCommands` titles as it validates it.
 @MainActor
 func linkMenuItems(_ links: [ItemLink], target: AnyObject? = nil) -> [NSMenuItem] {
-  let commands = [(LocalizedStringResource.menuConversationPin, #selector(SessionCommands.togglePinned(_:))), (.bookmarkAdd, #selector(SessionCommands.toggleBookmark(_:)))]
-
-  return commands.filter { $0.1 != #selector(SessionCommands.togglePinned(_:)) || !links.contains { $0.kind == .page || $0.kind == .command } }.map { title, action in
-    let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
-    item.target = target
-    item.representedObject = links
-    return item
-  }
+  let item = NSMenuItem(title: String(localized: .bookmarkAdd), action: #selector(SessionCommands.toggleBookmark(_:)), keyEquivalent: "")
+  item.target = target
+  item.representedObject = links
+  return [item]
 }
 
 /// The running subagents among `sessions` that this app's processes own, with the task id that stops each.

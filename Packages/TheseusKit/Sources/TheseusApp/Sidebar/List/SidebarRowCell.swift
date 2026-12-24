@@ -1,8 +1,8 @@
 import AppKit
 import TheseusUI
 
-/// A sidebar list's row: a leading mark or image, the title with an optional subtitle under it, an optional view at the row's end, and
-/// the bookmark badge after everything. Hidden parts take no room.
+/// A sidebar list's row: a leading mark or image, the title with an optional subtitle under it, and an optional view at the row's end.
+/// Hidden parts take no room.
 final class SidebarRowCell: NSTableCellView {
   /// The leading status mark, hidden while it shows none.
   let mark = MarkView()
@@ -13,7 +13,6 @@ final class SidebarRowCell: NSTableCellView {
   let subtitle = NSTextField(labelWithString: "")
   /// The view at the row's end, fixed when the cell is made.
   let trailing: NSView?
-  let bookmark = BookmarkBadge()
   private var shownTitle = ""
   private lazy var iconWidthConstraint = icon.widthAnchor.constraint(equalToConstant: 0)
 
@@ -41,8 +40,7 @@ final class SidebarRowCell: NSTableCellView {
   }
 
   /// `followsRowSize` hands the title and image to the table, which sizes their font and symbols by the sidebar's row size.
-  /// `showsBookmark` keeps room at the row's end for the bookmark badge, in the box every sidebar puts it in.
-  init(_ identifier: NSUserInterfaceItemIdentifier, trailing: NSView? = nil, followsRowSize: Bool = false, showsBookmark: Bool = false) {
+  init(_ identifier: NSUserInterfaceItemIdentifier, trailing: NSView? = nil, followsRowSize: Bool = false) {
     self.trailing = trailing
     super.init(frame: .zero)
     self.identifier = identifier
@@ -76,16 +74,11 @@ final class SidebarRowCell: NSTableCellView {
     trailing?.setContentHuggingPriority(.required, for: .horizontal)
     trailing?.setContentCompressionResistancePriority(.required, for: .horizontal)
     addSubview(row)
-    // The row reaches the edge unless the badge's box holds it back.
-    let reach = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4)
-    reach.priority = showsBookmark ? .defaultHigh : .required
     NSLayoutConstraint.activate([
       row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      reach,
+      row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
       row.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
-
-    if showsBookmark { bookmark.place(in: self, after: row, before: trailingAnchor, inset: 6) }
   }
 
   @available(*, unavailable)
@@ -118,12 +111,12 @@ final class SidebarRowCell: NSTableCellView {
 }
 
 extension NSTableView {
-  /// A row cell reused from the table, or a new one with the view `trailing` makes. A cell keeps its trailing view, how it follows the
-  /// row size and whether it shows bookmarks, so rows that differ in any of them take their own `identifier`.
-  func rowCell(_ identifier: NSUserInterfaceItemIdentifier, followsRowSize: Bool = false, showsBookmark: Bool = false, trailing: () -> NSView? = { nil }) -> SidebarRowCell {
+  /// A row cell reused from the table, or a new one with the view `trailing` makes. A cell keeps its trailing view and how it follows
+  /// the row size, so rows that differ in either take their own `identifier`.
+  func rowCell(_ identifier: NSUserInterfaceItemIdentifier, followsRowSize: Bool = false, trailing: () -> NSView? = { nil }) -> SidebarRowCell {
     if let cell = makeView(withIdentifier: identifier, owner: nil) as? SidebarRowCell { return cell }
 
-    return SidebarRowCell(identifier, trailing: trailing(), followsRowSize: followsRowSize, showsBookmark: showsBookmark)
+    return SidebarRowCell(identifier, trailing: trailing(), followsRowSize: followsRowSize)
   }
 
   /// A row of a window's section list, reusing `shown`: a symbol, a title, and a count at the trailing end that zero hides, as in Mail.

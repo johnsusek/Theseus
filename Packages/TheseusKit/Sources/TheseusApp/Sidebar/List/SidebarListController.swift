@@ -2,9 +2,6 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Where a list's rows find their pins, in the state of the list's `linkProject`, and the app-wide bookmarks.
-typealias SidebarLinks = (projects: ProjectStates, bookmarks: BookmarkStore)
-
 /// How a sidebar list's headers hold their rows.
 enum SidebarHeaderStyle {
   /// Rows nest under the header, which the user closes and opens; a closed header stays closed across reloads.
@@ -32,9 +29,8 @@ struct SidebarOpenGestures: OptionSet {
 /// empty label, keeps one outline item per row id across reloads, remembers which headers the user closed and which rows the user opened,
 /// keeps the selection through a reload, and makes the header cells. A subclass overrides `sections()`, `cell(for:shown:)`, and as it
 /// needs them `children(of:)`, `lines(of:)`, `menuItems(for:)`, `open(_:)`, `canSelect(_:)`, `didToggle(_:isOpen:)` and
-/// `typeSelectTitle(of:)`, and calls `relist()` when its rows change. Given `SidebarLinks` and a `linkProject`, rows that are
-/// `SidebarRow`s list under Pinned in pin order when pinned, show their bookmark badge, and give their links to `selectedLinks` and
-/// `linkItems(for:)`.
+/// `typeSelectTitle(of:)`, and calls `relist()` when its rows change. Given the bookmarks and a `linkProject`, rows that are
+/// `SidebarRow`s list under Bookmarks in bookmark order when bookmarked, and give their links to `selectedLinks` and `linkItems(for:)`.
 class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   /// Rows under an optional header. A section without rows is left out.
   struct Section {
@@ -69,9 +65,9 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   private let above: NSView?
   private let below: NSView?
   private let id: (Row) -> AnyHashable
-  private let links: SidebarLinks?
-  /// The project's pins, by `pinKey`, when the rows were last listed.
-  private var listedPins: [String] = []
+  private let bookmarks: BookmarkStore?
+  /// The project's bookmarks, by `rowKey`, when the rows were last listed.
+  private var listedBookmarks: [String] = []
   private var top: [AnyObject] = []
   private var nested: [ObjectIdentifier: [AnyObject]] = [:]
   private var items: [AnyHashable: Item] = [:]
@@ -96,10 +92,10 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   /// `label` names the list for VoiceOver, `empty` is the line shown while `showsEmpty`, and `id` tells rows apart across reloads.
   /// `reopens` opens every header and every row with children again on each relist, as a list of results does. `rowSize` is the
   /// outline's row size style, which sets its row height. `above` and `below` sit across the list's width over and under the rows, with
-  /// any insets they need of their own. `links` holds the pins and bookmarks of rows with links.
-  init<Key: Hashable>(label: String, empty: String, headers: SidebarHeaderStyle = .collapsible, opensOn: SidebarOpenGestures, reopens: Bool = false, rowSize: NSTableView.RowSizeStyle = .default, above: NSView? = nil, below: NSView? = nil, links: SidebarLinks? = nil, id: @escaping (Row) -> Key) {
+  /// any insets they need of their own. `bookmarks` lists the bookmarked rows of a list with links under Bookmarks.
+  init<Key: Hashable>(label: String, empty: String, headers: SidebarHeaderStyle = .collapsible, opensOn: SidebarOpenGestures, reopens: Bool = false, rowSize: NSTableView.RowSizeStyle = .default, above: NSView? = nil, below: NSView? = nil, bookmarks: BookmarkStore? = nil, id: @escaping (Row) -> Key) {
     self.label = label
-    self.links = links
+    self.bookmarks = bookmarks
     self.empty = NSTextField(labelWithString: empty)
     headerStyle = headers
     self.opensOn = opensOn
@@ -204,59 +200,48 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
   /// Moves the keyboard into the rows.
   func focus() { view.window?.makeFirstResponder(outline) }
 
-  /// The selected rows' links, which Pin and Add Bookmark act on in a list that is a `LinkSource`.
+  /// The selected rows' links, which Add Bookmark acts on in a list that is a `LinkSource`.
   var selectedLinks: [ItemLink] {
     guard let project = linkProject else { return [] }
 
     return selectedRows.compactMap { ($0 as? any SidebarRow)?.link(in: project) }
   }
 
-  /// Pin and Add Bookmark for `row`, aimed at `target` or up the responder chain; none for a row without a link.
+  /// Add Bookmark for `row`, aimed at `target` or up the responder chain; none for a row without a link.
   func linkItems(for row: Row, target: AnyObject? = nil) -> [NSMenuItem] {
     guard let project = linkProject, let link = (row as? any SidebarRow)?.link(in: project) else { return [] }
 
     return linkMenuItems([link], target: target)
   }
 
-  /// Lists the rows again when the project's pins change, sliding them when `animated`, and shows the bookmark badges again when the
-  /// bookmarks change, while `activation` lasts.
+  /// Lists the rows again when the project's bookmarks change, sliding them when `animated`, while `activation` lasts.
   func followLinks(_ activation: SidebarActivation, animated: Bool = false) {
     keepCurrent(activation) { [weak self] _ in
-      guard let self, let links else { return }
+      guard let self, bookmarkKeys() != listedBookmarks else { return }
 
-      _ = links.bookmarks.bookmarks
-      guard pinKeys() == listedPins else { return relist(animated: animated) }
-
-      refreshCells()
+      relist(animated: animated)
     }
   }
 
-  /// The pins of `linkProject`, which Pin writes to, by `pinKey`, in pin order.
-  private func pinKeys() -> [String] {
-    guard let links, let project = linkProject else { return [] }
+  /// The bookmarks of `linkProject` by `rowKey`, in bookmark order.
+  private func bookmarkKeys() -> [String] {
+    guard let bookmarks, let project = linkProject else { return [] }
 
-    return links.projects.state(of: project).pins.map { ItemLink.pinKey($0.kind, $0.key) }
+    return bookmarks.bookmarks(in: project).map { ItemLink.rowKey($0.kind, $0.key) }
   }
 
-  /// `sections` with the pinned rows taken out to a Pinned section on top, in pin order. While Pinned shows, a section without a header
-  /// takes the list's name.
-  func pinning(_ sections: [Section]) -> [Section] {
-    guard links != nil else { return sections }
+  /// `sections` with the bookmarked rows taken out to a Bookmarks section on top, in bookmark order. While Bookmarks shows, a section
+  /// without a header takes the list's name.
+  func bookmarking(_ sections: [Section]) -> [Section] {
+    guard bookmarks != nil else { return sections }
 
-    listedPins = pinKeys()
-    let key = { (row: Row) in (row as? any SidebarRow)?.pinKey ?? "" }
-    let split = pinnedFirst(sections.flatMap(\.rows), pinned: listedPins, key: key)
-    guard !split.pinned.isEmpty else { return sections }
+    listedBookmarks = bookmarkKeys()
+    let key = { (row: Row) in (row as? any SidebarRow)?.rowKey ?? "" }
+    let split = bookmarkedFirst(sections.flatMap(\.rows), bookmarked: listedBookmarks, key: key)
+    guard !split.bookmarked.isEmpty else { return sections }
 
-    let pinned = Set(listedPins)
-    return [Section(String(localized: SidebarSection.pinnedTitle), rows: split.pinned)] + sections.map { Section($0.header ?? label, rows: $0.rows.filter { !pinned.contains(key($0)) }) }
-  }
-
-  /// Shows whether `row`'s thing is bookmarked in its cell.
-  private func showBookmark(of row: Row, in view: NSView?) {
-    guard let cell = view as? SidebarRowCell, let links, let project = linkProject, let linked = row as? any SidebarRow else { return }
-
-    cell.bookmark.isBookmarked = links.bookmarks.isBookmarked(linked, in: project)
+    let bookmarked = Set(listedBookmarks)
+    return [Section(String(localized: .menuBookmarks), rows: split.bookmarked)] + sections.map { Section($0.header ?? label, rows: $0.rows.filter { !bookmarked.contains(key($0)) }) }
   }
 
   /// Selects and shows the row with `id` without opening it, in place of any row an earlier call waits for. A row not shown yet is
@@ -334,7 +319,7 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
       return item
     }
 
-    for section in pinning(sections()) where !section.rows.isEmpty {
+    for section in bookmarking(sections()) where !section.rows.isEmpty {
       let rows = section.rows.map(item(for:))
 
       guard let title = section.header else {
@@ -423,7 +408,7 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
     for index in 0..<outline.numberOfRows {
       guard let row = row(at: index), let view = outline.view(atColumn: 0, row: index, makeIfNecessary: false) else { continue }
 
-      showBookmark(of: row, in: cell(for: row, shown: view))
+      _ = cell(for: row, shown: view)
     }
   }
 
@@ -486,9 +471,7 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
 
     guard let item = item as? Item else { return nil }
 
-    let view = cell(for: item.row, shown: nil)
-    showBookmark(of: item.row, in: view)
-    return view
+    return cell(for: item.row, shown: nil)
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {

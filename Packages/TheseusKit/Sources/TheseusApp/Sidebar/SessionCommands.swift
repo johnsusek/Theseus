@@ -102,14 +102,15 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     return nil
   }
 
-  /// Bookmarks > Pin and the lists' context menus: pins conversations, or the files, artifacts, triggers, servers and tasks selected.
+  /// Conversation > Pin and the sidebar's context menu. Only conversations pin, so it does nothing while another list or the Viewer
+  /// has the keyboard.
   @objc func togglePinned(_ sender: Any?) {
-    if let links = commandLinks(sender) { return perform(String(localized: .sidebarPinFailed)) { try services.projectStates.togglePin(links) } }
+    guard commandLinks(sender) == nil else { return }
 
     toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: services.workspace.setPinned)
   }
 
-  /// What Add Bookmark acts on: the things Pin would, with conversations and Viewer pages as links too.
+  /// What Add Bookmark acts on: the selection of the list or Viewer that has the keyboard, else the conversations.
   private func bookmarkLinks(_ sender: Any?) -> [ItemLink] { commandLinks(sender) ?? commandSessions(sender).map(ItemLink.conversation) }
 
   /// Bookmarks > Add Bookmark and the lists' context menus.
@@ -387,9 +388,9 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
       return !sessions.isEmpty
     case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
-      if let links = commandLinks(menuItem) {
-        menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.projectStates.isPinned) ? .menuConversationUnpin : .menuConversationPin)
-        return !links.isEmpty && !links.contains { $0.kind == .page || $0.kind == .command }
+      guard commandLinks(menuItem) == nil else {
+        menuItem.title = String(localized: .menuConversationPin)
+        return false
       }
 
       let sessions = commandSessions(menuItem)

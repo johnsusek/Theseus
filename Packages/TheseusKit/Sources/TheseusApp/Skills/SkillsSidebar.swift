@@ -27,9 +27,6 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, LinkSource
   /// The window's session commands, which carry out a row's Add Bookmark.
   weak var linkTarget: AnyObject?
   private let project: URL
-  private let bookmarks: BookmarkStore
-  /// The names of the project's bookmarked commands, in bookmark order, when the rows were last listed.
-  private var bookmarked: [String] = []
   /// A skill a bookmark asked to show, selected and opened once the catalog lists it.
   private var revealing: String?
   private var snapshot: SkillSnapshot?
@@ -39,12 +36,11 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, LinkSource
   /// The catalog read in progress, cancelled by a newer one so an older catalog never lands last.
   private var reading: Task<Void, Never>?
 
-  init(project: URL, window: ProjectWindowState, links: SidebarLinks) {
+  init(project: URL, window: ProjectWindowState, bookmarks: BookmarkStore) {
     self.project = project
     self.window = window
-    bookmarks = links.bookmarks
     snapshot = SkillSnapshot.load(for: project)
-    super.init(label: String(localized: .sidebarSkills), empty: String(localized: .skillsEmpty), opensOn: .selection, links: links, id: \.name)
+    super.init(label: String(localized: .sidebarSkills), empty: String(localized: .skillsEmpty), opensOn: .selection, bookmarks: bookmarks, id: \.name)
     showsEmpty = true
   }
 
@@ -76,11 +72,6 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, LinkSource
   func activate(_ activation: SidebarActivation) {
     reload()
     followLinks(activation)
-    keepCurrent(activation) { [weak self] _ in
-      guard let self, commandBookmarks() != bookmarked else { return }
-
-      relist()
-    }
   }
 
   /// Selects the skill named `name` and shows its file, now or once the catalog lists it.
@@ -95,12 +86,6 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, LinkSource
     revealing = nil
     select(name, waits: true)
     open(skill)
-  }
-
-  /// The names of the project's command bookmarks, in bookmark order.
-  private func commandBookmarks() -> [String] {
-    let path = project.standardizedFileURL.path
-    return bookmarks.bookmarks.filter { $0.kind == .command && $0.project == path }.map(\.key)
   }
 
   /// Reads the catalog again, frontmatter included, since the CLI may not report an edit inside a skill's file.
@@ -142,27 +127,17 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, LinkSource
     return true
   }
 
-  /// The skills the filter text matches: the bookmarked commands under Bookmarks in bookmark order, then the rest under their source or
-  /// sorted by title.
+  /// The skills the filter text matches, under their source or sorted by title. The list takes the bookmarked commands out to Bookmarks.
   override func sections() -> [Section] {
-    bookmarked = commandBookmarks()
-    let matched = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) || $0.description.localizedStandardContains(query) }
-    let split = pinnedFirst(matched.filter(\.userInvocable), pinned: bookmarked, key: \.name)
-    let marked = Set(split.pinned.map(\.name))
-    let listed = matched.filter { !marked.contains($0.name) }
-    let top = split.pinned.isEmpty ? [] : [Section(String(localized: .skillsGroupBookmarks), rows: split.pinned)]
+    let listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) || $0.description.localizedStandardContains(query) }
+    guard window.skillGrouping == .source else { return [Section(rows: listed.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })] }
 
-    guard window.skillGrouping == .source else {
-      let rest = listed.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-      return top + [Section(top.isEmpty ? nil : String(localized: .sidebarSkills), rows: rest)]
-    }
-
-    return top + Set(listed.map(\.group)).sorted().map { group in Section(group.title, rows: listed.filter { $0.group == group }) }
+    return Set(listed.map(\.group)).sorted().map { group in Section(group.title, rows: listed.filter { $0.group == group }) }
   }
 
   /// The skill's name over one line of description, and a mark when only the user or only Claude can use it.
   override func cell(for skill: Skill, shown: NSView?) -> NSView? {
-    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, showsBookmark: true) {
+    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier) {
       let mark = NSImageView()
       mark.contentTintColor = .secondaryLabelColor
       mark.symbolConfiguration = NSImage.SymbolConfiguration(scale: .small)

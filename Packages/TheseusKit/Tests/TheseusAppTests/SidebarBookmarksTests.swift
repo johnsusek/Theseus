@@ -5,7 +5,7 @@ import Testing
 import TheseusCore
 
 @MainActor
-struct SidebarPinsTests {
+struct SidebarBookmarksTests {
   struct ServerRow: SidebarRow {
     let name: String
     var linkKind: ItemLink.Kind? { .server }
@@ -18,10 +18,10 @@ struct SidebarPinsTests {
     let project: URL
     let rows: [ServerRow]
 
-    init(project: URL, rows: [ServerRow], links: SidebarLinks) {
+    init(project: URL, rows: [ServerRow], bookmarks: BookmarkStore) {
       self.project = project
       self.rows = rows
-      super.init(label: "Run", empty: "", opensOn: .selection, links: links, id: \.name)
+      super.init(label: "Run", empty: "", opensOn: .selection, bookmarks: bookmarks, id: \.name)
     }
 
     @available(*, unavailable)
@@ -31,22 +31,21 @@ struct SidebarPinsTests {
     override func sections() -> [Section] { [Section(rows: rows)] }
   }
 
-  let folder = FileManager.default.temporaryDirectory.appending(path: "SidebarPinsTests-\(UUID().uuidString)")
+  let folder = FileManager.default.temporaryDirectory.appending(path: "SidebarBookmarksTests-\(UUID().uuidString)")
 
-  @Test func aListReadsThePinsOfItsOwnLinkProject() throws {
+  @Test func aListReadsTheBookmarksOfItsOwnLinkProject() throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let windowProject = URL(filePath: "/tmp/App")
     let worktree = URL(filePath: "/tmp/App/.claude/worktrees/feature")
-    let states = ProjectStates(directory: folder)
-    let list = ServerList(project: worktree, rows: [ServerRow(name: "web"), ServerRow(name: "dev")], links: (projects: states, bookmarks: BookmarkStore(directory: folder)))
+    let bookmarks = BookmarkStore(directory: folder)
+    let list = ServerList(project: worktree, rows: [ServerRow(name: "web"), ServerRow(name: "dev")], bookmarks: bookmarks)
     let link = try #require(ServerRow(name: "dev").link(in: worktree))
 
-    try states.togglePin([link])
+    try bookmarks.toggleBookmark([link, ItemLink(.server, project: windowProject, key: "web", title: "web")])
 
-    let sections = list.pinning(list.sections())
+    let sections = list.bookmarking(list.sections())
+    #expect(sections.map(\.header) == ["Bookmarks", "Run"])
     #expect(sections.map { $0.rows.map(\.name) } == [["dev"], ["web"]])
-    #expect(states.state(of: windowProject).pins.isEmpty)
-    withExtendedLifetime(states) {}
   }
 }

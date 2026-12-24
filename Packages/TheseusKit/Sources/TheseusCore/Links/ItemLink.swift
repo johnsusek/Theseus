@@ -1,8 +1,7 @@
 import Foundation
 
-/// A thing in a project that can be pinned or bookmarked: a conversation, a file or folder, an artifact, a trigger, a launch.json server,
-/// a tasks.json task, a web page, a Viewer tab or a slash command. Conversations, pages and commands are bookmarked only, and a tab is
-/// only pinned in the Viewer's strip.
+/// A thing in a project that can be bookmarked: a conversation, a file or folder, an artifact, a trigger, a launch.json server, a
+/// tasks.json task, a web page or a slash command; or a Viewer tab, which is only pinned in the Viewer's strip.
 public struct ItemLink: Codable, Equatable, Sendable {
   /// The sort of thing a link points to.
   public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page, tab, command }
@@ -112,12 +111,12 @@ public struct ItemLink: Codable, Equatable, Sendable {
   }
 }
 
-/// Splits `items` into the pinned ones, in the order `pinned` lists their keys, and the rest in their own order.
-public func pinnedFirst<Item>(_ items: [Item], pinned: [String], key: (Item) -> String) -> (pinned: [Item], rest: [Item]) {
-  let keys = Set(pinned)
+/// Splits `items` into the bookmarked ones, in the order `bookmarked` lists their keys, and the rest in their own order.
+public func bookmarkedFirst<Item>(_ items: [Item], bookmarked: [String], key: (Item) -> String) -> (bookmarked: [Item], rest: [Item]) {
+  let keys = Set(bookmarked)
   let found = Dictionary(items.map { (key($0), $0) }) { first, _ in first }
 
-  return (pinned.compactMap { found[$0] }, items.filter { !keys.contains(key($0)) })
+  return (bookmarked.compactMap { found[$0] }, items.filter { !keys.contains(key($0)) })
 }
 
 /// The Bookmarks menu's sections: one per project with bookmarks, `front` first and the rest by folder name, each in bookmark order.

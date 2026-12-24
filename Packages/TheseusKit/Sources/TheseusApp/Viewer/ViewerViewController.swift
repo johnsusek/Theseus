@@ -107,12 +107,12 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       menu.items = viewer?.projectWindow.servers.items(for: .server(name)) ?? []
       return menu
     }
-    content.home.onPin = { [unowned self] link in viewer?.projectWindow.open(link) }
+    content.home.onBookmark = { [unowned self] link in viewer?.projectWindow.open(link) }
     content.home.appletFolder = { [unowned self] item in viewer?.appletFolder(item) }
-    content.home.menuForPin = { [unowned self] link in
+    content.home.menuForBookmark = { [unowned self] link in
       let menu = NSMenu()
 
-      menu.items = viewer?.pinMenuItems(link) ?? []
+      menu.items = viewer?.bookmarkMenuItems(link) ?? []
       return menu
     }
 
@@ -392,7 +392,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   }
 }
 
-/// Pin and Add Bookmark act on the selected tab's file, artifact or web page; Pin is off for a page. The start page gives them nothing.
+/// Add Bookmark acts on the selected tab's file, artifact or web page. The start page gives it nothing.
 extension ViewerViewController: LinkSource {
   var selectedLinks: [ItemLink] {
     guard let viewer, let item = viewer.selected else { return [] }

@@ -5,12 +5,12 @@ import Quartz
 import TheseusCore
 import TheseusUI
 
-/// The start page: the conversation's mod panes and the project's pins and servers, as icons with one line under them in a section
-/// each, sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item in a
-/// tab, Return opens every selected one, and Space shows the selected files in Quick Look, which follows the selection.
+/// The start page: the conversation's mod panes and the project's bookmarks and servers, as icons with one line under them in a
+/// section each, sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item
+/// in a tab, Return opens every selected one, and Space shows the selected files in Quick Look, which follows the selection.
 final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private enum Entry {
-    case pin(ViewerPin)
+    case bookmark(ViewerBookmark)
     case item(ViewerItem)
     case server(ViewerServer)
   }
@@ -25,8 +25,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   var onServer: (String) -> Void = { _ in }
   var menuForItem: (String) -> NSMenu? = { _ in nil }
   var menuForServer: (String) -> NSMenu? = { _ in nil }
-  var onPin: (ItemLink) -> Void = { _ in }
-  var menuForPin: (ItemLink) -> NSMenu? = { _ in nil }
+  var onBookmark: (ItemLink) -> Void = { _ in }
+  var menuForBookmark: (ItemLink) -> NSMenu? = { _ in nil }
   /// The folder of the applet an item shows.
   var appletFolder: (ViewerItem) -> URL? = { _ in nil }
   let collection = ViewerCollectionView()
@@ -74,7 +74,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     panelControl.onKey = { [unowned self] event in collection.keyDown(with: event) }
     collection.menuForItem = { [unowned self] index in
       switch entry(at: index) {
-      case .pin(let pin): return menuForPin(pin.link)
+      case .bookmark(let bookmark): return menuForBookmark(bookmark.link)
       case .item(let item): return menuForItem(item.id)
       case .server(let server): return menuForServer(server.name)
       }
@@ -121,7 +121,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     version = thumbnails.version
     sections = [
       (String(localized: .viewerHomeMods), content.mods.map(Entry.item)),
-      (String(localized: SidebarSection.pinnedTitle), content.pinned.map(Entry.pin)),
+      (String(localized: .menuBookmarks), content.bookmarked.map(Entry.bookmark)),
       (String(localized: .viewerHomeServers), content.servers.map(Entry.server))
     ].filter { !$0.entries.isEmpty }
     collection.reloadData()
@@ -155,7 +155,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   /// What tells an entry apart from the others across reloads.
   private func key(of entry: Entry) -> String {
     switch entry {
-    case .pin(let pin): "pin/" + pin.link.id
+    case .bookmark(let bookmark): "bookmark/" + bookmark.link.id
     case .item(let item): "item/" + item.id
     case .server(let server): "server/" + server.name
     }
@@ -163,15 +163,15 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   /// The look of each applet the content lists, by entry key.
   private func appletLooks(in content: ViewerHomeContent) -> [String: AppletIcon.Look] {
-    let pins = content.pinned.compactMap { pin -> (String, URL)? in
-      let folder = URL(filePath: pin.link.key)
-      guard pin.link.kind == .artifact, LocalArtifact.isApplet(folder) else { return nil }
+    let bookmarks = content.bookmarked.compactMap { bookmark -> (String, URL)? in
+      let folder = URL(filePath: bookmark.link.key)
+      guard bookmark.link.kind == .artifact, LocalArtifact.isApplet(folder) else { return nil }
 
-      return (key(of: .pin(pin)), folder)
+      return (key(of: .bookmark(bookmark)), folder)
     }
     let items = content.mods.filter { $0.kind == .applet }.compactMap { item in appletFolder(item).map { (key(of: .item(item)), $0) } }
 
-    return Dictionary(pins + items) { first, _ in first }.mapValues(AppletIcon.look(of:))
+    return Dictionary(bookmarks + items) { first, _ in first }.mapValues(AppletIcon.look(of:))
   }
 
   @objc private func sliderMoved(_ sender: NSSlider) {
@@ -196,7 +196,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   private func open(_ entry: Entry) {
     switch entry {
-    case .pin(let pin): onPin(pin.link)
+    case .bookmark(let bookmark): onBookmark(bookmark.link)
     case .item(let item): onChoose(item.id)
     case .server(let server): onServer(server.name)
     }
@@ -205,7 +205,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   /// What Quick Look shows for an entry: a file, not a page.
   private func preview(of entry: Entry) -> (any QLPreviewItem)? {
     switch entry {
-    case .pin(let pin): pin.link.kind == .file ? URL(filePath: pin.link.key) as NSURL : nil
+    case .bookmark(let bookmark): bookmark.link.kind == .file ? URL(filePath: bookmark.link.key) as NSURL : nil
     case .item(let item): item.kind == .file ? URL(filePath: item.address) as NSURL : nil
     case .server: nil
     }
@@ -225,7 +225,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       self.sections[section].entries.firstIndex { entry in
         switch entry {
         case .item(let item): item.id == id
-        case .pin(let pin): pin.link.kind == .file && ViewerItems.fileId(URL(filePath: pin.link.key)) == id
+        case .bookmark(let bookmark): bookmark.link.kind == .file && ViewerItems.fileId(URL(filePath: bookmark.link.key)) == id
         case .server: false
         }
       }.map { IndexPath(item: $0, section: section) }
@@ -261,12 +261,12 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     let look = appletLooks[key(of: listed)]
 
     switch listed {
-    case .pin(let pin):
+    case .bookmark(let bookmark):
       guard let thumbnails else { return }
 
-      let link = pin.link
+      let link = bookmark.link
 
-      if let server = pin.server { return cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
+      if let server = bookmark.server { return cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
 
       guard link.kind != .file else {
         let file = ViewerItem(id: ViewerItems.fileId(URL(filePath: link.key)), origin: .opened, address: link.key)
@@ -280,7 +280,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       case .trigger: SidebarKind.triggers.symbol
       default: SidebarKind.run.symbol
       }
-      let card = ViewerItem(id: "pin:" + link.id, origin: .opened, address: link.key)
+      let card = ViewerItem(id: "bookmark:" + link.id, origin: .opened, address: link.key)
       cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: link.key, settings: settings)
     case .item(let item):
       if let look { return cell.show(name: item.label, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: item.address, settings: settings) }

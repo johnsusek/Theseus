@@ -54,7 +54,6 @@ final class ProjectWindowState {
 
     let git = UncommittedFiles(root: project)
     let files = FileSidebar(root: project, discovery: discovery, projectState: projectState, git: git, bookmarks: bookmarks)
-    let links = (projects: projectStates, bookmarks: bookmarks)
-    container = SidebarContainer(window: self, sessions: SessionSidebar(bookmarks: bookmarks, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, links: links), memories: MemorySidebar(project: project, projects: ClaudePaths.configDirectory.appending(path: "projects"), window: self), skills: SkillsSidebar(project: project, window: self, links: links), artifacts: ArtifactsSidebar(discovery: discovery, window: self, links: links), servers: ServerSidebar(servers: servers, links: links))
+    container = SidebarContainer(window: self, sessions: SessionSidebar(bookmarks: bookmarks, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, bookmarks: bookmarks), memories: MemorySidebar(project: project, projects: ClaudePaths.configDirectory.appending(path: "projects"), window: self), skills: SkillsSidebar(project: project, window: self, bookmarks: bookmarks), artifacts: ArtifactsSidebar(discovery: discovery, window: self, bookmarks: bookmarks), servers: ServerSidebar(servers: servers, bookmarks: bookmarks))
   }
 }

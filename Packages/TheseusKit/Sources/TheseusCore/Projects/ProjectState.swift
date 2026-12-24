@@ -5,9 +5,8 @@ import TheseusStorage
 extension TranscriptLevel: Codable {}
 
 /// What a project keeps across launches, shared by its windows: its sidebar filter and transcript level, the folders open in its
-/// Files list, when a window last opened it, its pinned files, artifacts, triggers, servers and tasks, and its Viewer's pinned tabs.
-/// `ProjectStates` makes one per project and saves each change as it is made. Reading the pins or pinned tabs inside `keepCurrent`
-/// follows their changes, each apart from the other. Both are links in one saved list, the tabs after the other pins.
+/// Files list, when a window last opened it, and its Viewer's pinned tabs. `ProjectStates` makes one per project and saves each change
+/// as it is made. Reading the pinned tabs inside `keepCurrent` follows their changes.
 @MainActor @Observable
 public final class ProjectState {
   /// The Files list shows only the files with uncommitted changes.
@@ -18,8 +17,6 @@ public final class ProjectState {
   @ObservationIgnored public var expandedFolders: Set<String> { didSet { save() } }
   /// When a window last opened the project, for Open Recent.
   @ObservationIgnored public var openedAt: Date? { didSet { save() } }
-  /// In the order pinned, every kind but tabs. Conversation pins stay on the session records.
-  @ObservationIgnored private var storedPins: [ItemLink]
   /// The `.tab` links in order, each where its tab was when pinned.
   @ObservationIgnored private var storedTabs: [ItemLink]
 
@@ -29,7 +26,7 @@ public final class ProjectState {
     var transcriptLevel: TranscriptLevel?
     var expandedFolders: [String]?
     var openedAt: Date?
-    var pins: [ItemLink]?
+    var pinnedTabs: [ItemLink]?
   }
 
   /// The project folder's standardized path.
@@ -45,59 +42,12 @@ public final class ProjectState {
     transcriptLevel = saved.transcriptLevel ?? .normal
     expandedFolders = Set(saved.expandedFolders ?? [])
     openedAt = saved.openedAt
-    storedPins = (saved.pins ?? []).filter { $0.kind != .tab }
-    storedTabs = (saved.pins ?? []).filter { $0.kind == .tab }
-  }
-
-  // MARK: Pins
-
-  /// The pins in order, a file-backed one at where its thing is now. One whose thing is missing is left out but kept, so it lists
-  /// again when the thing comes back. A move found here is saved without telling observers, since the reader has the new place.
-  public var pins: [ItemLink] {
-    access(keyPath: \.pins)
-    var links = storedPins
-    let paths = ItemLink.locate(&links)
-
-    if links != storedPins {
-      storedPins = links
-      save()
-    }
-
-    return links.indices.filter { paths[$0] != nil }.map { links[$0] }
-  }
-
-  /// Whether `link` is among the pins, found or missing.
-  public func isPinned(_ link: ItemLink) -> Bool {
-    access(keyPath: \.pins)
-    return storedPins.contains { $0.id == link.id }
-  }
-
-  /// Adds the links to the pins, or removes them, keeping the change only once it is saved.
-  fileprivate func setPinned(_ links: [ItemLink], _ pinning: Bool) throws {
-    var proposed = storedPins
-
-    for link in links {
-      if pinning, !proposed.contains(where: { $0.id == link.id }) { proposed.append(link) }
-
-      if !pinning { proposed.removeAll { $0.id == link.id } }
-    }
-
-    let current = storedPins
-    try withMutation(keyPath: \.pins) {
-      storedPins = proposed
-
-      do {
-        try states?.save(saved, for: path)
-      } catch {
-        storedPins = current
-        throw error
-      }
-    }
+    storedTabs = saved.pinnedTabs ?? []
   }
 
   // MARK: Pinned tabs
 
-  /// The `.tab` links in order. They never move or go missing as file-backed pins do.
+  /// The `.tab` links in order. They never move or go missing as file-backed links do.
   public var pinnedTabs: [ItemLink] {
     access(keyPath: \.pinnedTabs)
     return storedTabs
@@ -123,7 +73,7 @@ public final class ProjectState {
   // MARK: Storage
 
   private var saved: Saved {
-    Saved(changedFilesOnly: changedFilesOnly ? true : nil, transcriptLevel: transcriptLevel == .normal ? nil : transcriptLevel, expandedFolders: expandedFolders.isEmpty ? nil : expandedFolders.sorted(), openedAt: openedAt, pins: storedPins.isEmpty && storedTabs.isEmpty ? nil : storedPins + storedTabs)
+    Saved(changedFilesOnly: changedFilesOnly ? true : nil, transcriptLevel: transcriptLevel == .normal ? nil : transcriptLevel, expandedFolders: expandedFolders.isEmpty ? nil : expandedFolders.sorted(), openedAt: openedAt, pinnedTabs: storedTabs.isEmpty ? nil : storedTabs)
   }
 
   /// Saves a change already made at the end of the main actor's turn, so a run of changes, such as a tree opening folder by folder,
@@ -174,17 +124,6 @@ public final class ProjectStates {
 
   /// When a window last opened each project, by standardized path.
   public var openedDates: [String: Date] { stored.value.compactMapValues(\.openedAt) }
-
-  /// Whether `link` is pinned in its own project.
-  public func isPinned(_ link: ItemLink) -> Bool { state(of: URL(filePath: link.project)).isPinned(link) }
-
-  /// Pins every link in its own project, or unpins them all when each is pinned already. A project's change is kept only once it is
-  /// saved.
-  public func togglePin(_ links: [ItemLink]) throws {
-    let pinning = !links.allSatisfy(isPinned)
-
-    for (project, links) in Dictionary(grouping: links, by: \.project) { try state(of: URL(filePath: project)).setPinned(links, pinning) }
-  }
 
   /// Writes the changes waiting for the end of the main actor's turn, as the app quits.
   public func flush() async {

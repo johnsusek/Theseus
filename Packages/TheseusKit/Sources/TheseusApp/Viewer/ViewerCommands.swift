@@ -229,8 +229,8 @@ extension Viewer: NSMenuItemValidation {
     services.windows.conversation(for: session)?.showFound(turn: turn, query: nil)
   }
 
-  /// A pin's menu on the start page: a file's or server's own menu, then Unpin and Add Bookmark.
-  func pinMenuItems(_ link: ItemLink) -> [NSMenuItem] {
+  /// A bookmark's menu on the start page: a file's or server's own menu, then Remove Bookmark.
+  func bookmarkMenuItems(_ link: ItemLink) -> [NSMenuItem] {
     switch link.kind {
     case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
     case .server:

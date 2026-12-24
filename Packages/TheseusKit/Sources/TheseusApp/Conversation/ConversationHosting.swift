@@ -41,8 +41,8 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
   func connectSidebar(to actions: FileActions) {
     actions.revealInSidebar = { [unowned self] url in revealInSidebar(url) }
     actions.sidebarHolds = { [unowned self] url in files?.holds(url) == true }
-    actions.pinProject = project
-    actions.pinTarget = sessionCommands
+    actions.linkProject = project
+    actions.linkTarget = sessionCommands
   }
 
   package var runCommand: ((_ command: String, _ folder: URL, _ finished: @escaping (_ output: String, _ status: Int32?) -> Void) -> Void)? {

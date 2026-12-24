@@ -181,8 +181,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url), preview: true) }
     container.files.onOpen = { [unowned self] url in current?.showInViewer(.file(url)) }
-    container.files.actions.pinProject = project
-    container.files.actions.pinTarget = sessionCommands
+    container.files.actions.linkProject = project
+    container.files.actions.linkTarget = sessionCommands
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.skills.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.skills.linkTarget = sessionCommands

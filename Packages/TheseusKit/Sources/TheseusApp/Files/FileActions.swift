@@ -45,19 +45,19 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// An item landed at a URL after a rename, a new file or folder, or an undo. A moved item comes with where it was; a new item has nil
   /// and its name should be edited next.
   var onPlace: (URL, URL?) -> Void = { _, _ in }
-  /// The project whose pins and bookmarks the menu's Pin and Add Bookmark add to; nil leaves them out.
-  var pinProject: URL?
-  /// The project window's session commands, which title Pin and Add Bookmark and carry them out.
-  weak var pinTarget: AnyObject?
+  /// The project whose bookmarks the menu's Add Bookmark adds to; nil leaves it out.
+  var linkProject: URL?
+  /// The project window's session commands, which title Add Bookmark and carry it out.
+  weak var linkTarget: AnyObject?
   /// Whether the menu bar's shortcuts reach these commands from the view, so the context menu shows them.
   var showsShortcuts = false
 
-  /// The context menu's items for `urls`, only the commands in `kept` when given, then Pin and Add Bookmark.
+  /// The context menu's items for `urls`, only the commands in `kept` when given, then Add Bookmark.
   func menuItems(for urls: [URL], keeping kept: Set<Selector>? = nil) -> [NSMenuItem] {
     let items = commandItems(for: urls, keeping: kept)
-    guard let pinProject, kept == nil || kept?.contains(#selector(SessionCommands.togglePinned(_:))) == true else { return items }
+    guard let linkProject, kept == nil || kept?.contains(#selector(SessionCommands.toggleBookmark(_:))) == true else { return items }
 
-    return items + [.separator()] + linkMenuItems(urls.map { .file($0, project: pinProject) }, target: pinTarget)
+    return items + [.separator()] + linkMenuItems(urls.map { .file($0, project: linkProject) }, target: linkTarget)
   }
 
   private func commandItems(for urls: [URL], keeping kept: Set<Selector>?) -> [NSMenuItem] {

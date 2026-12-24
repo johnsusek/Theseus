@@ -59,6 +59,25 @@ struct BookmarkStoreTests {
     #expect(BookmarkStore(directory: folder).bookmarks.map(\.key) == [renamed.path, deleted.path])
   }
 
+  @Test func aProjectsBookmarksLeaveOutOtherProjectsAndMissingThings() throws {
+    defer { cleanUp() }
+
+    let kept = try makeFile("kept.md")
+    let trashed = try makeFile("trashed.md")
+    let deleted = try makeFile("deleted.md")
+    let store = BookmarkStore(directory: folder)
+    let task = ItemLink(.task, project: project, key: "build", title: "build")
+    try store.toggleBookmark([task, .file(kept, project: project), .file(trashed, project: project), .file(deleted, project: project), ItemLink(.server, project: other, key: "dev", title: "dev")])
+
+    try FileManager.default.createDirectory(at: folder.appending(path: ".Trash"), withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: trashed, to: folder.appending(path: ".Trash/trashed.md"))
+    try FileManager.default.removeItem(at: deleted)
+    #expect(store.bookmarks(in: project).map(\.key) == ["build", kept.path])
+
+    try Data("back".utf8).write(to: deleted)
+    #expect(store.bookmarks(in: project).map(\.key) == ["build", kept.path, deleted.path])
+  }
+
   @Test func leavesAnUnreadableFileAlone() throws {
     defer { cleanUp() }
 
@@ -84,13 +103,13 @@ struct BookmarkStoreTests {
     #expect(bookmarkSections([], front: nil).isEmpty)
   }
 
-  @Test func listsPinnedFirstInPinOrder() {
-    let split = pinnedFirst(["a", "b", "c", "d"], pinned: ["c", "x", "a"]) { $0 }
-    #expect(split.pinned == ["c", "a"])
+  @Test func listsBookmarkedFirstInBookmarkOrder() {
+    let split = bookmarkedFirst(["a", "b", "c", "d"], bookmarked: ["c", "x", "a"]) { $0 }
+    #expect(split.bookmarked == ["c", "a"])
     #expect(split.rest == ["b", "d"])
 
-    let unpinned = pinnedFirst(["a", "b"], pinned: []) { $0 }
-    #expect(unpinned.pinned.isEmpty)
-    #expect(unpinned.rest == ["a", "b"])
+    let none = bookmarkedFirst(["a", "b"], bookmarked: []) { $0 }
+    #expect(none.bookmarked.isEmpty)
+    #expect(none.rest == ["a", "b"])
   }
 }

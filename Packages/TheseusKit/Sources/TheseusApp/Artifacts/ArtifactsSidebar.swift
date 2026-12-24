@@ -3,8 +3,8 @@ import TheseusCore
 import TheseusUI
 
 /// A project window's artifacts list: the folders in the project with an `artifact.json` or `applet.json`, then the library's, narrowed by the filter
-/// text, the pinned artifacts first under Pinned. It draws as icons or rows, as the window's choice says, and a double click or Return
-/// shows an artifact in the Viewer. The rows' selection is the list's in both, so the grid's follows it.
+/// text, the bookmarked artifacts first under Bookmarks. It draws as icons or rows, as the window's choice says, and a double click or
+/// Return shows an artifact in the Viewer. The rows' selection is the list's in both, so the grid's follows it.
 final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("artifact")
   var onSelect: (LocalArtifact) -> Void = { _ in }
@@ -30,10 +30,10 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     return picker
   }()
 
-  init(discovery: ProjectFiles, window: ProjectWindowState, links: SidebarLinks) {
+  init(discovery: ProjectFiles, window: ProjectWindowState, bookmarks: BookmarkStore) {
     self.discovery = discovery
     self.window = window
-    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.doubleClick, .returnKey], links: links, id: \.folder.path)
+    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.doubleClick, .returnKey], bookmarks: bookmarks, id: \.folder.path)
     grid.onOpen = { [unowned self] in onSelect($0) }
     grid.onSelect = { [unowned self] artifact in
       guard let artifact else { return outline.deselectAll(nil) }
@@ -169,7 +169,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
     if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) }
 
-    grid.show(pinning(sections()), selected: selectedFolder)
+    grid.show(bookmarking(sections()), selected: selectedFolder)
   }
 
   /// The project's artifacts the filter text matches, under a header while the library has some, then the library's.
@@ -185,7 +185,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
   /// The applet's icon or a page's document icon, then the name over the folder as the Files sidebar shows it: from the project, or
   /// under an added folder's name.
   override func cell(for artifact: LocalArtifact, shown: NSView?) -> NSView? {
-    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true, showsBookmark: true)
+    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true)
     let folder = artifact.folder.path
     var place = (folder as NSString).abbreviatingWithTildeInPath
 

@@ -23,10 +23,10 @@ final class FileNode: SidebarRow {
   }
 }
 
-/// A pinned file or folder's row in the Pinned group. It is its own object because the outline knows an item by identity, and a
+/// A bookmarked file or folder's row in the Bookmarks group. It is its own object because the outline knows an item by identity, and a
 /// `FileNode` already has its place in the tree.
 @MainActor
-final class PinnedFileRow: SidebarRow {
+final class BookmarkedFileRow: SidebarRow {
   let url: URL
   var path: String { url.path }
   nonisolated var linkKind: ItemLink.Kind? { .file }
@@ -39,7 +39,7 @@ final class PinnedFileRow: SidebarRow {
 /// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
 /// remembered per project, and filtering leaves them as they were. Selecting a file shows it in the Viewer, Return or a double-click opens it
 /// and Space shows the selection in Quick Look, which follows the selection. Files git has changes to carry a dot, as do the folders holding them, and
-/// git-ignored and hidden items are dimmed. With pins, the tree goes under a Files group below a Pinned group holding a row per pinned
+/// git-ignored and hidden items are dimmed. With bookmarks, the tree goes under a Files group below a Bookmarks group holding a row per bookmarked
 /// file or folder, which the filters narrow as they do the tree. Each folder added to the project is a row above all of it, set off by
 /// a gap; those rows stay where they are and have no git marks.
 final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate, LinkSource {
@@ -54,8 +54,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   let projectState: ProjectState
   let git: UncommittedFiles
   private let bookmarks: BookmarkStore
-  private var pinnedRows: [PinnedFileRow] = []
-  private let pinnedHeader = SidebarHeader(String(localized: SidebarSection.pinnedTitle))
+  private var bookmarkedRows: [BookmarkedFileRow] = []
+  private let bookmarksHeader = SidebarHeader(String(localized: .menuBookmarks))
   private let filesHeader = SidebarHeader(String(localized: .sidebarFiles))
   let outline = FileOutlineView()
   let panelControl = QuickLook()
@@ -184,7 +184,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
     isActive = true
     watch(rootPath)
-    keepCurrent(self) { $0.refreshPins() }
+    keepCurrent(self) { $0.refreshBookmarks() }
     // Cells read their bookmark as the outline makes them, so reading the bookmarks here follows them for the cells made already.
     keepCurrent(self) { sidebar in
       _ = sidebar.bookmarks.bookmarks
@@ -192,32 +192,32 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     }
   }
 
-  // MARK: Pins
+  // MARK: Bookmarks
 
-  /// The pinned rows the filters let through; with none, the tree is the outline's top level.
-  private var shownPins: [PinnedFileRow] {
-    guard isFiltered else { return pinnedRows }
+  /// The bookmarked rows the filters let through; with none, the tree is the outline's top level.
+  private var shownBookmarks: [BookmarkedFileRow] {
+    guard isFiltered else { return bookmarkedRows }
 
-    return pinnedRows.filter { (!changedOnly || changed[$0.path] != nil) && matches?.contains($0.path) != false }
+    return bookmarkedRows.filter { (!changedOnly || changed[$0.path] != nil) && matches?.contains($0.path) != false }
   }
 
-  /// The outline item whose children are the project folder's: the Files group while pins show, else the top level.
-  private var rootItem: AnyObject? { shownPins.isEmpty ? nil : filesHeader }
+  /// The outline item whose children are the project folder's: the Files group while bookmarks show, else the top level.
+  private var rootItem: AnyObject? { shownBookmarks.isEmpty ? nil : filesHeader }
 
-  /// Lists the project's pinned files and folders anew when they changed, keeping each row's object.
-  private func refreshPins() {
+  /// Lists the project's bookmarked files and folders anew when they changed, keeping each row's object.
+  private func refreshBookmarks() {
     guard isActive else { return }
 
-    let urls = projectState.pins.filter { $0.kind == .file }.map { URL(filePath: $0.key) }
-    guard urls.map(\.path) != pinnedRows.map(\.path) else { return }
+    let urls = bookmarks.bookmarks(in: root).filter { $0.kind == .file }.map { URL(filePath: $0.key) }
+    guard urls.map(\.path) != bookmarkedRows.map(\.path) else { return }
 
-    let old = Dictionary(pinnedRows.map { ($0.path, $0) }) { first, _ in first }
-    pinnedRows = urls.map { old[$0.path] ?? PinnedFileRow($0) }
+    let old = Dictionary(bookmarkedRows.map { ($0.path, $0) }) { first, _ in first }
+    bookmarkedRows = urls.map { old[$0.path] ?? BookmarkedFileRow($0) }
     reloadFiltered()
   }
 
   private func expandHeaders() {
-    for header in [pinnedHeader, filesHeader] where outline.row(forItem: header) >= 0 { outline.expandItem(header) }
+    for header in [bookmarksHeader, filesHeader] where outline.row(forItem: header) >= 0 { outline.expandItem(header) }
   }
 
   // MARK: Added folders
@@ -268,25 +268,25 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
   func node(at row: Int) -> FileNode? { outline.item(atRow: row) as? FileNode }
   var selectedNodes: [FileNode] { outline.selectedRowIndexes.compactMap(node(at:)) }
-  /// The selected tree and pinned rows' items.
+  /// The selected tree and bookmarked rows' items.
   var selectedURLs: [URL] { outline.selectedRowIndexes.compactMap(url(at:)) }
-  func url(at row: Int) -> URL? { node(at: row)?.url ?? (outline.item(atRow: row) as? PinnedFileRow)?.url }
+  func url(at row: Int) -> URL? { node(at: row)?.url ?? (outline.item(atRow: row) as? BookmarkedFileRow)?.url }
   func folderPath(of item: Any?) -> String { (item as? FileNode)?.path ?? rootPath }
 
-  /// An outline item's rows: at the top, the added folders and their gap, then the groups while pins show or else the project's items;
-  /// the pinned rows; or a folder's shown items.
+  /// An outline item's rows: at the top, the added folders and their gap, then the groups while bookmarks show or else the project's
+  /// items; the bookmarked rows; or a folder's shown items.
   private func children(of item: Any?) -> [AnyObject] {
     if item == nil {
-      let tree: [AnyObject] = shownPins.isEmpty ? visible(rootPath) : [pinnedHeader, filesHeader]
+      let tree: [AnyObject] = shownBookmarks.isEmpty ? visible(rootPath) : [bookmarksHeader, filesHeader]
       let tops = shownFolders
       guard !tops.isEmpty else { return tree }
 
       return tops + [foldersGap] + tree
     }
 
-    if item as? SidebarHeader === pinnedHeader { return shownPins }
+    if item as? SidebarHeader === bookmarksHeader { return shownBookmarks }
 
-    if item is PinnedFileRow || isGap(item) { return [] }
+    if item is BookmarkedFileRow || isGap(item) { return [] }
 
     return visible(folderPath(of: item))
   }
@@ -383,8 +383,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     selectPending(in: fresh)
     continueReveal()
     scheduleIgnoreRefresh()
-    // A pinned item may have come or gone when names did. Locating pins reads their bookmark data, so a change that only rewrites files skips it.
-    if Set(old.keys) != kept { refreshPins() }
+    // A bookmarked item may have come or gone when names did. Locating bookmarks reads their bookmark data, so a change that only rewrites files skips it.
+    if Set(old.keys) != kept { refreshBookmarks() }
   }
 
   /// Stops following a folder that went away, and everything listed under it.
@@ -607,7 +607,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
       if let node = node(at: row) { show(node, in: cell) }
 
-      if let pinned = outline.item(atRow: row) as? PinnedFileRow { show(pinned, in: cell) }
+      if let bookmarked = outline.item(atRow: row) as? BookmarkedFileRow { show(bookmarked, in: cell) }
     }
   }
 
@@ -622,9 +622,9 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     cell.bookmark.isBookmarked = bookmarks.isBookmarked(node, in: root)
   }
 
-  /// A pinned row: its name, then its folder in the secondary color, relative to the project or under an added folder's name.
-  private func show(_ pinned: PinnedFileRow, in cell: FileCell) {
-    let folder = pinned.url.deletingLastPathComponent().path
+  /// A bookmarked row: its name, then its folder in the secondary color, relative to the project or under an added folder's name.
+  private func show(_ bookmarked: BookmarkedFileRow, in cell: FileCell) {
+    let folder = bookmarked.url.deletingLastPathComponent().path
     var place: String? = (folder as NSString).abbreviatingWithTildeInPath
 
     if folder == rootPath {
@@ -635,9 +635,9 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
       place = added.name + folder.dropFirst(added.path.count)
     }
 
-    cell.show(name: pinned.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: pinned.path), dimmed: false, change: changed[pinned.path], unwatched: false, detail: place)
-    cell.bookmark.isBookmarked = bookmarks.isBookmarked(pinned, in: root)
-    cell.toolTip = pinned.path
+    cell.show(name: bookmarked.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: bookmarked.path), dimmed: false, change: changed[bookmarked.path], unwatched: false, detail: place)
+    cell.bookmark.isBookmarked = false
+    cell.toolTip = bookmarked.path
   }
 
   // MARK: Outline
@@ -670,8 +670,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
     let cell = outlineView.makeView(withIdentifier: FileCell.identifier, owner: nil) as? FileCell ?? FileCell()
 
-    if let pinned = item as? PinnedFileRow {
-      show(pinned, in: cell)
+    if let bookmarked = item as? BookmarkedFileRow {
+      show(bookmarked, in: cell)
       return cell
     }
 
@@ -686,7 +686,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
     if let node = item as? FileNode { return node.name }
 
-    return (item as? PinnedFileRow)?.url.lastPathComponent
+    return (item as? BookmarkedFileRow)?.url.lastPathComponent
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
@@ -718,9 +718,9 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     let rows = outline.selectedRowIndexes
     guard rows.count == 1, let row = rows.first else { return }
 
-    // A pinned folder shows where it is in the tree.
-    if let pinned = outline.item(atRow: row) as? PinnedFileRow {
-      return isFolder(pinned.url) ? reveal(pinned.url) : onSelect(pinned.url)
+    // A bookmarked folder shows where it is in the tree.
+    if let bookmarked = outline.item(atRow: row) as? BookmarkedFileRow {
+      return isFolder(bookmarked.url) ? reveal(bookmarked.url) : onSelect(bookmarked.url)
     }
 
     guard let node = node(at: row), !node.isFolder else { return }

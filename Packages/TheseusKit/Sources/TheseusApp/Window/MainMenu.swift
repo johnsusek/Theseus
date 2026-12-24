@@ -290,7 +290,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
   // BookmarksMenuDelegate.commandCount counts these.
   bookmarks.items = [
     item(.bookmarkAdd, #selector(SessionCommands.toggleBookmark(_:)), "d", [.command, .shift]),
-    item(.menuConversationPin, #selector(SessionCommands.togglePinned(_:)), "p"),
     item(.bookmarkEdit, #selector(AppActions.editBookmarks(_:))),
     .separator()
   ]
@@ -314,6 +313,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     item(.menuConversationOpenInNewWindow, #selector(SessionCommands.openInNewWindow(_:))),
     item(.menuConversationMarkAsRead, #selector(SessionCommands.markSessionsRead(_:))),
     item(.menuConversationRename, #selector(SessionCommands.renameSession(_:))),
+    item(.menuConversationPin, #selector(SessionCommands.togglePinned(_:)), "p"),
     item(.menuConversationArchive, #selector(SessionCommands.toggleArchived(_:)), "d"),
     sessionSubmenu(.menuConversationMoveToFolder, .folder),
     .separator(),

@@ -89,9 +89,9 @@ extension AppServices {
 }
 
 extension ProjectWindowController {
-  /// Opens a pin or bookmark in this window: a conversation, a file in the Viewer, a folder in the Files list, an artifact's page, a
-  /// server or task as its Run row's double click does, a trigger in the Triggers list, a command in the Skills list, and a page in the
-  /// Viewer. A pinned tab's link lives only in the Viewer's strip.
+  /// Opens a bookmark in this window: a conversation, a file in the Viewer, a folder in the Files list, an artifact's page, a server or
+  /// task as its Run row's double click does, a trigger in the Triggers list, a command in the Skills list, and a page in the Viewer. A
+  /// pinned tab's link lives only in the Viewer's strip.
   func open(_ link: ItemLink) {
     let url = URL(filePath: link.key)
 

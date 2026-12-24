@@ -165,11 +165,11 @@ public struct ViewerServer: Equatable {
   }
 }
 
-/// A pinned file, artifact, trigger, server or task the start page lists first.
-public struct ViewerPin: Equatable {
-  /// What the pin opens.
+/// A bookmarked file, artifact, trigger, server or task the start page lists.
+public struct ViewerBookmark: Equatable {
+  /// What the bookmark opens.
   public var link: ItemLink
-  /// A pinned server's page and state, for its icon.
+  /// A bookmarked server's page and state, for its icon.
   public var server: ViewerServer?
 
   public init(link: ItemLink, server: ViewerServer? = nil) {
@@ -178,18 +178,18 @@ public struct ViewerPin: Equatable {
   }
 }
 
-/// What the start page lists: the conversation's mod panes, the project's pins and the project's other servers.
+/// What the start page lists: the conversation's mod panes, the project's bookmarks and the project's other servers.
 public struct ViewerHomeContent: Equatable {
   /// The conversation's mod panes.
   public var mods: [ViewerItem] = []
-  /// The project's pins.
-  public var pinned: [ViewerPin] = []
-  /// The project's servers that are not pinned.
+  /// The project's bookmarks.
+  public var bookmarked: [ViewerBookmark] = []
+  /// The project's servers that are not bookmarked.
   public var servers: [ViewerServer] = []
 
-  public init(mods: [ViewerItem] = [], pinned: [ViewerPin] = [], servers: [ViewerServer] = []) {
+  public init(mods: [ViewerItem] = [], bookmarked: [ViewerBookmark] = [], servers: [ViewerServer] = []) {
     self.mods = mods
-    self.pinned = pinned
+    self.bookmarked = bookmarked
     self.servers = servers
   }
 }

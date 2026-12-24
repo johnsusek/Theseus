@@ -145,7 +145,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``ViewerItemHistory``
 - ``ViewerTarget``
 - ``ViewerServer``
-- ``ViewerPin``
+- ``ViewerBookmark``
 - ``ViewerHomeContent``
 - ``ViewerHomeSettings``
 - ``ModAddress``
@@ -290,7 +290,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 
 - ``ItemLink``
 - ``BookmarkStore``
-- ``pinnedFirst(_:pinned:key:)``
+- ``bookmarkedFirst(_:bookmarked:key:)``
 - ``bookmarkSections(_:front:)``
 
 ### Browser

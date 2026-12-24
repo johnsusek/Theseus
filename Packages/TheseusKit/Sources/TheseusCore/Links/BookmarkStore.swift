@@ -34,6 +34,13 @@ public final class BookmarkStore {
     return Array(zip(links, paths))
   }
 
+  /// The bookmarks of `project` whose things are there, in order, each file-backed one at where its thing is now.
+  public func bookmarks(in project: URL) -> [ItemLink] {
+    let project = project.standardizedFileURL.path
+
+    return locatedBookmarks().compactMap { $0.link.project == project && $0.path != nil ? $0.link : nil }
+  }
+
   /// Whether a bookmark with the same id as `link` exists.
   public func isBookmarked(_ link: ItemLink) -> Bool { bookmarks.contains { $0.id == link.id } }
 
