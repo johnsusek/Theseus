@@ -1,11 +1,6 @@
 # Ways Theseus is better than the official app
-
-- Drag out any file or folder link out of the transcript into other apps
-- View and delete project memories
-- Triggers beyond simple scheduling: anything Shortcuts can trigger on & more
-
-
 ## General
+
 - Not an Everything App
 - Native macOS app, 100% pure Swift; no Node or python hiding under the covers
 - Does not hog memory
@@ -79,3 +74,6 @@
 ## Misc
 - Run: Claude launch.json, supports VSCode tasks
 - Desktop widgets that track your _rate_ of quota usage
+- Drag out any file or folder link out of the transcript into other apps
+- View and delete project memories
+- Triggers beyond simple scheduling: anything Shortcuts can trigger on & more
