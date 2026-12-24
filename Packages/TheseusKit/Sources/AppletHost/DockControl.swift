@@ -33,11 +33,11 @@ final class DockControl {
       self.connection = connection
       return try JSONEncoder().encode(ControlHello(applets: host.statuses(), executable: launchedExecutable, isWorking: host.isWorking))
     case .make(let name):
-      return try JSONEncoder().encode(try await conversations().make(named: name))
+      return try JSONEncoder().encode(try await conversations().make(named: name).path)
     case .open(let applet):
-      return try JSONEncoder().encode(try await conversations().open(try DockHost.libraryFolder(of: applet)))
+      return try JSONEncoder().encode(try await conversations().open(try DockHost.libraryFolder(of: applet)).path)
     case .dock(let applet, let transcript, let settings):
-      return try JSONEncoder().encode(try await conversations().dock(try DockHost.libraryFolder(of: applet), forking: transcript.map { URL(filePath: $0) }, settings: settings))
+      return try JSONEncoder().encode(try await conversations().dock(try DockHost.libraryFolder(of: applet), forking: transcript.map { URL(filePath: $0) }, settings: settings).path)
     case .settle(let applet):
       return try JSONEncoder().encode(try await host.settle(applet, evenIfHeld: false))
     case .saveBatch(let applet, let changes):

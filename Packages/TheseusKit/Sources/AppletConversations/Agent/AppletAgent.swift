@@ -125,7 +125,7 @@ public final class AppletAgent: DockConversations {
 
   // MARK: What Theseus asks
 
-  package func make(named name: String) async throws -> ControlBundle {
+  package func make(named name: String) async throws -> URL {
     let folder = try AppletBundle.createEntry(named: name)
     let key = ArtifactRegistry.key(for: folder)
     let sources = try LocalArtifact.sourceHashes(in: folder)
@@ -137,9 +137,9 @@ public final class AppletAgent: DockConversations {
     return try await bundles.bundle(of: folder)
   }
 
-  package func open(_ folder: URL) async throws -> ControlBundle { try await bundles.bundle(of: folder) }
+  package func open(_ folder: URL) async throws -> URL { try await bundles.bundle(of: folder) }
 
-  package func dock(_ folder: URL, forking transcript: URL?, settings: SessionSettings) async throws -> ControlBundle {
+  package func dock(_ folder: URL, forking transcript: URL?, settings: SessionSettings) async throws -> URL {
     let bundle = try await bundles.bundle(of: folder)
 
     if let transcript { Task { await panels.startDocked(folder, forking: transcript, settings: settings) } }

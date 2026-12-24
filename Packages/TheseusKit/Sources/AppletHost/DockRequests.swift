@@ -1,11 +1,19 @@
 import AppKit
 import TheseusCore
 
-/// What an applet's code asks of its host through `theseus`: links, fetches, questions to Claude, the clipboard and its attachments. An
-/// applet in the Dock has no project window, so the calls that act on one are refused.
+/// What an applet's code asks of its host through `theseus`: links, fetches, questions to Claude, the clipboard, its attachments and its
+/// Claude panel's prompt. An applet in the Dock has no project window, so the calls that act on one are refused.
 extension DockHost {
   /// The largest thumbnail an applet gets back.
   private static let thumbnailLimit = 1 << 20
+  /// The HID events that count as the person using the applet. Events the applet's code posts in its own process never reach the HID
+  /// system's state.
+  private static let inputEvents: [CGEventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]
+
+  /// Whether the applet may add to its panel's prompt: it is the frontmost app, and the person clicked or typed within the last second.
+  nonisolated static func mayInsert(applet: String, frontmost: String?, secondsSinceInput: Double) -> Bool {
+    frontmost == AppletBundle.identifier(for: applet) && secondsSinceInput <= 1
+  }
 
   /// Answers a request from the applet's own process, whatever applet the request names.
   func answer(_ applet: DockApplet, request encoded: Data) async throws -> Data {
@@ -19,8 +27,16 @@ extension DockHost {
     }
 
     switch request {
-    case .insertIntoPrompt, .openTab, .showList:
-      throw ToolFailure("\(name) runs in its own process, which has no project window, prompt, tabs or sidebar lists.")
+    case .insertIntoPrompt(let text):
+      let idle = Self.inputEvents.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+      guard Self.mayInsert(applet: applet.id, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier, secondsSinceInput: idle) else {
+        throw ToolFailure("Interact with this applet before it can add to the prompt.")
+      }
+      guard let conversations else { throw ToolFailure("The applet's Claude panel is not ready.") }
+
+      try conversations.insertIntoPrompt(text, in: applet.folder)
+    case .openTab, .showList:
+      throw ToolFailure("\(name) runs in its own process, which has no project window, tabs or sidebar lists.")
     case .openWindow:
       throw ToolFailure("\(name)'s process opens its own windows.")
     case .open(let url):

@@ -48,7 +48,7 @@ extension AppServices {
   }
 }
 
-/// A sheet on the key window, or an alert of its own when Theseus shows none, as when an applet started it hidden.
+/// A sheet on the key window, or an alert of its own when Theseus shows no window.
 @MainActor
 func presentAppletError(_ error: any Error, as title: String) {
   if let window = NSApp.keyWindow { return showError(error, as: title, on: window) }

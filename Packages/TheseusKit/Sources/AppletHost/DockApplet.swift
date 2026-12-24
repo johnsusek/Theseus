@@ -26,7 +26,6 @@ final class DockApplet {
   var logBudget = (second: 0, count: 0)
   /// The applet's unsaved edits as its process last reported them, handed to its next process.
   var drafts: Data?
-  var isActive = false
   /// The applet's key window, in screen coordinates.
   var frame = CGRect.zero
   /// What the banner in the applet's windows says now, so a build's progress does not send it again.

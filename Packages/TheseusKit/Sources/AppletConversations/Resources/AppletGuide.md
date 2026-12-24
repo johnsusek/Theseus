@@ -38,6 +38,7 @@ A view reaches Theseus through `@Environment(\.theseus) private var theseus`:
 - `theseus.log("text")` writes a line read_console_messages returns.
 - `theseus.openWindow(id: "shopping")` opens another window.
 - `theseus.copy("text")` sets the clipboard.
+- `theseus.insertIntoPrompt("text")` adds text to the prompt in this panel without sending it, and shows the panel. It works only right after the person clicks or types in the applet.
 - `theseus.task { await refresh() }` runs async work that is cancelled when the applet reloads or the window closes.
 - `try await theseus.fetch(url)`, or `fetch(TheseusRequest(url:method:headers:body:))`, makes an HTTPS request and returns status, headers and body. It needs the `fetch` capability.
 - `try await theseus.ask("prompt")` returns a short answer from Claude with no tools, 50 a day. It needs the `ask` capability.

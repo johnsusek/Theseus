@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// The applet's way to its Claude panel, which Theseus owns and the agent starts Theseus for: the toolbar button and menu command that
+/// The applet's way to its Claude panel, which the agent owns: the toolbar button and menu command that
 /// show it, the activation reports that hide it while another app is in front, and the banner for a build that fails outside a turn.
 @MainActor @Observable
 final class ShellClaude {
@@ -13,7 +13,7 @@ final class ShellClaude {
   /// A trigger's run works on new files, which the Claude button shows.
   var isWorking = false
 
-  /// The key window's frame, which Theseus places the panel beside the first time.
+  /// The key window's frame, which the agent places the panel beside the first time.
   private var keyFrame: NSRect { (NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible })?.frame ?? .zero }
 
   func start() {

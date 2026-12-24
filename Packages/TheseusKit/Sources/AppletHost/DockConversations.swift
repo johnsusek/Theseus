@@ -25,12 +25,12 @@ package enum DockEvent: Sendable {
 package protocol DockConversations: AnyObject {
   func handle(_ event: DockEvent, of folder: URL)
   /// File > New Theseus Applet: a library entry named `name` and its bundle.
-  func make(named name: String) async throws -> ControlBundle
+  func make(named name: String) async throws -> URL
   /// The applet's bundle, written first when it is missing.
-  func open(_ folder: URL) async throws -> ControlBundle
+  func open(_ folder: URL) async throws -> URL
   /// Add to Dock, once Theseus moved the applet into the library: its bundle. Given the transcript of the conversation that last showed
   /// the applet, the panel forks that conversation with `settings` and sends the dock prompt.
-  func dock(_ folder: URL, forking transcript: URL?, settings: SessionSettings) async throws -> ControlBundle
+  func dock(_ folder: URL, forking transcript: URL?, settings: SessionSettings) async throws -> URL
   /// `insertIntoPrompt(_:)` from the applet's code, once the person clicked or typed in it.
   func insertIntoPrompt(_ text: String, in folder: URL) throws
 }

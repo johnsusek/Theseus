@@ -53,7 +53,8 @@ public final class TheseusContext {
   }
 
   /// Adds up to 64 KB of text to the end of the shown conversation's prompt without sending it, after a click or keystroke in this
-  /// applet. Each interaction permits one request.
+  /// applet; for an applet in the Dock, the prompt of its Claude panel, which then shows. Each interaction in a Viewer tab permits one
+  /// request.
   public func insertIntoPrompt(_ text: String) { perform(.insertIntoPrompt(text)) }
 
   /// Opens an http or https page in the shown conversation's Viewer. Needs the `open` capability. SwiftUI's `Link` and `openURL`

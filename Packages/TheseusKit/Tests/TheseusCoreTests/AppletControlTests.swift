@@ -34,7 +34,7 @@ import Testing
   }
 
   @Test func aStatusKeepsHowTheBuildStands() throws {
-    let status = ControlStatus(applet: "home", isConnected: true, isActive: true, frame: CGRect(x: 1, y: 2, width: 3, height: 4), build: .failed)
+    let status = ControlStatus(applet: "home", isConnected: true, build: .failed)
     guard case .status(let received) = try ControlEvent(message: ControlEvent.status(status).message()) else { Issue.record("status did not round-trip"); return }
 
     #expect(received == status)

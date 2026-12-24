@@ -55,7 +55,7 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
 }
 
 extension ConversationController {
-  /// Every conversation in Theseus shows in a project window, the quick conversation or an applet's panel.
+  /// Every conversation in Theseus shows in a project window or the quick conversation.
   var projectWindow: ProjectWindowController { host as! ProjectWindowController }
   var services: AppServices { projectWindow.services }
   /// A project window makes a Viewer for each of its conversations.

@@ -143,7 +143,7 @@ package final class DockHost {
   }
 
   private func status(of applet: DockApplet) -> ControlStatus {
-    ControlStatus(applet: applet.id, isConnected: applet.runner != nil, isActive: applet.isActive, frame: applet.frame, build: applet.buildState)
+    ControlStatus(applet: applet.id, isConnected: applet.runner != nil, build: applet.buildState)
   }
 
   /// Tells Theseus how the applet stands when that changed.
@@ -213,7 +213,6 @@ package final class DockHost {
 
       applet.runner = process.runner
       applet.processChanged()
-      applet.isActive = false
       trust(applet)
       serve(applet)
       sendTriggers(applet)
@@ -240,7 +239,6 @@ package final class DockHost {
     stopServing(applet)
     applet.runner = nil
     applet.processChanged()
-    applet.isActive = false
     report(applet)
     conversations?.handle(.ended, of: applet.folder)
     Task { await commit(applet, AppletVersions.editsMessage) }
@@ -497,10 +495,8 @@ package final class DockHost {
   private func handle(_ event: AppletListener.ShellEvent, of applet: DockApplet) {
     switch event {
     case .activation(let active, let frame):
-      applet.isActive = active
       if !frame.isEmpty { applet.frame = frame }
 
-      report(applet)
       conversations?.handle(.activation(active: active, frame: applet.frame), of: applet.folder)
     case .showPanel(let frame):
       conversations?.handle(.showPanel(frame: frame), of: applet.folder)

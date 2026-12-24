@@ -1,5 +1,4 @@
 import AppKit
-import AppletHost
 import ClaudeEngine
 import ClaudeWorkspace
 import ConversationKit

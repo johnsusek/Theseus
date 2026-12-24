@@ -43,7 +43,7 @@ final class AppletBundles {
   }
 
   /// The applet's bundle, written first when it is missing, for Theseus to open.
-  func bundle(of folder: URL) async throws -> ControlBundle {
+  func bundle(of folder: URL) async throws -> URL {
     var record = try AppletBundle.record(of: folder)
 
     if record.map({ !FileManager.default.fileExists(atPath: $0.bundle) }) ?? true {
@@ -55,15 +55,13 @@ final class AppletBundles {
 
     guard let record else { throw ToolFailure("The applet's bundle was not written.") }
 
-    return ControlBundle(folder: folder.path, bundle: record.bundle)
+    return record.bundleURL
   }
 
   /// Opens the applet from the agent, for Claude's `build`. The agent is never the active app, so the applet may open behind the one in
   /// front.
   func open(_ folder: URL) async throws {
-    let bundle = try await bundle(of: folder)
-
-    try await NSWorkspace.shared.openApplication(at: URL(filePath: bundle.bundle, directoryHint: .isDirectory), configuration: NSWorkspace.OpenConfiguration())
+    try await NSWorkspace.shared.openApplication(at: try await bundle(of: folder), configuration: NSWorkspace.OpenConfiguration())
   }
 
   /// The applet's manifest `symbol` or `tint` changed: writes the new icon into the bundle, signs it again, which records the new code

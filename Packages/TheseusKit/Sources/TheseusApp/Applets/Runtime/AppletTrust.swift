@@ -106,21 +106,6 @@ public final class AppletTrust {
     return String(localized: .appletApprovalSidebarKnown(titles: titles.formatted(.list(type: .and))))
   }
 
-  /// What the applet's manifest declares beyond its grants, as approval page lines; empty when nothing waits.
-  func pendingGrantLines(of folder: URL) -> [String] {
-    do {
-      let pending = decisions.readable?.pendingGrants(of: folder, manifest: try ManifestCheck(folder: folder).manifest) ?? [:]
-      guard !pending.isEmpty else { return [] }
-
-      let grants = AppletGrants(declared: pending)
-
-      return (grants.capabilities.isEmpty ? [] : grants.approvalLines(marking: [])) + (grants.unknown.isEmpty ? [] : [String(localized: .appletApprovalNewer)])
-    } catch {
-      log.error("Manifest of \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return []
-    }
-  }
-
   // MARK: Decisions
 
   /// Turns an applet on or off. Turning on also clears a crash. An applet turned off gives up its runner, and its tabs and lists
@@ -187,21 +172,10 @@ public final class AppletTrust {
     runtime.loadedApplet(at: key)?.announce()
   }
 
-  /// Records the user's vouch for an applet: `sources` carried from the applet Add to Dock moved, or for an applet the user just made with
-  /// New Theseus Applet, its sources as they are now.
-  func vouchForApplet(_ folder: URL, sources: [String: String]? = nil) throws {
+  /// Carries the user's vouch for an applet to the library folder Add to Dock moved it to.
+  func vouchForApplet(_ folder: URL, sources: [String: String]) throws {
     let key = ArtifactRegistry.key(for: folder)
-    let vouch = try sources ?? LocalArtifact.sourceHashes(in: folder)
-    guard editRegistry({ $0.artifacts[key, default: .init()].vouch = vouch }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
-  }
-
-  /// The person's click on the panel's card: the applet in the Dock is granted every capability its manifest declares now that this
-  /// Theseus knows. The agent, which runs it, started it with no grants and hears of this one when the registry is saved.
-  func grantApplet(_ folder: URL) throws {
-    let path = ArtifactRegistry.key(for: folder)
-    let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { TheseusCore.AppletCapability(rawValue: $0.key) != nil }
-    let saved = editRegistry { $0.artifacts[path, default: .init()].granted = known }
-    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
+    guard editRegistry({ $0.artifacts[key, default: .init()].vouch = sources }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
   }
 
   /// A Theseus session's Write, Edit, MultiEdit or NotebookEdit saved `file`, so a source of an applet the user vouched for keeps

@@ -26,15 +26,15 @@ public final class AppletProcesses {
   // MARK: Commands
 
   /// File > New Theseus Applet: a library entry named `name`, which the person vouches for, and its bundle, opened.
-  func make(named name: String) async throws { try await open(JSONDecoder().decode(ControlBundle.self, from: call(.make(name: name)))) }
+  func make(named name: String) async throws { try await open(JSONDecoder().decode(String.self, from: call(.make(name: name)))) }
 
   /// Opens the applet's bundle, which the agent writes first when it is missing.
-  func open(_ folder: URL) async throws { try await open(JSONDecoder().decode(ControlBundle.self, from: call(.open(applet: AppletBundle.id(of: folder))))) }
+  func open(_ folder: URL) async throws { try await open(JSONDecoder().decode(String.self, from: call(.open(applet: AppletBundle.id(of: folder))))) }
 
   /// Add to Dock, once the applet is in the library: opens its bundle, and the agent forks the conversation whose transcript is
   /// `transcript` into the applet's panel.
   func dock(_ folder: URL, forking transcript: URL?, settings: SessionSettings) async throws {
-    try await open(JSONDecoder().decode(ControlBundle.self, from: call(.dock(applet: AppletBundle.id(of: folder), transcript: transcript?.path, settings: settings))))
+    try await open(JSONDecoder().decode(String.self, from: call(.dock(applet: AppletBundle.id(of: folder), transcript: transcript?.path, settings: settings))))
   }
 
   /// The Projects window Artifacts list's Move to Trash: the applet quits, and its bundle, library entry and builds go to the Trash.
@@ -50,11 +50,12 @@ public final class AppletProcesses {
     return try await settle(folder)
   }
 
-  private func open(_ bundle: ControlBundle) async throws {
+  /// Opens the bundle at `path`, which the agent wrote.
+  private func open(_ path: String) async throws {
     let configuration = NSWorkspace.OpenConfiguration()
 
     configuration.activates = true
-    try await NSWorkspace.shared.openApplication(at: URL(filePath: bundle.bundle, directoryHint: .isDirectory), configuration: configuration)
+    try await NSWorkspace.shared.openApplication(at: URL(filePath: path, directoryHint: .isDirectory), configuration: configuration)
   }
 
   // MARK: What the agent knows

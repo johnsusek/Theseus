@@ -17,13 +17,14 @@ package protocol AppletControlEventsProtocol {
 package enum ControlCall: RunnerMessage {
   /// Theseus's first message, replied to with a JSON `ControlHello`.
   case hello
-  /// File > New Theseus Applet: a library entry named `name`, which the person vouches for, and its bundle, replied to with a JSON
-  /// `ControlBundle` for Theseus to open.
+  /// File > New Theseus Applet: a library entry named `name`, which the person vouches for, and its bundle, replied to with the bundle's
+  /// path as a JSON string for Theseus to open, so the applet comes to the front.
   case make(name: String)
-  /// The applet's bundle, written first when it is missing, replied to with a JSON `ControlBundle` for Theseus to open.
+  /// The applet's bundle, written first when it is missing, replied to with its path as a JSON string for Theseus to open.
   case open(applet: String)
-  /// Add to Dock, once Theseus moved the applet into the library: its bundle, replied to with a JSON `ControlBundle`. Given the transcript
-  /// of the conversation that last showed the applet, the applet's panel forks it with `settings` and asks the fork to write CLAUDE.md.
+  /// Add to Dock, once Theseus moved the applet into the library: its bundle, replied to with its path as a JSON string. Given the
+  /// transcript of the conversation that last showed the applet, the applet's panel forks it with `settings` and asks the fork to write
+  /// CLAUDE.md.
   case dock(applet: String, transcript: String?, settings: SessionSettings)
   /// Waits up to 30 seconds for the applet's process, then until its newest sources are built and loaded. Replied to with a JSON
   /// `ControlSettled`.
@@ -34,17 +35,6 @@ package enum ControlCall: RunnerMessage {
   case trash(applet: String)
   /// Theseus saved the registry, so every running applet's approval and grants are read again.
   case registryChanged
-}
-
-/// An applet's library folder and its bundle, which Theseus opens itself so the applet comes to the front.
-package struct ControlBundle: Codable, Sendable {
-  package var folder: String
-  package var bundle: String
-
-  package init(folder: String, bundle: String) {
-    self.folder = folder
-    self.bundle = bundle
-  }
 }
 
 /// One data file of a batch: what it holds afterwards, nil to remove it, and what it held before, nil when it was not there.
@@ -61,7 +51,7 @@ package struct ControlDataChange: Codable, Sendable {
 }
 
 package enum ControlEvent: RunnerMessage {
-  /// An applet's process connected or ended, came to the front or left it, or its build changed state.
+  /// An applet's process connected or ended, or its build changed state.
   case status(ControlStatus)
   /// A turn started in an applet's conversation while none ran, or the last one ended.
   case working(Bool)
@@ -77,16 +67,11 @@ package struct ControlStatus: Codable, Equatable, Sendable {
 
   package var applet: String
   package var isConnected: Bool
-  package var isActive: Bool
-  /// The applet's key window, in screen coordinates, or zero with none.
-  package var frame: CGRect
   package var build: Build
 
-  package init(applet: String, isConnected: Bool, isActive: Bool, frame: CGRect, build: Build) {
+  package init(applet: String, isConnected: Bool, build: Build) {
     self.applet = applet
     self.isConnected = isConnected
-    self.isActive = isActive
-    self.frame = frame
     self.build = build
   }
 }
