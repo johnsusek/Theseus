@@ -1063,7 +1063,7 @@
     },
     "projects.section.run": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Run" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Runners" } } }
     },
     "projects.run.column.kind": {
       "extractionState": "manual",
@@ -4752,7 +4752,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run"
+            "value": "Runners"
           }
         }
       }
