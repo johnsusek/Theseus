@@ -163,7 +163,7 @@ package final class MeterListController: NSViewController {
 /// view that opened it through, so the control's action closes it instead of closing and reopening it.
 @MainActor
 package final class ControlPopover: NSObject, NSPopoverDelegate {
-  private(set) var popover: NSPopover?
+  package private(set) var popover: NSPopover?
   /// The view under the click that opened the popover, nil when a key or menu command opened it.
   private weak var opener: NSView?
 

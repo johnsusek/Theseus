@@ -59,6 +59,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   private(set) lazy var sessionCommands = SessionCommands(context: context, split: split, listed: listed)
   private(set) lazy var triggerApproval = TriggerApproval(context: context, split: split)
   private let planPopover = ControlPopover()
+  private let changedFilesPopover = ControlPopover()
   private let projectPopover = PullDownPopover(width: 320, heightKey: "ProjectPickerHeight")
   private let sessionPopover = PullDownPopover(width: 360, heightKey: "SessionPickerHeight")
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
@@ -331,6 +332,24 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     window?.makeFirstResponder(conversation.focusView)
   }
 
+  /// The toolbar's Changed Files item: the files git has changes to in a popover, as the sidebar's tree shows them with its Changed
+  /// Files Only filter on. The popover is as tall as the changed files and the folders holding them, up to a limit.
+  @objc func showChangedFiles(_ sender: Any?) {
+    if let open = changedFilesPopover.popover { return open.close() }
+
+    guard let item = sender as? NSToolbarItem, let files else { return }
+
+    let list = FileSidebar(root: project, discovery: files.discovery, projectState: files.projectState, git: files.git, bookmarks: services.bookmarkStore, changedOnly: true)
+    list.onSelect = files.onSelect
+    list.onOpen = files.onOpen
+    list.actions.pinProject = project
+    list.actions.pinTarget = sessionCommands
+    list.activate(SidebarActivation(.files))
+    let rows = markedPaths(files.git.paths, root: project).count
+    list.preferredContentSize = NSSize(width: 320, height: min(max(rows * 28 + 12, 120), 480))
+    changedFilesPopover.open(list) { $0.show(relativeTo: item) }
+  }
+
   /// The prompt's plan usage popover. Opening it reads the limits again.
   @objc package func showPlanUsage(_ sender: Any?) {
     guard let gauge = sender as? NSView else { return }
@@ -535,7 +554,11 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case .activity: setShowsActivity(shown)
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
     case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
-    case .changedFiles: shown ? split.showUncommitted(nil) : split.toggleSidebar(nil)
+    case .changedFiles:
+      guard shown else { return split.toggleSidebar(nil) }
+
+      split.state.projectState.changedFilesOnly = true
+      split.showSidebar(.files)
     case .sidebar: split.toggleSidebar(nil)
     }
   }

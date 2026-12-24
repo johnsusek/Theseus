@@ -210,16 +210,16 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// How many files under the project git has uncommitted changes to, which shows them in the sidebar's files. Hidden while there are none.
+  /// How many files under the project git has uncommitted changes to, which shows them in a popover. Hidden while there are none.
   private func uncommittedItem() -> NSToolbarItem {
     let item = NSToolbarItem(itemIdentifier: .uncommitted)
-    item.label = String(localized: .toolbarUncommitted)
-    item.action = #selector(ProjectSplitController.showUncommitted(_:))
+    item.label = String(localized: .toolbarChangedFiles)
+    item.action = #selector(ProjectWindowController.showChangedFiles(_:))
     keepCurrent(item) { [weak split] item in
       guard let files = split?.container?.files else { return }
 
       let count = files.git.paths.count
-      let summary = count == 1 ? String(localized: .toolbarUncommittedOne) : String(localized: .toolbarUncommittedMany(count: count))
+      let summary = count == 1 ? String(localized: .toolbarChangedFilesOne) : String(localized: .toolbarChangedFilesMany(count: count))
       item.isHidden = count == 0
       item.image = NSImage(systemSymbolName: "text.document", accessibilityDescription: summary)
       item.badge = .count(count)

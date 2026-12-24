@@ -4064,35 +4064,35 @@
         }
       }
     },
-    "toolbar.uncommitted": {
+    "toolbar.changedFiles": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uncommitted"
+            "value": "Changed Files"
           }
         }
       }
     },
-    "toolbar.uncommitted.many": {
+    "toolbar.changedFiles.many": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(count)lld Uncommitted Files"
+            "value": "%(count)lld Changed Files"
           }
         }
       }
     },
-    "toolbar.uncommitted.one": {
+    "toolbar.changedFiles.one": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 Uncommitted File"
+            "value": "1 Changed File"
           }
         }
       }

@@ -72,6 +72,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// Files git has changes to and the folders holding them.
   private var changed: [String: FileChange] = [:]
   private var changedOnly = false
+  /// The tree shows only changed files whatever the project's filter says, as the toolbar's popover does.
+  private let alwaysChangedOnly: Bool
   /// Paths whose name contains the filter field's text, the folders holding them and everything in a matching folder; nil while the
   /// field is empty.
   private var matches: Set<String>?
@@ -94,7 +96,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// The item whose name is being edited in place.
   var renaming: FileNode?
   lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.actions.showError(error, action, names: name.map { [$0] } ?? []) }
-  init(root: URL, discovery: ProjectFiles, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore) {
+  init(root: URL, discovery: ProjectFiles, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore, changedOnly: Bool = false) {
+    alwaysChangedOnly = changedOnly
     self.discovery = discovery
     self.projectState = projectState
     self.git = git
@@ -143,9 +146,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     outline.menu?.delegate = self
     connectActions()
     keepCurrent(self) { sidebar in
-      guard sidebar.projectState.changedFilesOnly != sidebar.changedOnly else { return }
+      let filters = sidebar.alwaysChangedOnly || sidebar.projectState.changedFilesOnly
+      guard filters != sidebar.changedOnly else { return }
 
-      sidebar.changedOnly = sidebar.projectState.changedFilesOnly
+      sidebar.changedOnly = filters
       sidebar.reloadFiltered()
     }
     keepCurrent(self) { sidebar in

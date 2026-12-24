@@ -13,8 +13,6 @@ final class ProjectSplitController: NSSplitViewController {
   var isSidebarShown: Bool { sidebarItem?.isCollapsed == false }
   /// The sidebar and the conversation at their minimums, which is all that's left once the right panel collapses.
   var minimumWidth: Double { (sidebarItem.map { max(0, $0.minimumThickness) + splitView.dividerThickness } ?? 0) + ViewerSplit.conversationMinimum }
-  /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
-  private var filteredByUncommitted = false
   private var collapseObservation: NSKeyValueObservation?
   /// Whether the sidebar shows when the window opens, which the split's autosave would otherwise decide.
   private let showsSidebarAtOpen: Bool
@@ -78,11 +76,6 @@ final class ProjectSplitController: NSSplitViewController {
   func showSidebar(_ kind: SidebarKind) {
     guard let container else { return }
 
-    if kind == .sessions, filteredByUncommitted {
-      state.projectState.changedFilesOnly = false
-      filteredByUncommitted = false
-    }
-
     let opensSidebar = !isSidebarShown
     container.show(kind)
 
@@ -99,21 +92,6 @@ final class ProjectSplitController: NSSplitViewController {
     showSidebar(SidebarKind.builtIns[sender.tag])
   }
 
-  /// The toolbar's uncommitted item: the files narrowed to the changed ones, or back to sessions when they already show. Going back
-  /// takes the filter off again unless the user put it on.
-  @objc func showUncommitted(_ sender: Any?) {
-    guard container != nil else { return }
-
-    if shows(.files), state.projectState.changedFilesOnly { return showSidebar(.sessions) }
-
-    if !state.projectState.changedFilesOnly {
-      state.projectState.changedFilesOnly = true
-      filteredByUncommitted = true
-    }
-
-    showSidebar(.files)
-  }
-
   /// View > Transcript, for every conversation in the project without a level of its own from the prompt row.
   @objc func showTranscriptLevel(_ sender: NSMenuItem) {
     guard let level = TranscriptLevel(rawValue: sender.tag) else { return }
@@ -125,12 +103,11 @@ final class ProjectSplitController: NSSplitViewController {
   @objc func toggleChangedFiles(_ sender: Any?) {
     guard container != nil else { return }
 
-    filteredByUncommitted = false
     state.projectState.changedFilesOnly.toggle()
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    let sidebarActions = [#selector(toggleSidebar(_:)),#selector(showSidebarKind(_:)), #selector(showUncommitted(_:)), #selector(toggleChangedFiles(_:))]
+    let sidebarActions = [#selector(toggleSidebar(_:)),#selector(showSidebarKind(_:)), #selector(toggleChangedFiles(_:))]
 
     if sidebarItem == nil, let action = item.action, sidebarActions.contains(action) { return false }
 
