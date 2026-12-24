@@ -8,12 +8,11 @@ final class AppletPanel: NSPanel {
   var onHide: () -> Void = {}
 
   init() {
-    super.init(contentRect: NSRect(x: 0, y: 0, width: 480, height: 600), styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
+    super.init(contentRect: NSRect(x: 0, y: 0, width: 480, height: 600), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
     isFloatingPanel = true
     hidesOnDeactivate = false
     canHide = false
     becomesKeyOnlyIfNeeded = false
-    titlebarAppearsTransparent = true
     titleVisibility = .hidden
     collectionBehavior.formUnion([.fullScreenAuxiliary, .moveToActiveSpace])
   }
