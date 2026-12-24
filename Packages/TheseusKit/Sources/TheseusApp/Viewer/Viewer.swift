@@ -508,9 +508,14 @@ final class Viewer: NSObject {
     if let selection = tabs.selection { present(selection) }
   }
 
+  /// Closes the tabs and pages of the applet or web artifact with id `applet`.
   func closeApplet(_ applet: String) {
     let mountTabs = tabIds.filter { id in
-      item(id).flatMap { MountAddress($0.address) }?.applet == applet
+      guard let item = item(id) else { return false }
+
+      if item.kind == .webArtifact { return URL(string: item.address)?.host() == applet }
+
+      return MountAddress(item.address)?.applet == applet
     }
     let pageIds = appletPages.loaded.filter { $0.loaded.id == applet }.map(\.itemId)
 
