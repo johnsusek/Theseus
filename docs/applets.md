@@ -201,9 +201,9 @@ An applet in the Dock reaches nothing outside its folder unless you allow it. Cl
 - `ask`: short answers from Claude, 50 a day.
 - `open`: opening web links in your browser. Each link shows its full address in an alert first. Return cancels it, and Open counts only after the alert has been up for half a second.
 
-### Add a project applet to the Dock
+### Add an applet to the Dock
 
-An applet in a project can move to the Dock. Choose Add to Dock from its Viewer tab menu or the Project menu. The applet's folder moves into the applet library and the applet opens in the Dock. Its first conversation picks up from the one that made the applet, and Claude starts by writing notes on the applet for later conversations.
+Choose Add to Dock from the applet's Viewer tab menu or the Viewer menu. An applet in a project moves into the applet library first, and then the applet opens in the Dock. Its first conversation picks up from the one that made the applet, and Claude starts by writing notes on the applet for later conversations.
 
 ### Manage applets
 

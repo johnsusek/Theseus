@@ -31,21 +31,43 @@ import Testing
     #expect(AddToDock.isOffered(folder, project: project, isVouched: true))
   }
 
-  @Test func notOfferedForUnvouchedWebLibraryOrManifestlessFolders() throws {
+  /// An applet named `name` in a new entry of `library`.
+  private func libraryApplet(named name: String, in library: URL) throws -> URL {
+    let entry = library.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let made = try artifact(named: name, in: entry)
+    let folder = entry.appending(path: "applet", directoryHint: .isDirectory)
+
+    try FileManager.default.moveItem(at: made, to: folder)
+    return folder
+  }
+
+  @Test func offeredForALibraryEntryWithNoBundle() throws {
+    let library = try temporaryFolder()
+    let folder = try libraryApplet(named: "Outreach", in: library)
+
+    #expect(AddToDock.isOffered(folder, project: try temporaryFolder(), isVouched: true, library: library))
+    #expect(!AddToDock.isOffered(folder, project: library, isVouched: false, library: library))
+  }
+
+  @Test func notOfferedForUnvouchedWebDockedOrManifestlessFolders() throws {
     let project = try temporaryFolder()
     let web = try artifact(named: "Page", in: project, web: true)
     let unvouched = try artifact(named: "Unvouched", in: project)
     let bare = try artifact(named: "Bare", in: project)
     let outside = try artifact(named: "Outside", in: try temporaryFolder())
-    let inLibrary = LocalArtifacts.library.appending(path: "kept/applet", directoryHint: .isDirectory)
+    let library = try temporaryFolder()
+    let docked = try libraryApplet(named: "Docked", in: library)
+    let nested = try artifact(named: "Nested", in: docked)
 
+    try Data("{}".utf8).write(to: AppletBundle.recordFile(in: AppletBundle.entry(of: docked)))
     try FileManager.default.removeItem(at: LocalArtifact.manifestFile(in: bare))
 
     #expect(!AddToDock.isOffered(web, project: project, isVouched: true))
     #expect(!AddToDock.isOffered(unvouched, project: project, isVouched: false))
     #expect(!AddToDock.isOffered(bare, project: project, isVouched: true))
     #expect(!AddToDock.isOffered(outside, project: project, isVouched: true))
-    #expect(!AddToDock.isOffered(inLibrary, project: LocalArtifacts.library, isVouched: true))
+    #expect(!AddToDock.isOffered(docked, project: project, isVouched: true, library: library))
+    #expect(!AddToDock.isOffered(nested, project: project, isVouched: true, library: library))
     #expect(!AddToDock.isOffered(project, project: project, isVouched: true))
   }
 

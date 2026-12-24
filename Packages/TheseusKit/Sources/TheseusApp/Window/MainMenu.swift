@@ -266,7 +266,9 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuViewerWrapLines, #selector(Viewer.toggleLineWrap(_:)), "l", [.command, .control, .shift]),
       .separator(),
       item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
-      item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:)))
+      item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:))),
+      .separator(),
+      item(.appletDockMenu, #selector(ArtifactCommands.addToDock(_:)))
     ]),
     menu(.menuProject, [
       item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
@@ -276,8 +278,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.sidebarFolderDelete, #selector(SessionCommands.deleteFolder(_:))),
       .separator(),
       submenu(servers),
-      .separator(),
-      item(.appletDockMenu, #selector(ArtifactCommands.addToDock(_:))),
       .separator(),
       item(.menuProjectNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),

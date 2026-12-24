@@ -1,15 +1,19 @@
 import Foundation
 
-/// Add to Dock: an applet in a project becomes a library applet by moving its folder, so one copy exists.
+/// Add to Dock: an applet gets a bundle of its own. One in a project becomes a library applet first by moving its folder, so one copy exists.
 public enum AddToDock {
-  /// Whether the command is offered for `folder`: an applet the user vouched for, with a manifest, strictly inside `project`
-  /// and not in the library.
-  public static func isOffered(_ folder: URL, project: URL, isVouched: Bool) -> Bool {
+  /// Whether the command is offered for `folder`: an applet the user vouched for, with a manifest, that is a library entry with no
+  /// bundle yet or strictly inside `project`.
+  public static func isOffered(_ folder: URL, project: URL, isVouched: Bool, library: URL = LocalArtifacts.library) -> Bool {
     let folder = folder.standardizedFileURL
 
-    guard isVouched, !LocalArtifacts.isInLibrary(folder), folder.path.hasPrefix(project.standardizedFileURL.path + "/") else { return false }
+    guard isVouched, LocalArtifact.isApplet(folder) else { return false }
 
-    return LocalArtifact.isApplet(folder)
+    if folder.deletingLastPathComponent().deletingLastPathComponent() == library.standardizedFileURL {
+      return !FileManager.default.fileExists(atPath: AppletBundle.recordFile(in: AppletBundle.entry(of: folder)).path)
+    }
+
+    return !LocalArtifacts.isInLibrary(folder) && folder.path.hasPrefix(project.standardizedFileURL.path + "/")
   }
 
   /// Moves `folder` to `<library>/<id>/applet`, where the id is a slug of the applet's name with a number on a clash, and returns the new

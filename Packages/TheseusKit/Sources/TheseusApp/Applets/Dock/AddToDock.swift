@@ -11,12 +11,19 @@ extension AppServices {
     let folder = LocalArtifact.canonicalFolder(folder)
     let source = sessionStores.shownApplets.session(for: folder).flatMap { workspace.session($0) }
     let applet = LocalArtifact.id(for: folder)
-    let sources = applets.trust.vouchedSources(of: folder)
-    let kept = try AddToDock.move(folder)
+    var kept = folder
 
-    applets.forgetApplet(folder)
+    // A library entry stays where it is and keeps its approval; only its process in Theseus ends.
+    if LocalArtifacts.isInLibrary(folder) {
+      applets.stop(ArtifactRegistry.key(for: folder))
+    } else {
+      let sources = applets.trust.vouchedSources(of: folder)
 
-    if let sources { try applets.trust.vouchForApplet(kept, sources: sources) }
+      kept = try AddToDock.move(folder)
+      applets.forgetApplet(folder)
+
+      if let sources { try applets.trust.vouchForApplet(kept, sources: sources) }
+    }
 
     sessionStores.shownApplets.forget(folder)
 
