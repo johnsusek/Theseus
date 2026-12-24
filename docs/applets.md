@@ -210,7 +210,7 @@ An applet in a project can move to the Dock. Choose Add to Dock from its Viewer 
 Applets in the Dock open like any app: from the Dock, Finder or Spotlight, or from File > Open Theseus Applet in Theseus. Their bundles are in `~/Applications/Theseus Applets/`.
 
 - Closing an applet's last window quits it.
-- Applets keep running after you quit Theseus. A background agent that Theseus installs compiles each one, saves its data and versions, and runs its Claude panel and triggers, so none of them needs Theseus open.
+- Applets keep running after you quit Theseus. A background agent that Theseus installs compiles each one, saves its data and versions, and runs its Claude panel and triggers.
 - Window > Projects lists applets under Artifacts. Move to Trash in an applet's context menu puts its bundle and folder in the Trash together.
 
 ### Safety in the Dock

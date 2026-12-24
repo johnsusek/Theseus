@@ -60,7 +60,7 @@ struct ShellDrop: ViewModifier {
     let name = file.lastPathComponent
 
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { error in continuation.resume(throwing: error) } as? AppletShellHostProtocol
+      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? AppletShellHostProtocol
       guard let proxy else { return continuation.resume(throwing: RunnerFailure(description: "Theseus is disconnected.")) }
 
       proxy.importAttachment(name: name, handle: handle) { _, failure in
