@@ -5,7 +5,7 @@ import TheseusRenderer
 
 /// The transcript's text. A click on a tool sentence opens or closes it, a right-click offers Copy for what is under it,
 /// and Copy leaves out the characters that stand in for attached views.
-final class TranscriptTextView: NSTextView {
+package final class TranscriptTextView: NSTextView {
   var onToggle: (String) -> Void = { _ in }
   var needsMoreHistory: () -> Bool = { false }
   var loadWholeDocument: () async -> Bool = { true }
@@ -13,27 +13,27 @@ final class TranscriptTextView: NSTextView {
   var aroundResize: (() -> Void) -> Void = { $0() }
   private var documentAction: Task<Void, Never>?
 
-  override func setFrameSize(_ newSize: NSSize) { aroundResize { super.setFrameSize(newSize) } }
+  package override func setFrameSize(_ newSize: NSSize) { aroundResize { super.setFrameSize(newSize) } }
 
   private enum DocumentAction {
     case find, selectAll, moveToStart, selectToStart, scrollToStart, moveToEnd, selectToEnd, scrollToEnd
   }
 
-  override func performTextFinderAction(_ sender: Any?) { perform(.find, sender) }
+  package override func performTextFinderAction(_ sender: Any?) { perform(.find, sender) }
 
-  override func selectAll(_ sender: Any?) { perform(.selectAll, sender) }
+  package override func selectAll(_ sender: Any?) { perform(.selectAll, sender) }
 
-  override func moveToBeginningOfDocument(_ sender: Any?) { perform(.moveToStart, sender) }
+  package override func moveToBeginningOfDocument(_ sender: Any?) { perform(.moveToStart, sender) }
 
-  override func moveToBeginningOfDocumentAndModifySelection(_ sender: Any?) { perform(.selectToStart, sender) }
+  package override func moveToBeginningOfDocumentAndModifySelection(_ sender: Any?) { perform(.selectToStart, sender) }
 
-  override func scrollToBeginningOfDocument(_ sender: Any?) { perform(.scrollToStart, sender) }
+  package override func scrollToBeginningOfDocument(_ sender: Any?) { perform(.scrollToStart, sender) }
 
-  override func moveToEndOfDocument(_ sender: Any?) { perform(.moveToEnd, sender) }
+  package override func moveToEndOfDocument(_ sender: Any?) { perform(.moveToEnd, sender) }
 
-  override func moveToEndOfDocumentAndModifySelection(_ sender: Any?) { perform(.selectToEnd, sender) }
+  package override func moveToEndOfDocumentAndModifySelection(_ sender: Any?) { perform(.selectToEnd, sender) }
 
-  override func scrollToEndOfDocument(_ sender: Any?) { perform(.scrollToEnd, sender) }
+  package override func scrollToEndOfDocument(_ sender: Any?) { perform(.scrollToEnd, sender) }
 
   func cancelDocumentAction() {
     documentAction?.cancel()
@@ -89,7 +89,7 @@ final class TranscriptTextView: NSTextView {
 
   /// The tracking loop inside `super` returns at mouse up. A click that neither moved nor selected anything is a toggle,
   /// so dragging across a tool sentence still selects it.
-  override func mouseDown(with event: NSEvent) {
+  package override func mouseDown(with event: NSEvent) {
     let start = convert(event.locationInWindow, from: nil)
     let isPlain = event.clickCount == 1 && event.modifierFlags.intersection([.shift, .command, .control, .option]).isEmpty
     let toggle = isPlain ? toggleId(at: start) : nil
@@ -152,19 +152,19 @@ final class TranscriptTextView: NSTextView {
 
   private lazy var pointerArea = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeInActiveApp, .inVisibleRect], owner: self)
 
-  override func updateTrackingAreas() {
+  package override func updateTrackingAreas() {
     super.updateTrackingAreas()
     if !trackingAreas.contains(pointerArea) { addTrackingArea(pointerArea) }
   }
 
   /// The I-beam shows only over selectable text, and never over a tool sentence, since a click there toggles it.
-  override func resetCursorRects() {}
+  package override func resetCursorRects() {}
 
-  override func cursorUpdate(with event: NSEvent) { mouseMoved(with: event) }
+  package override func cursorUpdate(with event: NSEvent) { mouseMoved(with: event) }
 
-  override func mouseExited(with event: NSEvent) { onHover(nil) }
+  package override func mouseExited(with event: NSEvent) { onHover(nil) }
 
-  override func mouseMoved(with event: NSEvent) {
+  package override func mouseMoved(with event: NSEvent) {
     let point = convert(event.locationInWindow, from: nil)
     onHover(paragraphOffset(at: point))
     let hit = superview.flatMap { hitTest(convert(point, to: $0)) }
@@ -184,14 +184,14 @@ final class TranscriptTextView: NSTextView {
   }
 
   /// Cards and code blocks' buttons are views inside the text, which the text's accessibility element leaves out, so they join its children.
-  override func accessibilityChildren() -> [Any]? {
+  package override func accessibilityChildren() -> [Any]? {
     func cards(in view: NSView) -> [NSView] { view.subviews.flatMap { $0 is any CardContent || $0 is CodeButtonsView ? [$0] : cards(in: $0) } }
 
     return (super.accessibilityChildren() ?? []) + NSAccessibility.unignoredChildren(from: cards(in: self))
   }
 
   /// A tool sentence on screen opens and closes with a click, so VoiceOver and other assistive apps get an action for each.
-  override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+  package override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
     guard let storage = textStorage, let content = textContentStorage, let viewport = textLayoutManager?.textViewportLayoutController.viewportRange else { return super.accessibilityCustomActions() }
 
     let start = content.offset(from: content.documentRange.location, to: viewport.location)
@@ -214,7 +214,7 @@ final class TranscriptTextView: NSTextView {
   }
 
   /// Return or Enter opens or closes the tool sentence the selection is in, as a click on it would.
-  override func keyDown(with event: NSEvent) {
+  package override func keyDown(with event: NSEvent) {
     let isReturn = event.keyCode == 36 || event.keyCode == 76
     let location = selectedRange().location
 
@@ -225,7 +225,7 @@ final class TranscriptTextView: NSTextView {
     super.keyDown(with: event)
   }
 
-  override func menu(for event: NSEvent) -> NSMenu? {
+  package override func menu(for event: NSEvent) -> NSMenu? {
     let point = convert(event.locationInWindow, from: nil)
 
     // A right-click inside the selection acts on the selection.
@@ -243,10 +243,10 @@ final class TranscriptTextView: NSTextView {
   }
 
   /// Plain and rich text only: RTFD would carry the attachments' placeholder files.
-  override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.rtf, .string] }
+  package override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.rtf, .string] }
 
   /// Copy and drags go through here rather than the one-type variant, so both types are written here, from the cleaned selection.
-  override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+  package override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
     let text = copiedSelection()
     pboard.declareTypes(types.filter { $0 == .rtf || $0 == .string }, owner: nil)
 
@@ -255,7 +255,7 @@ final class TranscriptTextView: NSTextView {
     return pboard.setString(text.string, forType: .string)
   }
 
-  override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+  package override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
     writeSelection(to: pboard, types: [type])
   }
 
@@ -328,17 +328,17 @@ final class TranscriptTextView: NSTextView {
 
 /// The Quick Look panel takes its items from the first responder that accepts it.
 extension TranscriptTextView {
-  func quickLook(_ items: [any QLPreviewItem], at index: Int) {
+  package func quickLook(_ items: [any QLPreviewItem], at index: Int) {
     previewItems = items
     panelControl.show(at: index, from: self)
   }
 
   // Quick Look calls these on the main thread, though AppKit leaves them nonisolated.
-  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { panelControl.accepts } }
+  package override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { panelControl.accepts } }
 
-  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { panelControl.begin(panel) } }
+  package override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { panelControl.begin(panel) } }
 
-  override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+  package override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
     MainActor.assumeIsolated {
       panelControl.end(panel)
       previewItems = []

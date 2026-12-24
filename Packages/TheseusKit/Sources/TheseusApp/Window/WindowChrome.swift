@@ -1,5 +1,6 @@
 // The macOS 27 SDK declares NSItemBadge.indicator a static var, which Swift 6 refuses without @preconcurrency.
 @preconcurrency import AppKit
+import ConversationKit
 import TheseusCore
 
 extension NSToolbarItem.Identifier {
@@ -171,7 +172,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     }
 
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
-      .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
+      .newConversation: (String(localized: .Shared.conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
       // AppKit's own toggle only works in a full-height sidebar's toolbar section.
       .sidebarToggle: (String(localized: .toolbarSidebar), "sidebar.left", #selector(NSSplitViewController.toggleSidebar(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),

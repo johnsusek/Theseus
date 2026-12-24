@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 
 /// The window's place, a toolbar item: the project's folder icon and name, a chevron, then the conversation on screen. Each
 /// half opens its pull-down and stays lit while the pull-down is open. The optional Project and Session items are breadcrumbs that show one half.

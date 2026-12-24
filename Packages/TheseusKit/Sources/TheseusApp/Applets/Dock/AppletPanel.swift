@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 
 /// An applet's Claude panel: shaped like the quick conversation, but it never activates Theseus, so typing in it leaves the applet the
@@ -60,7 +61,7 @@ final class AppletPanels {
 
     (host.window as? AppletPanel)?.onHide = { [weak self] in self?.hide(id) }
     panels[id] = host
-    host.navigator.show(ConversationController(services: services, host: host, session: newest))
+    host.navigator.show(ConversationController(host: host, session: newest))
     return host
   }
 

@@ -132,7 +132,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func toggleLineWrap(_ sender: Any?) {
     guard isVisible, viewController.fileView.showsSourceText else { return }
 
-    conversation.host.wrapsLines.toggle()
+    conversation.projectWindow.wrapsLines.toggle()
   }
 
   @objc func viewerBack(_ sender: Any?) {
@@ -229,10 +229,10 @@ extension Viewer: NSMenuItemValidation {
     switch link.kind {
     case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
     case .server:
-      let items = conversation.host.servers.items(for: .server(link.key))
-      let links = linkMenuItems([link], target: conversation.host.sessionCommands)
+      let items = conversation.projectWindow.servers.items(for: .server(link.key))
+      let links = linkMenuItems([link], target: conversation.projectWindow.sessionCommands)
       return items.isEmpty ? links : items + [.separator()] + links
-    default: return linkMenuItems([link], target: conversation.host.sessionCommands)
+    default: return linkMenuItems([link], target: conversation.projectWindow.sessionCommands)
     }
   }
 
@@ -253,7 +253,7 @@ extension Viewer: NSMenuItemValidation {
       menuItem.state = viewController.showsMarkdownSource ? .on : .off
       return isVisible && selected?.kind == .file && viewController.canShowMarkdownSource
     case #selector(toggleLineWrap(_:)):
-      menuItem.state = conversation.host.wrapsLines ? .on : .off
+      menuItem.state = conversation.projectWindow.wrapsLines ? .on : .off
       return isVisible && selected?.kind == .file && viewController.fileView.showsSourceText
     case #selector(viewerBack(_:)):
       return canGoBack

@@ -13,6 +13,7 @@ let package = Package(
     .library(name: "Triggers", targets: ["Triggers"]),
     .library(name: "StatsSnapshot", targets: ["StatsSnapshot"]),
     .library(name: "Usage", targets: ["Usage"]),
+    .library(name: "ConversationKit", targets: ["ConversationKit"]),
     .library(name: "TheseusApp", targets: ["TheseusApp"]),
     .library(name: "AppletHost", targets: ["AppletHost"]),
     .library(name: "WidgetViews", targets: ["WidgetViews"])
@@ -49,16 +50,22 @@ let package = Package(
       ],
       resources: [.process("Components.xcstrings"), .process("Markdown/GitHubEmoji.json"), .process("Markdown/Gemoji-LICENSE.txt")]
     ),
+    // A conversation's transcript, prompt and history page, drawn for whatever window hosts it through `ConversationHost`.
+    .target(
+      name: "ConversationKit",
+      dependencies: ["ClaudeWorkspace", "TheseusCore", "TheseusRenderer", "TheseusStorage", "TheseusUI", .product(name: "ClaudeEngine", package: "ClaudeEngine")],
+      resources: [.process("Localizable.xcstrings"), .process("Widget/widget-host.css")]
+    ),
     // The app's windows and features; the app target adds only its delegate, the App Intent and Sparkle.
     .target(
       name: "TheseusApp",
       dependencies: [
-        "ClaudeWorkspace", "StatsSnapshot", "TheseusCore", "TheseusRenderer", "TheseusStorage", "TheseusUI", "Triggers", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine"),
+        "ClaudeWorkspace", "ConversationKit", "StatsSnapshot", "TheseusCore", "TheseusRenderer", "TheseusStorage", "TheseusUI", "Triggers", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine"),
         .product(name: "FolderKit", package: "FolderKit"), .product(name: "SwiftTerm", package: "SwiftTerm"), .product(name: "TabKit", package: "TabKit")
       ],
       resources: [
         .process("Localizable.xcstrings"), .process("Browser/page-main.js"), .process("Browser/page-content.js"), .process("Applets/AppletGuide.md"), .process("Applets/Dock/AppletTemplate.icns"),
-        .process("Widget/widget-guide.md"), .process("Widget/widget-host.css")
+        .process("Widget/widget-guide.md")
       ]
     ),
     // Runs the applets in the Dock from the agent, so they need no Theseus: their builds, data files, requests and versions.
@@ -76,6 +83,7 @@ let package = Package(
     .testTarget(name: "TriggersTests", dependencies: ["Triggers"]),
     .testTarget(name: "UsageTests", dependencies: ["ClaudeWorkspace", "Usage"]),
     .testTarget(name: "TheseusUITests", dependencies: ["TestSupport", "TheseusUI"]),
+    .testTarget(name: "ConversationKitTests", dependencies: ["TestSupport", "ConversationKit"]),
     .testTarget(name: "TheseusAppTests", dependencies: ["TestSupport", "TheseusApp"], exclude: ["Fixtures"]),
     .testTarget(name: "TheseusAppletKitTests", dependencies: ["TheseusApp", "TheseusAppletKit"]),
     .testTarget(name: "AppletHostTests", dependencies: ["AppletHost", "TheseusCore", "Triggers"]),

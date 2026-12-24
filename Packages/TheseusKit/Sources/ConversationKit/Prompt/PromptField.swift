@@ -4,7 +4,7 @@ import TheseusUI
 
 /// The prompt, in a glass container: a Markdown editor that grows from one line to eight, over the row of the conversation's picks and
 /// its Send or Stop button. Return sends; Shift-Return and Option-Return insert a newline.
-final class PromptField: NSView {
+package final class PromptField: NSView {
   let editor = PromptEditor()
   /// Files and images dropped or pasted into the draft, sent with it.
   let attachmentStrip = PromptAttachmentStrip()
@@ -52,13 +52,13 @@ final class PromptField: NSView {
   }
 
   /// The text the prompt takes the keyboard in.
-  var textView: NSTextView {
+  package var textView: NSTextView {
     guard let textView = editor.textView else { fatalError("The prompt's editor built no text view") }
 
     return textView
   }
 
-  var draft: String {
+  package var draft: String {
     get { editor.text }
     set { editor.replace(NSRange(location: 0, length: (editor.text as NSString).length), with: newValue, caret: (newValue as NSString).length) }
   }
@@ -154,7 +154,7 @@ final class PromptField: NSView {
   required init?(coder: NSCoder) { fatalError("PromptField is built in code") }
 
   /// A click in the container's padding or the row's empty space lands in the text.
-  override func mouseDown(with event: NSEvent) {
+  package override func mouseDown(with event: NSEvent) {
     window?.makeFirstResponder(textView)
   }
 

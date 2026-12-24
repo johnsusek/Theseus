@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// A sidebar section's header row. One object per title, so the outline view sees the same item across reloads.
 final class SidebarHeader {

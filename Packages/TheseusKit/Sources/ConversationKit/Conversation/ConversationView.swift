@@ -6,18 +6,18 @@ import UniformTypeIdentifiers
 
 /// A conversation window's content: the transcript and the prompt field floating over its bottom edge.
 /// The history covers it all on the window's own background.
-final class ConversationView: NSView {
+package final class ConversationView: NSView {
   private enum Picture {
     case bitmap(CGImage)
     case jpeg(Data)
   }
 
-  let transcript = TranscriptView()
-  let prompt = PromptField()
+  package let transcript = TranscriptView()
+  package let prompt = PromptField()
   let historyPage = HistoryPage()
   private let backdrop = NSBox()
   /// How far the prompt field sits above the bottom edge.
-  static let promptMargin = 8.0
+  package static let promptMargin = 8.0
   private let dropRing = DropRing()
   /// The last visible conversation. A swipe can show it before encoding finishes or the transcript returns.
   private var picture: (content: Picture, size: NSSize)?
@@ -89,7 +89,7 @@ final class ConversationView: NSView {
   required init?(coder: NSCoder) { fatalError("ConversationView is built in code") }
 
   /// Keeps a picture of the conversation as it shows now.
-  func takePicture() {
+  package func takePicture() {
     guard window != nil, !bounds.isEmpty, let bitmap = bitmapImageRepForCachingDisplay(in: bounds) else { return }
 
     cacheDisplay(in: bounds, to: bitmap)
@@ -121,7 +121,7 @@ final class ConversationView: NSView {
   }
 
   /// Puts the kept picture over the conversation, at the size it was taken, until `hidePicture()`.
-  func showPicture() {
+  package func showPicture() {
     guard let picture else { return }
 
     let image: NSImage
@@ -139,7 +139,7 @@ final class ConversationView: NSView {
     pictureBox.isHidden = false
   }
 
-  func hidePicture() {
+  package func hidePicture() {
     pictureBox.isHidden = true
     pictureView.image = nil
   }
@@ -147,17 +147,17 @@ final class ConversationView: NSView {
   private var takesDrops: Bool { !prompt.isHidden && !prompt.isLocked && !showsHistory }
 
   /// Files and images dropped anywhere in the conversation attach to the draft.
-  override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+  package override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
     let accepts = takesDrops && PromptAttachment.canRead(sender.draggingPasteboard)
     dropRing.isHidden = !accepts
     return accepts ? .copy : []
   }
 
-  override func draggingExited(_ sender: (any NSDraggingInfo)?) { dropRing.isHidden = true }
+  package override func draggingExited(_ sender: (any NSDraggingInfo)?) { dropRing.isHidden = true }
 
-  override func draggingEnded(_ sender: any NSDraggingInfo) { dropRing.isHidden = true }
+  package override func draggingEnded(_ sender: any NSDraggingInfo) { dropRing.isHidden = true }
 
-  override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+  package override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     guard takesDrops, prompt.attach(from: sender.draggingPasteboard, textWins: false) else { return false }
 
     window?.makeFirstResponder(prompt.textView)
@@ -165,7 +165,7 @@ final class ConversationView: NSView {
   }
 
   /// The transcript's last lines scroll clear of the field, however tall the draft makes it.
-  override func layout() {
+  package override func layout() {
     super.layout()
     transcript.bottomInset = prompt.isHidden ? 0 : prompt.frame.height + Self.promptMargin
   }

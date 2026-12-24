@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 
 /// The host tools that show a web artifact or an applet and change an applet's data or code.
@@ -71,7 +72,7 @@ enum ArtifactTools {
           return "- ViewerTab \"\(tab.title.isEmpty ? loaded.name : tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
         }
         let listLines = contents.lists.map { list in
-          let page = conversation.host.split.container?.appletLists.page(for: runtime.address(of: loaded.folder, list: list.id))
+          let page = conversation.projectWindow.split.container?.appletLists.page(for: runtime.address(of: loaded.folder, list: list.id))
 
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
@@ -90,7 +91,7 @@ enum ArtifactTools {
         let runtime = conversation.services.applets
 
         do {
-          return HostToolResult(try await runtime.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
+          return HostToolResult(try await runtime.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.projectWindow))
         } catch where !runtime.trust.isVouched(folder) {
           log.error("Send to applet failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not send data to applet \(LocalArtifact.id(for: folder)).")
@@ -104,7 +105,7 @@ enum ArtifactTools {
         let runtime = conversation.services.applets
 
         do {
-          return HostToolResult(try await runtime.changes.edit(folder, instruction: instruction, in: conversation.host))
+          return HostToolResult(try await runtime.changes.edit(folder, instruction: instruction, in: conversation.projectWindow))
         } catch where !runtime.trust.isVouched(folder) {
           log.error("Editing applet failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not edit applet \(LocalArtifact.id(for: folder)).")

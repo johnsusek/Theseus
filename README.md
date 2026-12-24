@@ -72,7 +72,7 @@ These additional packages were written to support Theseus.
 | TheseusWidgets | `DesktopWidgets/` | Desktop widgets drawn from `StatsSnapshot` |
 | TheseusRunner1 to 8 | `Runner/` | Sandboxed processes for applets, one applet each |
 | TheseusAppletKit | `Packages/TheseusKit/Sources/TheseusAppletKit/` | Framework that applets import |
-| TheseusKit | `Packages/TheseusKit/` | Libraries tested with `swift test`: TheseusApp (windows, transcript, Viewer, sidebar, prompt, search, mods), TheseusUI (shared views), WidgetViews and the AppKit-free core |
+| TheseusKit | `Packages/TheseusKit/` | Libraries tested with `swift test`: TheseusApp (windows, Viewer, sidebar, search, mods), ConversationKit (transcript, prompt, history), TheseusUI (shared views), WidgetViews and the AppKit-free core |
 ## License
 
 MIT. See [LICENSE](LICENSE).

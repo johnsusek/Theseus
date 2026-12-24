@@ -22,7 +22,7 @@ extension ConversationController {
 
     if let custom, attachments.contains(where: { $0.imageData != nil }) {
       do {
-        guard try services.modelServers.takesImages(custom) else { return report(ImagesRefused(model: custom.modelId), as: String(localized: .conversationSendFailed)) }
+        guard try host.modelServers.takesImages(custom) else { return report(ImagesRefused(model: custom.modelId), as: String(localized: .conversationSendFailed)) }
       } catch {
         return report(error, as: String(localized: .conversationSendFailed))
       }
@@ -44,7 +44,7 @@ extension ConversationController {
 
   /// A shortcode from the start of the draft applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
   /// An edited prompt first takes the conversation back to where it was sent from, which ends whatever the session is running.
-  func send(_ text: String, attachments: [PromptAttachment] = [], applying code: Shortcode? = nil) {
+  package func send(_ text: String, attachments: [PromptAttachment] = [], applying code: Shortcode? = nil) {
     let (prompt, edited) = conversation.queue(text, attachments: attachments)
     content.transcript.followBottom()
     refresh()
@@ -57,15 +57,15 @@ extension ConversationController {
     }, rewound: { [self] prompts in
       refresh()
 
-      if case .appletPanel = host.style { try await services.appletProcesses.restore(host.project, before: prompts) }
-    }, importAttachments: importedIntoApplet, returned: { [self] prompt, prefix, failure in
+      try await host.restoreFolder?(prompts)
+    }, importAttachments: importedIntoFolder, returned: { [self] prompt, prefix, failure in
       restore(prompt, prefix: prefix)
 
       switch failure {
       case .shortcode(let error):
         report(error, as: String(localized: .shortcodeApplyFailed))
       case .send(let error):
-        guard !(error is ProjectTrust.Declined) else { return }
+        guard !(error is TrustDeclined) else { return }
 
         report(error, as: String(localized: .conversationSendFailed))
       case nil:
@@ -75,10 +75,10 @@ extension ConversationController {
     conversation.deliver(prompt, editing: edited, applying: code, after: starting, steps: steps)
   }
 
-  /// An applet's session reads only the applet's folder, so in its panel each attached file is imported into the applet first and the prompt
+  /// A session that reads only its folder, as an applet's does, gets each attached file imported into the folder first and the prompt
   /// names the copy, and an image its preview too. Pasted images and text go as they are.
-  private func importedIntoApplet(_ attachments: [PromptAttachment]) async throws -> [PromptAttachment] {
-    guard case .appletPanel = host.style else { return attachments }
+  private func importedIntoFolder(_ attachments: [PromptAttachment]) async throws -> [PromptAttachment] {
+    guard let importAttachment = host.importAttachment else { return attachments }
 
     var imported: [PromptAttachment] = []
 
@@ -88,7 +88,7 @@ extension ConversationController {
         continue
       }
 
-      let copy = try await services.appletProcesses.importAttachment(at: url, into: folder)
+      let copy = try await importAttachment(url, folder)
       let file = folder.appending(path: copy.path)
 
       imported.append(PromptAttachment(pathOf: file))

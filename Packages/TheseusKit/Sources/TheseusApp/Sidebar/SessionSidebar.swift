@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
 
@@ -106,7 +107,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     set { commands.query = newValue }
   }
 
-  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:)), nil), sortMenu: commands.sortMenu) { [commands] in (commands.filterMenu, commands.filter.isOn) } }
+  var barContent: FilterBarContent? { FilterBarContent(new: (String(localized: .Shared.conversationNew), #selector(ProjectWindowController.newConversation(_:)), nil), sortMenu: commands.sortMenu) { [commands] in (commands.filterMenu, commands.filter.isOn) } }
 
   func focus() { view.window?.makeFirstResponder(outline) }
 
@@ -413,7 +414,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 
     if let folder = (row >= 0 ? outline.item(atRow: row) : nil) as? SidebarFolderItem {
       for (title, action, target) in [
-        (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:)), host),
+        (String(localized: .Shared.conversationNew), #selector(ProjectWindowController.newConversation(_:)), host),
         (String(localized: .menuConversationRename), #selector(SessionCommands.renameFolder(_:)), host?.sessionCommands),
         (String(localized: .sidebarFolderDelete), #selector(SessionCommands.deleteFolder(_:)), host?.sessionCommands)
       ] as [(String, Selector, AnyObject?)] {

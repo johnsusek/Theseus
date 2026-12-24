@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import TabKit
 import TheseusCore
 import TheseusUI
@@ -85,7 +86,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
-    content.home.onServer = { [unowned self] name in viewer?.conversation.host.servers.activate(.server(name)) }
+    content.home.onServer = { [unowned self] name in viewer?.conversation.projectWindow.servers.activate(.server(name)) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 
@@ -95,10 +96,10 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     content.home.menuForServer = { [unowned self] name in
       let menu = NSMenu()
 
-      menu.items = viewer?.conversation.host.servers.items(for: .server(name)) ?? []
+      menu.items = viewer?.conversation.projectWindow.servers.items(for: .server(name)) ?? []
       return menu
     }
-    content.home.onPin = { [unowned self] link in viewer?.conversation.host.open(link) }
+    content.home.onPin = { [unowned self] link in viewer?.conversation.projectWindow.open(link) }
     content.home.menuForPin = { [unowned self] link in
       let menu = NSMenu()
 
@@ -383,7 +384,7 @@ extension ViewerViewController: LinkSource {
   var selectedLinks: [ItemLink] {
     guard let viewer, let item = viewer.selected else { return [] }
 
-    let host = viewer.conversation.host
+    let host = viewer.conversation.projectWindow
     let runtime = services.applets
     let folder: URL?
 

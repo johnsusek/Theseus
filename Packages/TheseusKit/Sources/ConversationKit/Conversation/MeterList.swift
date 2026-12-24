@@ -2,35 +2,41 @@ import AppKit
 import TheseusUI
 
 /// A button at the trailing edge of a meter list's first line.
-struct MeterListAction {
+package struct MeterListAction {
   var title: String
   var symbol: String?
   var run: () -> Void
+
+  package init(title: String, symbol: String? = nil, run: @escaping () -> Void) {
+    self.title = title
+    self.symbol = symbol
+    self.run = run
+  }
 }
 
 /// A popover's list of meters, for the context gauge and the plan usage ring: an optional header with an action at its trailing edge,
 /// then each meter's title, detail and value on one line over a bar in its level's color.
-final class MeterListController: NSViewController {
-  var header: String? {
+package final class MeterListController: NSViewController {
+  package var header: String? {
     didSet {
       if header != oldValue, isViewLoaded { build() }
     }
   }
 
-  var action: MeterListAction?
+  package var action: MeterListAction?
 
   var isActionEnabled = true {
     didSet { actionButton?.isEnabled = isActionEnabled }
   }
 
-  var rows: [MeterRow] = [] {
+  package var rows: [MeterRow] = [] {
     didSet {
       if rows != oldValue, isViewLoaded { build() }
     }
   }
 
   /// A line under the meters.
-  var note: String? {
+  package var note: String? {
     didSet {
       if note != oldValue, isViewLoaded { build() }
     }
@@ -47,7 +53,7 @@ final class MeterListController: NSViewController {
   private weak var actionButton: NSButton?
   private var widthConstraint: NSLayoutConstraint?
 
-  override func loadView() {
+  package override func loadView() {
     stack.orientation = .vertical
     stack.alignment = .leading
     stack.spacing = 16
@@ -156,13 +162,13 @@ final class MeterListController: NSViewController {
 /// A popover that one control opens, which a second click on that control closes. The transient popover lets a mouse-down on the
 /// view that opened it through, so the control's action closes it instead of closing and reopening it.
 @MainActor
-final class ControlPopover: NSObject, NSPopoverDelegate {
+package final class ControlPopover: NSObject, NSPopoverDelegate {
   private(set) var popover: NSPopover?
   /// The view under the click that opened the popover, nil when a key or menu command opened it.
   private weak var opener: NSView?
 
   /// Shows `controller` through `show`, or closes the popover when it is open.
-  func open(_ controller: NSViewController, show: (NSPopover) -> Void) {
+  package func open(_ controller: NSViewController, show: (NSPopover) -> Void) {
     if let popover {
       popover.close()
       return
@@ -177,13 +183,13 @@ final class ControlPopover: NSObject, NSPopoverDelegate {
     show(popover)
   }
 
-  func popoverShouldClose(_ popover: NSPopover) -> Bool {
+  package func popoverShouldClose(_ popover: NSPopover) -> Bool {
     guard let opener, let clicked = Self.clickedView() else { return true }
 
     return !clicked.isDescendant(of: opener)
   }
 
-  func popoverDidClose(_ notification: Notification) {
+  package func popoverDidClose(_ notification: Notification) {
     popover = nil
     opener = nil
   }

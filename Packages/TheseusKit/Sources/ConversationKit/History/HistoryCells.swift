@@ -5,15 +5,33 @@ import TheseusCore
 import TheseusUI
 
 /// A history row's answers, which its buttons send through the responder chain to the conversation.
-@MainActor @objc protocol RowRequestActions {
+@MainActor @objc package protocol RowRequestActions {
   func allowRow(_ sender: NSControl)
   func denyRow(_ sender: NSControl)
   func reviewRow(_ sender: NSControl)
 }
 
+/// A row's pick for its question, which a pull-down holds as a `RowAnswer` and sends up the responder chain to the app.
+@MainActor @objc package protocol RowAnswerActions {
+  func answerRow(_ sender: NSControl)
+}
+
+/// A pick for a row's question: an option of the request `requestId` names, or the reply to a `wrap_up` question while that is nil.
+package struct RowAnswer {
+  package let session: Session
+  package let requestId: String?
+  package let choice: String
+
+  package init(session: Session, requestId: String?, choice: String) {
+    self.session = session
+    self.requestId = requestId
+    self.choice = choice
+  }
+}
+
 /// A cell whose secondary label fills it, centered vertically.
-final class TextCellView: NSTableCellView {
-  init() {
+package final class TextCellView: NSTableCellView {
+  package init() {
     super.init(frame: .zero)
     let label = cellLabel(.secondaryLabelColor)
 
@@ -29,7 +47,7 @@ final class TextCellView: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("TextCellView is built in code") }
 
-  func show(_ text: String, tip: String? = nil) {
+  package func show(_ text: String, tip: String? = nil) {
     textField?.stringValue = text
     textField?.toolTip = tip
   }
@@ -37,11 +55,11 @@ final class TextCellView: NSTableCellView {
 
 /// The Name column: a session's status mark or a group's symbol, centered in a fixed slot so the titles line up, then the title,
 /// and a pin at the column's end for a pinned session.
-final class NameCellView: NSTableCellView {
+package final class NameCellView: NSTableCellView {
   private let mark = MarkView()
   private let pin = MarkView(Mark(symbol: "pin.fill", tint: .tertiaryLabelColor, size: 10, label: String(localized: SidebarSection.pinnedTitle)))
 
-  init() {
+  package init() {
     super.init(frame: .zero)
     let label = cellLabel()
     let title = NSStackView(views: [label, pin])
@@ -66,7 +84,7 @@ final class NameCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("NameCellView is built in code") }
 
   /// A session's row passes its status mark; a group's passes its symbol as a mark.
-  func show(title: String, mark: Mark? = nil, isDimmed: Bool = false, isPinned: Bool = false) {
+  package func show(title: String, mark: Mark? = nil, isDimmed: Bool = false, isPinned: Bool = false) {
     textField?.stringValue = title
     textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
     toolTip = tooltipText(title)
@@ -77,16 +95,16 @@ final class NameCellView: NSTableCellView {
 
 /// The Activity column: what the session is doing, and the smallest control that answers its request.
 /// Deny and Allow for a permission, a pull-down of the options for one question, Answer… for several, Review for a plan.
-final class ActivityCellView: NSTableCellView {
+package final class ActivityCellView: NSTableCellView {
   private let deny = NSButton(title: String(localized: .requestDeny), target: nil, action: #selector(RowRequestActions.denyRow(_:)))
   private let allow = NSButton(title: String(localized: .requestAllow), target: nil, action: #selector(RowRequestActions.allowRow(_:)))
   private let answer = NSPopUpButton(frame: .zero, pullsDown: true)
   private let review = NSButton(title: String(localized: .requestReview), target: nil, action: #selector(RowRequestActions.reviewRow(_:)))
   private let buttons = NSStackView()
   /// The request the controls answer. The pull-down's menu is rebuilt only for another request, so an open menu stays put.
-  private(set) var listedRequest: PermissionRequest?
+  package private(set) var listedRequest: PermissionRequest?
 
-  init() {
+  package init() {
     super.init(frame: .zero)
     let label = cellLabel(.secondaryLabelColor)
 
@@ -98,7 +116,7 @@ final class ActivityCellView: NSTableCellView {
     deny.toolTip = String(localized: .requestDenyTip)
     allow.toolTip = String(localized: .requestAllowTip)
     answer.controlSize = .small
-    answer.action = #selector(AppActions.answerRow(_:))
+    answer.action = #selector(RowAnswerActions.answerRow(_:))
     answer.addItem(withTitle: String(localized: .requestAnswer))
     buttons.orientation = .horizontal
     buttons.spacing = 4
@@ -122,7 +140,7 @@ final class ActivityCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("ActivityCellView is built in code") }
 
   /// `request` is the session's oldest open request, which the cell offers to answer.
-  func show(_ text: String, request: PermissionRequest?, of session: Session? = nil) {
+  package func show(_ text: String, request: PermissionRequest?, of session: Session? = nil) {
     let kind = request.map(RequestKind.init)
     let questions = request?.questions ?? []
     let picksOne = questions.count == 1 && !questions[0].multiSelect

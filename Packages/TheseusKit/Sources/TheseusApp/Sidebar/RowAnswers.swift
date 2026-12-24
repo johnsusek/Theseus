@@ -1,14 +1,9 @@
 import AppKit
+import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
-
-/// A pick for a row's question: an option of the request `requestId` names, or the reply to a `wrap_up` question while that is nil.
-struct RowAnswer {
-  let session: Session
-  let requestId: String?
-  let choice: String
-}
 
 extension AppServices {
   /// A row's, tile's or history row's answer, sent up the responder chain by a pull-down whose picked item holds the `RowAnswer`, or a
@@ -32,15 +27,15 @@ extension AppServices {
 
     Task {
       do {
-        let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch) { [weak window] folder in try await ProjectTrust.confirm(folder, in: window) }
+        let live = try await workspace.open(session, configure: SessionOptions.configureLaunch) { [weak window] folder in try await ProjectTrust.confirm(folder, in: window) }
         // Something sent meanwhile, here or in the conversation, already moved past the question.
         guard session.ask != nil else { return }
 
         try await live.send(picked.choice)
       } catch {
-        guard !(error is ProjectTrust.Declined) else { return }
+        guard !(error is TrustDeclined) else { return }
 
-        showError(error, as: String(localized: .conversationSendFailed), on: window)
+        showError(error, as: String(localized: .Shared.conversationSendFailed), on: window)
       }
     }
   }

@@ -1,5 +1,6 @@
 import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import UserNotifications
 
@@ -12,7 +13,7 @@ import UserNotifications
   private static let allowAction = "allow"
   private static let denyAction = "deny"
   private static let choicePrefix = "choice."
-  private static let reply = UNTextInputNotificationAction(identifier: replyAction, title: String(localized: .notificationActionReply), options: [], textInputButtonTitle: String(localized: .promptSend), textInputPlaceholder: String(localized: .conversationPlaceholderReply))
+  private static let reply = UNTextInputNotificationAction(identifier: replyAction, title: String(localized: .notificationActionReply), options: [], textInputButtonTitle: String(localized: .Shared.promptSend), textInputPlaceholder: String(localized: .Shared.conversationPlaceholderReply))
 
   private let workspace: Workspace
   /// The sessions whose process runs here, archived ones included, since they still ask.
@@ -29,8 +30,8 @@ import UserNotifications
   init(workspace: Workspace) {
     self.workspace = workspace
     running = AttentionSummary { workspace.projects.flatMap(\.sessions).filter { $0.live?.isRunning == true } }
-    let allow = UNNotificationAction(identifier: Self.allowAction, title: String(localized: .requestAllow))
-    let deny = UNNotificationAction(identifier: Self.denyAction, title: String(localized: .requestDeny))
+    let allow = UNNotificationAction(identifier: Self.allowAction, title: String(localized: .Shared.requestAllow))
+    let deny = UNNotificationAction(identifier: Self.denyAction, title: String(localized: .Shared.requestDeny))
     categories[Self.permissionCategory] = UNNotificationCategory(identifier: Self.permissionCategory, actions: [allow, deny, Self.reply], intentIdentifiers: [])
   }
 
@@ -176,13 +177,13 @@ import UserNotifications
   private func send(_ text: String, to session: Session, after turn: String) {
     Task {
       do {
-        let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
+        let live = try await workspace.open(session, configure: SessionOptions.configureLaunch)
         guard session.transcript.turns.last.map({ "\($0.id)" }) == turn, session.transcript.turns.last?.status != .running else { return }
 
         try await live.send(text)
       } catch let error as ProjectTrust.Required {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: .conversationSendFailed)
+        content.title = String(localized: .Shared.conversationSendFailed)
         content.subtitle = session.title ?? ""
         content.body = error.localizedDescription
         content.userInfo = ["session": session.id]

@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
 

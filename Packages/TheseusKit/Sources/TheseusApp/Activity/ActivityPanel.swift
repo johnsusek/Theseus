@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import TheseusCore
 
 /// What the conversation on screen has done, as a second transcript that lists only its edits, images and the files it

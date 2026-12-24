@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import Observation
 import TheseusCore
 import TheseusUI

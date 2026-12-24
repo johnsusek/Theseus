@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 
 extension NSToolbarItem.Identifier {
   static let viewerTrackingSeparator = NSToolbarItem.Identifier("viewerTrackingSeparator")

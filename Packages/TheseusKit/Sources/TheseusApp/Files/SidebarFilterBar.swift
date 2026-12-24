@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import TheseusCore
 
 /// The bar under a sidebar list and atop a pull-down list: an optional round + button, a search field that narrows the list to names

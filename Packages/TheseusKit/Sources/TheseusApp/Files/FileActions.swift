@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import FolderKit
 import TheseusCore
 import TheseusUI
@@ -276,4 +277,17 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
     alert.beginSheetModal(for: window)
   }
+}
+
+extension FileActions {
+  /// The commands on the files `transcript` names, which Quick Look shows over its text.
+  convenience init(transcript: TranscriptView) {
+    self.init()
+    quickLook = { [unowned transcript] urls in transcript.textView.quickLook(urls.map { $0 as NSURL }, at: 0) }
+  }
+
+  /// The commands on a file in the menus of a transcript's file links, file rows and sent files.
+  func transcriptItems(for url: URL) -> [NSMenuItem] { menuItems(for: [url], keeping: Self.transcriptCommands) }
+
+  private static let transcriptCommands: Set<Selector> = [#selector(openFiles(_:)), #selector(quickLookFiles(_:)), #selector(revealFiles(_:)), #selector(revealFilesInSidebar(_:)), #selector(copyFilePaths(_:))]
 }

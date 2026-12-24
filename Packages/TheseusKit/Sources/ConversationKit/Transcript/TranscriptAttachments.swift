@@ -7,13 +7,13 @@ import TheseusUI
 
 /// Makes the cards and other views the transcript's text holds, and keeps the unanswered requests with what each one's card has picked.
 @MainActor
-final class TranscriptAttachments: AttachmentSource {
+package final class TranscriptAttachments: AttachmentSource {
   /// Answers a permission request from its card or from the Conversation menu.
   var onDecision: (PermissionRequest, PermissionDecision) -> Void = { _, _ in }
   /// A next-step card's button, whose title is the reply.
   var onReply: (String) -> Void = { _ in }
   /// A page card's Open button, with the page's address.
-  var onOpenPage: (String) -> Void = { _ in }
+  package var onOpenPage: (String) -> Void = { _ in }
   /// Send Now under the queued prompts.
   var onSendNow: () -> Void = {}
   /// Edit beside Send Now.
@@ -21,7 +21,7 @@ final class TranscriptAttachments: AttachmentSource {
   /// Esc in a question card, or answering it from the keyboard, hands focus back to the prompt.
   var onLeaveCard: () -> Void = {}
   /// The next-step card's close button.
-  var onCloseNextStep: () -> Void = {}
+  package var onCloseNextStep: () -> Void = {}
   /// A pick in a prompt's versions menu: the prompt's turn and the uuid of the version to show.
   var onShowVersion: (_ turn: Int, _ promptId: String) -> Void = { _, _ in }
 
@@ -37,7 +37,7 @@ final class TranscriptAttachments: AttachmentSource {
   private let versionMenus = NSHashTable<VersionsMenuView>.weakObjects()
 
   /// Off while another process has the session open, which turns off the next-step card's buttons.
-  var canReply = true {
+  package var canReply = true {
     didSet {
       guard canReply != oldValue else { return }
 
@@ -59,7 +59,8 @@ final class TranscriptAttachments: AttachmentSource {
   private let layoutDelegate = TranscriptLayoutDelegate()
   private unowned let textView: TranscriptTextView
   private let style: RenderStyle
-  private let fileActions: FileActions
+  /// The commands on a file the transcript names, in the menus of its sent files.
+  private let fileItems: (URL) -> [NSMenuItem]
   private unowned let hover: TranscriptHoverAccessories
   /// Opens or closes an element, for a next-step card's close button.
   private let toggle: (String) -> Void
@@ -70,10 +71,10 @@ final class TranscriptAttachments: AttachmentSource {
   /// The conversation shown, whose images Quick Look steps through.
   private let transcript: () -> Transcript
 
-  init(textView: TranscriptTextView, style: RenderStyle, fileActions: FileActions, hover: TranscriptHoverAccessories, toggle: @escaping (String) -> Void, relayout: @escaping (String) -> Void, openLink: @escaping (Any) -> Bool, transcript: @escaping () -> Transcript) {
+  init(textView: TranscriptTextView, style: RenderStyle, fileItems: @escaping (URL) -> [NSMenuItem], hover: TranscriptHoverAccessories, toggle: @escaping (String) -> Void, relayout: @escaping (String) -> Void, openLink: @escaping (Any) -> Bool, transcript: @escaping () -> Transcript) {
     self.textView = textView
     self.style = style
-    self.fileActions = fileActions
+    self.fileItems = fileItems
     self.hover = hover
     self.toggle = toggle
     self.relayout = relayout
@@ -111,24 +112,19 @@ final class TranscriptAttachments: AttachmentSource {
   /// The id of a request's element in the text.
   static func elementId(ofRequest requestId: String) -> String { "permission/\(requestId)" }
 
-  /// The commands on a file the transcript names, in the menus of its file links, file rows and sent files.
-  func fileItems(for url: URL) -> [NSMenuItem] { fileActions.menuItems(for: [url], keeping: Self.fileCommands) }
-
-  private static let fileCommands: Set<Selector> = [#selector(FileActions.openFiles(_:)), #selector(FileActions.quickLookFiles(_:)), #selector(FileActions.revealFiles(_:)), #selector(FileActions.revealFilesInSidebar(_:)), #selector(FileActions.copyFilePaths(_:))]
-
   private func questionCard(_ request: PermissionRequest) -> QuestionCardView? { cards.object(forKey: Self.elementId(ofRequest: request.requestId) as NSString) as? QuestionCardView }
 
   private func answer(_ request: PermissionRequest, allow: Bool) {
     onDecision(request, permissionDecision(for: request, allow: allow, always: states[request.requestId]?.always ?? false))
   }
 
-  func taskCard(_ steps: [PlanStep]) -> NSTextAttachment { ViewAttachment { TaskCardView(steps: steps) } }
+  package func taskCard(_ steps: [PlanStep]) -> NSTextAttachment { ViewAttachment { TaskCardView(steps: steps) } }
 
-  func pageCard(_ page: PageCard) -> NSTextAttachment {
+  package func pageCard(_ page: PageCard) -> NSTextAttachment {
     ViewAttachment { [unowned self] in PageCardView(page: page) { [unowned self] in onOpenPage(page.address) } }
   }
 
-  func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment {
+  package func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment {
     ViewAttachment { [unowned self] in
       WidgetView(widget, onReply: { [unowned self] in onReply($0) }, onLink: { [unowned self] url in
         if !openLink(url) { NSWorkspace.shared.open(url) }
@@ -136,17 +132,17 @@ final class TranscriptAttachments: AttachmentSource {
     }
   }
 
-  func sendNowCard() -> NSTextAttachment {
+  package func sendNowCard() -> NSTextAttachment {
     ViewAttachment { [unowned self] in SendNowView(onSend: { [unowned self] in onSendNow() }, onEdit: { [unowned self] in onEditQueued() }) }
   }
 
-  func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment {
+  package func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment {
     guard let turn else { return NSTextAttachment() }
 
     return ViewAttachment { [unowned self] in hover.footer(footer, turn: turn) }
   }
 
-  func versionsMenu(_ versions: PromptVersions, turn: Int?) -> NSTextAttachment {
+  package func versionsMenu(_ versions: PromptVersions, turn: Int?) -> NSTextAttachment {
     guard let turn else { return NSTextAttachment() }
 
     return ViewAttachment { [unowned self] in
@@ -156,7 +152,7 @@ final class TranscriptAttachments: AttachmentSource {
     }
   }
 
-  func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment {
+  package func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment {
     ViewAttachment { [unowned self] in
       let card = NextStepCardView(step: step, canReply: canReply, reply: { [unowned self] in onReply($0) }, close: { [unowned self] in
         toggle(id)
@@ -167,7 +163,7 @@ final class TranscriptAttachments: AttachmentSource {
     }
   }
 
-  func permissionCard(requestId: String) -> NSTextAttachment {
+  package func permissionCard(requestId: String) -> NSTextAttachment {
     guard let request = requests.first(where: { $0.requestId == requestId }) else { return NSTextAttachment() }
 
     let state = states[requestId] ?? RequestCardState()
@@ -192,15 +188,15 @@ final class TranscriptAttachments: AttachmentSource {
     }
   }
 
-  func mark(_ running: RunningMark) -> NSTextAttachment {
+  package func mark(_ running: RunningMark) -> NSTextAttachment {
     let mark = running.mark
     let size = mark.image?.size ?? .zero
     return ViewAttachment(size: NSSize(width: max(ceil(size.width), 18), height: max(ceil(size.height), 14))) { MarkView(mark) }
   }
 
-  func clock(since: Date, chevron: Bool?) -> NSTextAttachment { ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
+  package func clock(since: Date, chevron: Bool?) -> NSTextAttachment { ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
 
-  func thumbnail(_ thumbnail: Thumbnail, size: NSSize) -> NSTextAttachment {
+  package func thumbnail(_ thumbnail: Thumbnail, size: NSSize) -> NSTextAttachment {
     ViewAttachment(size: size) { [unowned self] in
       ThumbnailView(thumbnail, size: size) { [unowned self] in
         // Every image the main thread's tool calls returned, in order, so Quick Look's arrow keys step through them. Ids match the rows'.
@@ -212,21 +208,21 @@ final class TranscriptAttachments: AttachmentSource {
     }
   }
 
-  func promptImage(_ images: [Thumbnail], at index: Int) -> NSTextAttachment {
+  package func promptImage(_ images: [Thumbnail], at index: Int) -> NSTextAttachment {
     let size = TranscriptStyle.promptImageSize(images[index])
     return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map { ImagePreview($0) }, at: index) } }
   }
 
-  func promptFile(_ url: URL) -> NSTextAttachment {
+  package func promptFile(_ url: URL) -> NSTextAttachment {
     ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { AttachmentTile(url: url, imageData: nil, side: TranscriptStyle.promptFileSide) }
   }
 
-  func picture(_ image: SentFile, columnWidth: CGFloat) -> NSTextAttachment {
+  package func picture(_ image: SentFile, columnWidth: CGFloat) -> NSTextAttachment {
     let size = SentImageView.size(of: image, columnWidth: columnWidth)
     return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0) as NSURL], at: 0) } }
   }
 
-  func sentFileCard(_ file: SentFile) -> NSTextAttachment {
-    ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileItems(for: $0) } }
+  package func sentFileCard(_ file: SentFile) -> NSTextAttachment {
+    ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileItems($0) } }
   }
 }

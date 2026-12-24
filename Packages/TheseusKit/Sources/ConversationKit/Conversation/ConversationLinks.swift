@@ -5,7 +5,7 @@ import TheseusCore
 /// Where a link clicked in a conversation's transcript goes: a mentioned session, a turn, the CLI's model switch-back, Local Network
 /// settings, or a page or file in the Viewer.
 @MainActor
-struct ConversationLinks {
+package struct ConversationLinks {
   private let conversation: Conversation
   private let workspace: Workspace
   private let window: () -> NSWindow?
@@ -29,7 +29,7 @@ struct ConversationLinks {
   }
 
   /// The file a transcript link names, in `folder` or a subfolder of it; nil for a link that is no file.
-  static func file(ofLink link: Any, in folder: URL) -> URL? {
+  package static func file(ofLink link: Any, in folder: URL) -> URL? {
     if let url = link as? URL, [sessionLinkScheme, toggleScheme, turnLinkScheme, shellLinkScheme].contains(url.scheme) { return nil }
 
     guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }

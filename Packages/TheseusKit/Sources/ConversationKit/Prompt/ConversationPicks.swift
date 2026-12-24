@@ -7,11 +7,11 @@ import TheseusCore
 extension ConversationController {
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
-    content.prompt.bar.modelMenuOpened = { [unowned self] in services.modelServers.fetchAll() }
+    content.prompt.bar.modelMenuOpened = { [unowned self] in host.modelServers.fetchAll() }
   }
 
   /// Whether the session menu has items, without building the Model menu's server sections.
-  func hasMenuItems(_ kind: SessionMenu) -> Bool {
+  package func hasMenuItems(_ kind: SessionMenu) -> Bool {
     guard kind != .model else { return session != nil || conversation.canSwitchProvider }
 
     return !menuItems(kind).isEmpty
@@ -62,7 +62,7 @@ extension ConversationController {
     // Read on every keystroke, so codes are matched only once the draft starts with a word ending in a colon.
     guard draft.prefix(while: { !$0.isWhitespace }).hasSuffix(":") else { return nil }
 
-    return Shortcode.prefix(of: draft, among: conversation.models, custom: custom ? services.modelServers.listedModels : [])
+    return Shortcode.prefix(of: draft, among: conversation.models, custom: custom ? host.modelServers.listedModels : [])
   }
 
   /// Applies a shortcode's model and effort together.
@@ -111,8 +111,8 @@ extension ConversationController {
       if mode == .auto { picks.mode = modeName(.default) }
     }
 
-    // An applet's conversations run in a mode the applet fixes.
-    if case .appletPanel = host.style { picks.mode = nil }
+    // A host can fix the mode, as an applet's panel does.
+    if !host.picksMode { picks.mode = nil }
 
     content.prompt.bar.picks = picks
   }
@@ -139,7 +139,7 @@ extension ConversationController {
   }
 
   /// The items of a session menu in the menu bar. `validateMenuItem` checks the current one.
-  func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
+  package func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
     guard session != nil || kind == .model && conversation.canSwitchProvider else { return [] }
 
     func modelItem(_ model: InitializeInfo.Model) -> NSMenuItem {
@@ -173,7 +173,7 @@ extension ConversationController {
 
       return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .folder:
-      return host.sessionCommands.folderMenuItems(nil)
+      return host.folderMenuItems ?? []
     case .transcript:
       guard let session else { return [] }
 
@@ -197,7 +197,7 @@ extension ConversationController {
     guard let session else { return }
 
     do {
-      try services.workspace.setTranscriptLevel((sender.representedObject as? String).flatMap(Int.init), of: session)
+      try host.workspace.setTranscriptLevel((sender.representedObject as? String).flatMap(Int.init), of: session)
     } catch {
       report(error, as: String(localized: .conversationTranscriptLevelFailed))
     }
@@ -252,7 +252,7 @@ extension ConversationController {
     change(String(localized: .conversationModeFailed), remembers: isBlank) { $0.permissionMode = mode } with: { try await $0.setPermissionMode(mode) }
   }
 
-  @objc func toggleFastMode(_ sender: Any?) {
+  @objc package func toggleFastMode(_ sender: Any?) {
     let isOn = conversation.appliedPicks.settings.fastMode != true
     change(String(localized: .conversationFastModeFailed)) { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
   }
@@ -260,7 +260,7 @@ extension ConversationController {
   func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
     guard let session else { return }
 
-    conversation.pickState.change(in: session, workspace: services.workspace, remembers: remembers, edit, apply: apply, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
+    conversation.pickState.change(in: session, workspace: host.workspace, remembers: remembers, edit, apply: apply, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
       self.report(error, as: failure)
     }
   }

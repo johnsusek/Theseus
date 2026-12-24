@@ -1,7 +1,7 @@
 @testable import ClaudeWorkspace
+@testable import ConversationKit
 import Foundation
 import Testing
-@testable import TheseusApp
 
 @MainActor
 struct HistorySearchTests {

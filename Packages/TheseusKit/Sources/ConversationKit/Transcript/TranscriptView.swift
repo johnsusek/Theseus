@@ -7,18 +7,18 @@ import TheseusUI
 
 /// The conversation as one read-only text view, so selection and Find span all of it.
 /// The text is a list of elements; an update replaces only the ranges of the elements that changed.
-final class TranscriptView: NSView {
-  let textView = TranscriptTextView(usingTextLayoutManager: true)
+package final class TranscriptView: NSView {
+  package let textView = TranscriptTextView(usingTextLayoutManager: true)
   /// The cards and other views in the text, with the unanswered requests whose cards they are.
-  private(set) lazy var cards = TranscriptAttachments(textView: textView, style: renderer.style, fileActions: fileActions, hover: hover, toggle: { [unowned self] in toggle($0) }, relayout: { [unowned self] in relayout($0) }, openLink: { [unowned self] in onLink($0) }, transcript: { [unowned self] in input.transcript })
+  package private(set) lazy var cards = TranscriptAttachments(textView: textView, style: renderer.style, fileItems: { [unowned self] in fileItems?($0) ?? [] }, hover: hover, toggle: { [unowned self] in toggle($0) }, relayout: { [unowned self] in relayout($0) }, openLink: { [unowned self] in onLink($0) }, transcript: { [unowned self] in input.transcript })
   /// A click on a link. Returns false to let the text view open it as usual.
-  var onLink: (Any) -> Bool = { _ in false }
+  package var onLink: (Any) -> Bool = { _ in false }
   /// Opens a file row in the Viewer, with the file's path as the call gave it.
-  var onOpenFile: (String) -> Void = { _ in }
+  package var onOpenFile: (String) -> Void = { _ in }
   /// The file a link or a file row's path points at, nil for a web link.
-  var fileOfLink: (Any) -> URL? = { _ in nil }
+  package var fileOfLink: (Any) -> URL? = { _ in nil }
   /// The commands on the files the transcript names, in the menus of its file links, file rows and sent files.
-  let fileActions = FileActions()
+  package var fileItems: ((URL) -> [NSMenuItem])?
   /// A prompt's Fork from Here: fork the conversation after the message with this uuid.
   var onFork: (_ messageId: String) -> Void = { _ in }
   /// A prompt's Edit: the turn it opened, the uuid of the last message before it, where the conversation resumes, and its text.
@@ -28,11 +28,11 @@ final class TranscriptView: NSView {
   /// Shows the subagent the Agent call with this id started.
   var onOpenAgent: (String) -> Void = { _ in }
   /// A subagent's prompts have no place in a session to fork from.
-  var canFork = true
+  package var canFork = true
   /// Off while another process has the session open, since a prompt sent again restarts the session's process.
-  var canEdit = true
+  package var canEdit = true
   /// Off while the session is busy, since another version shows only once the session's process is closed.
-  var canStep = true {
+  package var canStep = true {
     didSet { cards.canStep = canStep }
   }
   /// The version the versions menu or a menu item asked for, which is kept in view once it shows.
@@ -69,7 +69,7 @@ final class TranscriptView: NSView {
     }
   }
 
-  var isEmpty: Bool { text.isEmpty }
+  package var isEmpty: Bool { text.isEmpty }
 
   private lazy var scrollView = TranscriptScrollView(textView: textView)
   private let layoutDelegate = TranscriptLayoutDelegate()
@@ -89,7 +89,7 @@ final class TranscriptView: NSView {
   private var search: Task<Void, Never>?
 
   /// A conversation's open rows and the reader's place among them.
-  struct Place {
+  package struct Place {
     fileprivate var builder: TranscriptBuilder
     fileprivate var scroll: SavedScroll?
   }
@@ -112,7 +112,7 @@ final class TranscriptView: NSView {
   private var spinnerDelay: Task<Void, Never>?
 
   /// While a conversation's history loads. The spinner waits a moment, so a quick load shows none.
-  var isLoading = false {
+  package var isLoading = false {
     didSet {
       guard isLoading != oldValue else { return }
 
@@ -136,7 +136,7 @@ final class TranscriptView: NSView {
     }
   }
 
-  init(builder makeBuilder: @escaping () -> TranscriptBuilder = { TranscriptBuilder() }, style: RenderStyle = .conversation) {
+  package init(builder makeBuilder: @escaping () -> TranscriptBuilder = { TranscriptBuilder() }, style: RenderStyle = .conversation) {
     pager = TranscriptPager(builder: makeBuilder)
     super.init(frame: .zero)
     renderer.style = style
@@ -170,9 +170,8 @@ final class TranscriptView: NSView {
       toggle(id)
     }
     textView.contextItems = { [unowned self] offset in contextItems(at: offset) }
-    textView.linkItems = { [unowned self] link in fileOfLink(link).map { cards.fileItems(for: $0) } ?? [] }
+    textView.linkItems = { [unowned self] link in fileOfLink(link).flatMap { fileItems?($0) } ?? [] }
     textView.fileOfLink = { [unowned self] link in fileOfLink(link) }
-    fileActions.quickLook = { [unowned self] urls in textView.quickLook(urls.map { $0 as NSURL }, at: 0) }
     textView.onHover = { [unowned self] offset in hover.update(over: offset.flatMap { text.element(at: $0) }) }
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size, imageSize: TranscriptSettings.shared.imageSize) }
@@ -200,7 +199,7 @@ final class TranscriptView: NSView {
   /// The text sits in a centered column at most `TranscriptStyle.columnWidth` wide, at least `TranscriptStyle.columnMargin` from the edges of what a legacy scroller leaves.
   /// The view runs under the toolbar; its first item starts `topGap` below it, while the scroller still reaches it. The scroll view
   /// puts its find bar at the top inset, so the gap goes while the bar shows and the bar sits against the toolbar.
-  override func layout() {
+  package override func layout() {
     super.layout()
     let gap = scrollView.isFindBarVisible ? 0 : Self.topGap
     let top = safeAreaInsets.top + gap
@@ -235,13 +234,13 @@ final class TranscriptView: NSView {
   /// 8 points under the toolbar. This puts it about as far down as a prompt sits under the turn before it.
   private static let topGap = 16.0
 
-  override func viewDidEndLiveResize() {
+  package override func viewDidEndLiveResize() {
     super.viewDidEndLiveResize()
     fitColumn()
   }
 
   /// Shows the conversation as it is now. `requests` are the unanswered permission prompts, oldest first.
-  func show(_ input: TranscriptInput, requests: [PermissionRequest], projectName: String) {
+  package func show(_ input: TranscriptInput, requests: [PermissionRequest], projectName: String) {
     let known = Set(cards.requests.map(\.requestId))
     let arrived = requests.first { !known.contains($0.requestId) }
     let firstShow = self.input.transcript.turns.isEmpty && text.isEmpty
@@ -290,7 +289,7 @@ final class TranscriptView: NSView {
     scheduleBackfill()
   }
 
-  func showStreaming(_ blocks: [StreamingMessage.Block]) {
+  package func showStreaming(_ blocks: [StreamingMessage.Block]) {
     guard blocks != input.streaming else { return }
 
     input.streaming = blocks
@@ -315,20 +314,20 @@ final class TranscriptView: NSView {
 
   /// Releases the document and hands back its conversation's open rows and the reader's place, for a transcript that lists one
   /// conversation after another.
-  func takePlace() -> Place {
+  package func takePlace() -> Place {
     suspend()
     return Place(builder: pager.builder, scroll: suspendedScroll)
   }
 
   /// Turns to another conversation after `takePlace`. One listed before comes back with its open rows where the reader left it;
   /// a new one starts with its rows as they open by default, at its end.
-  func resume(_ place: Place?) {
+  package func resume(_ place: Place?) {
     pager.resume(place?.builder)
     suspendedScroll = place?.scroll ?? SavedScroll(position: .end, selection: [], firstTurn: 0)
   }
 
   /// Builds every turn again, so rows that name files catch up with files since deleted.
-  func rebuild() {
+  package func rebuild() {
     let firstTurn = pager.builder.unloadedTurnCount
     pager.discardCache()
     keepingPlace { update(keepsPosition: false, startingAt: firstTurn) }
@@ -689,9 +688,9 @@ final class TranscriptView: NSView {
       item.representedObject = text
       return item
     }
-    guard let url = file.flatMap(fileOfLink) else { return items + promptItems }
+    guard let url = file.flatMap(fileOfLink), let fileItems else { return items + promptItems }
 
-    return items + [.separator()] + cards.fileItems(for: url)
+    return items + [.separator()] + fileItems(url)
   }
 
   @objc private func showFile(_ sender: NSMenuItem) {
@@ -710,7 +709,7 @@ final class TranscriptView: NSView {
   }
 
   /// Puts a turn's first line at the top and lets go of the bottom, for a Viewer item's Show in Conversation.
-  func showTurn(_ turn: Int) {
+  package func showTurn(_ turn: Int) {
     guard hasTurn(turn) else { return NSSound.beep() }
 
     guard let frame = text.firstElement(of: turn).flatMap({ frame(of: $0.id) }) else { return NSSound.beep() }
@@ -718,7 +717,7 @@ final class TranscriptView: NSView {
     scrollView.showAtTop(frame.minY)
   }
 
-  func hasTurn(_ turn: Int) -> Bool {
+  package func hasTurn(_ turn: Int) -> Bool {
     if pager.leavesOut(turn, in: input.transcript) {
       cancelHistoryWork()
       pager.setLevel(level)
@@ -799,7 +798,7 @@ final class TranscriptView: NSView {
 }
 
 extension TranscriptView: NSTextViewDelegate {
-  func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+  package func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
     guard let url = link as? URL, url.scheme == toggleScheme else { return onLink(link) }
 
     toggle(String(url.absoluteString.dropFirst(toggleScheme.count + 1)))

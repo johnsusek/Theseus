@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusStorage
 import TheseusUI
@@ -293,20 +294,20 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     window?.subtitle = ConversationTally(sessions).text
   }
 
-  func allowRow(_ sender: NSControl) {
+  package func allowRow(_ sender: NSControl) {
     guard let (session, request) = table.request(for: sender) else { return }
 
     session.answerPermission(request, allow: true)
   }
 
-  func denyRow(_ sender: NSControl) {
+  package func denyRow(_ sender: NSControl) {
     guard let (session, request) = table.request(for: sender) else { return }
 
     session.answerPermission(request, allow: false)
   }
 
   /// A plan or several questions read in full in their own conversation, in its project's window.
-  func reviewRow(_ sender: NSControl) {
+  package func reviewRow(_ sender: NSControl) {
     guard let picked = table.session(for: sender) else { return }
 
     services.windows.showConversation(picked)

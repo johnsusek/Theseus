@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 
@@ -14,12 +15,12 @@ extension AppServices {
     sessionStores.shownApplets.forget(folder)
 
     for conversation in windows.conversations { conversation.viewer.closeApplet(applet) }
-    for window in Set(windows.all + windows.conversations.map(\.host)) { window.split.container?.removeApplet(applet) }
+    for window in Set(windows.all + windows.conversations.map(\.projectWindow)) { window.split.container?.removeApplet(applet) }
 
     guard let source else { return }
 
     do {
-      _ = try await workspace.forkLatest(source, in: kept, configure: GeneralSettings.configureLaunch)
+      _ = try await workspace.forkLatest(source, in: kept, configure: SessionOptions.configureLaunch)
     } catch {
       log.error("Add to Dock: fork of \(source.id, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
       presentAppletError(error, as: String(localized: .appletDockConversationFailed))

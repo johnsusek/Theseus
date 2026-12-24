@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 import UserNotifications
@@ -110,7 +111,7 @@ public final class QuitCoordinator {
   public func resumeCutOffTurn(_ session: Session, prompt: String = resumeWorkingPrompt) {
     Task {
       do {
-        let live = try await services.workspace.open(session, configure: GeneralSettings.configureLaunch)
+        let live = try await services.workspace.open(session, configure: SessionOptions.configureLaunch)
         try await live.send(prompt, initiator: .quitAutoResume)
       } catch {
         log.error("Could not resume \(session.id): \(error.localizedDescription)")

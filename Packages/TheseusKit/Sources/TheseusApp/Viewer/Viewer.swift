@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import FolderKit
 import TabKit
 import TheseusCore
@@ -51,7 +52,7 @@ final class Viewer: NSObject {
   private(set) var isClosed = false
 
   /// Whether the window shows its Viewer, for every conversation in it.
-  var wantsShown: Bool { conversation.host.showsViewer }
+  var wantsShown: Bool { conversation.projectWindow.showsViewer }
 
   /// The place a file link asked for, scrolled to once its file shows.
   var revealing: (id: String, place: FilePlace)?
@@ -98,7 +99,7 @@ final class Viewer: NSObject {
   /// What the start page lists. A pinned server lists only among the pins.
   var home: ViewerHomeContent {
     let servers = servers
-    let tasks = Set(conversation.host.servers.entries.filter(\.id.isTask).map(\.name))
+    let tasks = Set(conversation.projectWindow.servers.entries.filter(\.id.isTask).map(\.name))
     let pinned = services.projectStates.state(of: conversation.project).pins.compactMap { link -> ViewerPin? in
       switch link.kind {
       case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
@@ -123,7 +124,7 @@ final class Viewer: NSObject {
   }
 
   var servers: [ViewerServer] {
-    conversation.host.servers.entries.compactMap { entry in
+    conversation.projectWindow.servers.entries.compactMap { entry in
       guard let address = entry.address else { return nil }
 
       return ViewerServer(name: entry.name, address: address, isRunning: entry.isRunning)
@@ -132,7 +133,7 @@ final class Viewer: NSObject {
 
   /// The tabs open in the other conversations the window's sidebar shows rows for that are not open here, the most recently active conversation's first.
   var elsewhere: [ViewerItem] {
-    let others = (conversation.host.sidebar?.shownSessions ?? []).filter { $0.id != session.id }.sorted { $0.lastActive > $1.lastActive }
+    let others = (conversation.projectWindow.sidebar?.shownSessions ?? []).filter { $0.id != session.id }.sorted { $0.lastActive > $1.lastActive }
 
     return session.tabs(of: others.map(\.id), except: Set(tabIds)).map { ViewerItem(id: $0.id, origin: .elsewhere, address: $0.address, title: $0.title) }
   }
@@ -369,7 +370,7 @@ final class Viewer: NSObject {
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
 
-    if let file, conversation.isShown { conversation.host.files?.reveal(file) }
+    if let file, conversation.isShown { conversation.projectWindow.files?.reveal(file) }
 
     pages.coolSpares()
     refresh()

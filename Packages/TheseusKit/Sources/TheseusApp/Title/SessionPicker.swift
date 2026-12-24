@@ -1,11 +1,12 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 
 /// The conversations pull-down: the window's conversations drawn as the sidebar draws them, with the pull-down's own sort, grouping
 /// and filter. Picking one shows it; the + button starts a new one.
 final class SessionPicker: NSViewController, PullDownList {
-  let bar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(newConversation(_:)))
+  let bar = SidebarFilterBar(newTitle: String(localized: .Shared.conversationNew), action: #selector(newConversation(_:)))
   let list: SessionSidebar
   private let onNew: () -> Void
 
@@ -26,7 +27,7 @@ final class SessionPicker: NSViewController, PullDownList {
     view = list.view
 
     let commands = list.commands
-    bar.setNew(title: String(localized: .conversationNew), action: #selector(newConversation(_:)), target: self)
+    bar.setNew(title: String(localized: .Shared.conversationNew), action: #selector(newConversation(_:)), target: self)
     bar.show(query: commands.query, sortMenu: commands.sortMenu) { (commands.filterMenu, commands.filter.isOn) }
     bar.onQuery = { commands.query = $0 }
   }

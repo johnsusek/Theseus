@@ -12,7 +12,7 @@ final class HistoryPageController: NSObject, RowRequestActions {
     didSet { showPage(isShown) }
   }
   @ObservationIgnored let page: HistoryPage
-  @ObservationIgnored private let workspace: Workspace
+  @ObservationIgnored private let sessions: @MainActor () -> [Session]
   @ObservationIgnored private let showPage: @MainActor (Bool) -> Void
   @ObservationIgnored private let showConversation: @MainActor (Session) -> Void
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
@@ -21,9 +21,9 @@ final class HistoryPageController: NSObject, RowRequestActions {
   @ObservationIgnored private var cellWatches = 0
 
   /// `showPage` puts the page over the conversation or takes it away.
-  init(page: HistoryPage, workspace: Workspace, showPage: @escaping @MainActor (Bool) -> Void, showConversation: @escaping @MainActor (Session) -> Void) {
+  init(page: HistoryPage, sessions: @escaping @MainActor () -> [Session], showPage: @escaping @MainActor (Bool) -> Void, showConversation: @escaping @MainActor (Session) -> Void) {
     self.page = page
-    self.workspace = workspace
+    self.sessions = sessions
     self.showPage = showPage
     self.showConversation = showConversation
     super.init()
@@ -44,7 +44,7 @@ final class HistoryPageController: NSObject, RowRequestActions {
 
       let history = controller.page.history
       // Subagents list only under their session in the sidebar.
-      let sessions = controller.workspace.projects.flatMap(\.sessions).filter { $0.agent == nil }
+      let sessions = controller.sessions().filter { $0.agent == nil }
       let grouped = history.days(of: sessions)
       // Outside this observation, so the cells it configures are not observed with the rows.
       Task { @MainActor [weak controller] in

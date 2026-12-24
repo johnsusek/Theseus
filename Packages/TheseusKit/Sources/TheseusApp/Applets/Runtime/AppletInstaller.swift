@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import TheseusCore
 
 /// Installs applets from links into the library and updates them after the user agrees in the originating project window, and removes

@@ -34,7 +34,7 @@ final class BrowserToolbox {
 
     guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 
-    let sidebar = conversation.host.split.container?.appletLists
+    let sidebar = conversation.projectWindow.split.container?.appletLists
 
     // An applet's sidebar list or tab takes the tools that act on a tab itself. A list is reached only by its id.
     if BrowserTools.tabTools.contains(tool), let page = tabId.flatMap({ sidebar?.page(withId: $0) }) { return try await page.run(tool, input) }
@@ -66,7 +66,7 @@ final class BrowserToolbox {
       return HostToolResult("Opened tab \(tab.id). " + (try await Self.load(address, in: tab, viewer: viewer)))
     case .tabsSelect:
       if let id = tabId, let address = sidebar?.page(withId: id).flatMap({ MountAddress($0.itemId) }) {
-        conversation.host.split.showSidebar(.appletList(address))
+        conversation.projectWindow.split.showSidebar(.appletList(address))
         return "Sidebar list \(id) is showing."
       }
 

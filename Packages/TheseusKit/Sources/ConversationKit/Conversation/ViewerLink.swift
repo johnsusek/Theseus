@@ -3,11 +3,11 @@ import TheseusCore
 
 /// A link after its caller resolves its base path, place, and special destinations.
 @MainActor
-enum ViewerLink {
+package enum ViewerLink {
   case address(URL)
   case file(URL, place: FilePlace?)
 
-  func open(externally: Bool, show: (ViewerTarget) -> Void, missing: (URL) -> Void) {
+  package func open(externally: Bool, show: (ViewerTarget) -> Void, missing: (URL) -> Void) {
     switch self {
     case .address(let url):
       let scheme = url.scheme?.lowercased() ?? ""

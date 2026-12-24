@@ -1,5 +1,7 @@
 import AppKit
+import Observation
 import TheseusCore
+import TheseusStorage
 import TheseusUI
 
 /// What the prompt's row shows of the conversation's picks. A nil title hides its pull-down.
@@ -183,7 +185,7 @@ final class PromptBar: NSView, NSMenuDelegate {
   /// A stack's visibility priority would hide a control by setting its `isHidden`, and clear it on showing it again, so the row keeps
   /// the state's part in `unavailable` and sets `isHidden` from both.
   private func showHidden() {
-    let hidden = GeneralSettings.shared.promptHiddenControls
+    let hidden = HiddenControls.shared.keys
 
     for (key, view, _) in hideable { view.isHidden = unavailable.contains(view) || hidden.contains(key) }
   }
@@ -192,12 +194,12 @@ final class PromptBar: NSView, NSMenuDelegate {
     if shows { unavailable.remove(view) } else { unavailable.insert(view) }
 
     let key = hideable.first { $0.view === view }?.key ?? ""
-    view.isHidden = !shows || GeneralSettings.shared.promptHiddenControls.contains(key)
+    view.isHidden = !shows || HiddenControls.shared.keys.contains(key)
   }
 
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = NSMenu()
-    let hidden = GeneralSettings.shared.promptHiddenControls
+    let hidden = HiddenControls.shared.keys
 
     for (key, view, title) in hideable where !unavailable.contains(view) {
       let item = menu.addItem(withTitle: title, action: #selector(toggleControl(_:)), keyEquivalent: "")
@@ -212,7 +214,7 @@ final class PromptBar: NSView, NSMenuDelegate {
   @objc private func toggleControl(_ sender: NSMenuItem) {
     guard let key = sender.representedObject as? String else { return }
 
-    if GeneralSettings.shared.promptHiddenControls.remove(key) == nil { GeneralSettings.shared.promptHiddenControls.insert(key) }
+    if HiddenControls.shared.keys.remove(key) == nil { HiddenControls.shared.keys.insert(key) }
   }
 
   @available(*, unavailable)
@@ -330,4 +332,14 @@ final class PromptBar: NSView, NSMenuDelegate {
 /// A pull-down whose right-click opens the row's context menu: a pop-up button's `menu` is its pull-down, which a right-click would open.
 private final class RowPullDown: NSPopUpButton {
   override func menu(for event: NSEvent) -> NSMenu? { nil }
+}
+
+/// The prompt row's controls hidden from its context menu, by `PromptBar` key, the same in every window.
+@MainActor @Observable
+private final class HiddenControls {
+  static let shared = HiddenControls()
+
+  var keys = Set(AppSettings.shared.read(.promptHiddenControls) as [String]? ?? []) {
+    didSet { AppSettings.shared.write(keys.sorted(), .promptHiddenControls) }
+  }
 }

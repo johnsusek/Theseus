@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import FolderKit
 import Quartz
 import TheseusCore

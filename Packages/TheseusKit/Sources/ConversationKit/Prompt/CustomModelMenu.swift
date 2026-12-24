@@ -6,14 +6,14 @@ import TheseusCore
 /// each. Opening the menu lists every server's models again, and the section follows the catalog, so a menu that is open takes the
 /// new lists as they arrive.
 @MainActor
-enum CustomModelMenu {
+package enum CustomModelMenu {
   /// Marks the section's items, so a change to the catalog can find and replace them in their menu.
   private static let tag = 0x6d6f64
 
   /// Empty when Settings has no servers. Otherwise the section is rebuilt in its menu whenever the catalog changes, for as long as
   /// its header item lives.
   static func items(for conversation: ConversationController) -> [NSMenuItem] {
-    let catalog = conversation.services.modelServers
+    let catalog = conversation.host.modelServers
     catalog.rereadIfUnreadable()
     let header = NSMenuItem.sectionHeader(title: String(localized: .conversationSettingsCustomModels))
     let items = section(header, catalog, conversation)
@@ -36,7 +36,7 @@ enum CustomModelMenu {
   }
 
   /// What a failed model list fetch shows, here and in Settings › Models.
-  static func failureText(_ error: any Error, server: ModelServer) -> String {
+  package static func failureText(_ error: any Error, server: ModelServer) -> String {
     guard let failure = error as? ModelListFetch.Failure else {
       return String(localized: .modelsFetchFailed(url: server.baseURL.appending(path: "v1/models").absoluteString, reason: error.localizedDescription))
     }

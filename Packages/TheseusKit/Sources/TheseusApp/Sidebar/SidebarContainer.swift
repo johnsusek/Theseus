@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import TheseusCore
 
 /// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an artifact's list, as
@@ -33,7 +34,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private var activation: SidebarActivation?
   var visibleKind: SidebarKind? { activation?.kind }
   private let picker = NSSegmentedControl()
-  private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
+  private let filterBar = SidebarFilterBar(newTitle: String(localized: .Shared.conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
   /// Where the lists go: down to the filter bar, or to the bottom edge while the bar is hidden.
   private let lists = NSLayoutGuide()
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)

@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
 
@@ -27,7 +28,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
       return folders.isEmpty ? [] : [item(.changesReveal, #selector(revealProjects(_:)), folders)]
     }
 
-    let requests: [(LocalizedStringResource, Selector)] = [(.menuConversationAllow, #selector(allowRequest(_:))), (.menuConversationDeny, #selector(denyRequest(_:)))]
+    let requests: [(LocalizedStringResource, Selector)] = [(.Shared.menuConversationAllow, #selector(allowRequest(_:))), (.Shared.menuConversationDeny, #selector(denyRequest(_:)))]
     let items = SessionItems.items(sessions, target: self, extra: permissionRequests(sessions).isEmpty ? [] : requests)
     let stops = [
       (LocalizedStringResource.menuConversationStop, #selector(stopSession(_:)), !running(sessions).isEmpty),
@@ -145,7 +146,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
         do {
           try await live.interrupt()
         } catch {
-          showError(error, as: String(localized: .conversationStopFailed), on: self?.window)
+          showError(error, as: String(localized: .Shared.conversationStopFailed), on: self?.window)
         }
       }
     }

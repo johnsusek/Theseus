@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
 
@@ -139,7 +140,7 @@ final class ConfigPane: NSSplitViewController, SectionPane,SearchableSection {
   /// Enable or Disable for an item with a switch, then Show in Viewer, for an item of one project, and Reveal in Finder, acting on the
   /// row clicked.
   private func menuItems(_ row: ConfigRow) -> [NSMenuItem] {
-    let show = NSMenuItem(title: String(localized: .transcriptShowInViewer), action: row.project == nil || row.file == nil ? nil : #selector(showInViewer(_:)), keyEquivalent: "")
+    let show = NSMenuItem(title: String(localized: .Shared.transcriptShowInViewer), action: row.project == nil || row.file == nil ? nil : #selector(showInViewer(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: row.file == nil ? nil : #selector(revealInFinder(_:)), keyEquivalent: "")
     var items = [show, reveal]
 

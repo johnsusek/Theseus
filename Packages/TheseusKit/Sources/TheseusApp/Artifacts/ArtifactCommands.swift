@@ -39,7 +39,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     if let folder = represented as? URL { return folder }
     if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
 
-    let host = viewer.conversation.host
+    let host = viewer.conversation.projectWindow
 
     if let sidebar = host.split.container {
       switch sidebar.visibleKind {
@@ -65,7 +65,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   }
 
   private func canAddToDock(_ folder: URL) -> Bool {
-    AddToDock.isOffered(folder, project: viewer.conversation.host.project, isVouched: services.applets.trust.isVouched(folder))
+    AddToDock.isOffered(folder, project: viewer.conversation.projectWindow.project, isVouched: services.applets.trust.isVouched(folder))
   }
 
   @objc func addToDock(_ sender: Any?) {
@@ -130,7 +130,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
       let applet = LocalArtifact.id(for: folder)
 
       for conversation in services.windows.conversations { conversation.viewer.closeApplet(applet) }
-      for window in Set(services.windows.all + services.windows.conversations.map(\.host)) { window.split.container?.removeApplet(applet) }
+      for window in Set(services.windows.all + services.windows.conversations.map(\.projectWindow)) { window.split.container?.removeApplet(applet) }
     } catch {
       showError(error, as: String(localized: .appletLinkFailed), on: viewer.conversation.window)
     }

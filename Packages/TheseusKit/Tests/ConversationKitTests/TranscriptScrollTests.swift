@@ -1,11 +1,11 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+@testable import ConversationKit
 import Foundation
 import TestSupport
 import Testing
 import TheseusCore
-@testable import TheseusApp
 
 /// The transcript's place at its end as it opens, joins a window and loads its turns in batches.
 @MainActor

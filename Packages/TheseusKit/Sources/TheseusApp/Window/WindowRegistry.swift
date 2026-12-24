@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import Observation
 import TheseusCore
 import TheseusStorage
@@ -114,7 +115,7 @@ public final class WindowRegistry {
 
         if let restored = session, conversation(for: restored) != nil { session = nil }
 
-        if host.current == nil || session != nil { host.navigator.show(ConversationController(services: services, host: host, session: session)) }
+        if host.current == nil || session != nil { host.navigator.show(ConversationController(host: host, session: session)) }
 
         var frame = onScreen(entry.frame, screens: NSScreen.screens.map(\.visibleFrame))
 
@@ -189,7 +190,7 @@ public final class WindowRegistry {
     services.projectStates.state(of: project).openedAt = Date()
 
     all.append(host)
-    host.navigator.show(ConversationController(services: services, host: host, session: session))
+    host.navigator.show(ConversationController(host: host, session: session))
     host.open(at: state.frame)
     return host
   }
@@ -197,11 +198,11 @@ public final class WindowRegistry {
   /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
-      open.host.navigator.show(open)
+      open.projectWindow.navigator.show(open)
 
-      if case .appletPanel = open.host.style { return services.appletPanels.show(open.host.project) }
+      if case .appletPanel = open.projectWindow.style { return services.appletPanels.show(open.projectWindow.project) }
 
-      open.host.window?.makeKeyAndOrderFront(nil)
+      open.projectWindow.window?.makeKeyAndOrderFront(nil)
       return
     }
 
@@ -211,7 +212,7 @@ public final class WindowRegistry {
     if AppletBundle.isDocked(project) {
       let panel = services.appletPanels.panel(for: project)
 
-      panel.navigator.show(ConversationController(services: services, host: panel, session: session))
+      panel.navigator.show(ConversationController(host: panel, session: session))
       services.appletPanels.show(project)
       return
     }
@@ -221,7 +222,7 @@ public final class WindowRegistry {
       return
     }
 
-    host.navigator.show(ConversationController(services: services, host: host, session: session))
+    host.navigator.show(ConversationController(host: host, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
 
@@ -234,7 +235,7 @@ public final class WindowRegistry {
       return
     }
 
-    let old = open.host
+    let old = open.projectWindow
     let state = newWindowState(old.project)
     let host = ProjectWindowController(services: services, project: old.project, state: state)
 
@@ -264,7 +265,7 @@ public final class WindowRegistry {
 
     let host = ProjectWindowController(services: services, project: services.workspace.scratchDirectory, style: .quick)
     quick = host
-    host.navigator.show(ConversationController(services: services, host: host, session: nil))
+    host.navigator.show(ConversationController(host: host, session: nil))
     host.open()
   }
 

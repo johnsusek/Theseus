@@ -32,7 +32,7 @@ extension ConversationController {
     cancelEdit(nil)
     Task {
       do {
-        try await services.workspace.showBranch(session, holding: promptId)
+        try await host.workspace.showBranch(session, holding: promptId)
       } catch {
         report(error, as: String(localized: .conversationVersionFailed))
       }

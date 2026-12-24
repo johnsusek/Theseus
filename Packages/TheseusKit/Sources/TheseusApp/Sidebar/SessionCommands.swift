@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
 
@@ -185,7 +186,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     split.showSidebar(.sessions)
     split.container?.clearConversationFilter()
 
-    perform(String(localized: .sidebarFolderFailed)) {
+    perform(String(localized: .Shared.sidebarFolderFailed)) {
       let folder = try services.workspace.createFolder(in: project, named: String(localized: .sidebarFolderUntitled))
       try services.workspace.setFolder(folder.id, for: sessions)
       context.controller?.refreshSidebar()
@@ -211,7 +212,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
   func commitFolderRename(_ id: String, to name: String) {
     guard let project = workspaceProject else { return }
 
-    perform(String(localized: .sidebarFolderFailed)) { try services.workspace.renameFolder(id, in: project, to: name) }
+    perform(String(localized: .Shared.sidebarFolderFailed)) { try services.workspace.renameFolder(id, in: project, to: name) }
   }
 
   /// A folder's Delete Folder: its conversations go back to the list outside the folders.
@@ -231,7 +232,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     do {
       try services.workspace.deleteFolder(id, in: project)
     } catch {
-      return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+      return showError(error, as: String(localized: .Shared.sidebarFolderFailed), on: window)
     }
 
     registerUndo(named: String(localized: .sidebarFolderDelete)) { $0.restoreFolder(folder, at: index, filing: filed) }
@@ -244,7 +245,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
       try services.workspace.restoreFolder(folder, at: index, in: project)
       try services.workspace.setFolder(folder.id, for: sessions.filter { services.workspace.session($0.id) === $0 })
     } catch {
-      return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+      return showError(error, as: String(localized: .Shared.sidebarFolderFailed), on: window)
     }
 
     registerUndo(named: String(localized: .sidebarFolderDelete)) { $0.removeFolder(folder.id) }
@@ -294,7 +295,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     let before = moves.map { ($0.0, $0.0.folderId, $0.0.isPinned) }
     let existing = Set(folders.map(\.id))
 
-    perform(String(localized: .sidebarFolderFailed)) {
+    perform(String(localized: .Shared.sidebarFolderFailed)) {
       for (session, folderId, isPinned) in moves {
         try services.workspace.setFolder(folderId.flatMap { existing.contains($0) ? $0 : nil }, for: [session])
         if isPinned != session.isPinned { try services.workspace.setPinned(session, isPinned) }

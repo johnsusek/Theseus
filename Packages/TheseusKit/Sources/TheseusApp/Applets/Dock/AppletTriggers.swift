@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import Observation
 import TheseusCore
 import Triggers
@@ -164,7 +165,7 @@ final class AppletTriggers {
       if let effort = file.effort { settings.effort = effort }
 
       // A run never asks to trust the folder; a run in an applet nobody has opened a conversation in fails instead.
-      let session = try await services.workspace.start(in: folder, settings: settings, configure: GeneralSettings.configureLaunch, authorize: { try ProjectTrust.require($0) })
+      let session = try await services.workspace.start(in: folder, settings: settings, configure: SessionOptions.configureLaunch, authorize: { try ProjectTrust.require($0) })
 
       record.session = session.id
       runs[folder.path] = Run(folder: folder, trigger: queued.trigger, session: session, record: record)
@@ -194,7 +195,7 @@ final class AppletTriggers {
     let panel = services.appletPanels.panel(for: folder)
     guard panel.window?.isVisible != true, services.windows.conversation(for: session) == nil else { return }
 
-    panel.navigator.show(ConversationController(services: services, host: panel, session: session))
+    panel.navigator.show(ConversationController(host: panel, session: session))
   }
 
   private func finish(_ run: Run) {

@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
 
@@ -8,7 +9,7 @@ import TheseusUI
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 public final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
-  var project: URL { projectState.project }
+  package var project: URL { projectState.project }
   /// A project window; the quick conversation, floating over every app; or an applet's Claude panel, floating over that applet. The last two
   /// show only the conversation.
   enum Style: Equatable {
@@ -30,7 +31,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   private weak var shown: ConversationController?
   private var chromeGeneration = 0
   var conversations: [ConversationController] { navigator.conversations }
-  var current: ConversationController? { navigator.current }
+  package var current: ConversationController? { navigator.current }
   var sidebar: SessionSidebar? { split.container?.sessions }
   /// The Viewer shows in this window, whichever conversation is on screen. A project window starts as its state says; the quick
   /// conversation and a panel start closed.
@@ -67,7 +68,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
   var projectName: String { project.lastPathComponent }
-  var planMeter: PlanMeter { PlanMeter(services.accountUsage.planUsage, plan: services.accountUsage.planName, balance: services.accountUsage.creditBalance, model: shownModel.id) }
+  package var planMeter: PlanMeter { PlanMeter(services.accountUsage.planUsage, plan: services.accountUsage.planName, balance: services.accountUsage.creditBalance, model: shownModel.id) }
 
   /// The window the menu bar acts on: the main window's, as NSDocumentController picks it, so a popover's or sheet's key window passes
   /// to the window under it. An inactive app has no main window, and accessibility clients still open its menus, so the frontmost
@@ -118,8 +119,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       guard let self else { return }
 
       current?.showsActivity = shown
+      guard shown else { return activity.suspend() }
 
-      if shown { current?.feedActivity() } else { activity.suspend() }
+      if let current { feedActivity(from: current) }
     }
     split.slot.viewerSplit.activitySplit.setShown(isProject && saved?.showsActivity == true)
     split.onSidebarShownChange = { [services] in services.windows.saveWindows() }
@@ -313,9 +315,14 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     // Opening the Activity list feeds it; a list already up gets the new conversation here. It empties at once, and fills when the
     // conversation's history is in.
-    if isProject { split.slot.viewerSplit.activitySplit.setShown(conversation.showsActivity) }
+    if isProject {
+      // A conversation new to the window takes the window's choice.
+      let shows = conversation.showsActivity ?? showsActivity
+      conversation.showsActivity = shows
+      split.slot.viewerSplit.activitySplit.setShown(shows)
+    }
 
-    if wasActivityShown, showsActivity { conversation.feedActivity() }
+    if wasActivityShown, showsActivity { feedActivity(from: conversation) }
 
     conversation.setShown(true)
     previous?.viewer.place()
@@ -342,7 +349,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. From a folder's context
   /// menu it is filed in that folder. The Viewer stays open or closed as it was.
   @objc func newConversation(_ sender: Any?) {
-    let conversation = conversations.first(where: \.isBlank) ?? ConversationController(services: services, host: self, session: nil)
+    let conversation = conversations.first(where: \.isBlank) ?? ConversationController(host: self, session: nil)
     let folderId = ((sender as? NSMenuItem)?.representedObject as? SessionFolder)?.id
     conversation.folderId = folderId
 
@@ -350,7 +357,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       do {
         try services.workspace.setFolder(folderId, for: [session])
       } catch {
-        showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+        showError(error, as: String(localized: .Shared.sidebarFolderFailed), on: window)
       }
     }
 
@@ -359,7 +366,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   }
 
   /// The prompt's plan usage popover. Opening it reads the limits again.
-  @objc func showPlanUsage(_ sender: Any?) {
+  @objc package func showPlanUsage(_ sender: Any?) {
     guard let gauge = sender as? NSView else { return }
 
     let list = MeterListController()
@@ -468,7 +475,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     if !items.isEmpty { items.append(.separator()) }
 
-    let new = NSMenuItem(title: String(localized: .conversationNew), action: #selector(newConversation(_:)), keyEquivalent: "")
+    let new = NSMenuItem(title: String(localized: .Shared.conversationNew), action: #selector(newConversation(_:)), keyEquivalent: "")
     new.target = self
     return (items + [new], items.first { $0.representedObject as? Session === current?.session })
   }
@@ -577,7 +584,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// The jump bar, the toolbar's breadcrumbs and its Title item name the project and the conversation on screen; the hidden window
   /// title names the project for the Window menu, and its subtitle the conversation.
   private func retitle() {
-    let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
+    let conversation = current?.conversationTitle ?? String(localized: .Shared.conversationNew)
     let icon = folderIcon(project)
 
     for crumb in chrome?.crumbs ?? [] { crumb.show(project: projectName, icon: icon, session: conversation) }

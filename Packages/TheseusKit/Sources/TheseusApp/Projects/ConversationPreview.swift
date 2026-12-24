@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 
 /// Under the Projects window's conversations or search results: the selected one's transcript, read only, following it as it works.
@@ -49,7 +50,9 @@ final class ConversationPreview: NSViewController {
       conversation.showInViewer(.file(FilePaths.resolve(path, in: conversation.folder)))
     }
     transcript.fileOfLink = { [unowned self] link in session.flatMap { ConversationLinks.file(ofLink: link, in: $0.workingDirectory) } }
-    transcript.fileActions.window = { [unowned self] in view.window }
+    let fileActions = FileActions(transcript: transcript)
+    fileActions.window = { [unowned self] in view.window }
+    transcript.fileItems = fileActions.transcriptItems
     note.font = .preferredFont(forTextStyle: .title3)
     note.textColor = .secondaryLabelColor
     note.alignment = .center
@@ -187,7 +190,7 @@ final class ConversationPreview: NSViewController {
       if let failure {
         log.error("Could not load the preview's history: \(failure.localizedDescription)")
         self.generation += 1
-        note.stringValue = String(localized: .conversationLoadFailed)
+        note.stringValue = String(localized: .Shared.conversationLoadFailed)
         note.isHidden = false
         transcript.isHidden = true
         return

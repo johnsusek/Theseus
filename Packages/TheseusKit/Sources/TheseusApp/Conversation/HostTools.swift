@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 
 /// The tools Theseus serves to each session's CLI, and the system prompt that tells the model about them and the app.

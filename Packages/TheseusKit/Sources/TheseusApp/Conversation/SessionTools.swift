@@ -101,7 +101,7 @@ enum SessionTools {
           modelName = model?.displayName ?? settings.model ?? "the default model"
         }
 
-        let child = try await services.workspace.start(in: session.workingDirectory, parent: session, settings: settings, customModel: custom, configure: GeneralSettings.configureLaunch)
+        let child = try await services.workspace.start(in: session.workingDirectory, parent: session, settings: settings, customModel: custom, configure: SessionOptions.configureLaunch)
         let title = call.arguments["title"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let title, !title.isEmpty { try services.workspace.rename(child, to: title) }
@@ -200,8 +200,8 @@ enum SessionTools {
     let conversation = try HostTools.conversation(for: session, services: services)
     guard let pane = ProjectWindowController.Pane(rawValue: try call.string("pane")) else { throw ToolFailure("No pane named \(try call.string("pane")).") }
 
-    conversation.host.setPane(pane, shown: shown, for: conversation)
-    let open = ProjectWindowController.Pane.allCases.filter { conversation.host.isShown($0, for: conversation) }.map(\.rawValue)
+    conversation.projectWindow.setPane(pane, shown: shown, for: conversation)
+    let open = ProjectWindowController.Pane.allCases.filter { conversation.projectWindow.isShown($0, for: conversation) }.map(\.rawValue)
     return "Open panes: \(open.isEmpty ? "none" : open.joined(separator: ", "))."
   }
 

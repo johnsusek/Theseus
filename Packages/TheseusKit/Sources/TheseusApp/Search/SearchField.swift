@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import TheseusCore
 
 /// A project window's toolbar search field. Its suggestions list the first ten results, the window's project first, then Show All

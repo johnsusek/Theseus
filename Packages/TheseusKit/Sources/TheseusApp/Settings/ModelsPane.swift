@@ -1,3 +1,4 @@
+import ConversationKit
 import SwiftUI
 import TheseusCore
 
@@ -109,7 +110,7 @@ struct ModelsPane: View {
   private func load() {
     catalog.rereadIfUnreadable()
 
-    if let error = catalog.serversError { failure = ModelsFailure(.modelsLoadFailed, error) }
+    if let error = catalog.serversError { failure = ModelsFailure(.Shared.modelsLoadFailed, error) }
 
     selection = selection ?? catalog.servers.first?.id
     select()
@@ -122,13 +123,13 @@ struct ModelsPane: View {
     savedKey = ""
     guard let selection else { return }
 
-    if let error = catalog.cacheErrors[selection] { failure = ModelsFailure(.modelsLoadFailed, error) }
+    if let error = catalog.cacheErrors[selection] { failure = ModelsFailure(.Shared.modelsLoadFailed, error) }
 
     do {
       apiKey = try catalog.apiKey(for: selection) ?? ""
       savedKey = apiKey
     } catch {
-      failure = ModelsFailure(.modelsLoadFailed, error)
+      failure = ModelsFailure(.Shared.modelsLoadFailed, error)
     }
   }
 

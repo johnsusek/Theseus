@@ -21,7 +21,7 @@ final class ViewerPanel: NSViewController {
       markdown = model.selected?.kind == .file ? fileView?.markdownTextView : nil
       fileBar.onPick = { [weak model] url in model?.show(.file(url)) }
       fileBar.onPickLine = { [weak fileView] line in fileView?.reveal(.line(line)) }
-      fileBar.show(file: model.selected?.fileURL, project: model.conversation.project, folders: model.conversation.host.files?.folders ?? [], markdown: markdown)
+      fileBar.show(file: model.selected?.fileURL, project: model.conversation.project, folders: model.conversation.projectWindow.files?.folders ?? [], markdown: markdown)
     } else {
       fileBar.show(file: nil, project: URL(filePath: "/"))
     }

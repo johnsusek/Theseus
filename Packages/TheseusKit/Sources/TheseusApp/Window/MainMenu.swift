@@ -1,15 +1,11 @@
 import AppKit
+import ConversationKit
 import TheseusCore
 
 /// Undo and Redo, which NSWindow, text views and web views answer but AppKit declares to Swift on no responder.
 @MainActor @objc protocol UndoActions {
   func undo(_ sender: Any?)
   func redo(_ sender: Any?)
-}
-
-/// The Conversation menu's submenus, whose items come from the conversation in front.
-enum SessionMenu: Int {
-  case model = 1, effort, mode, transcript, folder
 }
 
 /// Disables the Conversation menu's Move to Folder, Model, Effort and Permission Mode submenus when they have nothing to offer.
@@ -221,10 +217,10 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
       item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:))),
       .separator(),
-      menu(.menuViewTranscript, [
-        item(.menuViewTranscriptNormal, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
-        item(.menuViewTranscriptVerbose, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.verbose.rawValue),
-        item(.menuViewTranscriptEverything, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
+      menu(.Shared.menuViewTranscript, [
+        item(.Shared.menuViewTranscriptNormal, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
+        item(.Shared.menuViewTranscriptVerbose, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.verbose.rawValue),
+        item(.Shared.menuViewTranscriptEverything, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
       ]),
       menu(.menuViewFontSize, [
         item(.menuViewFontSizeIncrease, #selector(AppActions.increaseTranscriptFontSize(_:)), "+"),
@@ -308,16 +304,16 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     item(.menuConversationNextNeedingAttention, #selector(SessionCommands.showNextNeedingAttention(_:)), "e"),
     item(.menuConversationFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     .separator(),
-    item(.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
+    item(.Shared.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
     item(.menuConversationBack, #selector(ConversationNavigator.goBack(_:)), "["),
     item(.menuConversationForward, #selector(ConversationNavigator.goForward(_:)), "]"),
     .separator(),
-    item(.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
-    item(.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),
+    item(.Shared.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
+    item(.Shared.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),
     item(.menuConversationStop, #selector(ConversationController.stopSession(_:)), "."),
     item(.menuConversationStopSubagents, #selector(SessionCommands.stopAgents(_:))),
-    item(.menuConversationCompact, #selector(ConversationController.compactConversation(_:))),
+    item(.Shared.menuConversationCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),
     item(.menuConversationOpenInNewWindow, #selector(SessionCommands.openInNewWindow(_:))),
     item(.menuConversationMarkAsRead, #selector(SessionCommands.markSessionsRead(_:))),
@@ -325,9 +321,9 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     item(.menuConversationArchive, #selector(SessionCommands.toggleArchived(_:)), "d"),
     sessionSubmenu(.menuConversationMoveToFolder, .folder),
     .separator(),
-    sessionSubmenu(.menuConversationModel, .model),
-    sessionSubmenu(.menuConversationEffort, .effort),
-    item(.menuConversationFastMode, #selector(ConversationController.toggleFastMode(_:))),
+    sessionSubmenu(.Shared.menuConversationModel, .model),
+    sessionSubmenu(.Shared.menuConversationEffort, .effort),
+    item(.Shared.menuConversationFastMode, #selector(ConversationController.toggleFastMode(_:))),
     sessionSubmenu(.menuConversationPermissionMode, .mode),
     .separator(),
     promptSuggestions
@@ -397,33 +393,4 @@ private func menu(_ title: LocalizedStringResource, _ items: [NSMenuItem], deleg
   menu.items = items
   menu.delegate = delegate
   return submenu(menu)
-}
-
-/// The visible menu bar item with a shortcut that sends `action`, with `tag` for items that share one.
-@MainActor
-func menuBarItem(sending action: Selector, tag: Int? = nil) -> NSMenuItem? {
-  var menus = [NSApp.mainMenu].compactMap(\.self)
-
-  while let menu = menus.popLast() {
-    for item in menu.items {
-      if let submenu = item.submenu { menus.append(submenu) }
-
-      if item.action == action, tag == nil || item.tag == tag, !item.isHidden, !item.keyEquivalent.isEmpty { return item }
-    }
-  }
-
-  return nil
-}
-
-/// `text` followed by the menu bar shortcut for `action`, for a control's tooltip; just `text` when the command has none.
-@MainActor
-func withShortcut(_ text: String, _ action: Selector, tag: Int? = nil) -> String {
-  guard let item = menuBarItem(sending: action, tag: tag) else { return text }
-
-  let key = item.keyEquivalent
-  let modifiers = item.keyEquivalentModifierMask.union(key != key.lowercased() ? .shift : [])
-  let names: [String: String] = ["\r": "\u{21A9}", "\u{1b}": "\u{238B}", "\u{8}": "\u{232B}", "\u{7f}": "\u{232B}", "\t": "\u{21E5}", " ": "Space"]
-  let symbols: [(NSEvent.ModifierFlags, String)] = [(.control, "\u{2303}"), (.option, "\u{2325}"), (.shift, "\u{21E7}"), (.command, "\u{2318}")]
-  let shortcut = symbols.filter { modifiers.contains($0.0) }.map(\.1).joined() + (names[key] ?? key.uppercased())
-  return "\(text) (\(shortcut))"
 }
