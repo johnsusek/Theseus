@@ -45,7 +45,7 @@ final class LineNumberRuler: NSRulerView {
     didSet { if showsNumbers != oldValue { numbers.animator().alphaValue = showsNumbers ? 1 : 0 } }
   }
 
-  init(scrollView: NSScrollView, textView: NSTextView) {
+  init(scrollView: NSScrollView, textView: ViewerSourceTextView) {
     numbers = LineNumbers(textView: textView)
     super.init(scrollView: scrollView, orientation: .verticalRuler)
 
@@ -85,15 +85,16 @@ final class LineNumberRuler: NSRulerView {
 private final class LineNumbers: NSView {
   private static let font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize(for: .mini), weight: .regular)
   private static let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.secondaryLabelColor]
+  private static let currentAttributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor]
   static let digitWidth = ("0" as NSString).size(withAttributes: attributes).width
   /// A row of the text without its line spacing.
   private static let rowHeight = NSLayoutManager().defaultLineHeight(for: TranscriptStyle.code)
-  let textView: NSTextView
+  let textView: ViewerSourceTextView
   var lines = LineStarts("")
 
   override var isFlipped: Bool { true }
 
-  init(textView: NSTextView) {
+  init(textView: ViewerSourceTextView) {
     self.textView = textView
     super.init(frame: .zero)
   }
@@ -107,6 +108,7 @@ private final class LineNumbers: NSView {
     let origin = textView.textContainerOrigin
     let shown = convert(dirtyRect, to: textView)
     var number = lines.line(at: content.offset(from: content.documentRange.location, to: viewport.location))
+    let current = textView.currentLine.map { lines.line(at: $0.location) }
 
     // The text view lays out the fragments of its viewport, which covers what the ruler shows, before the window draws, so the numbers
     // follow those rather than laying out text while the window draws.
@@ -120,7 +122,7 @@ private final class LineNumbers: NSView {
       // is above it, but inside it when the line is empty, so the baseline is measured from the row's bottom, which is the same in both.
       for (row, line) in fragment.textLineFragments.enumerated() where row == 0 || line.characterRange.length == 0 {
         let baseline = convert(NSPoint(x: 0, y: top + line.typographicBounds.maxY - Self.rowHeight + line.glyphOrigin.y), from: textView).y
-        let label = NSAttributedString(string: String(number), attributes: Self.attributes)
+        let label = NSAttributedString(string: String(number), attributes: number == current ? Self.currentAttributes : Self.attributes)
 
         label.draw(at: NSPoint(x: bounds.maxX - label.size().width, y: baseline - Self.font.ascender))
         number += 1

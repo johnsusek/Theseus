@@ -81,6 +81,29 @@ struct ViewerSourceViewTests {
     #expect(view.accessibilityChildren()?.contains { ($0 as AnyObject) === view.textView } == true)
   }
 
+  @Test func theCaretsLineIsHighlightedWhileEditingWithNothingSelected() throws {
+    let view = ViewerSourceView()
+    view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
+    view.show("one\ntwo\n", language: nil, keepingScroll: false)
+    view.layoutSubtreeIfNeeded()
+    #expect(view.textView.currentLineFrame == nil)
+
+    view.textView.isEditable = true
+    let frames = try [0, 5, 8].map { offset in
+      view.textView.setSelectedRange(NSRange(location: offset, length: 0))
+      return try #require(view.textView.currentLineFrame)
+    }
+
+    #expect(frames[0].width == view.textView.bounds.width)
+    #expect(frames[0].height > 0)
+    #expect(frames[1].minY >= frames[0].maxY)
+    #expect(frames[2].minY >= frames[1].maxY)
+    #expect(frames[2].height > 0)
+
+    view.textView.setSelectedRange(NSRange(location: 0, length: 3))
+    #expect(view.textView.currentLineFrame == nil)
+  }
+
   @Test func turningWrappingOffAndOnKeepsTextKit2() throws {
     let view = ViewerSourceView()
     view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)

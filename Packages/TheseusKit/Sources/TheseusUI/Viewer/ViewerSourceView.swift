@@ -69,6 +69,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
       self?.highlight()
       self?.markChanges()
     }
+    textView.onCurrentLineChange = { [weak self] in self?.lineNumbers.textMoved() }
     textView.setAccessibilityLabel(String(localized: .Components.viewerFile))
     verticalRulerView = lineNumbers
     hasVerticalRuler = true
@@ -252,10 +253,63 @@ final class ViewerSourceTextView: NSTextView {
   var lineMarks: [(range: NSRange, change: LineChange)] = [] {
     didSet { needsDisplay = true }
   }
+  /// The caret moved to another line, or the line stopped or started being highlighted.
+  var onCurrentLineChange: () -> Void = {}
 
-  /// Fills the full width of each marked line behind its text.
+  override var isEditable: Bool {
+    didSet { currentLineChanged() }
+  }
+
+  /// Where the caret's line starts, while the view is edited and nothing is selected.
+  var currentLine: NSRange? {
+    guard isEditable, selectedRange().length == 0, let text = textStorage?.mutableString else { return nil }
+
+    return text.paragraphRange(for: selectedRange())
+  }
+
+  /// The full width of the caret's line, with every row it wraps to.
+  var currentLineFrame: NSRect? {
+    guard let currentLine, let layout = textLayoutManager, let content = layout.textContentManager else { return nil }
+
+    var rows = NSRect.null
+
+    // A text that ends in a line break has an empty last line, which is the last row of the fragment before it. An empty text has no
+    // fragment.
+    if currentLine.length == 0 {
+      layout.enumerateTextSegments(in: NSTextRange(location: content.documentRange.endLocation), type: .standard, options: []) { _, frame, _, _ in
+        rows = frame
+        return false
+      }
+    } else if let location = content.location(content.documentRange.location, offsetBy: currentLine.location), let fragment = layout.textLayoutFragment(for: location) {
+      let frame = fragment.layoutFragmentFrame
+      let bottom = fragment.textLineFragments.last { $0.characterRange.length > 0 }?.typographicBounds.maxY ?? frame.height
+      rows = NSRect(x: 0, y: frame.minY, width: 0, height: bottom)
+    }
+
+    guard !rows.isNull else { return nil }
+
+    return NSRect(x: 0, y: rows.minY + textContainerOrigin.y, width: bounds.width, height: rows.height)
+  }
+
+  override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+    super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+    currentLineChanged()
+  }
+
+  private func currentLineChanged() {
+    needsDisplay = true
+    onCurrentLineChange()
+  }
+
+  /// Fills the full width of the caret's line and of each marked line behind its text.
   override func drawBackground(in rect: NSRect) {
     super.drawBackground(in: rect)
+
+    if let currentLineFrame, currentLineFrame.intersects(rect) {
+      NSColor.quaternarySystemFill.setFill()
+      currentLineFrame.fill()
+    }
+
     guard let layout = textLayoutManager, let content = layout.textContentManager else { return }
 
     for mark in lineMarks {
