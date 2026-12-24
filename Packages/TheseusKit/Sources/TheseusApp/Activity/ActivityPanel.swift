@@ -17,7 +17,14 @@ final class ActivityPanel: NSViewController {
     empty.alignment = .center
     // Pinned edge to edge, the label's hugging would tie the split items' holding priority and pull the panel back after a drag.
     empty.setContentHuggingPriority(.init(1), for: .horizontal)
+    // A step darker than the transcript under it, so the two panes read apart.
+    let box = NSBox()
+    box.boxType = .custom
+    box.borderWidth = 0
+    box.contentViewMargins = .zero
+    box.fillColor = .underPageBackgroundColor
     let root = NSView()
+    box.contentView = root
 
     for view in [transcript, empty] as [NSView] {
       view.translatesAutoresizingMaskIntoConstraints = false
@@ -29,11 +36,13 @@ final class ActivityPanel: NSViewController {
       transcript.bottomAnchor.constraint(equalTo: root.bottomAnchor),
       transcript.leadingAnchor.constraint(equalTo: root.leadingAnchor),
       transcript.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-      empty.centerYAnchor.constraint(equalTo: root.centerYAnchor),
+      // The pane runs under the toolbar and the jump and history bars, so its minimum counts from the safe area.
+      root.safeAreaLayoutGuide.heightAnchor.constraint(greaterThanOrEqualToConstant: 140),
+      empty.centerYAnchor.constraint(equalTo: root.safeAreaLayoutGuide.centerYAnchor),
       empty.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
       empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
     ])
-    view = root
+    view = box
   }
 
   /// Turns to `conversation`, with no rows until `show` lists them. The conversation listed until now keeps its open rows and the

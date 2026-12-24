@@ -14,7 +14,6 @@ final class ActivitySplit: NSSplitViewController {
     holder.view = conversation
     activityItem = NSSplitViewItem(viewController: activity)
     super.init(nibName: nil, bundle: nil)
-    activityItem.minimumThickness = 120
     activityItem.preferredThicknessFraction = 0.35
     // Keeps its height as the window resizes, which goes to the conversation.
     activityItem.holdingPriority = .defaultLow + 20
