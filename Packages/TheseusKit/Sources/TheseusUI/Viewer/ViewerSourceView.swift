@@ -213,8 +213,17 @@ final class ViewerSourceTextView: NSTextView {
     if wasComposing { onCompositionEnd() }
   }
 
+  /// With nothing selected, Cut takes the caret's whole line.
+  override func cut(_ sender: Any?) {
+    if selectedRange().length == 0, let text = textStorage?.mutableString { setSelectedRange(text.paragraphRange(for: selectedRange())) }
+
+    super.cut(sender)
+  }
+
   override func validateMenuItem(_ item: NSMenuItem) -> Bool {
     if !isEditable, item.action == Selector(("undo:")) || item.action == Selector(("redo:")) { return false }
+
+    if item.action == #selector(cut(_:)), selectedRange().length == 0 { return isEditable && textStorage?.length != 0 }
 
     return super.validateMenuItem(item)
   }
