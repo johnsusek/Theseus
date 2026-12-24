@@ -559,7 +559,7 @@ final class Viewer: NSObject {
       present(entry.id)
     }
 
-    reveal()
+    show()
   }
 
   /// Loads what was typed in the address field.
@@ -628,7 +628,7 @@ final class Viewer: NSObject {
 
     session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)
     present(id)
-    reveal()
+    show()
   }
 
   /// Opens a mod pane's tab, titled with the pane's title. Selecting it brings the Viewer on screen.
@@ -644,7 +644,7 @@ final class Viewer: NSObject {
     }
 
     present(id)
-    reveal()
+    show()
   }
 
   /// A page needs a window to have a size, also while nobody looks.

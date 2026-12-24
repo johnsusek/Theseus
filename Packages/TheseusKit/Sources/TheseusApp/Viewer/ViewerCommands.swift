@@ -8,7 +8,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func toggleViewer(_ sender: Any?) {
     guard !isVisible else { return hide() }
 
-    reveal()
+    show()
 
     let pins = pinIds
 
@@ -22,7 +22,7 @@ extension Viewer: NSMenuItemValidation {
   }
 
   @objc func openViewerLocation(_ sender: Any?) {
-    reveal()
+    show()
     viewController.focusAddress()
   }
 
@@ -41,7 +41,7 @@ extension Viewer: NSMenuItemValidation {
   /// Opens the start page with the keyboard in the address field, where an address typed loads in its place.
   @objc func newViewerTab(_ sender: Any?) {
     tabs.openHome()
-    reveal()
+    show()
     refresh()
     viewController.focusAddress()
   }
@@ -88,7 +88,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func showNextUnsavedViewerTab(_ sender: Any?) {
     guard let id = nextUnsavedTab else { return }
 
-    reveal()
+    show()
     present(id)
   }
 

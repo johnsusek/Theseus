@@ -102,7 +102,7 @@ enum PreviewTools {
     let tab = viewer.livePages.page(showing: target, isUsers: false)
 
     viewer.bring(tab)
-    viewer.reveal()
+    viewer.show()
 
     let loaded = try await BrowserToolbox.load(address, in: tab, viewer: viewer)
     // Sharp at the width the transcript's card draws it.

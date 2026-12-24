@@ -39,20 +39,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       if isProject, showsViewer != oldValue { services.windows.saveWindows() }
     }
   }
-  /// The right panel shows the Activity list in place of the Viewer, picked per conversation. A new conversation starts as the panel shows.
-  var panelShowsActivity: Bool {
-    get { split.slot.viewerSplit.panel.showsActivity }
-    set {
-      guard isProject else { return }
-
-      current?.panelShowsActivity = newValue
-      split.slot.viewerSplit.setShowsActivity(newValue)
-      services.windows.saveWindows()
-    }
-  }
-  /// The Activity list is on screen.
-  var showsActivity: Bool { split.slot.viewerSplit.isActivityShown }
-  var activity: ActivityPanel { split.slot.viewerSplit.panel.activity }
+  /// The Activity list is on screen above the conversation.
+  var showsActivity: Bool { split.slot.viewerSplit.activitySplit.isShown }
+  var activity: ActivityPanel { split.slot.viewerSplit.activitySplit.activity }
   var files: FileSidebar? { split.container?.files }
   /// The sessions the sidebar lists, in order, as its last layout found them; the Quick Conversation window has none.
   let listed = ListedSessions()
@@ -116,13 +105,15 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     window.contentViewController = split
     window.contentMinSize.width = split.minimumWidth
 
-    split.slot.viewerSplit.onActivityVisibilityChanged = { [weak self] shown in
+    // A divider drag that collapses the list closes it for the conversation too.
+    split.slot.viewerSplit.activitySplit.onShownChange = { [weak self] shown in
       guard let self else { return }
+
+      current?.showsActivity = shown
 
       if shown { current?.feedActivity() } else { activity.suspend() }
     }
-    split.slot.viewerSplit.panel.toolbar.onPick = { [weak self] activity in self?.panelShowsActivity = activity }
-    split.slot.viewerSplit.setShowsActivity(saved?.showsActivity == true)
+    split.slot.viewerSplit.activitySplit.setShown(isProject && saved?.showsActivity == true)
     split.onSidebarShownChange = { [services] in services.windows.saveWindows() }
 
     window.delegate = self
@@ -311,9 +302,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     observeChrome(for: conversation)
     let wasActivityShown = showsActivity
 
-    // Turning the panel to the Activity list feeds it; a list already up gets the new conversation here. It empties at once, and
-    // fills when the conversation's history is in.
-    if isProject { split.slot.viewerSplit.setShowsActivity(conversation.panelShowsActivity) }
+    // Opening the Activity list feeds it; a list already up gets the new conversation here. It empties at once, and fills when the
+    // conversation's history is in.
+    if isProject { split.slot.viewerSplit.activitySplit.setShown(conversation.showsActivity) }
 
     if wasActivityShown, showsActivity { conversation.feedActivity() }
 
@@ -526,19 +517,15 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// View > Show Activity.
   @objc func toggleActivity(_ sender: Any?) {
     setShowsActivity(!showsActivity)
-    services.windows.saveWindows()
   }
 
-  /// Opens the right panel on the Activity list, or closes it while the list shows. The quick conversation and a panel have none.
+  /// Opens or closes the Activity list above the conversation on screen. The quick conversation and a panel have none.
   func setShowsActivity(_ shown: Bool) {
     guard isProject, let current else { return }
 
-    if shown {
-      panelShowsActivity = true
-      current.viewer.show()
-    } else if showsActivity {
-      current.viewer.hide()
-    }
+    current.showsActivity = shown
+    split.slot.viewerSplit.activitySplit.setShown(shown)
+    services.windows.saveWindows()
   }
 
   /// The panes show_pane and close_pane name. The Viewer is the conversation's own; the others belong to the window.
@@ -562,7 +549,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard isShown(pane, for: conversation) != shown else { return }
 
     switch pane {
-    case .viewer: shown ? conversation.viewer.reveal() : conversation.viewer.hide()
+    case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
     case .activity: setShowsActivity(shown)
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
     case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
@@ -783,7 +770,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     var state = WindowState(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero)
     state.showsSidebar = split.isSidebarShown
     state.showsViewer = showsViewer
-    state.showsActivity = panelShowsActivity
+    state.showsActivity = showsActivity
     state.showsJumpBar = !bars.jumpBar.isHidden
     state.showsHistoryBar = !bars.historyBar.isHidden
     state.showsBottomPanel = panel.isShown

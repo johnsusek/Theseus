@@ -17,15 +17,7 @@ final class ActivityPanel: NSViewController {
     empty.alignment = .center
     // Pinned edge to edge, the label's hugging would tie the split items' holding priority and pull the panel back after a drag.
     empty.setContentHuggingPriority(.init(1), for: .horizontal)
-
-    // Opaque, since it covers the Viewer, which stays visible under it so pages Claude drives keep drawing.
-    let box = NSBox()
-    box.boxType = .custom
-    box.borderWidth = 0
-    box.contentViewMargins = .zero
-    box.fillColor = .windowBackgroundColor
     let root = NSView()
-    box.contentView = root
 
     for view in [transcript, empty] as [NSView] {
       view.translatesAutoresizingMaskIntoConstraints = false
@@ -41,7 +33,7 @@ final class ActivityPanel: NSViewController {
       empty.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
       empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
     ])
-    view = box
+    view = root
   }
 
   /// Turns to `conversation`, with no rows until `show` lists them. The conversation listed until now keeps its open rows and the
