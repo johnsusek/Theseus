@@ -100,6 +100,8 @@ public final class Session: Identifiable {
   /// The raw value of the transcript level picked for this conversation alone, from `Workspace.setTranscriptLevel`. Nil follows its
   /// project's level.
   public internal(set) var transcriptLevel: Int?
+  /// The name of the lens the conversation's transcript shows, from `Workspace.setTranscriptLens`. Nil shows the whole transcript.
+  public internal(set) var transcriptLens: String?
   /// The model, effort, permission mode and fast mode the next launch passes: the picks, and the mode the CLI itself moved to. Set from
   /// the session's record once the record is saved; `LiveSession.applied` holds what a running process has in force.
   public internal(set) var settings = SessionSettings()

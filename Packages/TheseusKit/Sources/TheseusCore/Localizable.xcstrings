@@ -1341,6 +1341,42 @@
         }
       }
     },
+    "transcript.command.failed": {
+      "comment": "Note under a command in the Commands lens that ran and failed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        }
+      }
+    },
+    "transcript.command.notRun": {
+      "comment": "Note under a command in the Commands lens that was denied or refused before it ran.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not run"
+          }
+        }
+      }
+    },
+    "transcript.command.stopped": {
+      "comment": "Note under a command in the Commands lens that was stopped before it finished.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        }
+      }
+    },
     "transcript.moreLinesNotShown": {
       "comment": "Note under a capped tool output; count is a formatted number.",
       "extractionState": "manual",

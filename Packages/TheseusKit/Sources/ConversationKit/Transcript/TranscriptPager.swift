@@ -7,10 +7,8 @@ import TheseusCore
 final class TranscriptPager {
   private static let initialTurns = 12
   private static let backfillTurns = 16
-  /// Makes the builder for a conversation shown for the first time: one for the whole conversation, or one for only what it did.
-  private let makeBuilder: () -> TranscriptBuilder
   /// Builds the window's elements. Its unloaded turns are those before the window.
-  private(set) var builder: TranscriptBuilder
+  private(set) var builder = TranscriptBuilder()
   /// The turn after the window, nil while the window reaches the latest turn.
   private(set) var lastTurn: Int? {
     didSet { onLaterTurns(lastTurn != nil) }
@@ -23,13 +21,19 @@ final class TranscriptPager {
   var hasLater: Bool { lastTurn != nil }
   var hasMore: Bool { hasEarlier || hasLater }
 
-  init(builder makeBuilder: @escaping () -> TranscriptBuilder) {
-    self.makeBuilder = makeBuilder
-    builder = makeBuilder()
-  }
-
   /// Turns to another conversation, with the builder it had when it was last shown or a new one.
-  func resume(_ builder: TranscriptBuilder?) { self.builder = builder ?? makeBuilder() }
+  func resume(_ builder: TranscriptBuilder) { self.builder = builder }
+
+  /// Turns to another lens's builder, which keeps closed the next-step cards closed until now, and hands back the one shown until
+  /// now, its built rows let go, for its lens to come back to.
+  func swap(to next: TranscriptBuilder) -> TranscriptBuilder {
+    lastTurn = nil
+    builder.discardCache()
+    let previous = builder
+    builder = next
+    builder.dismissed = previous.dismissed
+    return previous
+  }
 
   /// Lets go of the built rows and the window's end, and returns the window as it was, for the conversation to come back to.
   func suspend() -> (firstTurn: Int, lastTurn: Int?) {

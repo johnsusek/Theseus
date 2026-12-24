@@ -30,7 +30,7 @@ extension TranscriptBuilder {
     let switchBack: (itemId: String, title: String)?
     let outcomes: [String: String]
     let handedBack: Set<String>
-    let files: ActivityFileCache.Index
+    let files: LinkedFileCache.Index
     var layout = TurnLayout()
 
     /// Whether the call started a background command that still runs.
@@ -57,7 +57,7 @@ extension TranscriptBuilder {
     private let runs: [Int: [ShellRun]]
     private let attached: Set<Int>
 
-    init(_ input: TranscriptInput, files: ActivityFileCache.Index) {
+    init(_ input: TranscriptInput, files: LinkedFileCache.Index) {
       let transcript = input.transcript
       let turns = transcript.turns
       let agents = Dictionary(transcript.tasks.map { ($0.id, $0) }) { first, _ in first }

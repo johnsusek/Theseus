@@ -1,7 +1,7 @@
 import AppKit
 import TheseusStorage
 
-/// The transcript's body text size and the Activity panel's image size every window draws, kept in UserDefaults and changed from the View menu.
+/// The transcript's body text size and its lenses' image size every window draws, kept in UserDefaults and changed from the View menu.
 /// Views observe `size` and `imageSize`; the fonts made from them are not observed, so rendering text does not tie a caller to this object.
 @MainActor @Observable
 public final class TranscriptSettings {
@@ -9,10 +9,10 @@ public final class TranscriptSettings {
   public static let shared = TranscriptSettings()
   /// The body text size in points before the user changes it.
   public static let defaultSize = 15.0
-  /// The longest side of an Activity panel image at each step of View > Image Size, each about 1.4 times the last. One more step
-  /// past these fills the panel's width.
+  /// The longest side of a lens's image at each step of View > Image Size, each about 1.4 times the last. One more step
+  /// past these fills the column's width.
   static let tileSides: [CGFloat] = [64, 90, 128, 180, 256]
-  /// The steps of View > Image Size; the last one fills the panel's width.
+  /// The steps of View > Image Size; the last one fills the column's width.
   public static let imageSizes = 0...tileSides.count
   /// The image size step before the user changes it.
   public static let defaultImageSize = 2
@@ -28,9 +28,9 @@ public final class TranscriptSettings {
     }
   }
 
-  /// The Activity panel's image size, a step in `imageSizes`, saved to UserDefaults when set.
-  public var imageSize = AppSettings.shared.read(.activityImageSize) ?? defaultImageSize {
-    didSet { AppSettings.shared.write(imageSize, .activityImageSize) }
+  /// The lenses' image size, a step in `imageSizes`, saved to UserDefaults when set.
+  public var imageSize = AppSettings.shared.read(.lensImageSize) ?? defaultImageSize {
+    didSet { AppSettings.shared.write(imageSize, .lensImageSize) }
   }
 
   @ObservationIgnored private(set) var font = NSFont.systemFont(ofSize: defaultSize)

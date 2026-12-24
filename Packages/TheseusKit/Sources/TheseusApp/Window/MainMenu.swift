@@ -208,6 +208,14 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
         item(.Shared.menuViewTranscriptVerbose, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.verbose.rawValue),
         item(.Shared.menuViewTranscriptEverything, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
       ]),
+      menu(.menuViewLens, TranscriptLens.allCases.enumerated().map { index, lens in
+        let item = NSMenuItem(title: lens.title, action: #selector(ProjectWindowController.showLens(_:)), keyEquivalent: "")
+        item.tag = index
+        return item
+      } + [
+        .separator(),
+        item(.menuViewShowLens(lens: TranscriptLens.diffs.title), #selector(ProjectWindowController.toggleLens(_:)), "3", [.control])
+      ]),
       menu(.menuViewFontSize, [
         item(.menuViewFontSizeIncrease, #selector(AppActions.increaseTranscriptFontSize(_:)), "+"),
         hidden(item(.menuViewFontSizeIncrease, #selector(AppActions.increaseTranscriptFontSize(_:)), "=")),
@@ -225,7 +233,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
-      item(.menuViewShowActivity, #selector(ProjectWindowController.toggleActivity(_:)), "3", [.control]),
       .separator(),
       item(.menuViewShowJumpBar, #selector(ProjectWindowController.toggleJumpBar(_:))),
       item(.menuViewShowHistoryBar, #selector(ProjectWindowController.toggleHistoryBar(_:))),

@@ -27,7 +27,7 @@ public struct ToolPhrase: Equatable, Sendable {
   }
 }
 
-/// An Activity row's verb for a file a reply linked to.
+/// A Files lens row's verb for a file a reply linked to.
 let linkedVerb = "Linked"
 
 private let editPhrase = ToolPhrase("Edited", "Editing", "Could not edit", "edited a file", "edited %d files")

@@ -58,7 +58,8 @@ package final class TranscriptAttachments: AttachmentSource {
   private let cards = NSMapTable<NSString, NSView>.strongToWeakObjects()
   private let layoutDelegate = TranscriptLayoutDelegate()
   private unowned let textView: TranscriptTextView
-  private let style: RenderStyle
+  /// How the transcript is drawn now, which changes with its lens.
+  var style: RenderStyle
   /// The commands on a file the transcript names, in the menus of its sent files.
   private let fileItems: (URL) -> [NSMenuItem]
   private unowned let hover: TranscriptHoverAccessories

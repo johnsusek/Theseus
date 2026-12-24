@@ -12,7 +12,7 @@ public enum RunningMark {
 public struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
   public var columnWidth: CGFloat
-  /// Whether the text is for the conversation or the Activity panel.
+  /// Whether the text is for the whole conversation or a lens.
   public var style = RenderStyle.conversation
   /// Makes the views the text holds. Without one, as in a test, each is an empty attachment.
   public weak var attachments: (any AttachmentSource)?
@@ -194,7 +194,7 @@ public struct TranscriptRenderer {
     }
   }
 
-  /// "2:14 PM  Add the Activity panel", cut to one line, as a link that shows the turn in the conversation.
+  /// "2:14 PM  Add the Images lens", cut to one line, as a link that shows the turn in the whole transcript.
   private func heading(_ text: String, date: Date?, turn: Int?) -> Paragraph {
     let time = date.map { $0.formatted(Calendar.current.isDateInToday($0) ? .dateTime.hour().minute() : .dateTime.month(.abbreviated).day().hour().minute()) }
     let content = NSMutableAttributedString(string: [time, text].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  "), attributes: secondary)

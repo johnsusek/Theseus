@@ -41,11 +41,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   private var historyLoading: Task<Void, Never>?
   /// The turn a search result asked for, shown once the history is on screen.
   private var foundTurn: (turn: Int, query: String?)?
-  /// The rows opened in the host's Activity panel and the reader's place there, kept while the panel lists another conversation or
-  /// is closed.
-  package var activityPlace: TranscriptView.Place?
-  /// Whether the Activity panel shows above this conversation while it is on screen; nil until its window first shows it.
-  package var showsActivity: Bool?
+  /// The lens last shown that was not the whole transcript, which `toggleLens` goes back to.
+  package private(set) var lastLens = TranscriptLens.diffs
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
@@ -149,6 +146,13 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
       if controller.content.transcript.level != level { controller.content.transcript.level = level }
     }
+    keepCurrent(self) { controller in
+      let lens = controller.savedLens
+
+      if lens != .transcript { controller.lastLens = lens }
+
+      if controller.content.transcript.lens != lens { controller.content.transcript.lens = lens }
+    }
 
     content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
 
@@ -163,9 +167,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     content.prompt.attachments = draft.attachments
   }
 
-  /// Links, file rows and page cards in this conversation's transcript, or in the Activity panel while it lists this conversation,
-  /// open here.
-  package func wire(_ transcript: TranscriptView) {
+  /// Links, file rows and page cards in this conversation's transcript open here.
+  private func wire(_ transcript: TranscriptView) {
     transcript.onLink = { [unowned self] link in openLink(link) }
     transcript.cards.onOpenPage = { [unowned self] address in host.open(.page(address), for: self) }
     transcript.onOpenFile = { [unowned self] path in host.open(.file(FilePaths.resolve(path, in: folder)), for: self) }
@@ -374,14 +377,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     }
   }
 
-  /// What an Activity panel lists of this conversation, nil until its history is on screen: the rows wait for the history, so the
-  /// reader's place is found among all of them.
-  package var activityInput: TranscriptInput? {
-    guard session == nil || display.isShown && !display.isLoadingHistory else { return nil }
-
-    return TranscriptInput(transcript: session?.transcript ?? Transcript(), folder: folder, attachedPaths: host.attachedPaths.byPrompt)
-  }
-
   /// Updates the transcript and prompt after a change to the visible session.
   package func refresh() {
     refreshStartScreen()
@@ -427,7 +422,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     }
 
     content.transcript.show(input, requests: cut == nil ? requests : [], projectName: project.lastPathComponent)
-    host.feedActivity(from: self)
     content.hidePicture()
     renderedTranscriptRevision = session.transcriptRevision
     showFoundTurn()
@@ -671,17 +665,46 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   /// The folder relative addresses and paths resolve in, and a file page may read.
   package var folder: URL { conversation.folder }
 
-  /// Scrolls the transcript to a turn and brings the conversation's window forward, for a Viewer item's Show in Conversation.
+  /// The lens the transcript shows.
+  package var lens: TranscriptLens { content.transcript.lens }
+  /// The lens saved with the conversation's session, which the transcript follows.
+  package var savedLens: TranscriptLens { session?.transcriptLens.flatMap(TranscriptLens.init) ?? .transcript }
+
+  /// Shows the transcript through `lens` and saves the choice with the conversation. A conversation with no session yet has no turns
+  /// to look at.
+  package func setLens(_ lens: TranscriptLens) {
+    guard let session else { return NSSound.beep() }
+
+    do {
+      try host.workspace.setTranscriptLens(lens == .transcript ? nil : lens.rawValue, of: session)
+    } catch {
+      return report(error, as: String(localized: .conversationLensFailed))
+    }
+
+    content.transcript.lens = lens
+  }
+
+  /// Flips between the whole transcript and the lens last shown.
+  package func toggleLens() { setLens(lens == .transcript ? lastLens : .transcript) }
+
+  /// Scrolls the whole transcript to a turn and brings the conversation's window forward, for a lens heading or a Viewer item's Show
+  /// in Conversation.
   package func showTurn(_ turn: Int) {
     showsHistory = false
+
+    if lens != .transcript { setLens(.transcript) }
+
     content.transcript.showTurn(turn)
     host.window?.makeKeyAndOrderFront(nil)
   }
 
-  /// Shows a turn a search found, with `query` in the Find bar, once the history is read.
+  /// Shows a turn a search found in the whole transcript, with `query` in the Find bar, once the history is read.
   package func showFound(turn: Int, query: String?) {
     foundTurn = (turn, query)
     showsHistory = false
+
+    if lens != .transcript { setLens(.transcript) }
+
     host.window?.makeKeyAndOrderFront(nil)
     showFoundTurn()
   }

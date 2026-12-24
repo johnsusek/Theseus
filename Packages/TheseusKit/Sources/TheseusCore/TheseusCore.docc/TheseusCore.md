@@ -54,7 +54,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 ### Transcript Building
 
 - ``TranscriptBuilder``
-- ``ActivityBuilder``
+- ``TranscriptLens``
 - ``TranscriptInput``
 - ``TranscriptLevel``
 - ``TranscriptRenderWindow``

@@ -138,7 +138,7 @@ enum SessionTools {
         try services.workspace.setArchived(target, false)
         return "Restored \(target.rowTitle)."
       },
-      hostTool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the Activity panel listing what this conversation changed and ran, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane, for: session) { [weak services] call, session in
+      hostTool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane, for: session) { [weak services] call, session in
         try setPane(call, session, shown: true, services: services)
       },
       hostTool("close_pane", "Closes a pane of this conversation's window.", pane, for: session) { [weak services] call, session in

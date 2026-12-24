@@ -193,6 +193,9 @@ public struct TranscriptText {
   /// The first element of a turn that renders something.
   public func firstElement(of turn: Int) -> TranscriptElement? { entries.first { $0.element.turn == turn && $0.length > 0 }?.element }
 
+  /// The first element that renders something in `turn`, or in the nearest turn after it that has one.
+  public func firstElement(from turn: Int) -> TranscriptElement? { entries.first { ($0.element.turn ?? -1) >= turn && $0.length > 0 }?.element }
+
   /// Where an element's text is in a storage of `length` characters.
   public func range(of id: String, in length: Int) -> NSRange? {
     entries.first { $0.element.id == id }.map { NSRange(location: $0.start, length: min($0.length, length - $0.start)) }

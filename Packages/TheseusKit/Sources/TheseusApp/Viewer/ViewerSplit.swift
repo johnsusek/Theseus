@@ -1,13 +1,12 @@
 import AppKit
 import TheseusRenderer
 
-/// The conversation column, with the Activity list above the conversation, and the Viewer panel at its right, above the bottom panel.
+/// The conversation column and the Viewer panel at its right, above the bottom panel.
 final class ViewerSplit: NSSplitViewController {
   static let conversationMinimum = 420.0
   private static let autosaveName = "ViewerPanel"
   /// Holds the conversation on screen.
   let holder = NSView()
-  let activitySplit: ActivitySplit
   let panel = ViewerPanel()
   let jumpBar = ConversationJumpBar()
   let historyBar = HistoryBar()
@@ -15,8 +14,9 @@ final class ViewerSplit: NSSplitViewController {
   private let viewerItem: NSSplitViewItem
 
   init() {
-    activitySplit = ActivitySplit(conversation: holder)
-    conversationItem = NSSplitViewItem(viewController: activitySplit)
+    let conversation = NSViewController()
+    conversation.view = holder
+    conversationItem = NSSplitViewItem(viewController: conversation)
     viewerItem = NSSplitViewItem(viewController: panel)
     super.init(nibName: nil, bundle: nil)
     conversationItem.minimumThickness = Self.conversationMinimum

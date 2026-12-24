@@ -2,7 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-/// Turns a transcript into elements a range of turns at a time: the whole conversation, or with an `ActivityBuilder` only what it did.
+/// Turns a transcript into elements a range of turns at a time: the whole conversation, or through a lens only one kind of thing it did.
 /// Finished turns are kept between calls, so a streaming reply rebuilds only the last turn.
 public struct TranscriptBuilder {
   /// Changing it forgets the rows the user opened or closed.
@@ -15,23 +15,33 @@ public struct TranscriptBuilder {
     }
   }
 
-  /// Whether a view first shows only the latest turns. The Activity list starts with every turn, since most turns add nothing to it.
-  public var startsAtLatestTurns: Bool { turnBuilder.startsAtLatestTurns }
+  /// What of each turn the builder shows.
+  public let lens: TranscriptLens
+
+  /// The next-step cards the user closed, which stay closed in the lens shown next.
+  public var dismissed: Set<String> {
+    get { turnBuilder.dismissed }
+    set {
+      turnBuilder.dismissed = newValue
+      forget()
+    }
+  }
 
   private var turnBuilder: any TurnBuilding
   private let calendar: Calendar
   private let turnCache = KeyedMemo<Int, TurnKey, CachedTurn>()
   private var tail: Tail?
 
-  /// Builds the whole conversation.
-  public init(calendar: Calendar = .current, locale: Locale = .current) {
-    turnBuilder = ConversationBuilder(calendar: calendar, locale: locale)
-    self.calendar = calendar
-  }
+  /// Builds the whole conversation, or through another `lens` only one kind of thing its turns did. A lens checks the files it names
+  /// with `fileExists`; tests pass their own.
+  public init(lens: TranscriptLens = .transcript, calendar: Calendar = .current, locale: Locale = .current, fileExists: @escaping (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) {
+    if lens == .transcript {
+      turnBuilder = ConversationBuilder(calendar: calendar, locale: locale)
+    } else {
+      turnBuilder = LensBuilder(lens, locale: locale, fileExists: fileExists)
+    }
 
-  /// Builds only what the conversation did, for the Activity panel.
-  public init(activity: ActivityBuilder, calendar: Calendar = .current) {
-    turnBuilder = activity
+    self.lens = lens
     self.calendar = calendar
   }
 
@@ -100,7 +110,7 @@ public struct TranscriptBuilder {
     var noticeHandbacks: [String: Bool] = [:]
     /// The turn's last group shows the activity, so the activity line is left out.
     var showsActivity = false
-    /// The linked files an Activity turn lists, which a later edit, show or send takes off.
+    /// The linked files a Files lens turn lists, which a later edit, show or send takes off.
     var linked: [String] = []
   }
 
@@ -262,7 +272,7 @@ public struct TranscriptBuilder {
   }
 }
 
-/// What builds a turn's elements for a `TranscriptBuilder`: the conversation's builder or the Activity panel's. Both share the row and
+/// What builds a turn's elements for a `TranscriptBuilder`: the conversation's builder or a lens's. Both share the row and
 /// detail functions in the extensions on this protocol, which read the level, the rows toggled and the outputs unfolded.
 protocol TurnBuilding {
   var level: TranscriptLevel { get set }
@@ -270,10 +280,11 @@ protocol TurnBuilding {
   var toggled: Set<String> { get set }
   /// Tool calls whose capped output is shown in full, and long prompts shown in full.
   var unfolded: Set<String> { get set }
+  /// Next-step cards the user closed.
+  var dismissed: Set<String> { get set }
   var locale: Locale { get }
   /// Built rows and details by call, so the running turn, rebuilt every frame, redoes only calls whose state moved.
   var calls: CallCache { get }
-  var startsAtLatestTurns: Bool { get }
   /// Whether runs of calls fold into groups, which the running turn keeps between frames.
   var groupsCalls: Bool { get }
   /// The unchanged lines a diff keeps around each change, or nil for all of them.
@@ -283,8 +294,8 @@ protocol TurnBuilding {
   var memos: [any Forgetting] { get }
 
   mutating func toggle(_ id: String)
-  /// The files the turns name, which only the Activity list reads.
-  mutating func fileIndex(of transcript: Transcript, folder: URL?) -> ActivityFileCache.Index
+  /// The files the turns name, which only the Files lens reads.
+  mutating func fileIndex(of transcript: Transcript, folder: URL?) -> LinkedFileCache.Index
   func opening(of turn: Turn, context: TranscriptBuilder.Context) -> TranscriptBuilder.Opening?
   func buildTurn(_ turn: Turn, opening: TranscriptBuilder.Opening?, streaming: [StreamingMessage.Block], context: TranscriptBuilder.Context, groups: TranscriptBuilder.RunningGroups?) -> TranscriptBuilder.BuiltTurn
   /// The running turn and what follows it.

@@ -303,6 +303,9 @@ public final class Workspace {
   /// Sets the raw value of the session's own transcript level; nil goes back to its project's.
   public func setTranscriptLevel(_ level: Int?, of session: Session) throws { try records.setTranscriptLevel(level, of: session) }
 
+  /// Sets the name of the lens the session's transcript shows; nil shows the whole transcript.
+  public func setTranscriptLens(_ lens: String?, of session: Session) throws { try records.setTranscriptLens(lens, of: session) }
+
   /// Files `sessions` in the folder `id`, unpinning them so they list in it, or takes them out of their folder when nil.
   public func setFolder(_ id: String?, for sessions: [Session]) throws { try records.setFolder(id, for: sessions) }
 

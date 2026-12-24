@@ -44,9 +44,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       services.windows.saveWindows()
     }
   }
-  /// The Activity list is on screen above the conversation.
-  var showsActivity: Bool { split.slot.viewerSplit.activitySplit.isShown }
-  var activity: ActivityPanel { split.slot.viewerSplit.activitySplit.activity }
   var files: FileSidebar? { split.container?.files }
   /// The sessions the sidebar lists, in order, as its last layout found them; the Quick Conversation window has none.
   let listed = ListedSessions()
@@ -110,16 +107,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     window.contentViewController = split
     window.contentMinSize.width = split.minimumWidth
 
-    // A divider drag that collapses the list closes it for the conversation too.
-    split.slot.viewerSplit.activitySplit.onShownChange = { [weak self] shown in
-      guard let self else { return }
-
-      current?.showsActivity = shown
-      guard shown else { return activity.suspend() }
-
-      if let current { feedActivity(from: current) }
-    }
-    split.slot.viewerSplit.activitySplit.setShown(isProject && saved?.showsActivity == true)
     split.onSidebarShownChange = { [services] in services.windows.saveWindows() }
 
     window.delegate = self
@@ -271,19 +258,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     split.slot.show(conversation.content)
     observeChrome(for: conversation)
-    let wasActivityShown = showsActivity
-
-    // Opening the Activity list feeds it; a list already up gets the new conversation here. It empties at once, and fills when the
-    // conversation's history is in.
-    if isProject {
-      // A conversation new to the window takes the window's choice.
-      let shows = conversation.showsActivity ?? showsActivity
-      conversation.showsActivity = shows
-      split.slot.viewerSplit.activitySplit.setShown(shows)
-    }
-
-    if wasActivityShown, showsActivity { feedActivity(from: conversation) }
-
     conversation.setShown(true)
     previous?.viewer.place()
     conversation.viewer.place()
@@ -302,6 +276,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       controller.servers.show(conversation.folder, for: conversation)
       controller.shownModel.show(conversation.session?.live?.applied.model)
       controller.sidebar?.current = conversation.session
+      controller.chrome?.showLens(conversation.savedLens)
       controller.retitle()
     }
   }
@@ -508,29 +483,32 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
   func closeTerminals() { panel.closeTerminals() }
 
-  /// View > Show Activity.
-  @objc func toggleActivity(_ sender: Any?) {
-    setShowsActivity(!showsActivity)
+  /// View > Lens: shows the conversation on screen through the lens at the item's tag.
+  @objc func showLens(_ sender: NSMenuItem) {
+    guard TranscriptLens.allCases.indices.contains(sender.tag) else { return }
+
+    current?.setLens(TranscriptLens.allCases[sender.tag])
   }
 
-  /// Opens or closes the Activity list above the conversation on screen. The quick conversation and a panel have none.
-  func setShowsActivity(_ shown: Bool) {
-    guard isProject, let current else { return }
+  /// The toolbar's lens control. A pick that did not take, as in a conversation with no session yet, goes back to the lens shown.
+  @objc func pickLens(_ sender: NSToolbarItemGroup) {
+    guard let current, TranscriptLens.allCases.indices.contains(sender.selectedIndex) else { return }
 
-    current.showsActivity = shown
-    split.slot.viewerSplit.activitySplit.setShown(shown)
-    services.windows.saveWindows()
+    current.setLens(TranscriptLens.allCases[sender.selectedIndex])
+    chrome?.showLens(current.lens)
   }
+
+  /// View > Lens > Show Transcript, or Show the lens last shown.
+  @objc func toggleLens(_ sender: Any?) { current?.toggleLens() }
 
   /// The panes show_pane and close_pane name. The Viewer is the conversation's own; the others belong to the window.
   enum Pane: String, CaseIterable {
-    case viewer, activity, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
+    case viewer, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
   }
 
   func isShown(_ pane: Pane, for conversation: ConversationController) -> Bool {
     switch pane {
     case .viewer: conversation.viewer.isVisible
-    case .activity: showsActivity
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
     case .changedFiles: split.shows(.files) && split.state.projectState.changedFilesOnly
@@ -544,7 +522,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     switch pane {
     case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
-    case .activity: setShowsActivity(shown)
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
     case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
     case .changedFiles:
@@ -720,9 +697,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
     case #selector(addFolderToProject(_:)): return files != nil
-    case #selector(toggleActivity(_:)):
-      menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
-      return isProject
+    case #selector(showLens(_:)):
+      menuItem.state = current.flatMap { TranscriptLens.allCases.firstIndex(of: $0.lens) } == menuItem.tag ? .on : .off
+      return current?.session != nil
+    case #selector(toggleLens(_:)):
+      let next = current.map { $0.lens == .transcript ? $0.lastLens : .transcript } ?? .diffs
+      menuItem.title = String(localized: .menuViewShowLens(lens: next.title))
+      return current?.session != nil
     case #selector(toggleJumpBar(_:)):
       menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
       return isProject
@@ -744,7 +725,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     current?.markReadIfShown()
 
-    if showsActivity { activity.rebuild() }
+    // A lens names files, which may have been deleted while the window was behind another.
+    if let current, current.lens != .transcript { current.content.transcript.rebuild() }
   }
 
   /// The content runs under the toolbar, which draws the scroll edge effect over whatever scrolls beneath it.
@@ -756,7 +738,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     var state = WindowState(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero)
     state.showsSidebar = split.isSidebarShown
     state.showsViewer = showsViewer
-    state.showsActivity = showsActivity
     state.showsJumpBar = !bars.jumpBar.isHidden
     state.showsHistoryBar = !bars.historyBar.isHidden
     state.showsBottomPanel = panel.isShown

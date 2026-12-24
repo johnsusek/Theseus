@@ -42,16 +42,6 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
 
   package var showShell: ((_ toolUseId: String) -> Void)? { { toolUseId in self.panel.showShell(toolUseId: toolUseId) } }
 
-  /// Lists what `conversation` did in the Activity panel, while the panel shows and it is the conversation on screen.
-  package func feedActivity(from conversation: ConversationController) {
-    guard showsActivity, current === conversation else { return }
-
-    activity.list(conversation)
-    guard let input = conversation.activityInput else { return }
-
-    activity.show(input, projectName: project.lastPathComponent)
-  }
-
   package func restorableSessionChanged() { services.windows.saveWindows() }
 }
 

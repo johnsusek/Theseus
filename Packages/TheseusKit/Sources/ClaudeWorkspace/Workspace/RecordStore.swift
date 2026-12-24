@@ -19,6 +19,7 @@ final class RecordStore {
     var turnEndedAt: Date?
     var branch: String?
     var transcriptLevel: Int?
+    var transcriptLens: String?
     var forkedFrom: String?
   }
 
@@ -62,6 +63,7 @@ final class RecordStore {
     session.turnEndedAt = record?.turnEndedAt
     session.branch = record?.branch
     session.transcriptLevel = record?.transcriptLevel
+    session.transcriptLens = record?.transcriptLens
     session.isFork = record?.forkedFrom != nil
   }
 
@@ -122,6 +124,11 @@ final class RecordStore {
   func setTranscriptLevel(_ level: Int?, of session: Session) throws {
     try update(session.id) { $0.transcriptLevel = level }
     session.transcriptLevel = level
+  }
+
+  func setTranscriptLens(_ lens: String?, of session: Session) throws {
+    try update(session.id) { $0.transcriptLens = lens }
+    session.transcriptLens = lens
   }
 
   func markRead(_ session: Session) throws {

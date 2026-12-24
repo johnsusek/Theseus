@@ -15,7 +15,7 @@
 - ``callout``
 - ``calloutDigits``
 - ``code``
-- ``activityDiff``
+- ``lensDiff``
 
 ### Paragraphs and Symbols
 

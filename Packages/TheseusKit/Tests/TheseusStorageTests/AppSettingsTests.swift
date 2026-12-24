@@ -24,7 +24,7 @@ struct AppSettingsTests {
     (AppSettings.Key.promptSuggestions, "PromptSuggestions"),
     (.sidebarHiddenLists, "SidebarHiddenLists"),
     (.transcriptFontSize, "TranscriptFontSize"),
-    (.activityImageSize, "ActivityImageSize"),
+    (.lensImageSize, "LensImageSize"),
     (.viewerHomeIconSize, "ViewerHomeIconSize")
   ])
   func aPropertyListKeyKeepsItsNameAndValue(key: AppSettings.Key, name: String) {
@@ -49,7 +49,7 @@ struct AppSettingsTests {
   @Test func eachValueReadsBackInTheShapeItWasWritten() {
     settings.write(true, .promptSuggestions)
     settings.write(17.0, .transcriptFontSize)
-    settings.write(3, .activityImageSize)
+    settings.write(3, .lensImageSize)
     settings.write(["files", "skills"], .sidebarHiddenLists)
 
     #expect(defaults.object(forKey: "PromptSuggestions") as? Bool == true)
@@ -58,7 +58,7 @@ struct AppSettingsTests {
 
     #expect(settings.read(.promptSuggestions) == true)
     #expect(settings.read(.transcriptFontSize) == 17.0)
-    #expect(settings.read(.activityImageSize) == 3)
+    #expect(settings.read(.lensImageSize) == 3)
     #expect(settings.read(.sidebarHiddenLists) == ["files", "skills"])
   }
 

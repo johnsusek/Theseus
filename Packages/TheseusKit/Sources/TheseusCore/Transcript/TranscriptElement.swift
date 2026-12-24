@@ -225,7 +225,7 @@ public struct TranscriptElement: Equatable, Identifiable {
     case versions(PromptVersions)
     /// Under the prompts queued behind the running turn: a button that stops the turn so they run now.
     case sendNow
-    /// An Activity turn's one-line heading: its prompt's first line and when it started. A click shows the turn in the conversation.
+    /// A lens turn's one-line heading: its prompt's first line and when it started. A click shows the turn in the whole transcript.
     case heading(String, date: Date?)
     /// The images and files attached to a prompt, without its text.
     case attachments(images: [Thumbnail], files: [URL])

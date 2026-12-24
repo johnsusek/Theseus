@@ -13,7 +13,6 @@ struct ConversationBuilder: TurnBuilding {
   let locale: Locale
   let calls = CallCache()
   let runningProse = RunningProseCache()
-  let startsAtLatestTurns = true
   let groupsCalls = true
   let diffContext: Int? = nil
 
@@ -51,7 +50,7 @@ struct ConversationBuilder: TurnBuilding {
     dismissed.formSymmetricDifference([id])
   }
 
-  func fileIndex(of transcript: Transcript, folder: URL?) -> ActivityFileCache.Index { ActivityFileCache.Index() }
+  func fileIndex(of transcript: Transcript, folder: URL?) -> LinkedFileCache.Index { LinkedFileCache.Index() }
 
   var memos: [any Forgetting] { [calls.rows, calls.details, runningProse.elements] }
 

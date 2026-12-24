@@ -235,7 +235,7 @@ public enum TranscriptStyle {
   public static let callout = NSFont.systemFont(ofSize: 12)
   /// An image a tool call returned, at the right edge of its row in the conversation.
   static let thumbnailSize = NSSize(width: 34, height: 20)
-  /// An image a tool call returned, in the Activity panel's grid: its longest side at View > Image Size's step, no larger than its
+  /// An image in a lens's grid: its longest side at View > Image Size's step, no larger than its
   /// points and no wider than `width`. The last step fills `width`, no taller than `tallestTile`.
   public static func tileSize(_ thumbnail: Thumbnail, width: CGFloat) -> NSSize {
     let sides = TranscriptSettings.tileSides
@@ -247,7 +247,7 @@ public enum TranscriptStyle {
     let scale = fills ? min(width / pixels.width, tallestTile / pixels.height) : min(side / max(pixels.width, pixels.height), 0.5, width / pixels.width)
     return NSSize(width: (pixels.width * scale).rounded(), height: (pixels.height * scale).rounded())
   }
-  /// How tall an Activity panel image gets at View > Image Size's last step.
+  /// How tall a lens's image gets at View > Image Size's last step.
   static let tallestTile = 600.0
   /// An image pasted into a prompt, above its bubble: 64 points high, and as wide as its shape allows between 64 and 160 points.
   public static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {
@@ -262,8 +262,8 @@ public enum TranscriptStyle {
   public static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
   /// The font of code blocks and diffs in the conversation.
   public static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-  /// A diff's text in the Activity panel.
-  public static let activityDiff = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
+  /// A diff's text in a lens.
+  public static let lensDiff = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
   /// Whether a code block offers Run beside Copy.
   public static func isShell(_ language: String?) -> Bool { ["bash", "sh", "zsh", "shell", "console"].contains(language?.lowercased() ?? "") }
   /// How wide a code block's buttons are: Copy, and Run for a shell block.

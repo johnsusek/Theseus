@@ -8,7 +8,7 @@ public let openAgentPrefix = "open-agent:"
 public let sessionLinkScheme = "theseus-session"
 /// The scheme of a link that toggles the element id after it, as a reply's `<details>` summary does.
 public let toggleScheme = "theseus-toggle"
-/// The scheme of an Activity heading's link, which shows the turn whose number follows in the conversation.
+/// The scheme of a lens heading's link, which shows the turn whose number follows in the whole transcript.
 public let turnLinkScheme = "theseus-turn"
 /// The scheme of the link under a running background command, which shows its output in the bottom panel; the tool call's id follows.
 public let shellLinkScheme = "theseus-shell"

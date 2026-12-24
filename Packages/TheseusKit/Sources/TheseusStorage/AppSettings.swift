@@ -12,8 +12,8 @@ public struct AppSettings {
     case sidebarHiddenLists
     /// The keys of the prompt row's controls hidden from its context menu, sorted.
     case promptHiddenControls
-    /// The transcript's font size and the Activity panel's image size, in points.
-    case transcriptFontSize, activityImageSize
+    /// The transcript's font size in points, and its lenses' image size as a step.
+    case transcriptFontSize, lensImageSize
     /// The size of the icons on the Viewer's Start Page, in points.
     case viewerHomeIconSize
     /// The Projects window's `ProjectsStyle`, as JSON.
@@ -29,7 +29,7 @@ public struct AppSettings {
       case .sidebarHiddenLists: "SidebarHiddenLists"
       case .promptHiddenControls: "PromptHiddenControls"
       case .transcriptFontSize: "TranscriptFontSize"
-      case .activityImageSize: "ActivityImageSize"
+      case .lensImageSize: "LensImageSize"
       case .viewerHomeIconSize: "ViewerHomeIconSize"
       case .projectsStyle: "ProjectsStyle"
       case .projectsArtifactsOrder: "ProjectsArtifactsOrder"

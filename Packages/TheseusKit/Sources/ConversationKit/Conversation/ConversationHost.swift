@@ -51,8 +51,6 @@ package protocol ConversationHost: AnyObject {
   var picksMode: Bool { get }
   /// Whether a blank conversation shows the handoffs at the roots of its project and added folders.
   var showsStartScreen: Bool { get }
-  /// Lists what `conversation` did in an Activity panel, while it shows the conversation on screen.
-  func feedActivity(from conversation: ConversationController)
   /// The session a relaunch would reopen the conversation with changed.
   func restorableSessionChanged()
 }
@@ -68,7 +66,6 @@ package extension ConversationHost {
   var blankPlaceholder: String? { nil }
   var picksMode: Bool { true }
   var showsStartScreen: Bool { false }
-  func feedActivity(from conversation: ConversationController) {}
   func restorableSessionChanged() {}
 }
 

@@ -6,7 +6,7 @@ import TheseusCore
 extension NSToolbarItem.Identifier {
   static let newConversation = NSToolbarItem.Identifier("newConversation")
   static let bottomPanelToggle = NSToolbarItem.Identifier("bottomPanelToggle")
-  static let activityToggle = NSToolbarItem.Identifier("activityToggle")
+  static let lensPicker = NSToolbarItem.Identifier("lensPicker")
   static let viewerToggle = NSToolbarItem.Identifier("viewerToggle")
   static let servers = NSToolbarItem.Identifier("servers")
   static let uncommitted = NSToolbarItem.Identifier("uncommitted")
@@ -32,10 +32,10 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .space, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .activityToggle, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .space, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .lensPicker, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .sidebarSeparator] + contentItems
   private unowned let window: NSWindow
-  private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar4")
+  private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar5")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
   let sessionCrumb = TitleBreadcrumb(project: false)
@@ -49,6 +49,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private let forwardMenu = NSMenu()
   private lazy var search = SearchField(identifier: .search, host: host)
   private lazy var statusSessions = StatusSessionsItem(identifier: .statusSessions, context: context)
+  /// The toolbar's lens control, which shows the lens of the conversation on screen.
+  private weak var lensPicker: NSToolbarItemGroup?
 
   init(window: NSWindow, split: ProjectSplitController, context: WindowContext, host: ProjectWindowController) {
     self.context = context
@@ -65,6 +67,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
   }
+
+  /// Selects `lens` in the toolbar's lens control.
+  func showLens(_ lens: TranscriptLens) { lensPicker?.selectedIndex = TranscriptLens.allCases.firstIndex(of: lens) ?? 0 }
 
   /// Focuses the toolbar's search field; false when the toolbar has none.
   func focusSearch() -> Bool {
@@ -147,6 +152,21 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       return search.item
     }
 
+    if itemIdentifier == .lensPicker {
+      let lenses = TranscriptLens.allCases
+      let images = lenses.map { NSImage(systemSymbolName: $0.symbolName, accessibilityDescription: $0.title) ?? NSImage() }
+      let item = NSToolbarItemGroup(itemIdentifier: itemIdentifier, images: images, selectionMode: .selectOne, labels: lenses.map(\.title), target: host, action: #selector(ProjectWindowController.pickLens(_:)))
+      item.label = String(localized: .toolbarLens)
+
+      for (subitem, lens) in zip(item.subitems, lenses) { subitem.toolTip = lens.title }
+
+      item.selectedIndex = lenses.firstIndex(of: host.current?.savedLens ?? .transcript) ?? 0
+
+      if flag { lensPicker = item }
+
+      return item
+    }
+
     if itemIdentifier == .servers { return serversItem() }
 
     if itemIdentifier == .uncommitted { return uncommittedItem() }
@@ -176,7 +196,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       // AppKit's own toggle only works in a full-height sidebar's toolbar section.
       .sidebarToggle: (String(localized: .toolbarSidebar), "sidebar.left", #selector(NSSplitViewController.toggleSidebar(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
-      .activityToggle: (String(localized: .toolbarActivity), "inset.filled.tophalf.rectangle", #selector(ProjectWindowController.toggleActivity(_:))),
       .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:)))
     ]
     guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }

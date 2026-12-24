@@ -419,6 +419,17 @@
         }
       }
     },
+    "conversation.lensFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Lens Could Not Be Changed"
+          }
+        }
+      }
+    },
     "conversation.transcriptLevelFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -613,6 +624,110 @@
           "stringUnit": {
             "state": "translated",
             "value": "Model"
+          }
+        }
+      }
+    },
+    "lens.commands": {
+      "comment": "Name of the transcript lens that lists only the commands run.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commands"
+          }
+        }
+      }
+    },
+    "lens.diffs": {
+      "comment": "Name of the transcript lens that lists only edits as diffs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diffs"
+          }
+        }
+      }
+    },
+    "lens.empty.commands": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Commands"
+          }
+        }
+      }
+    },
+    "lens.empty.diffs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Diffs"
+          }
+        }
+      }
+    },
+    "lens.empty.files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Files"
+          }
+        }
+      }
+    },
+    "lens.empty.images": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Images"
+          }
+        }
+      }
+    },
+    "lens.files": {
+      "comment": "Name of the transcript lens that lists only files attached, sent, shown and linked.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        }
+      }
+    },
+    "lens.images": {
+      "comment": "Name of the transcript lens that shows only images.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images"
+          }
+        }
+      }
+    },
+    "lens.transcript": {
+      "comment": "Name of the transcript lens that shows the whole conversation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
           }
         }
       }

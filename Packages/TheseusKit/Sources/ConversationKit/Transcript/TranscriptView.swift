@@ -69,11 +69,25 @@ package final class TranscriptView: NSView {
     }
   }
 
-  package var isEmpty: Bool { text.isEmpty }
+  /// What of each turn shows. A change keeps the turn at the top of the view there, and each lens keeps the rows opened in it.
+  package var lens = TranscriptLens.transcript {
+    didSet {
+      guard lens != oldValue else { return }
+
+      applyLens(from: oldValue)
+    }
+  }
+
+  /// The builders of the lenses switched away from, which hold the rows opened in each.
+  private var shelved: [TranscriptLens: TranscriptBuilder] = [:]
+  /// The lens changed while the document was released, so the next show places the window of turns again.
+  private var isWindowStale = false
+  /// What a lens says while it has nothing to show.
+  private let emptyNote = NSTextField(labelWithString: "")
 
   private lazy var scrollView = TranscriptScrollView(textView: textView)
   private let layoutDelegate = TranscriptLayoutDelegate()
-  private let pager: TranscriptPager
+  private let pager = TranscriptPager()
   private var renderer = TranscriptRenderer()
   private var input = TranscriptInput()
   private var text = TranscriptText()
@@ -136,10 +150,8 @@ package final class TranscriptView: NSView {
     }
   }
 
-  package init(builder makeBuilder: @escaping () -> TranscriptBuilder = { TranscriptBuilder() }, style: RenderStyle = .conversation) {
-    pager = TranscriptPager(builder: makeBuilder)
+  package init() {
     super.init(frame: .zero)
-    renderer.style = style
     renderer.attachments = cards
     cards.onShowVersion = { [unowned self] turn, promptId in run(.version(turn: turn, promptId: promptId)) }
     textView.needsMoreHistory = { [weak self] in
@@ -189,6 +201,12 @@ package final class TranscriptView: NSView {
     addSubview(spinner)
     // Tied to the safe area, the spinner centers below the toolbar and a change to the safe area runs `layout()`, which sets the top inset.
     NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor)])
+
+    emptyNote.textColor = .secondaryLabelColor
+    emptyNote.isHidden = true
+    emptyNote.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(emptyNote)
+    NSLayoutConstraint.activate([emptyNote.centerXAnchor.constraint(equalTo: centerXAnchor), emptyNote.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor)])
 
     NotificationCenter.default.addObserver(self, selector: #selector(fellBack), name: NSTextView.willSwitchToNSLayoutManagerNotification, object: textView)
   }
@@ -257,14 +275,15 @@ package final class TranscriptView: NSView {
     case .line?: startsAtEnd = false
     }
 
-    if pager.builder.startsAtLatestTurns, startsAtEnd { firstTurn = pager.moveWindow(around: nil, in: input.transcript) }
+    if startsAtEnd { firstTurn = moveWindow(around: nil) }
 
-    let modeChanged = pager.builder.level != level
+    let modeChanged = pager.builder.level != level || isWindowStale
+    isWindowStale = false
 
     if firstShow || suspendedScroll != nil {
       if modeChanged {
         pager.setLevel(level)
-        firstTurn = pager.moveWindow(around: suspendedScroll?.anchor?.turn, in: input.transcript)
+        firstTurn = moveWindow(around: suspendedScroll?.anchor?.turn)
       } else {
         pager.reopen(endingBefore: startsAtEnd ? nil : suspendedScroll?.lastTurn)
       }
@@ -310,6 +329,7 @@ package final class TranscriptView: NSView {
     hover.updatePromptActions(for: nil)
     content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
     hover.updateCodeButtons()
+    emptyNote.isHidden = true
   }
 
   /// Releases the document and hands back its conversation's open rows and the reader's place, for a transcript that lists one
@@ -322,7 +342,8 @@ package final class TranscriptView: NSView {
   /// Turns to another conversation after `takePlace`. One listed before comes back with its open rows where the reader left it;
   /// a new one starts with its rows as they open by default, at its end.
   package func resume(_ place: Place?) {
-    pager.resume(place?.builder)
+    pager.resume(place?.builder ?? TranscriptBuilder(lens: lens))
+    shelved = [:]
     suspendedScroll = place?.scroll ?? SavedScroll(position: .end, selection: [], firstTurn: 0)
   }
 
@@ -359,9 +380,48 @@ package final class TranscriptView: NSView {
     let position = scrollView.position
     let anchor = readingAnchor(at: position)
     pager.setLevel(level)
-    let first = pager.moveWindow(around: anchor?.turn, in: input.transcript)
+    let first = moveWindow(around: anchor?.turn)
     update(keepsPosition: false, startingAt: first, replacesDocument: true)
     restore(position, anchor: anchor)
+  }
+
+  /// Turns to the builder and look of the lens just set. On screen, the document is built again with the turn at the top of the view
+  /// kept there, or the nearest later turn the lens shows anything of, or the end when there is none.
+  private func applyLens(from old: TranscriptLens) {
+    cancelHistoryWork()
+    let isOnScreen = suspendedScroll == nil && !(text.isEmpty && input.transcript.turns.isEmpty)
+    let position = scrollView.position
+    let anchor = isOnScreen ? readingAnchor(at: position) : nil
+    shelved[old] = pager.swap(to: shelved.removeValue(forKey: lens) ?? TranscriptBuilder(lens: lens))
+    renderer.style = lens == .transcript ? .conversation : .lens
+    cards.style = renderer.style
+    emptyNote.stringValue = lens.emptyNote ?? ""
+
+    guard isOnScreen else {
+      isWindowStale = suspendedScroll != nil
+      return
+    }
+
+    pager.setLevel(level)
+    let first = moveWindow(around: anchor?.turn)
+    update(keepsPosition: false, startingAt: first, replacesDocument: true)
+
+    if let anchor, elementOffset(anchor) == nil {
+      scrollView.restorePosition(.end)
+    } else {
+      restore(position, anchor: anchor)
+    }
+  }
+
+  /// Puts the window of turns around `turn`, or over the latest ones when nil, and returns its first turn. A lens builds every turn,
+  /// since most turns add nothing to it.
+  private func moveWindow(around turn: Int?) -> Int {
+    guard lens == .transcript else {
+      pager.reopen(endingBefore: nil)
+      return 0
+    }
+
+    return pager.moveWindow(around: turn, in: input.transcript)
   }
 
   private func loadLater() {
@@ -458,7 +518,11 @@ package final class TranscriptView: NSView {
       written = text.update(to: elements, from: start, in: storage) { renderer.attributedString(for: $0) }
     }
 
-    if written.isEmpty, !keepsPosition { return }
+    // A document released, or not shown yet, has no turns to have nothing of.
+    emptyNote.isHidden = lens == .transcript || !text.isEmpty || input.transcript.turns.isEmpty
+
+    // A lens with nothing to show writes nothing, and still takes the place of the document before it.
+    if written.isEmpty, !keepsPosition, !replacesDocument { return }
 
     layoutSubtreeIfNeeded()
     // The prompt can move or go; the next pointer move puts the buttons back.
@@ -484,12 +548,12 @@ package final class TranscriptView: NSView {
     update(keepsPosition: true)
   }
 
-  /// Renders every element again at the sizes View > Font Size and, in the Activity panel, View > Image Size set.
+  /// Renders every element again at the sizes View > Font Size and, in a lens, View > Image Size set.
   private func restyle(_ fontSize: Double, imageSize: Int) {
-    guard fontSize != self.fontSize || (renderer.style.followsImageSize && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
-
+    let changed = fontSize != self.fontSize || (renderer.style.followsImageSize && imageSize != self.imageSize)
     self.fontSize = fontSize
     self.imageSize = imageSize
+    guard changed, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
     keepingPlace {
       content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
@@ -533,7 +597,7 @@ package final class TranscriptView: NSView {
       return range.location + min(anchor.within, range.length - 1)
     }
 
-    return anchor.turn.flatMap { text.firstElement(of: $0) }.flatMap { text.range(of: $0.id, in: length)?.location }
+    return anchor.turn.flatMap { text.firstElement(from: $0) }.flatMap { text.range(of: $0.id, in: length)?.location }
   }
 
   /// A bubble starts where its widest line ends at the column's edge, which moves when the column's width does, and tables wrap to fit it.
@@ -721,7 +785,7 @@ package final class TranscriptView: NSView {
     if pager.leavesOut(turn, in: input.transcript) {
       cancelHistoryWork()
       pager.setLevel(level)
-      let first = pager.moveWindow(around: turn, in: input.transcript)
+      let first = moveWindow(around: turn)
       update(keepsPosition: false, startingAt: first, replacesDocument: true)
     }
 
@@ -762,7 +826,7 @@ package final class TranscriptView: NSView {
     if pager.hasLater || pager.builder.level != level {
       cancelHistoryWork()
       pager.setLevel(level)
-      let first = pager.moveWindow(around: nil, in: input.transcript)
+      let first = moveWindow(around: nil)
       update(keepsPosition: false, startingAt: first, replacesDocument: true)
     }
 

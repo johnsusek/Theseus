@@ -11,10 +11,8 @@ public struct WindowState: Codable, Equatable, Sendable {
   public var frame: CGRect
   /// Whether the sidebar is open.
   public var showsSidebar = true
-  /// The right panel is open, on the Viewer or the Activity list.
+  /// The Viewer panel is open.
   public var showsViewer = false
-  /// The right panel shows the Activity list in place of the Viewer.
-  public var showsActivity = false
   /// Whether the jump bar shows above the transcript.
   public var showsJumpBar = false
   /// Whether the history bar shows.
@@ -38,7 +36,6 @@ public struct WindowState: Codable, Equatable, Sendable {
     self.init(project: try container.decode(String.self, forKey: .project), session: try container.decodeIfPresent(String.self, forKey: .session), frame: try container.decode(.frame, else: .zero))
     showsSidebar = try container.decode(.showsSidebar, else: showsSidebar)
     showsViewer = try container.decode(.showsViewer, else: showsViewer)
-    showsActivity = try container.decode(.showsActivity, else: showsActivity)
     showsJumpBar = try container.decode(.showsJumpBar, else: showsJumpBar)
     showsHistoryBar = try container.decode(.showsHistoryBar, else: showsHistoryBar)
     showsBottomPanel = try container.decode(.showsBottomPanel, else: showsBottomPanel)

@@ -87,7 +87,6 @@ struct WindowStateTests {
     var picked = window("/a")
     picked.showsSidebar = false
     picked.showsViewer = true
-    picked.showsActivity = true
     picked.showsHistoryBar = true
     picked.sidebar.list = "memories"
     picked.sidebar.sessions.order = .title

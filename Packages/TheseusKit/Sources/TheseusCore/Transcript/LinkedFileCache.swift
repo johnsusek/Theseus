@@ -3,7 +3,7 @@ import ClaudeWorkspace
 import Foundation
 
 /// Reuses each turn's file references and resolves duplicates across the current conversation.
-struct ActivityFileCache {
+struct LinkedFileCache {
   struct Index {
     var links: [Int: [Int: [URL]]] = [:]
     var firstLinks: [String: Int] = [:]

@@ -1212,17 +1212,6 @@
         }
       }
     },
-    "activity.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Activity"
-          }
-        }
-      }
-    },
     "artifacts.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -2609,17 +2598,6 @@
         }
       }
     },
-    "menu.view.hideActivity": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Activity"
-          }
-        }
-      }
-    },
     "menu.view.hideViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -2708,13 +2686,26 @@
         }
       }
     },
-    "menu.view.showActivity": {
+    "menu.view.lens": {
+      "comment": "View menu submenu that picks what of each turn the transcript shows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Activity"
+            "value": "Lens"
+          }
+        }
+      }
+    },
+    "menu.view.showLens": {
+      "comment": "View menu item that flips between the whole transcript and a lens; lens is the name of the one it shows, such as Diffs or Transcript.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %(lens)@"
           }
         }
       }
@@ -3920,13 +3911,13 @@
         }
       }
     },
-    "toolbar.activity": {
+    "toolbar.lens": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity"
+            "value": "Lens"
           }
         }
       }
