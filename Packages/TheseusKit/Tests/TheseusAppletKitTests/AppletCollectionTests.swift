@@ -22,6 +22,8 @@ private final class Host: AppletHost {
   var disk: [String: Data] = [:]
   var lines: [String] = []
   weak var data: AppletData?
+  /// Whether a save is sent back as a change at once; Theseus sends it later.
+  var echoes = true
   private var revision = 0
 
   func log(_ line: String) { lines.append(line) }
@@ -44,7 +46,8 @@ private final class Host: AppletHost {
     guard disk[name] == expected else { throw CocoaError(.fileWriteUnknown) }
 
     disk[name] = body
-    send(name)
+
+    if echoes { send(name) }
   }
 
   private func send(_ name: String) {
@@ -165,6 +168,17 @@ private final class Host: AppletHost {
 
     #expect(try host.json("items/a.json")?["name"] as? String == "Desk")
     #expect(binding.wrappedValue.id == "a")
+  }
+
+  @Test func aSavedRecordReadsAsWrittenBeforeItsChangeComesBack() async throws {
+    let (data, host) = make(["items/a.json": #"{"name":"Lamp"}"#])
+    let binding = AppletCollection<Item>.Records(data: data, collection: "items").binding(for: "a")
+
+    host.echoes = false
+    binding.wrappedValue.name = "Desk"
+    await settle(data)
+
+    #expect(binding.wrappedValue.name == "Desk")
   }
 
   @Test func namesThatCannotBeACollectionReadEmptyAndLogOnce() {

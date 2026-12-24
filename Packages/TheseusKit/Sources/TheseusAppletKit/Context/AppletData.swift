@@ -350,6 +350,12 @@ public final class AppletData {
       }
 
       if edits[name]?.data == edit.data {
+        // Theseus sends the file's change later, so reads take the saved bytes from here until it does.
+        if files[name] != edit.data {
+          files[name] = edit.data
+          invalidateDecoded(name)
+        }
+
         edits[name] = nil
         pendingDecoded[name] = nil
         return
