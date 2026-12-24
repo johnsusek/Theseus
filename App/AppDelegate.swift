@@ -62,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
     workspace.onFileWritten = { [unowned services] file in services.applets.trust.sessionWrote(file) }
     services.triggers.start()
-    services.appletProcesses.start()
+    services.appletProcesses.start(triggers: services.triggers)
     notifications.start()
 
     keepCurrent(services) { $0.pruneProjectFiles() }

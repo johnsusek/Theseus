@@ -5,13 +5,16 @@ import TheseusCore
 
 /// Theseus's side of the applets in the Dock, which the agent runs with their Claude conversations whether or not Theseus does. It asks
 /// the agent for an applet's bundle and opens it itself, so the applet comes to the front, and hears from the agent which applets run.
-/// An agent that is not the one in this Theseus's bundle, as after an update, is restarted once no turn works in an applet.
+/// An agent that is not the one in this Theseus's bundle, as after an update, is restarted once no turn works in an applet, and one that
+/// does not answer is registered again.
 @MainActor @Observable
 public final class AppletProcesses {
   @ObservationIgnored private var agent: NSXPCConnection?
   /// The agent that runs is not the one in this bundle; it restarts when no turn works, once a launch.
   @ObservationIgnored private var isStale = false
   @ObservationIgnored private var restartedAgent = false
+  @ObservationIgnored private var registeredAgain = false
+  @ObservationIgnored private weak var triggers: Triggers?
   @ObservationIgnored private var isWorking = false
   /// The applets whose processes are connected, by library id, as the agent last reported them.
   private var statuses: [String: ControlStatus] = [:]
@@ -21,7 +24,11 @@ public final class AppletProcesses {
 
   private static let bundledAgent = Bundle.main.bundleURL.appending(path: "Contents/Library/LoginItems/TheseusAgent.app/Contents/MacOS/TheseusAgent")
 
-  public func start() { connect() }
+  /// `triggers` registers the agent, which this waits for before it talks to the agent.
+  public func start(triggers: Triggers) {
+    self.triggers = triggers
+    connect()
+  }
 
   // MARK: Commands
 
@@ -108,6 +115,10 @@ public final class AppletProcesses {
 
   private func greet() {
     Task {
+      await triggers?.agentRegistered()
+      // Registering ended the connection, and the one that follows it says hello.
+      guard agent != nil else { return }
+
       do {
         let hello = try JSONDecoder().decode(ControlHello.self, from: await call(.hello))
 
@@ -117,12 +128,25 @@ public final class AppletProcesses {
         statuses = Dictionary(hello.applets.map { ($0.applet, $0) }) { $1 }
         restartIfIdle()
       } catch {
-        // An agent from before it was a helper app answers no hello.
         log.error("The agent did not answer hello: \(error.localizedDescription, privacy: .public)")
         statuses = [:]
-        isStale = true
-        restartIfIdle()
+        registerAgain()
       }
+    }
+  }
+
+  /// An agent that answers no hello is one launchd holds but cannot start, or one from before it was a helper app. Restarting it does
+  /// nothing for the first, so it is registered from nothing. Once a launch, since macOS may be holding the agent for approval.
+  private func registerAgain() {
+    guard !registeredAgain, let triggers else { return }
+
+    registeredAgain = true
+
+    Task {
+      await triggers.registerAgentAgain()
+      log.notice("Registered the agent again, which did not answer")
+
+      if agent != nil { greet() }
     }
   }
 
