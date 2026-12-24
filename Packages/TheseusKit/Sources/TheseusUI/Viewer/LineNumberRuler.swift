@@ -33,11 +33,13 @@ struct LineStarts {
   }
 }
 
-/// Line numbers beside a source view's text, in its scroll view's vertical ruler. The ruler is opaque, since text scrolled sideways
-/// passes under it, so the numbers are a view of their own, which fades in and out over it.
+/// Line numbers beside a source view's text, in its scroll view's vertical ruler. Text scrolled sideways passes under the ruler, so a box
+/// fills it, and the numbers are a view of their own, which fades in and out over the box. The ruler leaves `draw(_:)` to AppKit: a
+/// ruler that draws for itself stops the text view drawing its text.
 final class LineNumberRuler: NSRulerView {
   /// The space before the numbers. The text view's own inset follows them.
   private static let leading = 6.0
+  private let background = NSBox()
   private let numbers: LineNumbers
   var showsNumbers = false {
     didSet { if showsNumbers != oldValue { numbers.animator().alphaValue = showsNumbers ? 1 : 0 } }
@@ -48,11 +50,17 @@ final class LineNumberRuler: NSRulerView {
     super.init(scrollView: scrollView, orientation: .verticalRuler)
 
     clientView = textView
+    background.boxType = .custom
+    background.borderWidth = 0
+    background.titlePosition = .noTitle
+    background.fillColor = .textBackgroundColor
+    background.frame = bounds
+    background.autoresizingMask = [.width, .height]
+    addSubview(background)
     numbers.frame = bounds
     numbers.autoresizingMask = [.width, .height]
     numbers.alphaValue = 0
     addSubview(numbers)
-    setAccessibilityElement(false)
     textChanged()
   }
 
@@ -71,11 +79,6 @@ final class LineNumberRuler: NSRulerView {
 
   /// The text scrolled or its lines changed height.
   func textMoved() { numbers.needsDisplay = true }
-
-  override func draw(_ dirtyRect: NSRect) {
-    NSColor.textBackgroundColor.setFill()
-    dirtyRect.fill()
-  }
 }
 
 /// The numbers themselves, each on the baseline of its line's first row.
@@ -99,15 +102,17 @@ private final class LineNumbers: NSView {
   required init?(coder: NSCoder) { fatalError("LineNumbers is built in code") }
 
   override func draw(_ dirtyRect: NSRect) {
-    guard let layout = textView.textLayoutManager, let content = layout.textContentManager else { return }
+    guard let layout = textView.textLayoutManager, let content = layout.textContentManager, let viewport = layout.textViewportLayoutController.viewportRange else { return }
 
     let origin = textView.textContainerOrigin
     let shown = convert(dirtyRect, to: textView)
-    guard let first = layout.textLayoutFragment(for: NSPoint(x: 0, y: max(shown.minY - origin.y, 0))) else { return }
+    var number = lines.line(at: content.offset(from: content.documentRange.location, to: viewport.location))
 
-    var number = lines.line(at: content.offset(from: content.documentRange.location, to: first.rangeInElement.location))
+    // The text view lays out the fragments of its viewport, which covers what the ruler shows, before the window draws, so the numbers
+    // follow those rather than laying out text while the window draws.
+    layout.enumerateTextLayoutFragments(from: viewport.location) { fragment in
+      guard fragment.state == .layoutAvailable else { return false }
 
-    layout.enumerateTextLayoutFragments(from: first.rangeInElement.location, options: .ensuresLayout) { fragment in
       let top = fragment.layoutFragmentFrame.minY + origin.y
       guard top < shown.maxY else { return false }
 

@@ -72,6 +72,15 @@ struct ViewerSourceViewTests {
     #expect(view.contentView.bounds.minX == -ruler.ruleThickness)
   }
 
+  @Test func theTextStaysInTheAccessibilityTreeBesideTheRuler() {
+    let view = ViewerSourceView()
+    view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
+    view.show("line\n", language: nil, keepingScroll: false)
+    view.layoutSubtreeIfNeeded()
+
+    #expect(view.accessibilityChildren()?.contains { ($0 as AnyObject) === view.textView } == true)
+  }
+
   @Test func turningWrappingOffAndOnKeepsTextKit2() throws {
     let view = ViewerSourceView()
     view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
