@@ -1,7 +1,9 @@
+import AppletHost
 import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import TheseusCore
+import ToolPages
 
 /// The applet server's data tools: a JavaScript function body over a collection's records, run by `DataScript` in a sandbox, that answers
 /// a question about all of them or changes many at once.
@@ -10,7 +12,9 @@ extension AppletTools {
     ["collection": ["type": "string", "description": "The collection's folder name, such as items."], "script": ["type": "string", "description": .string(script)]]
   }
 
-  static func dataTools(for session: Session, in folder: URL, services: AppServices) -> [HostTool] {
+  static func dataTools(for session: Session, in folder: URL, agent: AppletAgent) -> [HostTool] {
+    let id = AppletBundle.id(of: folder)
+
     let query = hostTool("query_data", "Runs a JavaScript function body over a collection's records in a sandbox with no files or network for at most 10 seconds and replies with what it returns as JSON.", dataProperties("The body of a function taking records, the collection's records sorted by id, each with its id; what it returns is the reply, up to 100 KB."), for: session) { call, _ in
       let arguments = try AppletDataTools.arguments(call.arguments)
       let collection = try await read(arguments.collection, in: folder)
@@ -19,19 +23,19 @@ extension AppletTools {
       return HostToolResult(([result] + skipped(collection)).joined(separator: "\n\n"))
     }
 
-    let update = hostTool("update_data", "Runs a JavaScript function body on each of a collection's records in a sandbox, writes every change as one batch, and replies with the counts and what the applet's collections hold.", dataProperties("The body of a function taking record, one record with its id, that returns the changed record, null to delete it, or nothing to keep it; it may not change the id."), for: session) { [weak services] call, _ in
-      guard let services else { throw ToolFailure("Theseus is quitting.") }
+    let update = hostTool("update_data", "Runs a JavaScript function body on each of a collection's records in a sandbox, writes every change as one batch, and replies with the counts and what the applet's collections hold.", dataProperties("The body of a function taking record, one record with its id, that returns the changed record, null to delete it, or nothing to keep it; it may not change the id."), for: session) { [weak agent] call, _ in
+      guard let host = agent?.host else { throw ToolFailure("The agent is quitting.") }
 
       let arguments = try AppletDataTools.arguments(call.arguments)
       let collection = try await read(arguments.collection, in: folder)
       let result = try await DataScript.update(arguments.script, over: collection.records)
       let batch = try AppletDataTools.batch(result, in: collection, named: arguments.collection)
 
-      if !batch.changes.isEmpty { try await services.appletProcesses.saveBatch(batch.changes, replacing: batch.expected, in: folder) }
+      if !batch.changes.isEmpty { try await host.saveBatch(id, batch.changes.map { ControlDataChange(name: $0.key, data: $0.value, expected: batch.expected[$0.key] ?? nil) }) }
 
       let counts = "\(arguments.collection): \(result.changed.count) changed, \(result.deleted.count) deleted, \(result.unchanged) unchanged."
 
-      return HostToolResult(([counts] + skipped(collection) + [try await collectionsReport(folder, services: services)]).joined(separator: "\n\n"))
+      return HostToolResult(([counts] + skipped(collection) + [try await collectionsReport(id, host: host)]).joined(separator: "\n\n"))
     }
 
     return [query, update]
@@ -51,14 +55,13 @@ extension AppletTools {
   }
 
   /// What the running applet's collections hold, from its load report, once its newest build has settled.
-  static func collectionsReport(_ folder: URL, services: AppServices) async throws -> String {
-    let processes = services.appletProcesses
-    guard processes.isConnected(folder) else { return "The applet is not running, so there is no report of its collections; call build to open it." }
+  private static func collectionsReport(_ id: String, host: DockHost) async throws -> String {
+    guard host.isConnected(id) else { return "The applet is not running, so there is no report of its collections; call build to open it." }
 
     // Built even during a turn, so a record type changed with the records reports on the new type.
-    _ = try await processes.settle(folder, evenIfHeld: true)
+    _ = try await host.settle(id, evenIfHeld: true)
 
-    return describe(try await processes.loadReport(of: folder)) ?? "The applet's windows have read no collection yet."
+    return describe(try await loadReport(id, host: host)) ?? "The applet's windows have read no collection yet."
   }
 
   static func describe(_ report: AppletLoadReport) -> String? {

@@ -18,6 +18,13 @@ struct StorageTests {
     #expect(AppPaths.caches.path == URL.cachesDirectory.appending(path: "net.johnsolo.Theseus").path)
   }
 
+  /// The agent's helper app has a bundle identifier of its own, so it names Theseus's folder rather than its own, and keeps its stores
+  /// apart from Theseus's in it.
+  @Test func theAgentsStoresAreInTheirOwnSupportFolder() {
+    #expect(AppPaths.agent.path == URL.applicationSupportDirectory.appending(path: "Theseus/Agent").path)
+    #expect(AppPaths.agent.hasDirectoryPath)
+  }
+
   @Test(arguments: [StoreFile<Note>.Format.json, .jsonISO8601, .compactJSON, .binaryPropertyList])
   func aWrittenValueReadsBackInEachFormat(format: StoreFile<Note>.Format) throws {
     defer { removeFolder() }

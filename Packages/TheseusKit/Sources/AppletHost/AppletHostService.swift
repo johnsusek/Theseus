@@ -5,25 +5,25 @@ import TheseusCore
 /// them. Shells may be any process, since each listener checks the code hash of what connects to it; only Theseus's own signature
 /// reaches the second.
 @MainActor
-public final class AppletHostService {
-  private let host: DockHost
+package final class AppletHostService {
+  package let host: DockHost
   private let shells = NSXPCListener(machServiceName: AppletRendezvousNames.shells)
   private let theseus = NSXPCListener(machServiceName: AppletRendezvousNames.control)
   private let shellsDelegate: ShellsDelegate
   private let theseusDelegate: TheseusDelegate
 
-  /// `theseus` is the bundle the agent runs in.
-  public init(theseus: URL) {
+  /// `theseus` is the Theseus.app the agent's helper app is embedded in.
+  package init(theseus: URL) {
     let control: DockControl
 
     host = DockHost(theseus: theseus)
-    control = DockControl(host: host, theseus: theseus)
+    control = DockControl(host: host)
     host.control = control
     shellsDelegate = ShellsDelegate(host: host)
     theseusDelegate = TheseusDelegate(control: control)
   }
 
-  public func start() {
+  package func start() {
     shells.delegate = shellsDelegate
     theseus.delegate = theseusDelegate
     theseus.setConnectionCodeSigningRequirement(AppletRendezvousNames.controlRequirement)
@@ -100,11 +100,7 @@ private final class ControlSide: NSObject, AppletControlProtocol, Sendable {
       guard let connection else { return reply(nil, "Theseus's connection closed.") }
 
       do {
-        let decoded = try ControlCall(message: call)
-
-        reply(try await control.answer(decoded, from: connection), nil)
-
-        if case .hello = decoded { control.deliverWaiting(to: connection) }
+        reply(try await control.answer(try ControlCall(message: call), from: connection), nil)
       } catch {
         reply(nil, error.localizedDescription)
       }

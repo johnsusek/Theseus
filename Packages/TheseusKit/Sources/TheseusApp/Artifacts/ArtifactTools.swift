@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import ConversationKit
 import TheseusCore
+import ToolPages
 
 /// The host tools that show a web artifact or an applet and change an applet's data or code.
 @MainActor

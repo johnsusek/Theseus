@@ -10,12 +10,9 @@ import TheseusUI
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 public final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
   package var project: URL { projectState.project }
-  /// A project window; the quick conversation, floating over every app; or an applet's Claude panel, floating over that applet. The last two
-  /// show only the conversation.
+  /// A project window, or the quick conversation, floating over every app, which shows only the conversation.
   enum Style: Equatable {
     case project, quick
-    /// The app's library id.
-    case appletPanel(String)
   }
 
   /// The window's project, servers, bottom panel and conversations, with the app's services, which this window's controllers share.
@@ -95,8 +92,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: ProjectWindowController.styleMask, backing: .buffered, defer: false)
     case .quick:
       window = QuickWindow()
-    case .appletPanel:
-      window = AppletPanel()
     }
 
     context = WindowContext(project: state.project, services: services, servers: servers, panel: split.slot.panel, navigator: ConversationNavigator(window: window, slot: split.slot))
@@ -130,7 +125,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     let jumpBar = split.slot.viewerSplit.jumpBar
-    // The quick conversation and a panel have no toolbar for the bars to sit under, so they show neither.
+    // The quick conversation has no toolbar for the bars to sit under, so it shows neither.
     jumpBar.isHidden = saved?.showsJumpBar != true
     jumpBar.fill = { [unowned self] index in index == 0 ? projectMenu() : sessionMenu() }
     let historyBar = split.slot.viewerSplit.historyBar
@@ -145,16 +140,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
 
     // Esc in the prompt or the transcript, not in a card, a find bar or the Viewer, and not while the prompt is composing text.
-    let hidesOnEscape = { [unowned self] in
+    (window as? QuickWindow)?.hidesOnEscape = { [unowned self] in
       guard let current, let responder = self.window?.firstResponder else { return false }
 
       let views: [NSTextView] = [current.content.prompt.textView, current.content.transcript.textView]
 
       return views.contains { $0 === responder && !$0.hasMarkedText() }
     }
-
-    (window as? QuickWindow)?.hidesOnEscape = hidesOnEscape
-    (window as? AppletPanel)?.hidesOnEscape = hidesOnEscape
 
     if isProject {
       keepCurrent(self) { $0.refreshSidebar() }
@@ -261,32 +253,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
 
     window.makeKeyAndOrderFront(nil)
-  }
-
-  /// Puts an applet's panel on screen, at its saved frame, or the first time beside `appletWindow`, the applet's key window, or in the middle of
-  /// the screen when the applet shows none. The panel takes the keyboard while the applet stays the active app.
-  func openPanel(beside appletWindow: NSRect) {
-    guard let window, case .appletPanel(let id) = style else { return }
-
-    let name = "Applet Panel \(id)"
-
-    if !window.isVisible, !window.setFrameUsingName(name), let visible = (NSScreen.screens.first { $0.frame.intersects(appletWindow) } ?? NSScreen.main)?.visibleFrame {
-      var frame = window.frame
-
-      if appletWindow.isEmpty {
-        frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.minY + (visible.height - frame.height) * 2 / 3)
-      } else {
-        let right = appletWindow.maxX + 12
-        frame.origin.x = right + frame.width <= visible.maxX ? right : max(visible.minX, appletWindow.minX - 12 - frame.width)
-        frame.origin.y = max(visible.minY, appletWindow.maxY - frame.height)
-      }
-
-      window.setFrame(frame, display: false)
-    }
-
-    window.setFrameAutosaveName(name)
-    window.orderFrontRegardless()
-    window.makeKey()
   }
 
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
@@ -816,15 +782,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   public func windowDidResize(_ notification: Notification) { services.windows.saveWindows() }
 
   public func windowShouldClose(_ sender: NSWindow) -> Bool {
-    // The quick conversation and a panel hide, so they come back as they were left.
-    switch style {
-    case .project:
-      break
-    case .quick:
+    // The quick conversation hides, so it comes back as it was left.
+    if style == .quick {
       sender.orderOut(nil)
-      return false
-    case .appletPanel(let id):
-      services.appletPanels.hide(id)
       return false
     }
 

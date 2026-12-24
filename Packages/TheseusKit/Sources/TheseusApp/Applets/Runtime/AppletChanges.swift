@@ -155,7 +155,7 @@ final class AppletChanges {
       if AppletBundle.isDocked(folder) {
         guard runtime.dock.isConnected(folder) else { return "The edit is saved. The applet builds when it is next opened." }
 
-        return try await runtime.dock.settle(folder, evenIfHeld: false).errors.isEmpty ? "The edit is saved and the applet builds and runs." : "The edit is saved, but the applet's windows show a build error."
+        return try await runtime.dock.settle(folder).errors.isEmpty ? "The edit is saved and the applet builds and runs." : "The edit is saved, but the applet's windows show a build error."
       }
 
       return try await runtime.withSettled(loaded) { errors in

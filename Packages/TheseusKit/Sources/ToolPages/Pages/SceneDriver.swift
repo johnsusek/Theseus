@@ -3,55 +3,35 @@ import ClaudeEngine
 import TheseusCore
 import TheseusUI
 
-extension AppletPage {
-  /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
-  /// which the user cannot see under the errors, and its reply starts with the compiler's errors and says so.
-  func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
-    // Only an applet the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
-    guard runtime.trust.isVouched(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for applet \(loaded.id).") }
-
-    let driver = SceneDriver(name: "Tab \(id)", heading: "\(title)  \(url.absoluteString)", console: { [loaded] in
-      if case .failed(_, let output) = loaded.build.result { return loaded.console + [output] }
-
-      return loaded.console
-    }, clipboard: { [weak self] action in
-      guard let self else { throw ToolFailure("The tab has closed.") }
-
-      try await performClipboard(action, computer: true)
-    }) { [weak self] action in
-      guard let self, let scene else { throw ToolFailure("Tab \(self?.id ?? "") is not running; read_console_messages says why.") }
-
-      return try await runtime.runner(for: loaded.folder).act(action, on: scene)
-    }
-
-    return try await runtime.withSettled(loaded) { errors in
-      var result = try await driver.perform(tool, input)
-
-      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(errors.toolText)\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
-
-      return result
-    }
-  }
-}
+/// Command-C, X or V for a process kept off the clipboard, which its host runs.
+package enum ClipboardAction { case copy, cut, paste }
 
 /// What the browser tools do on an applet's scene, a Viewer tab, a sidebar list or an applet's window, so Claude drives it with
 /// the tools it uses on web pages. The view runs in another process, which reads its accessibility elements, draws it and makes its
 /// input. Coordinates are the scene's points from its top left corner, which are a screenshot's pixels unless its reply says it was
 /// scaled.
 @MainActor
-struct SceneDriver: ToolPage {
+package struct SceneDriver: ToolPage {
   /// What replies call the scene, such as "Tab 3" or "Window window-1".
   let name: String
   /// The first line of read_page and get_page_text.
-  let heading: String
+  package let heading: String
   /// What the applet logged, the newest last, then the compiler's output when its newest sources do not build.
   let console: () async throws -> [String]
   /// Runs Command-C, X and V typed with the computer tool, for a process kept off the clipboard; nil sends them as keys.
-  let clipboard: ((AppletPageView.ClipboardAction) async throws -> Void)?
+  let clipboard: ((ClipboardAction) async throws -> Void)?
   /// Sends an action to the scene in its process.
   let act: (RunnerAction) async throws -> RunnerAnswer
 
-  var wording: PageWording { PageWording(units: "the tab's points", pictured: "\(name) as it is now", sized: "in the tab's points", unmatched: "Nothing", hoverer: "The tab") }
+  package init(name: String, heading: String, console: @escaping () async throws -> [String], clipboard: ((ClipboardAction) async throws -> Void)?, act: @escaping (RunnerAction) async throws -> RunnerAnswer) {
+    self.name = name
+    self.heading = heading
+    self.console = console
+    self.clipboard = clipboard
+    self.act = act
+  }
+
+  package var wording: PageWording { PageWording(units: "the tab's points", pictured: "\(name) as it is now", sized: "in the tab's points", unmatched: "Nothing", hoverer: "The tab") }
 
   private struct Listed: Equatable {
     var element: RunnerElement
@@ -62,7 +42,7 @@ struct SceneDriver: ToolPage {
 
   private static let interactive: Set = ["Button", "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Slider", "TextField", "TextArea", "ComboBox", "Incrementor", "Link", "DisclosureTriangle", "ColorWell", "MenuItem"]
 
-  func perform(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
+  package func perform(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
     try PageTools.checkCounts(input)
 
     if PageTools.tools.contains(tool) { return try await PageTools.run(tool, input, on: self) }
@@ -135,7 +115,7 @@ struct SceneDriver: ToolPage {
     return text
   }
 
-  func tree(interactiveOnly: Bool, depth: Int?, under ref: Int?, limit: Int) async throws -> (text: String, isCut: Bool) {
+  package func tree(interactiveOnly: Bool, depth: Int?, under ref: Int?, limit: Int) async throws -> (text: String, isCut: Bool) {
     var entries = try await listed()
     var base = 0
 
@@ -156,11 +136,11 @@ struct SceneDriver: ToolPage {
     return (String(text.prefix(limit)), text.count > limit)
   }
 
-  func find(_ query: String) async throws -> [String] {
+  package func find(_ query: String) async throws -> [String] {
     try await listed().filter { [$0.element.label, $0.element.value].contains { $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil } }.prefix(20).map { Self.line($0, indent: 0) }
   }
 
-  func pageText(limit: Int) async throws -> (text: String, isCut: Bool) {
+  package func pageText(limit: Int) async throws -> (text: String, isCut: Bool) {
     let text = try await listed().compactMap { entry -> String? in
       let element = entry.element
 
@@ -176,7 +156,7 @@ struct SceneDriver: ToolPage {
   }
 
   /// The tab as it is now, or `region` of it in points.
-  func picture(of region: CGRect?, scale: Double) async throws -> (image: HostToolImage, size: NSSize, scale: Double) {
+  package func picture(of region: CGRect?, scale: Double) async throws -> (image: HostToolImage, size: NSSize, scale: Double) {
     let answer = try await ask(.picture)
     guard let png = answer.png, var frame = NSBitmapImageRep(data: png)?.cgImage else { throw ToolFailure("The runner sent no picture of the tab.") }
 
@@ -192,7 +172,7 @@ struct SceneDriver: ToolPage {
     return try PageTools.png(NSImage(cgImage: frame, size: points), scale: scale)
   }
 
-  func consoleText(limit: Int, onlyErrors: Bool, pattern: String?) async throws -> String {
+  package func consoleText(limit: Int, onlyErrors: Bool, pattern: String?) async throws -> String {
     var lines = try await console()
 
     if onlyErrors { lines = lines.filter { $0.range(of: "error|fatal|exception|failed", options: [.regularExpression, .caseInsensitive]) != nil } }
@@ -211,7 +191,7 @@ struct SceneDriver: ToolPage {
   // MARK: Acting
 
   /// Runs an input and says what it changed: the lines of the tab that differ once two reads 50 ms apart agree, or after a second.
-  func acting(_ input: () async throws -> String) async throws -> String {
+  package func acting(_ input: () async throws -> String) async throws -> String {
     let before = try await listed()
     let summary = try await input()
     let deadline = ContinuousClock.now.advanced(by: .seconds(1))
@@ -253,14 +233,14 @@ struct SceneDriver: ToolPage {
     return ([summary, "Changed:"] + lines.prefix(40) + (lines.count > 40 ? ["(\(lines.count - 40) more changed lines left out; read_page shows them)"] : [])).joined(separator: "\n")
   }
 
-  func setControl(_ ref: Int, to value: JSONValue) async throws -> String {
+  package func setControl(_ ref: Int, to value: JSONValue) async throws -> String {
     let held = try await ask(.setValue(ref: ref, value: value.formText)).value ?? ""
 
     return "ref \(ref) now holds \"\(held)\"."
   }
 
-  func press(_ strokes: [KeyStroke]) async throws {
-    let actions: [String: AppletPageView.ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+  package func press(_ strokes: [KeyStroke]) async throws {
+    let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
     var pending: [RunnerKey] = []
 
     for stroke in strokes {
@@ -279,10 +259,10 @@ struct SceneDriver: ToolPage {
     if !pending.isEmpty { try await ask(.keys(pending)) }
   }
 
-  func drag(from start: CGPoint, to end: CGPoint) async throws { try await ask(.drag(fromX: start.x, fromY: start.y, toX: end.x, toY: end.y)) }
+  package func drag(from start: CGPoint, to end: CGPoint) async throws { try await ask(.drag(fromX: start.x, fromY: start.y, toX: end.x, toY: end.y)) }
 
   /// Clicks a ref, at its middle once it is in view, or a point.
-  func click(_ target: PageTarget, clicks: Int, isRight: Bool, modifiers: NSEvent.ModifierFlags) async throws -> PageClick {
+  package func click(_ target: PageTarget, clicks: Int, isRight: Bool, modifiers: NSEvent.ModifierFlags) async throws -> PageClick {
     let hit: Listed?
     let spot: CGPoint
 
@@ -312,7 +292,7 @@ struct SceneDriver: ToolPage {
     return .clicked(name)
   }
 
-  func reveal(_ ref: Int) async throws { _ = try await revealed(ref) }
+  package func reveal(_ ref: Int) async throws { _ = try await revealed(ref) }
 
   /// Scrolls the element's own scroll areas, from the innermost out.
   private func revealed(_ ref: Int) async throws -> Listed {
@@ -339,7 +319,7 @@ struct SceneDriver: ToolPage {
   }
 
   /// Scrolls what is under a point, or under the tab's middle.
-  func scroll(at point: CGPoint?, by offset: CGVector) async throws -> String {
+  package func scroll(at point: CGPoint?, by offset: CGVector) async throws -> String {
     let spot: CGPoint
 
     if let point {

@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
+import ToolPages
 import UniformTypeIdentifiers
 
 /// The host tools that show the user a file or page: in the Viewer, in Finder or in the file's own app.

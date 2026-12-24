@@ -94,14 +94,15 @@ public final class Workspace {
   }
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
-  /// `customModels` holds the servers custom-model conversations run on, read on every launch.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, globalConfig: URL = ClaudePaths.globalConfig, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, customModels: any CustomModelSource) {
+  /// `customModels` holds the servers custom-model conversations run on, read on every launch. `scope` decides which of the CLI's
+  /// sessions this workspace lists.
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, globalConfig: URL = ClaudePaths.globalConfig, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, customModels: any CustomModelSource, scope: SessionScope = .everything) {
     let projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
     let sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     let desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     let scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     let records = RecordStore(directory: recordsDirectory)
-    let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
+    let index = SessionIndex(scope: scope, projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
     let history = HistoryStore(index: index)
     self.projectsDirectory = projectsDirectory
     self.sessionsDirectory = sessionsDirectory
@@ -203,9 +204,13 @@ public final class Workspace {
     try await launcher.fork(source, at: messageId, in: directory, configure: configure, authorize: authorize)
   }
 
-  /// Forks `source` after its last reply into `directory`. Throws when the conversation has no finished turn to fork from.
-  public func forkLatest(_ source: Session, in directory: URL, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
-    try await launcher.forkLatest(source, in: directory, configure: configure, authorize: authorize)
+  /// The CLI's transcript of `session`, or of the session it was forked from when it has none yet; nil before the CLI wrote one.
+  public func transcriptFile(of session: Session) async -> URL? { await launcher.transcriptFile(of: session) }
+
+  /// Forks the conversation whose transcript is `file` after its last reply into `directory`. Throws when it has no finished turn to fork
+  /// from.
+  public func forkLatest(transcript file: URL, in directory: URL, settings: SessionSettings, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
+    try await launcher.forkLatest(transcript: file, in: directory, settings: settings, configure: configure, authorize: authorize)
   }
 
   /// Takes the conversation back to the message `messageId`, for the prompt with the uuid `promptId` to be sent again from there. The

@@ -8,7 +8,7 @@ struct SessionIndexTests {
   let root = FileManager.default.temporaryDirectory.appending(path: "session-index-\(UUID().uuidString)")
   var projectsDirectory: URL { root.appending(path: "projects") }
 
-  func makeIndex() -> SessionIndex { SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil) }
+  func makeIndex() -> SessionIndex { SessionIndex(scope: .everything, projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil) }
 
   func writeTranscript(_ id: String, folder: String, cwd: String) throws {
     let directory = projectsDirectory.appending(path: folder)

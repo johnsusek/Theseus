@@ -80,7 +80,7 @@ struct SessionForgetTests {
     #expect(held.forgotten.isEmpty)
   }
 
-  @Test func everyForkReachesTheStore() async throws {
+  @Test func everyForkOfAListedSessionReachesTheStore() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let workspace = try makeWorkspace()
@@ -97,9 +97,9 @@ struct SessionForgetTests {
     try text.write(to: directory.appending(path: "\(source.id).jsonl"), atomically: true, encoding: .utf8)
 
     let fork = try await workspace.fork(source, at: "a1")
-    let latest = try await workspace.forkLatest(source, in: repo)
+    let latest = try await workspace.forkLatest(transcript: directory.appending(path: "\(source.id).jsonl"), in: repo, settings: source.settings)
 
-    #expect(held.forks == [[source.id, fork.id], [source.id, latest.id]])
+    #expect(held.forks == [[source.id, fork.id]])
     for session in [source, fork, latest] { await session.live?.close() }
   }
 

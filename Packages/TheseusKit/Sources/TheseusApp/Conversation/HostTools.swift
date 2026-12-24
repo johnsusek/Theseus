@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import ConversationKit
 import TheseusCore
+import ToolPages
 
 /// The tools Theseus serves to each session's CLI, and the system prompt that tells the model about them and the app.
 @MainActor
@@ -22,9 +23,6 @@ public enum HostTools {
   static let serverName = "theseus"
 
   public static func servers(for session: Session, services: AppServices) -> [HostServer] {
-    // An applet's conversation is confined to its folder and gets only the applet's own tools.
-    if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppletTools.server(for: session, services: services)] }
-
     let tools = ViewerTools.tools(for: session, services: services) + ArtifactTools.tools(for: session, services: services) + SessionTools.tools(for: session, services: services)
 
     return [HostServer(name: serverName, instructions: ArtifactTools.guide, tools: tools), BrowserTools.server(for: session, services: services), WidgetTools.server(for: session)]
@@ -50,15 +48,4 @@ public enum HostTools {
 
 extension ToolFailure {
   static var windowClosed: ToolFailure { ToolFailure("This conversation's window is closed.") }
-}
-
-/// A tool whose body runs on the main actor with its session. The session can close while the CLI still holds the tool.
-@MainActor
-func hostTool(_ name: String, _ description: String, _ properties: [String: JSONValue] = [:], optional: Set<String> = [], asksPermission: Bool = false, for session: Session, _ body: @escaping @MainActor @Sendable (HostToolCall, Session) async throws -> HostToolResult) -> HostTool {
-  let schema: JSONValue = ["type": "object", "properties": .object(properties), "required": .array(properties.keys.filter { !optional.contains($0) }.sorted().map(JSONValue.string))]
-
-  return HostTool(name: name, description: description, inputSchema: schema, asksPermission: asksPermission) { [weak session] call in
-    guard let session else { throw ToolFailure("The session has closed.") }
-    return try await body(call, session)
-  }
 }

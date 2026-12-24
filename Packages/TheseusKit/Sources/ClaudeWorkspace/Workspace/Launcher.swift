@@ -16,7 +16,7 @@ final class Launcher {
   var rebuild: @MainActor () -> Void = {}
   /// Drops what the app keeps for sessions that left the workspace.
   var forgetSessions: @MainActor (Set<String>) throws -> Void = { _ in }
-  /// Hands the source and the new session of every fork to the stores beside the records; `forkLatest` forks through `fork`.
+  /// Hands the source and the new session of every fork of a listed session to the stores beside the records.
   var forkedSession: @MainActor (String, String) -> Void = { _, _ in }
 
   private let index: SessionIndex
@@ -69,13 +69,7 @@ final class Launcher {
   func fork(_ source: Session, at messageId: String, in directory: URL?, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> Session {
     guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: messageId) }
 
-    let carried = try await HistoryStore.history(of: file, through: messageId)
-    let session = try await start(in: directory ?? source.workingDirectory, parent: nil, folderId: nil, settings: source.settings, customModel: source.customModel, configure: {
-      configure(&$0)
-      $0.resume = file.deletingPathExtension().lastPathComponent
-      $0.forkSession = true
-      $0.resumeSessionAt = messageId
-    }, authorize: authorize)
+    let session = try await fork(file, at: messageId, in: directory ?? source.workingDirectory, settings: source.settings, customModel: source.customModel, configure: configure, authorize: authorize)
     session.forkedFrom = source
     forkedSession(source.id, session.id)
 
@@ -85,18 +79,30 @@ final class Launcher {
       log.error("Fork \(session.id, privacy: .public) not recorded: \(error.localizedDescription, privacy: .public)")
     }
 
-    history.seed(session, with: carried)
-    session.live?.seedTasks()
     return session
   }
 
-  func forkLatest(_ source: Session, in directory: URL, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> Session {
-    guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: "last") }
-
+  /// A session in `directory` that goes on from the newest turn of the transcript at `file`, which may belong to another process's
+  /// workspace, so the fork is not recorded as one.
+  func forkLatest(transcript file: URL, in directory: URL, settings: SessionSettings, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> Session {
     let latest = try await HistoryStore.latestHistory(of: file)
     guard let turn = latest.turns.last, let messageId = latest.forkPoints(of: turn.id).after else { throw EngineError.forkPointMissing(messageId: "last") }
 
-    return try await fork(source, at: messageId, in: directory, configure: configure, authorize: authorize)
+    return try await fork(file, at: messageId, in: directory, settings: settings, customModel: nil, configure: configure, authorize: authorize)
+  }
+
+  private func fork(_ file: URL, at messageId: String, in directory: URL, settings: SessionSettings, customModel: CustomModelRef?, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> Session {
+    let carried = try await HistoryStore.history(of: file, through: messageId)
+    let session = try await start(in: directory, parent: nil, folderId: nil, settings: settings, customModel: customModel, configure: {
+      configure(&$0)
+      $0.resume = file.deletingPathExtension().lastPathComponent
+      $0.forkSession = true
+      $0.resumeSessionAt = messageId
+    }, authorize: authorize)
+
+    history.seed(session, with: carried)
+    session.live?.seedTasks()
+    return session
   }
 
   func rewind(_ session: Session, to messageId: String, replacing promptId: String, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> LiveSession {
@@ -160,7 +166,7 @@ final class Launcher {
 
   /// The transcript a fork of `session` reads. A session started here learns its file only from a later scan, and a fork that has
   /// not sent its first prompt has none, so its history is read from the session it forked from.
-  private func transcriptFile(of session: Session) async -> URL? {
+  func transcriptFile(of session: Session) async -> URL? {
     if let file = session.transcriptFile { return file }
     if let file = await index.summaries(of: [session.id]).first?.file { return file }
     guard let source = session.forkedFrom else { return nil }

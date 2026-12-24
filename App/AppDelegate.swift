@@ -30,7 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
   override init() {
     let modelServers = ModelServerCatalog()
-    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), customModels: modelServers)
+    // The applets in the Dock have their conversations in the agent, which lists only theirs.
+    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), customModels: modelServers, scope: .outsideLibrary)
     services = AppServices(workspace: workspace, modelServers: modelServers)
     notifications = AppNotifications(services: services)
     quit = QuitCoordinator(services: services)
@@ -38,7 +39,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned services] session in HostTools.servers(for: session, services: services) }
     workspace.appendSystemPrompt = HostTools.prompt
-    workspace.confinement = AppletConfinement.hook(guide: AppletTools.guide)
     workspace.onPlanUsage = services.accountUsage.take
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
@@ -62,7 +62,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
     workspace.onFileWritten = { [unowned services] file in services.applets.trust.sessionWrote(file) }
     services.triggers.start()
-    services.appletSessions.start()
     services.appletProcesses.start()
     notifications.start()
 

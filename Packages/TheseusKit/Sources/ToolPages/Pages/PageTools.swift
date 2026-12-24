@@ -6,12 +6,12 @@ import TheseusUI
 /// The tools every `ToolPage` answers: read_page, find, get_page_text, form_input, read_console_messages and computer. Decodes
 /// their arguments, applies the clamps and writes the replies the model reads.
 @MainActor
-enum PageTools {
+package enum PageTools {
   /// The widest picture a tool hands the model; a wider page is scaled down to it.
   private static let widestPicture = 1568.0
-  static let tools: [BrowserTools.Tool] = [.readPage, .find, .getPageText, .computer, .formInput, .readConsoleMessages]
+  package static let tools: [BrowserTools.Tool] = [.readPage, .find, .getPageText, .computer, .formInput, .readConsoleMessages]
 
-  static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, on page: some ToolPage) async throws -> HostToolResult {
+  package static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, on page: some ToolPage) async throws -> HostToolResult {
     switch tool {
     case .readPage:
       let limit = input["max_chars"]?.int ?? 50000
@@ -123,14 +123,14 @@ enum PageTools {
   }
 
   /// Throws for a count below zero, which no tool takes; on a scene such a count would reach `prefix` or `suffix`, which trap on it.
-  static func checkCounts(_ input: JSONValue) throws {
+  package static func checkCounts(_ input: JSONValue) throws {
     for key in ["max_chars", "limit", "lines", "depth", "repeat"] where (input[key]?.int ?? 0) < 0 {
       throw ToolFailure("\(key) must be 0 or more.")
     }
   }
 
   /// A ref as the tools write it: 12, "12", "ref_12" or "[ref=12]".
-  static func ref(_ value: JSONValue?) throws -> Int {
+  package static func ref(_ value: JSONValue?) throws -> Int {
     if let number = value?.int { return number }
 
     guard let text = value?.string, let number = Int(text.filter(\.isNumber)) else { throw ToolFailure("Give a ref from read_page or find, such as 12.") }
@@ -138,7 +138,7 @@ enum PageTools {
     return number
   }
 
-  static func point(_ value: JSONValue?, _ name: String = "coordinate", in units: String) throws -> CGPoint {
+  package static func point(_ value: JSONValue?, _ name: String = "coordinate", in units: String) throws -> CGPoint {
     guard let pair = value?.array, pair.count == 2, let left = pair[0].number, let top = pair[1].number else { throw ToolFailure("\(name) must be [x, y] in \(units).") }
 
     return CGPoint(x: left, y: top)
@@ -146,7 +146,7 @@ enum PageTools {
 
   /// `picture` as the PNG a tool hands the model, one pixel per point of its size times `scale`, or fewer when that is wider than
   /// `widestPicture`, with its size and the scale it was drawn at.
-  static func png(_ picture: NSImage, scale: Double) throws -> (image: HostToolImage, size: NSSize, scale: Double) {
+  package static func png(_ picture: NSImage, scale: Double) throws -> (image: HostToolImage, size: NSSize, scale: Double) {
     let fitted = min(scale, widestPicture / max(picture.size.width, 1))
     let size = NSSize(width: (picture.size.width * fitted).rounded(), height: (picture.size.height * fitted).rounded())
 

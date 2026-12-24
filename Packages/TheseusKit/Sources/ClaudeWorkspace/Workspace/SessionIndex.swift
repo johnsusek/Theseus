@@ -19,6 +19,7 @@ final class SessionIndex {
   }
 
   private(set) var sessions: [String: Session] = [:]
+  private let scope: SessionScope
   private let projectsDirectory: URL
   private let desktopSessionsDirectory: URL
   private let summaryCache: URL?
@@ -35,7 +36,8 @@ final class SessionIndex {
   /// Each project folder's date when `discover` last listed it.
   private var folderStamps: [URL: Date] = [:]
 
-  init(projectsDirectory: URL, desktopSessionsDirectory: URL, summaryCache: URL?) {
+  init(scope: SessionScope, projectsDirectory: URL, desktopSessionsDirectory: URL, summaryCache: URL?) {
+    self.scope = scope
     self.projectsDirectory = projectsDirectory
     self.desktopSessionsDirectory = desktopSessionsDirectory
     self.summaryCache = summaryCache
@@ -53,7 +55,7 @@ final class SessionIndex {
   /// Lists and summarizes every transcript and subagent in the projects folder.
   func scan() async throws -> Scan {
     let known = Set(sessions.keys)
-    let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory, cache: summaryCache)
+    let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory, searching: scope.searches, cache: summaryCache)
     // Ownership reconciliation can add a session whose transcript appeared after the scan listed the folders; it stays, with its record.
     return Scan(summaries: summaries, agents: agents, unreadable: unreadable, onDisk: onDisk, unlisted: unlisted, added: Set(sessions.keys).subtracting(known))
   }
@@ -62,12 +64,12 @@ final class SessionIndex {
   func merge(_ scan: Scan) -> Set<String> {
     var seen = Set<String>()
 
-    for summary in scan.summaries {
+    for summary in scan.summaries where scope.includes(summary.workingDirectory) {
       seen.insert(summary.id)
       apply(summary)
     }
 
-    for found in scan.agents {
+    for found in scan.agents where scope.includes(found.summary.workingDirectory) {
       seen.insert(found.summary.id)
       apply(found)
     }
@@ -86,13 +88,18 @@ final class SessionIndex {
     return seen
   }
 
+  /// Takes in a transcript's summary, unless the scope leaves its session to another process.
   func apply(_ summary: TranscriptSummary) {
+    guard scope.includes(summary.workingDirectory) else { return }
+
     let session = sessions[summary.id] ?? Session(id: summary.id, workingDirectory: summary.workingDirectory, updatedAt: summary.updatedAt)
     session.apply(summary, desktop: desktopMarks[summary.id])
     sessions[summary.id] = session
   }
 
   private func apply(_ found: AgentSummary) {
+    guard scope.includes(found.summary.workingDirectory) else { return }
+
     apply(found.summary)
     let session = sessions[found.summary.id]
     session?.agent = found.agent
@@ -103,14 +110,14 @@ final class SessionIndex {
   }
 
   /// The summaries of the given sessions' transcripts, for those that have one yet.
-  func summaries(of ids: [String]) async -> [TranscriptSummary] { await Self.summaries(of: ids, in: projectsDirectory) }
+  func summaries(of ids: [String]) async -> [TranscriptSummary] { await Self.summaries(of: ids, in: projectsDirectory, searching: scope.searches) }
 
   /// Adds the sessions whose transcripts appeared since the last scan, skipping the `unreadable` ones. Only a project folder whose
   /// date moved, as it does when it gains a file, is listed. Returns whether a session was added.
   func discover(skipping unreadable: [URL]) async -> Bool {
     // Transcripts the last reload could not read are not tried again on every change.
     let known = Set(sessions.keys).union(unreadable.map { $0.deletingPathExtension().lastPathComponent })
-    let (found, stamps) = await Self.unknownTranscripts(in: projectsDirectory, since: folderStamps, known: known)
+    let (found, stamps) = await Self.unknownTranscripts(in: projectsDirectory, searching: scope.searches, since: folderStamps, known: known)
     var added = false
 
     for (folder, files) in found {
@@ -149,7 +156,7 @@ final class SessionIndex {
     let unfound = active.filter { $0.transcriptFile == nil }.map(\.id)
 
     if !unfound.isEmpty {
-      for (id, file) in await Self.transcripts(of: unfound, in: projectsDirectory) where sessions[id]?.transcriptFile == nil { sessions[id]?.transcriptFile = file }
+      for (id, file) in await Self.transcripts(of: unfound, in: projectsDirectory, searching: scope.searches) where sessions[id]?.transcriptFile == nil { sessions[id]?.transcriptFile = file }
     }
 
     let folders = active.compactMap { session in session.transcriptFile.map { (id: session.id, folder: $0.deletingLastPathComponent()) } }
@@ -223,7 +230,7 @@ final class SessionIndex {
   /// The transcripts, by folder, of sessions not in `known`, in the project folders whose dates differ from `stamps`, and every folder's
   /// date.
   @concurrent
-  private static func unknownTranscripts(in directory: URL, since stamps: [URL: Date], known: Set<String>) async -> ([URL: [URL]], [URL: Date]) {
+  private static func unknownTranscripts(in directory: URL, searching searches: @Sendable (String) -> Bool, since stamps: [URL: Date], known: Set<String>) async -> ([URL: [URL]], [URL: Date]) {
     let files = FileManager.default
     var found: [URL: [URL]] = [:]
     var dates: [URL: Date] = [:]
@@ -236,7 +243,7 @@ final class SessionIndex {
       log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
     }
 
-    for folder in folders {
+    for folder in folders where searches(folder.lastPathComponent) {
       do {
         let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey])
         guard values.isDirectory == true, let date = values.contentModificationDate else { continue }
@@ -256,8 +263,8 @@ final class SessionIndex {
   }
 
   @concurrent
-  private static func summaries(of ids: [String], in directory: URL) async -> [TranscriptSummary] {
-    await transcripts(of: ids, in: directory).values.compactMap { file in
+  private static func summaries(of ids: [String], in directory: URL, searching searches: @Sendable (String) -> Bool) async -> [TranscriptSummary] {
+    await transcripts(of: ids, in: directory, searching: searches).values.compactMap { file in
       do {
         return try TranscriptSummary.read(file)
       } catch {
@@ -269,11 +276,11 @@ final class SessionIndex {
 
   /// The transcript of each of the given sessions that has one yet, by id, looked for in every project folder.
   @concurrent
-  private static func transcripts(of ids: [String], in directory: URL) async -> [String: URL] {
+  private static func transcripts(of ids: [String], in directory: URL, searching searches: @Sendable (String) -> Bool) async -> [String: URL] {
     var folders: [URL] = []
 
     do {
-      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).filter { searches($0.lastPathComponent) }
     } catch CocoaError.fileReadNoSuchFile {
     } catch {
       log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
@@ -299,12 +306,12 @@ final class SessionIndex {
   /// The readable transcripts, their subagents, the ones that failed to read, the id of every transcript file, readable or not, and the
   /// folders that failed to list.
   @concurrent
-  private static func scan(_ directory: URL, cache: URL?) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>, [URL]) {
+  private static func scan(_ directory: URL, searching searches: @Sendable (String) -> Bool, cache: URL?) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>, [URL]) {
     let files = FileManager.default
     var unlisted: [URL] = []
     var transcripts: [URL] = []
 
-    for folder in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
+    for folder in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) where searches(folder.lastPathComponent) {
       var isFolder: ObjCBool = false
       guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else { continue }
 

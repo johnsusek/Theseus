@@ -31,7 +31,7 @@ import Testing
     try await ProjectFolders.add(root, to: applet)
     let workspace = workspace(root: root)
     workspace.appendSystemPrompt = "Theseus"
-    workspace.confinement = { _ in { AppletConfinement.apply(to: &$0, folder: applet, guide: "The guide") } }
+    workspace.confinement = { _ in { AppletConfinement.apply(.confined, to: &$0, folder: applet, guide: "The guide") } }
 
     let options = try workspace.launchOptions(for: session(in: applet)) { _ in }
 
@@ -54,7 +54,7 @@ import Testing
     let root = try temporaryFolder()
     defer { remove(root) }
     let workspace = workspace(root: root)
-    workspace.confinement = { folder in { AppletConfinement.apply(to: &$0, folder: folder, guide: "G") } }
+    workspace.confinement = { folder in { AppletConfinement.apply(.confined, to: &$0, folder: folder, guide: "G") } }
 
     let options = try workspace.launchOptions(for: session(in: root)) {
       $0.tools = ["Bash"]
@@ -70,7 +70,7 @@ import Testing
       $0.appendSystemPrompt = "Mine"
     }
 
-    #expect(options.tools == AppletConfinement.tools)
+    #expect(options.tools == AppletLaunchProfile.confined.tools)
     #expect(options.settingSources == [])
     #expect(options.strictMcpConfig && options.restricted)
     #expect(options.permissionMode == .acceptEdits)
@@ -85,7 +85,7 @@ import Testing
     let root = try temporaryFolder()
     defer { remove(root) }
     let workspace = workspace(root: root)
-    workspace.confinement = AppletConfinement.hook(guide: "G")
+    workspace.confinement = AppletConfinement.hook(guide: "G") { _ in .confined }
     workspace.appendSystemPrompt = "Plain"
     let project = root.appending(path: "project", directoryHint: .isDirectory)
     let notes = root.appending(path: "notes", directoryHint: .isDirectory)
@@ -102,11 +102,60 @@ import Testing
   }
 
   @Test func theHookAnswersForLibraryFoldersOnly() {
-    let hook = AppletConfinement.hook(guide: "G")
+    let hook = AppletConfinement.hook(guide: "G") { _ in .confined }
 
     #expect(hook(LocalArtifacts.library.appending(path: "notes/applet", directoryHint: .isDirectory)) != nil)
     #expect(hook(LocalArtifacts.library) == nil)
     #expect(hook(URL(filePath: "/tmp/project")) == nil)
+  }
+
+  @Test func theHookAppliesTheProfileItIsGiven() throws {
+    let applet = LocalArtifacts.library.appending(path: "notes/applet", directoryHint: .isDirectory)
+    let open = AppletLaunchProfile(tools: ["Read", "Bash"], permissionMode: nil, settingSources: ["user"], loadsServers: true, loadsMemory: true)
+    var asked: [URL] = []
+    let hook = AppletConfinement.hook(guide: "G") { folder in
+      asked.append(folder)
+      return open
+    }
+    var options = SessionOptions(workingDirectory: applet)
+    options.permissionMode = .plan
+    options.extraArguments = ["--add-dir", "/tmp"]
+
+    let confine = try #require(hook(applet))
+
+    confine(&options)
+
+    #expect(asked == [applet])
+    #expect(options.tools == ["Read", "Bash"])
+    #expect(options.permissionMode == .plan)
+    #expect(options.settingSources == ["user"])
+    #expect(!options.strictMcpConfig)
+    #expect(options.environment["ENABLE_CLAUDEAI_MCP_SERVERS"] == nil)
+    #expect(options.environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == nil)
+    #expect(options.restricted)
+    #expect(options.extraArguments.isEmpty)
+  }
+
+  @Test func eachScopeListsWhatTheOtherLeaves() {
+    let docked = LocalArtifacts.library.appending(path: "scope-test-\(UUID().uuidString)/applet", directoryHint: .isDirectory)
+    let project = URL(filePath: "/Users/someone/Code/Project", directoryHint: .isDirectory)
+    let libraryName = ClaudePaths.projectFolderName(for: docked.path)
+
+    #expect(SessionScope.dockedApplets.searches(libraryName))
+    #expect(!SessionScope.dockedApplets.searches("-Users-someone-Code-Project"))
+    #expect(!SessionScope.outsideLibrary.searches(libraryName))
+    #expect(SessionScope.outsideLibrary.searches("-Users-someone-Code-Project"))
+    #expect(SessionScope.outsideLibrary.includes(project))
+    #expect(!SessionScope.outsideLibrary.includes(docked))
+    // A library folder with no bundle.json is in neither: an applet moved to the Trash leaves its transcripts behind.
+    #expect(!SessionScope.dockedApplets.includes(docked))
+    #expect(!SessionScope.dockedApplets.includes(project))
+  }
+
+  @Test func projectFolderNamesFollowTheCLI() {
+    #expect(ClaudePaths.projectFolderName(for: "/Users/john/Library/Application Support/Theseus/Applets/x_y/applet") == "-Users-john-Library-Application-Support-Theseus-Applets-x-y-applet")
+    #expect(ClaudePaths.projectFolderName(for: "/tmp/caf\u{e9}") == "-tmp-caf-")
+    #expect(ClaudePaths.projectFolderName(for: "/a/\u{1F600}") == "-a---")
   }
 
   @Test func projectListsLeaveLibraryFoldersOut() {

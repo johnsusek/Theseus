@@ -5,7 +5,7 @@
   <key>Label</key>
   <string>net.johnsolo.Theseus.agent</string>
   <key>BundleProgram</key>
-  <string>Contents/MacOS/TheseusAgent</string>
+  <string>Contents/Library/LoginItems/TheseusAgent.app/Contents/MacOS/TheseusAgent</string>
   <key>AssociatedBundleIdentifiers</key>
   <array>
     <string>net.johnsolo.Theseus</string>

@@ -18,7 +18,7 @@ struct LauncherTests {
   @Test func aRefusedLaunchLeavesNoSessionOrRecord() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
+    let index = SessionIndex(scope: .everything, projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
     let records = RecordStore(directory: recordsDirectory)
     let launcher = makeLauncher(index, records: records)
     var rebuilds = 0
@@ -40,7 +40,7 @@ struct LauncherTests {
     let line: JSONValue = ["type": "user", "cwd": "/tmp/repo", "message": ["role": "user", "content": "hi"]]
     try (String(decoding: try JSONEncoder().encode(line), as: UTF8.self) + "\n").write(to: folder.appending(path: "a.jsonl"), atomically: true, encoding: .utf8)
 
-    let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
+    let index = SessionIndex(scope: .everything, projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
     _ = index.merge(try await index.scan())
     let launcher = makeLauncher(index, records: RecordStore(directory: recordsDirectory))
     let session = try #require(index.sessions["a"])

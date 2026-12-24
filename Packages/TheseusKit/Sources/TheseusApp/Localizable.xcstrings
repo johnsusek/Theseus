@@ -1817,28 +1817,6 @@
         }
       }
     },
-    "applet.panel.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What do you want to build?"
-          }
-        }
-      }
-    },
-    "applet.grant.allow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow"
-          }
-        }
-      }
-    },
     "applet.new.title": {
       "extractionState": "manual",
       "localizations": {
@@ -1894,28 +1872,6 @@
         }
       }
     },
-    "applet.dock.conversationFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The applet was added to the Dock, but its conversation could not start."
-          }
-        }
-      }
-    },
-    "applet.dock.prompt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This applet is now in the Dock. Write CLAUDE.md in the applet's folder for later conversations: what the applet is for, its data files and collections with their fields, and the choices made so far."
-          }
-        }
-      }
-    },
     "applet.new.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -1945,17 +1901,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%(name)@ could not be moved to the Trash."
-          }
-        }
-      }
-    },
-    "applet.bundle.theseusMissing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theseus is not at %(path)@. Open Theseus and choose this applet from File > Open Theseus Applet."
           }
         }
       }
@@ -4207,17 +4152,6 @@
         }
       }
     },
-    "applet.trigger.waiting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%(name)@” runs only once you approve it."
-          }
-        }
-      }
-    },
     "trigger.approve.file": {
       "extractionState": "manual",
       "localizations": {
@@ -4500,6 +4434,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open the conversation and trust %(path)@ to continue."
+          }
+        }
+      }
+    },
+    "trust.library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude does not start in the applet library. An applet in the Dock has its conversations in its own Claude panel."
           }
         }
       }

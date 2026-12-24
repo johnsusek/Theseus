@@ -1,8 +1,6 @@
-import ClaudeEngine
 import Foundation
 import Testing
-@testable import TheseusApp
-import TheseusCore
+import ToolPages
 
 @MainActor
 struct PageToolsTests {

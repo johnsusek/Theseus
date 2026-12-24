@@ -1,3 +1,4 @@
+import ClaudeWorkspace
 import Foundation
 import Testing
 @testable import TheseusCore
@@ -18,14 +19,17 @@ import Testing
     #expect(decoded.map(\.expected) == [nil, Data(#"{"id":"b"}"#.utf8)])
   }
 
-  @Test func anEventCarriesItsFrameOrNone() throws {
-    let frame = CGRect(x: 40, y: 80, width: 760, height: 480)
+  /// Add to Dock carries the source conversation's picks, and an applet no conversation showed carries no transcript.
+  @Test func aDockCallKeepsItsTranscriptAndPicks() throws {
+    var settings = SessionSettings()
+    settings.model = "opus"
 
-    for sent in [frame, nil] {
-      let event = try ControlEvent(message: ControlEvent.showPanel(applet: "home", frame: sent).message())
-      guard case .showPanel("home", let received) = event else { Issue.record("showPanel did not round-trip"); return }
+    for sent in ["/tmp/source.jsonl", nil] {
+      let call = try ControlCall(message: ControlCall.dock(applet: "home", transcript: sent, settings: settings).message())
+      guard case .dock("home", let transcript, let received) = call else { Issue.record("dock did not round-trip"); return }
 
-      #expect(received == sent)
+      #expect(transcript == sent)
+      #expect(received == settings)
     }
   }
 

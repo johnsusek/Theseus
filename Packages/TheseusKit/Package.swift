@@ -15,7 +15,7 @@ let package = Package(
     .library(name: "Usage", targets: ["Usage"]),
     .library(name: "ConversationKit", targets: ["ConversationKit"]),
     .library(name: "TheseusApp", targets: ["TheseusApp"]),
-    .library(name: "AppletHost", targets: ["AppletHost"]),
+    .library(name: "AppletConversations", targets: ["AppletConversations"]),
     .library(name: "WidgetViews", targets: ["WidgetViews"])
   ],
   dependencies: [
@@ -56,20 +56,27 @@ let package = Package(
       dependencies: ["ClaudeWorkspace", "TheseusCore", "TheseusRenderer", "TheseusStorage", "TheseusUI", .product(name: "ClaudeEngine", package: "ClaudeEngine")],
       resources: [.process("Localizable.xcstrings"), .process("Widget/widget-host.css")]
     ),
+    // Claude's page tools on a page that answers `ToolPage`, such as an applet's scene, and the tool helpers both processes' servers share.
+    .target(name: "ToolPages", dependencies: ["ClaudeWorkspace", "TheseusCore", "TheseusUI", .product(name: "ClaudeEngine", package: "ClaudeEngine")]),
     // The app's windows and features; the app target adds only its delegate, the App Intent and Sparkle.
     .target(
       name: "TheseusApp",
       dependencies: [
-        "ClaudeWorkspace", "ConversationKit", "StatsSnapshot", "TheseusCore", "TheseusRenderer", "TheseusStorage", "TheseusUI", "Triggers", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine"),
+        "ClaudeWorkspace", "ConversationKit", "StatsSnapshot", "TheseusCore", "TheseusRenderer", "TheseusStorage", "TheseusUI", "ToolPages", "Triggers", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine"),
         .product(name: "FolderKit", package: "FolderKit"), .product(name: "SwiftTerm", package: "SwiftTerm"), .product(name: "TabKit", package: "TabKit")
       ],
-      resources: [
-        .process("Localizable.xcstrings"), .process("Browser/page-main.js"), .process("Browser/page-content.js"), .process("Applets/AppletGuide.md"), .process("Applets/Dock/AppletTemplate.icns"),
-        .process("Widget/widget-guide.md")
-      ]
+      resources: [.process("Localizable.xcstrings"), .process("Browser/page-main.js"), .process("Browser/page-content.js"), .process("Widget/widget-guide.md")]
     ),
     // Runs the applets in the Dock from the agent, so they need no Theseus: their builds, data files, requests and versions.
-    .target(name: "AppletHost", dependencies: ["TheseusCore", "TheseusStorage", "Triggers"]),
+    .target(name: "AppletHost", dependencies: ["ClaudeWorkspace", "TheseusCore", "TheseusStorage", "Triggers"]),
+    // The Dock applets' Claude conversations in the agent: their workspace, panels, turns, triggers, tools and bundles.
+    .target(
+      name: "AppletConversations",
+      dependencies: [
+        "AppletHost", "ClaudeWorkspace", "ConversationKit", "TheseusCore", "TheseusStorage", "TheseusUI", "ToolPages", "Triggers", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine")
+      ],
+      resources: [.process("Localizable.xcstrings"), .process("Resources/AppletGuide.md"), .process("Resources/AppletTemplate.icns")]
+    ),
     // The views of the desktop widgets, which the widget extension links.
     .target(name: "WidgetViews", dependencies: ["StatsSnapshot"], resources: [.process("Widgets.xcstrings")]),
     // The applet kit's sources, built here only for its tests; Theseus.app embeds the framework project.yml builds from the same folder.
@@ -84,9 +91,11 @@ let package = Package(
     .testTarget(name: "UsageTests", dependencies: ["ClaudeWorkspace", "Usage"]),
     .testTarget(name: "TheseusUITests", dependencies: ["TestSupport", "TheseusUI"]),
     .testTarget(name: "ConversationKitTests", dependencies: ["TestSupport", "ConversationKit"]),
+    .testTarget(name: "ToolPagesTests", dependencies: ["ToolPages"]),
     .testTarget(name: "TheseusAppTests", dependencies: ["TestSupport", "TheseusApp"], exclude: ["Fixtures"]),
     .testTarget(name: "TheseusAppletKitTests", dependencies: ["TheseusApp", "TheseusAppletKit"]),
     .testTarget(name: "AppletHostTests", dependencies: ["AppletHost", "TheseusCore", "Triggers"]),
+    .testTarget(name: "AppletConversationsTests", dependencies: ["AppletConversations", "TheseusCore"]),
     .testTarget(name: "WidgetViewsTests", dependencies: ["WidgetViews"])
   ],
   swiftLanguageModes: [.v6]

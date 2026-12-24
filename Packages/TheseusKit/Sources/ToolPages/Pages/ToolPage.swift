@@ -5,7 +5,7 @@ import TheseusUI
 /// A page Claude's page tools drive: a web page in the Viewer, or an applet's scene. It holds only what differs between
 /// the two; `PageTools` decodes the arguments, runs the actions and writes the replies around what the page returns.
 @MainActor
-protocol ToolPage {
+package protocol ToolPage {
   /// The first line of read_page and get_page_text.
   var heading: String { get }
   var wording: PageWording { get }
@@ -35,27 +35,35 @@ protocol ToolPage {
 }
 
 /// The words of the replies that differ between page kinds.
-struct PageWording {
+package struct PageWording {
   /// The unit of coordinates and regions, and what a scaled screenshot's pixels are multiplied into: "page px" or "the tab's points".
-  let units: String
+  package let units: String
   /// What a screenshot's reply calls the picture, such as "Tab 3 as shown".
-  let pictured: String
+  package let pictured: String
   /// What follows a screenshot's width and height: "page px" or "in the tab's points".
-  let sized: String
+  package let sized: String
   /// The subject of find's reply when nothing matches, such as "Nothing visible".
-  let unmatched: String
+  package let unmatched: String
   /// The subject of the reply to a hover, such as "The browser".
-  let hoverer: String
+  package let hoverer: String
+
+  package init(units: String, pictured: String, sized: String, unmatched: String, hoverer: String) {
+    self.units = units
+    self.pictured = pictured
+    self.sized = sized
+    self.unmatched = unmatched
+    self.hoverer = hoverer
+  }
 }
 
 /// What a page says of a click: what it clicked, which `PageTools` writes after the click's verb, or a whole reply of its own.
-enum PageClick {
+package enum PageClick {
   case clicked(String)
   case said(String)
 }
 
 /// What a click names: an element by ref, or a point.
-enum PageTarget {
+package enum PageTarget {
   case ref(Int)
   case point(CGPoint)
 }

@@ -298,28 +298,6 @@
         }
       }
     },
-    "applet.host.theseusMissing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theseus did not open."
-          }
-        }
-      }
-    },
-    "applet.host.theseusMissingDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude works on this applet in Theseus. Open Theseus, then try again."
-          }
-        }
-      }
-    },
     "applet.host.triggerFailed": {
       "extractionState": "manual",
       "localizations": {

@@ -50,16 +50,6 @@ targets:
           copyFiles:
             destination: wrapper
             subpath: Contents/Extensions
-    postCompileScripts:
-      # The agent runs inside the app bundle and resolves its table there.
-      - name: Copy Agent localization
-        inputFiles:
-          - $(CONFIGURATION_TEMP_DIR)/TheseusAgent.build/en.lproj/Agent.strings
-        outputFiles:
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Agent.strings
-        script: |
-          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
-          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
     # Embedding strips the kit's Modules folder, so the applet compiler finds the module here instead.
     postBuildScripts:
       - name: Copy applet SDK
@@ -71,10 +61,12 @@ targets:
           mkdir -p "$sdk"
           cp -R "$BUILT_PRODUCTS_DIR/TheseusAppletKit.framework/Versions/A/Modules/TheseusAppletKit.swiftmodule" "$sdk/"
     dependencies:
+      # The agent is a helper app, so its panels take typing while an applet stays the active app.
       - target: TheseusAgent
         embed: true
         copy:
-          destination: executables
+          destination: wrapper
+          subpath: Contents/Library/LoginItems
       - target: TheseusWidgets
       - target: TheseusAppletKit
         embed: true
@@ -139,19 +131,20 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  # Runs approved triggers and the applets in the Dock while Theseus is open or quit; it lives in Theseus.app/Contents/MacOS, so
-  # Bundle.main is the app.
+  # Runs approved triggers, the applets in the Dock and their Claude conversations while Theseus is open or quit. It is a helper app in
+  # Theseus.app/Contents/Library/LoginItems, with Theseus's name and icon.
   TheseusAgent:
-    type: tool
+    type: application
     platform: macOS
     sources:
       - path: Agent
         excludes:
           - "*.plist"
           - "*.entitlements"
+      - path: App/AppIcon.icon
     dependencies:
       - package: TheseusKit
-        product: AppletHost
+        product: AppletConversations
       - package: TheseusKit
         product: ClaudeWorkspace
       - package: TheseusKit
@@ -162,6 +155,15 @@ targets:
         product: TheseusStorage
       - package: TheseusKit
         product: Usage
+    info:
+      path: Agent/Info.plist
+      properties:
+        CFBundleDisplayName: Theseus
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        NSPrincipalClass: NSApplication
+        NSLocalNetworkUsageDescription: Theseus connects to model servers on your local network, such as LM Studio.
     # It writes the widgets' snapshot into the group container the widget extension reads.
     entitlements:
       path: Agent/TheseusAgent.entitlements
@@ -173,6 +175,7 @@ targets:
       base:
         PRODUCT_NAME: TheseusAgent
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.agent
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SKIP_INSTALL: YES
   # What applets compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
   # it depends on no app package, so no module is linked into the app twice.

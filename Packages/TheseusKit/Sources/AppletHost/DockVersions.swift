@@ -1,10 +1,13 @@
 import Foundation
 import TheseusCore
 
-/// Each applet's versions: saved when a turn starts on a changed folder and when it ends, which Theseus asks for, when the applet quits
-/// with changes and before a restore. The applet's File > Revert To lists the newest and restores one, and Edit Prompt restores the version
-/// from before the edited turn. Git runs one command at a time for each applet.
+/// Each applet's versions: saved when a turn starts on a changed folder and when it ends, when the applet quits with changes and before a
+/// restore. The applet's File > Revert To lists the newest and restores one, and Edit Prompt restores the version from before the edited
+/// turn. Git runs one command at a time for each applet.
 extension DockHost {
+  /// Saves the folder of the applet `id` names as a version when it changed, as a turn in one of its conversations starts or ends.
+  package func commit(_ id: String, _ message: String, prompt: String? = nil) async throws { await commit(try applet(id), message, prompt: prompt) }
+
   /// Saves the applet's folder as a version when it changed, then lists the versions in the applet's menu again.
   func commit(_ applet: DockApplet, _ message: String, prompt: String? = nil) async {
     let folder = applet.folder
@@ -34,7 +37,7 @@ extension DockHost {
 
   /// Edit Prompt: puts the folder back as it was before the turn of the first of `prompts`, message uuids in turn order, that saved a
   /// version. Does nothing when none did.
-  func restore(_ id: String, before prompts: [String]) async throws {
+  package func restore(_ id: String, before prompts: [String]) async throws {
     let applet = try applet(id)
     let folder = applet.folder
     guard let version = try await queued(applet, { try await AppletVersions(folder: folder).version(before: Set(prompts)) }) else { return }

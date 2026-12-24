@@ -5,16 +5,23 @@ import Triggers
 
 /// Runs the applets in the Dock from the agent, so none needs Theseus. An applet's shell asks for its listener, connects and says hello;
 /// from then on the host builds the applet's sources, loads each build into its process, serves its data files and what its code asks
-/// for, and keeps its versions. Theseus hears what happens through `DockControl` and supplies only the Claude panel.
+/// for, and keeps its versions. Its Claude conversations hear what happens through `conversations`, and Theseus hears how each applet
+/// stands through `DockControl`.
 @MainActor
-final class DockHost {
-  let decisions = AppletDecisions(library: LocalArtifacts.library)
-  let triggerStore = TriggerStore.standard
+package final class DockHost {
+  package let decisions = AppletDecisions(library: LocalArtifacts.library)
+  package let triggerStore = TriggerStore.standard
   let asks = AppletAsk()
   /// Each applet's fetches, by library id, made again when its granted hosts change.
   var fetchers: [String: (hosts: [String], fetcher: AppletFetcher)] = [:]
   /// Theseus's side, which holds the host.
   weak var control: DockControl?
+  /// The applets' panels and turns.
+  package weak var conversations: (any DockConversations)?
+  /// Whether a turn runs in any applet's conversation, which Theseus waits on before it restarts the agent.
+  package var isWorking = false {
+    didSet { if isWorking != oldValue { control?.post(.working(isWorking)) } }
+  }
   private let builds: AppletBuilds
   /// Every applet met since the agent started, by library id.
   private var applets: [String: DockApplet] = [:]
@@ -46,7 +53,7 @@ final class DockHost {
     builds = AppletBuilds(sdk: sdk, directory: AppPaths.caches.appending(path: "DockBuilds", directoryHint: .isDirectory), moduleCache: AppletBuilds.moduleCache, after: Int(Date.now.timeIntervalSince1970))
   }
 
-  /// Follows the trigger registry, which Theseus writes when the person approves or pauses a trigger.
+  /// Follows the trigger registry, which changes when the person approves or pauses a trigger.
   func start() {
     Task { [weak self, folder = triggerStore.folder] in
       for await _ in treeChanges(in: folder) {
@@ -69,6 +76,16 @@ final class DockHost {
     let folder = LocalArtifact.canonicalFolder(LocalArtifacts.library.appending(path: "\(id)/applet", directoryHint: .isDirectory))
 
     return AppletBundle.isDocked(folder) ? folder : nil
+  }
+
+  /// The applet folder of the library entry `id` names, in the Dock or about to be.
+  static func libraryFolder(of id: String) throws -> URL {
+    guard isLibraryId(id) else { throw ToolFailure("\(id) is not the id of a library entry.") }
+
+    let folder = LocalArtifact.canonicalFolder(LocalArtifacts.library.appending(path: "\(id)/applet", directoryHint: .isDirectory))
+    guard LocalArtifact.isApplet(folder) else { throw ToolFailure("The library has no applet with the id \(id).") }
+
+    return folder
   }
 
   /// The applet an id names, met now when no call named it before.
@@ -112,6 +129,9 @@ final class DockHost {
     }
   }
 
+  /// Whether the applet's process is connected.
+  package func isConnected(_ id: String) -> Bool { applets[id]?.runner != nil }
+
   /// Every applet whose process is connected, as Theseus is told of them when it connects.
   func statuses() -> [ControlStatus] {
     applets.values.filter { $0.runner != nil }.map { applet in
@@ -134,9 +154,6 @@ final class DockHost {
     applet.reported = status
     control?.post(.status(status))
   }
-
-  /// The person asked for Claude and Theseus did not come, which the applet says.
-  func tellTheseusMissing(_ id: String) { applets[id]?.runner?.showProblem(AppletHostText.theseusMissing, detail: AppletHostText.theseusMissingDetail) }
 
   // MARK: Connections
 
@@ -173,7 +190,7 @@ final class DockHost {
 
         let attachment = try await importAttachment(handle, named: name, into: applet)
 
-        control?.post(.imported(applet: applet.id, paths: [attachment.path]), startingTheseus: hasAttachmentTrigger(applet))
+        conversations?.handle(.imported(attachment.path), of: applet.folder)
         return try JSONEncoder().encode(Self.kitAttachment(attachment))
       }
     )
@@ -202,9 +219,10 @@ final class DockHost {
       sendTriggers(applet)
       Task { await sendVersions(applet) }
       report(applet)
+      conversations?.handle(.connected, of: applet.folder)
 
       // A new applet has nothing to show but its Claude panel.
-      if AppletSources.files(in: applet.folder).isEmpty { control?.post(.showPanel(applet: applet.id, frame: nil), startingTheseus: true) }
+      if AppletSources.files(in: applet.folder).isEmpty { conversations?.handle(.showPanel(frame: nil), of: applet.folder) }
 
       log.info("Applet \(applet.id, privacy: .public) connected as process \(slot)")
     } catch {
@@ -224,12 +242,13 @@ final class DockHost {
     applet.processChanged()
     applet.isActive = false
     report(applet)
+    conversations?.handle(.ended, of: applet.folder)
     Task { await commit(applet, AppletVersions.editsMessage) }
     log.info("Applet \(applet.id, privacy: .public) process \(slot) ended")
   }
 
-  /// An applet Theseus made runs from the start with no grants, and keeps running through every later change to its manifest; what a
-  /// change asks for waits for the person's click in Theseus. Only a process whose code hash is the bundle's reaches here.
+  /// An applet in the Dock runs from the start with no grants, and keeps running through every later change to its manifest; what a
+  /// change asks for waits for the person's click on its panel's card. Only a process whose code hash is the bundle's reaches here.
   private func trust(_ applet: DockApplet) {
     let key = ArtifactRegistry.key(for: applet.folder)
     guard decisions.readable?.artifacts[key]?.granted == nil else { return }
@@ -482,12 +501,13 @@ final class DockHost {
       if !frame.isEmpty { applet.frame = frame }
 
       report(applet)
+      conversations?.handle(.activation(active: active, frame: applet.frame), of: applet.folder)
     case .showPanel(let frame):
-      control?.post(.showPanel(applet: applet.id, frame: frame), startingTheseus: true)
+      conversations?.handle(.showPanel(frame: frame), of: applet.folder)
     case .fixBuild:
       guard let problem = applet.banner else { return }
 
-      control?.post(.fixBuild(applet: applet.id, problem: problem), startingTheseus: true)
+      conversations?.handle(.fixBuild(problem), of: applet.folder)
     case .revert(let version):
       revert(applet, to: version)
     case .chooseTrigger(let path):
@@ -495,10 +515,10 @@ final class DockHost {
     }
   }
 
-  // MARK: What Theseus asks
+  // MARK: What the conversations and Theseus ask
 
   /// A turn runs in one of the applet's conversations, so saved sources wait for `settle`; or the last one ended, and they build.
-  func hold(_ id: String, _ held: Bool) throws {
+  package func hold(_ id: String, _ held: Bool) throws {
     let applet = try applet(id)
 
     applet.build.isHeld = held
@@ -507,16 +527,7 @@ final class DockHost {
     if !held { Task { await applet.build.current() } }
   }
 
-  /// Theseus is gone, and with it every turn.
-  func releaseHolds() {
-    for applet in applets.values where applet.build.isHeld {
-      applet.build.isHeld = false
-      showBanner(for: applet)
-      Task { await applet.build.current() }
-    }
-  }
-
-  /// The applet's process, waiting up to 30 seconds for one Theseus just opened.
+  /// The applet's process, waiting up to 30 seconds for one that was just opened.
   private func process(of applet: DockApplet) async throws -> ProcessRunner {
     for _ in 0..<300 where applet.runner == nil {
       try await Task.sleep(for: .milliseconds(100))
@@ -529,7 +540,7 @@ final class DockHost {
 
   /// Waits until the applet's newest sources are built and that build is loaded in its process. Reports the compiler's errors when the
   /// build failed and the build before keeps running; throws when nothing runs at all.
-  func settle(_ id: String, evenIfHeld: Bool) async throws -> ControlSettled {
+  package func settle(_ id: String, evenIfHeld: Bool) async throws -> ControlSettled {
     let applet = try applet(id)
     let runner = try await process(of: applet)
     let check = {
@@ -568,7 +579,7 @@ final class DockHost {
   }
 
   /// Runs one of Claude's tools on a scene of the applet's.
-  func act(_ id: String, scene: String, action: RunnerAction) async throws -> Data {
+  package func act(_ id: String, scene: String, action: RunnerAction) async throws -> Data {
     let applet = try applet(id)
     guard let runner = applet.runner else { throw ToolFailure("The applet is not running.") }
     guard RunnerScene(id: scene)?.applet == applet.artifactId else { throw ToolFailure("The applet has no such window.") }
@@ -576,7 +587,7 @@ final class DockHost {
     return try await runner.act(action, on: scene)
   }
 
-  func console(_ id: String) throws -> [String] {
+  package func console(_ id: String) throws -> [String] {
     let applet = try applet(id)
 
     if case .failed(_, let output) = applet.build.result { return applet.console + [output] }
@@ -584,14 +595,14 @@ final class DockHost {
     return applet.console
   }
 
-  func loadReport(_ id: String) async throws -> Data {
+  package func loadReport(_ id: String) async throws -> Data {
     guard let runner = try applet(id).runner else { throw ToolFailure("The applet is not running.") }
 
     return try await runner.loadReport()
   }
 
   /// Replaces data files as one change, in turn with the process's writes when the applet runs.
-  func saveBatch(_ id: String, _ changes: [ControlDataChange]) async throws {
+  package func saveBatch(_ id: String, _ changes: [ControlDataChange]) async throws {
     let applet = try applet(id)
     let saved = Dictionary(changes.map { ($0.name, $0.data) }) { $1 }
     let expected = Dictionary(changes.map { ($0.name, $0.expected) }) { $1 }
@@ -606,7 +617,7 @@ final class DockHost {
   }
 
   /// Copies a file the person attached in the Claude panel into the applet.
-  func importAttachment(_ id: String, at path: String) async throws -> ControlAttachment {
+  package func importAttachment(_ id: String, at path: String) async throws -> ControlAttachment {
     let applet = try applet(id)
     let url = URL(filePath: path)
     let handle = try FileHandle(forReadingFrom: url)
@@ -623,12 +634,32 @@ final class DockHost {
     return ControlAttachment(path: attachment.path, isImage: attachment.isImage)
   }
 
-  func setIcon(_ id: String, _ icns: Data) throws { try applet(id).runner?.setIcon(icns) }
+  package func setIcon(_ id: String, _ icns: Data) throws { try applet(id).runner?.setIcon(icns) }
 
-  func setTriggerRunning(_ id: String, _ running: Bool) throws { try applet(id).runner?.setTriggerRunning(running) }
+  package func setTriggerRunning(_ id: String, _ running: Bool) throws { try applet(id).runner?.setTriggerRunning(running) }
 
-  /// The applet goes to the Trash: its process quits, and its listeners and state go.
-  func remove(_ id: String) async {
+  /// The Projects window's Move to Trash: the applet quits, its listeners and state go, and its bundle, library entry and builds go to
+  /// the Trash.
+  func trash(_ id: String) async throws {
+    guard let folder = Self.folder(for: id) else { throw ToolFailure("No applet in the Dock has the id \(id).") }
+
+    let record = try AppletBundle.record(of: folder)
+
+    await remove(id)
+
+    if let record, FileManager.default.fileExists(atPath: record.bundle) { try FileManager.default.trashItem(at: record.bundleURL, resultingItemURL: nil) }
+
+    try FileManager.default.trashItem(at: AppletBundle.entry(of: folder), resultingItemURL: nil)
+
+    do {
+      try FileManager.default.removeItem(at: AppletBundle.buildFolder(for: id))
+    } catch CocoaError.fileNoSuchFile {
+    } catch {
+      log.error("Applet build folder not removed: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  private func remove(_ id: String) async {
     for (slot, process) in processes where process.applet == id {
       await process.runner.quit()
       ended(slot)
@@ -641,8 +672,8 @@ final class DockHost {
     fetchers[id] = nil
   }
 
-  /// Theseus saved the registry: an applet turned off stops, one turned on starts, and every running one gets its grants again.
-  func registryChanged() {
+  /// The registry was saved: an applet turned off stops, one turned on starts, and every running one gets its grants again.
+  package func registryChanged() {
     for applet in applets.values {
       guard let runner = applet.runner else { continue }
 

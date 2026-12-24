@@ -2,6 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import IOKit.pwr_mgt
 import TheseusCore
+import ToolPages
 import UserNotifications
 
 /// The host tools that act on the session and its conversation: its model, effort and modes, its title and window, the

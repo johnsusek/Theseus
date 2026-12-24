@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import ToolPages
 
 /// Holds an applet's view in a Viewer tab: the runner's scene, drawn by ExtensionKit's remote view. A failed build lays its errors
 /// over the running view.
@@ -44,8 +45,6 @@ final class AppletPageView: NSView, NSMenuItemValidation {
   private(set) var isPresented = false
   /// Copy, Cut or Paste while the applet has focus. The runner has no clipboard, so Theseus runs them.
   var onClipboard: (ClipboardAction) -> Void = { _ in }
-
-  enum ClipboardAction { case copy, cut, paste }
 
   var onInput: () -> Void = {}
 

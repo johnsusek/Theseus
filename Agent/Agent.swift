@@ -424,11 +424,14 @@ actor Agent {
     content.subtitle = run.outcome.title
     content.body = String((run.summary ?? "").prefix(300))
     content.sound = .default
-    content.userInfo = run.session.map { ["session": $0] } ?? ["project": file.project.path]
+    content.userInfo = ["project": file.project.path]
 
     let center = UNUserNotificationCenter.current()
 
     do {
+      // The agent is an app of its own, so the person allows its notifications once, apart from Theseus's.
+      guard try await center.requestAuthorization(options: [.alert, .sound]) else { return }
+
       try await center.add(UNNotificationRequest(identifier: run.id.uuidString, content: content, trigger: nil))
     } catch {
       log.error("Notification for \(file.path, privacy: .public) not posted: \(error.localizedDescription, privacy: .public)")

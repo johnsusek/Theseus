@@ -18,7 +18,7 @@ struct HistoryStoreTests {
       try (String(decoding: try JSONEncoder().encode(prompt), as: UTF8.self) + "\n").write(to: directory.appending(path: "\(id).jsonl"), atomically: true, encoding: .utf8)
     }
 
-    let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
+    let index = SessionIndex(scope: .everything, projectsDirectory: projectsDirectory, desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
     _ = index.merge(try await index.scan())
     return index
   }

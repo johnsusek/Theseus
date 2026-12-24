@@ -41,34 +41,6 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
 
   package var showShell: ((_ toolUseId: String) -> Void)? { { toolUseId in self.panel.showShell(toolUseId: toolUseId) } }
 
-  /// An applet's session reads only the applet's folder, so its panel copies attached files there.
-  package var importAttachment: ((_ url: URL, _ folder: URL) async throws -> ControlAttachment)? {
-    guard case .appletPanel = style else { return nil }
-
-    return { [services] url, folder in try await services.appletProcesses.importAttachment(at: url, into: folder) }
-  }
-
-  /// An applet's panel puts the applet's files back as they were before the rewound turn.
-  package var restoreFolder: ((_ prompts: [String]) async throws -> Void)? {
-    guard case .appletPanel = style else { return nil }
-
-    return { [services, project] prompts in try await services.appletProcesses.restore(project, before: prompts) }
-  }
-
-  /// In the panel of an applet with no Swift files yet, the question that starts it.
-  package var blankPlaceholder: String? {
-    guard case .appletPanel = style, AppletSources.files(in: project).isEmpty else { return nil }
-
-    return String(localized: .appletPanelPlaceholder)
-  }
-
-  /// An applet's conversations run in a mode the applet fixes.
-  package var picksMode: Bool {
-    guard case .appletPanel = style else { return true }
-
-    return false
-  }
-
   /// Lists what `conversation` did in the Activity panel, while the panel shows and it is the conversation on screen.
   package func feedActivity(from conversation: ConversationController) {
     guard showsActivity, current === conversation else { return }

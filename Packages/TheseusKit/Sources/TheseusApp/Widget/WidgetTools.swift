@@ -2,6 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import TheseusCore
+import ToolPages
 
 /// The `visualize` server, named as the desktop app names its own, so skills written for that app find `show_widget` and `read_me`
 /// here and the transcript draws the widget in place of the call's row.

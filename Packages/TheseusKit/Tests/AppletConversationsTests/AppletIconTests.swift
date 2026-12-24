@@ -1,7 +1,7 @@
 import AppKit
 import ImageIO
 import Testing
-@testable import TheseusApp
+@testable import AppletConversations
 import TheseusCore
 
 @Suite struct AppletIconTests {

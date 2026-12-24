@@ -3,7 +3,7 @@ import TheseusCore
 import Triggers
 
 /// An applet's File > Triggers, which lists its trigger files with how each stands. Choosing one pauses or resumes it, or for one that
-/// waits for approval asks Theseus to show its approval. Theseus runs the triggers, as conversations in the applet's Claude panel.
+/// waits for approval shows its approval on the applet's Claude panel, where its runs are conversations too.
 extension DockHost {
   /// One trigger file as a menu item, checked while it is approved and runs.
   nonisolated static func menuItem(for file: URL, in registry: TriggerRegistry) -> ShellMenuItem {
@@ -27,7 +27,7 @@ extension DockHost {
     return ShellMenuItem(id: file.path, title: name, subtitle: state.label, isEnabled: false, help: state.label)
   }
 
-  private func registry() -> TriggerRegistry? {
+  package func registry() -> TriggerRegistry? {
     do {
       return try triggerStore.readRegistry()
     } catch {
@@ -47,7 +47,7 @@ extension DockHost {
     runner.setTriggers(items)
   }
 
-  /// File > Triggers: pauses or resumes an approved trigger, or asks Theseus for the approval of one that waits.
+  /// File > Triggers: pauses or resumes an approved trigger, or shows the approval of one that waits.
   func chooseTrigger(_ path: String, in applet: DockApplet) {
     guard applet.triggers?.contains(where: { $0.id == path && $0.isEnabled }) == true, let registry = registry() else { return }
 
@@ -56,7 +56,7 @@ extension DockHost {
       case .approved, .paused, .pausedAll:
         try triggerStore.updateRegistry { $0.triggers[path]?.paused.toggle() }
       case .unapproved, .edited:
-        control?.post(.approveTrigger(applet: applet.id, path: path), startingTheseus: true)
+        conversations?.handle(.approveTrigger(path), of: applet.folder)
       case .problem:
         return
       }
@@ -66,20 +66,5 @@ extension DockHost {
     }
 
     sendTriggers(applet)
-  }
-
-  /// Whether a dropped file starts a run: the applet has an approved, unpaused `on: attachments` trigger.
-  func hasAttachmentTrigger(_ applet: DockApplet) -> Bool {
-    guard let registry = registry() else { return false }
-
-    return TriggerFile.files(in: applet.folder).contains { file in
-      do {
-        let read = try TriggerFile.read(file)
-
-        return read.file.event == .attachments && registry.state(of: file.path, hash: read.hash) == .approved
-      } catch {
-        return false
-      }
-    }
   }
 }

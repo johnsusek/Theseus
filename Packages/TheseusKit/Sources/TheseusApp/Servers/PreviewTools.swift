@@ -4,6 +4,7 @@ import ClaudeWorkspace
 import ConversationKit
 import TheseusCore
 import TheseusUI
+import ToolPages
 
 /// The browser server's tools that start, list and stop this project's dev servers from .claude/launch.json and open what they
 /// serve in the Viewer.

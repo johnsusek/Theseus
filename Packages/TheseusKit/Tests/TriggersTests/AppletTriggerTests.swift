@@ -57,9 +57,9 @@ import Triggers
     #expect(!TriggerFile.isAppletTrigger(library.path + "/../Code/a.md", library: library))
   }
 
-  /// The trigger AppletGuide.md shows Claude is one Theseus runs.
+  /// The trigger AppletGuide.md shows Claude is one the agent runs.
   @Test func theGuidesExampleIsAnAttachmentsTrigger() throws {
-    let guide = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/TheseusApp/Applets/AppletGuide.md").standardizedFileURL
+    let guide = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/AppletConversations/Resources/AppletGuide.md").standardizedFileURL
     let text = try String(contentsOf: guide, encoding: .utf8)
     let start = try #require(text.range(of: "```markdown\n"))
     let end = try #require(text.range(of: "\n```", range: start.upperBound..<text.endIndex))

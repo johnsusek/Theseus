@@ -34,8 +34,8 @@ public final class WindowRegistry {
   /// The open project windows, front to back.
   private var frontToBack: [ProjectWindowController] { all.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) } }
 
-  /// Every conversation open in a project window, the quick conversation or an applet's panel.
-  var conversations: [ConversationController] { (all + (quick.map { [$0] } ?? []) + services.appletPanels.controllers).flatMap(\.conversations) }
+  /// Every conversation open in a project window or the quick conversation.
+  var conversations: [ConversationController] { (all + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
   /// The projects shown in a window.
   var openProjects: [URL] { all.map(\.project) }
 
@@ -199,23 +199,11 @@ public final class WindowRegistry {
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
       open.projectWindow.navigator.show(open)
-
-      if case .appletPanel = open.projectWindow.style { return services.appletPanels.show(open.projectWindow.project) }
-
       open.projectWindow.window?.makeKeyAndOrderFront(nil)
       return
     }
 
     let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
-
-    // An app's conversations show in its panel.
-    if AppletBundle.isDocked(project) {
-      let panel = services.appletPanels.panel(for: project)
-
-      panel.navigator.show(ConversationController(host: panel, session: session))
-      services.appletPanels.show(project)
-      return
-    }
 
     guard let host = preferred?.project == project ? preferred : window(for: project) else {
       openWindow(for: project, session: session)

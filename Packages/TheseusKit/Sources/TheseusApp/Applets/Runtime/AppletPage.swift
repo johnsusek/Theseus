@@ -1,6 +1,7 @@
 import AppKit
 import ExtensionKit
 import TheseusCore
+import ToolPages
 
 /// An applet's Viewer tab or sidebar list: a scene of the runner showing the view from the newest build loaded there. The
 /// view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do
@@ -228,7 +229,7 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
   }
 
   /// Runs Copy, Cut or Paste for the applet's focused text field, since the runner's sandbox keeps it off the clipboard.
-  private func clipboard(_ action: AppletPageView.ClipboardAction) {
+  private func clipboard(_ action: ClipboardAction) {
     Task {
       do {
         try await performClipboard(action)
@@ -238,7 +239,7 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     }
   }
 
-  func performClipboard(_ action: AppletPageView.ClipboardAction, computer: Bool = false) async throws {
+  func performClipboard(_ action: ClipboardAction, computer: Bool = false) async throws {
     guard let scene, runtime.trust.mayServe(loaded.folder), !computer || runtime.trust.isVouched(loaded.folder) else {
       throw ToolFailure("The applet cannot use the clipboard.")
     }

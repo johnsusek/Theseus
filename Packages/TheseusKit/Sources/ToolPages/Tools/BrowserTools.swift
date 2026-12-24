@@ -1,14 +1,13 @@
 import ClaudeEngine
-import ClaudeWorkspace
-import TheseusCore
 
 /// The tools that drive the Viewer's pages, served under the names the Claude desktop app gives its own browser's, which the model
-/// has used before and `ToolPhrases` already words. A tab is a page that is loaded now.
+/// has used before and `ToolPhrases` already words. A tab is a page that is loaded now. An applet's windows answer the tools that act
+/// on one tab.
 @MainActor
-enum BrowserTools {
-  static let serverName = "Claude_Browser"
+package enum BrowserTools {
+  package static let serverName = "Claude_Browser"
 
-  static let instructions = """
+  package static let instructions = """
     Theseus has a browser of its own in its Viewer: the panel at the right of the conversation window, or a window when the user detaches it. It is apart from the user's Safari and keeps its own logins. Use it to show the user a page, to preview this project's dev servers, and to check web work you did.
     - preview_start with a name runs that configuration from .claude/launch.json, waits for it to answer and opens it. The file reads {"version": "0.0.1", "configurations": [{"name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173}]}; write it when the project has none. A configuration may also set cwd, env, url (to attach to a server already running) and autoPort (false to fail when the port is taken instead of moving to a free one). Start dev servers this way and not with Bash, so they show in the Viewer and in Project > Servers, and stop with the app. preview_start with a url opens a page that needs no server.
     - The Viewer keeps every page preview_start opened as an item the user can come back to, one per site. A tab is a page that is loaded now: only a few stay loaded, and a tab left unused is closed for you, after which its tabId is gone and preview_start or navigate loads the page again.
@@ -19,7 +18,7 @@ enum BrowserTools {
     - Put steps you can predict into one browser_batch.
     """
 
-  enum Tool: String, CaseIterable {
+  package enum Tool: String, CaseIterable {
     case navigate
     case readPage = "read_page"
     case find
@@ -39,19 +38,25 @@ enum BrowserTools {
   }
 
   /// The tools that act on one tab, which an applet's tab answers in its own way.
-  static let tabTools: Set<Tool> = [.navigate, .readPage, .find, .getPageText, .computer, .formInput, .javascriptTool, .readConsoleMessages, .readNetworkRequests, .resizeWindow, .fileUpload]
+  package static let tabTools: Set<Tool> = [.navigate, .readPage, .find, .getPageText, .computer, .formInput, .javascriptTool, .readConsoleMessages, .readNetworkRequests, .resizeWindow, .fileUpload]
 
-  struct Definition {
-    var description: String
-    var properties: [String: JSONValue] = [:]
-    var optional: Set<String> = []
+  package struct Definition {
+    package var description: String
+    package var properties: [String: JSONValue] = [:]
+    package var optional: Set<String> = []
+
+    package init(description: String, properties: [String: JSONValue] = [:], optional: Set<String> = []) {
+      self.description = description
+      self.properties = properties
+      self.optional = optional
+    }
   }
 
   private static let tabId: JSONValue = ["type": "string", "description": "The tab to use, an id from tabs_context; the tab in front when left out."]
   private static let ref: JSONValue = ["type": "string", "description": "An element's ref from read_page or find, such as 12."]
   private static let coordinate: JSONValue = ["type": "array", "items": ["type": "number"], "description": "[x, y] in page px from the page's top left corner as shown."]
 
-  static func definition(for tool: Tool) -> Definition {
+  package static func definition(for tool: Tool) -> Definition {
     switch tool {
     case .navigate:
       return Definition(description: "Loads an address or a file path in a tab, or goes `back` or `forward` in its history, and opens a tab when none is loaded.", properties: [
@@ -127,29 +132,6 @@ enum BrowserTools {
       return Definition(description: "Runs several browser tool calls in order in one round trip and stops at the first that fails.", properties: [
         "actions": ["type": "array", "items": ["type": "object", "properties": ["name": ["type": "string", "description": "A browser tool's name, such as navigate or computer."], "input": ["type": "object", "description": "That tool's input."]], "required": ["name", "input"]]]
       ])
-    }
-  }
-
-  static func server(for session: Session, services: AppServices) -> HostServer {
-    let toolbox = BrowserToolbox(session: session, services: services)
-    let tools = Tool.allCases.map { tool($0.rawValue, definition(for: $0), for: session, services: services, toolbox: toolbox) }
-
-    return HostServer(name: serverName, instructions: instructions, tools: PreviewTools.tools(for: session, services: services, toolbox: toolbox) + tools)
-  }
-
-  /// A tool of this server, which `toolbox` runs as it runs each step of a browser_batch.
-  static func tool(_ name: String, _ definition: Definition, for session: Session, services: AppServices, toolbox: BrowserToolbox) -> HostTool {
-    hostTool(name, definition.description, definition.properties, optional: definition.optional, for: session) { call, session in
-      // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its added folders asks here.
-      if !BrowserFileAccess.outsideFiles(name, call.arguments, project: session.workingDirectory, folders: services.workspace.addedFolders(for: session.workingDirectory)).isEmpty {
-        guard let live = session.live else { throw ToolFailure("The session has closed.") }
-
-        let request = PermissionRequest(toolName: "mcp__\(serverName)__\(name)", input: call.arguments, toolUseId: call.toolUseId)
-
-        if case .deny(let message, _) = await live.ask(request) { throw ToolFailure(message) }
-      }
-
-      return try await toolbox.run(name, call.arguments)
     }
   }
 }
