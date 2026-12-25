@@ -19,9 +19,9 @@ struct Memory: Equatable {
 
   static func symbol(ofType type: String) -> String {
     switch type {
-    case "user": "person"
+    case "user": "person.text.rectangle"
     case "feedback": "bubble.left"
-    case "project": "folder"
+    case "project": "hammer"
     case "reference": "link"
     default: "doc.text"
     }
