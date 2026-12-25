@@ -183,6 +183,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.files.actions.pinTarget = sessionCommands
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.skills.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.skills.linkTarget = sessionCommands
     keepCurrent(self) { controller in controller.split.container?.skills.follow(controller.workspaceProject?.sessions.compactMap(\.live) ?? []) }
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
@@ -277,6 +278,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       controller.shownModel.show(conversation.session?.live?.applied.model)
       controller.sidebar?.current = conversation.session
       controller.chrome?.showLens(conversation.savedLens)
+      controller.chrome?.showFilledLenses(conversation.session.map { TranscriptLens.filled(in: $0.transcript) } ?? [.transcript], shown: conversation.savedLens)
       controller.retitle()
     }
   }
@@ -533,8 +535,16 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
   }
 
-  /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
-  func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer) }
+  /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing. While the
+  /// Viewer window is in use the panel stays empty, and the Viewer window takes the Viewer when it follows this window.
+  func placeViewer() {
+    let viewerWindow = services.windows.viewerWindow
+    guard isProject, viewerWindow.isEnabled else { return split.slot.viewerSplit.showViewer(current?.viewer) }
+
+    split.slot.viewerSplit.showViewer(nil)
+
+    if viewerWindow.followed === self { viewerWindow.place() }
+  }
 
   var isViewerExpanded: Bool { split.slot.viewerSplit.isViewerExpanded }
 
@@ -562,6 +572,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     if window?.title != projectName { window?.title = projectName }
 
     if window?.subtitle != conversation { window?.subtitle = conversation }
+
+    if services.windows.viewerWindow.followed === self { services.windows.viewerWindow.retitle() }
   }
 
   /// Relative ages in visible lists and the Viewer's start page move with the clock, while some of the window is on screen.
@@ -689,6 +701,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     if triggerApproval.responds(to: action) { return triggerApproval }
 
+    if action == #selector(ViewerWindow.toggleViewerWindow(_:)) { return services.windows.viewerWindow }
+
     return super.supplementalTarget(forAction: action, sender: sender)
   }
 
@@ -802,6 +816,11 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     closeTerminals()
 
     for conversation in conversations { conversation.close() }
+
+    // AppKit can make the Viewer window main next, which it ignores, so it takes the front project window left itself.
+    let viewerWindow = services.windows.viewerWindow
+
+    if viewerWindow.followed === self { viewerWindow.follow(NSApp.orderedWindows.lazy.compactMap { $0.windowController as? ProjectWindowController }.first { $0 !== self && $0.isProject }) }
 
     services.windows.closed(self, state: closing)
     services.applets.closeWindow(self)

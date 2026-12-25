@@ -71,6 +71,11 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   /// Selects `lens` in the toolbar's lens control.
   func showLens(_ lens: TranscriptLens) { lensPicker?.selectedIndex = TranscriptLens.allCases.firstIndex(of: lens) ?? 0 }
 
+  /// Fades the lenses with nothing to show, leaving the one shown.
+  func showFilledLenses(_ filled: Set<TranscriptLens>, shown: TranscriptLens) {
+    for (subitem, lens) in zip(lensPicker?.subitems ?? [], TranscriptLens.allCases) { subitem.isEnabled = lens == shown || filled.contains(lens) }
+  }
+
   /// Focuses the toolbar's search field; false when the toolbar has none.
   func focusSearch() -> Bool {
     guard toolbar.isVisible, toolbar.items.contains(where: { $0 === search.item }) else { return false }
@@ -158,7 +163,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let item = NSToolbarItemGroup(itemIdentifier: itemIdentifier, images: images, selectionMode: .selectOne, labels: lenses.map(\.title), target: host, action: #selector(ProjectWindowController.pickLens(_:)))
       item.label = String(localized: .toolbarLens)
 
-      for (subitem, lens) in zip(item.subitems, lenses) { subitem.toolTip = lens.title }
+      for (subitem, lens) in zip(item.subitems, lenses) {
+        subitem.toolTip = lens.title
+        subitem.autovalidates = false
+      }
 
       item.selectedIndex = lenses.firstIndex(of: host.current?.savedLens ?? .transcript) ?? 0
 
