@@ -23,18 +23,19 @@ extension PullDownList {
 /// A list that pulls down from a button in a popover and acts like a menu: the pointer highlights the row under it, a press on the
 /// button can drag to a row and release to pick it, and a click picks. The filter bar keeps the keyboard: arrows move the highlight,
 /// Return picks, Esc clears the filter and then closes, and Tab moves on to the bar's buttons. The popover is as tall as its rows, up
-/// to a height dragged at its bottom edge and saved under `heightKey`. A second press on the button closes it.
+/// to a height dragged at its bottom edge, and as wide as dragged at its sides, both saved under keys starting with `key`. A second
+/// press on the button closes it.
 @MainActor
 final class PullDownPopover: NSObject, NSPopoverDelegate {
   private let width: CGFloat
-  private let heightKey: String
+  private let key: String
   private var popover: NSPopover?
   private weak var anchor: NSButton?
   private var anchorShowsBorderOnHover = false
 
-  init(width: CGFloat, heightKey: String) {
+  init(width: CGFloat, key: String) {
     self.width = width
-    self.heightKey = heightKey
+    self.key = key
   }
 
   /// The list on screen, nil while the popover is closed.
@@ -45,7 +46,7 @@ final class PullDownPopover: NSObject, NSPopoverDelegate {
   func toggle(from anchor: NSButton?, in window: NSWindow, make: () -> any PullDownList) {
     if let popover { return popover.close() }
 
-    let content = PullDownContent(list: make(), width: width, heightKey: heightKey)
+    let content = PullDownContent(list: make(), width: width, key: key)
     let popover = NSPopover()
     popover.behavior = .transient
     popover.contentViewController = content
@@ -85,20 +86,20 @@ final class PullDownPopover: NSObject, NSPopoverDelegate {
   }
 }
 
-/// The popover's view: the list's bar, its rows, and the height grip along the bottom edge.
+/// The popover's view: the list's bar, its rows, and resize grips along the bottom and side edges.
 final class PullDownContent: NSViewController {
   let list: any PullDownList
   var onDone: () -> Void = {}
-  private let width: CGFloat
-  private let grip: PopoverHeightGrip
+  private let heightGrip: PopoverResizeGrip
+  private let sideGrips: [PopoverResizeGrip]
   private var pointer: PointerSelection?
 
   private var table: NSTableView { list.table }
 
-  init(list: any PullDownList, width: CGFloat, heightKey: String) {
+  init(list: any PullDownList, width: CGFloat, key: String) {
     self.list = list
-    self.width = width
-    grip = PopoverHeightGrip(key: heightKey)
+    heightGrip = PopoverResizeGrip(edge: .bottom, key: key + "Height", fallback: 560)
+    sideGrips = [.leading, .trailing].map { PopoverResizeGrip(edge: $0, key: key + "Width", fallback: width) }
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -124,8 +125,12 @@ final class PullDownContent: NSViewController {
       list.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       list.view.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6)
     ])
-    grip.attach(to: view)
-    grip.onChange = { [unowned self] in fit() }
+
+    for grip in sideGrips + [heightGrip] {
+      grip.attach(to: view)
+      grip.onChange = { [unowned self] in fit() }
+    }
+
     bar.loopKeyViews()
     bar.onCommand = { [unowned self] command in
       switch command {
@@ -159,13 +164,13 @@ final class PullDownContent: NSViewController {
     fit()
   }
 
-  /// As tall as the rows, up to the grip's limit.
+  /// As wide as the side grips say, and as tall as the rows up to the bottom grip's limit.
   func fit() {
     guard isViewLoaded, let scroll = table.enclosingScrollView else { return }
 
     let count = table.numberOfRows
     let rows = count == 0 ? 0 : table.rect(ofRow: count - 1).maxY
-    let size = NSSize(width: width, height: grip.height(rows: rows, in: scroll))
+    let size = NSSize(width: sideGrips[0].value, height: heightGrip.height(rows: rows, in: scroll))
     if size != preferredContentSize { preferredContentSize = size }
   }
 

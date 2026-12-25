@@ -58,9 +58,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   private(set) lazy var sessionCommands = SessionCommands(context: context, split: split, listed: listed)
   private(set) lazy var triggerApproval = TriggerApproval(context: context, split: split)
   private let planPopover = ControlPopover()
-  private let changedFilesPopover = PullDownPopover(width: 320, heightKey: "ChangedFilesHeight")
-  private let projectPopover = PullDownPopover(width: 320, heightKey: "ProjectPickerHeight")
-  private let sessionPopover = PullDownPopover(width: 360, heightKey: "SessionPickerHeight")
+  private let changedFilesPopover = PullDownPopover(width: 320, key: "ChangedFiles")
+  private let projectPopover = PullDownPopover(width: 320, key: "ProjectPicker")
+  private let sessionPopover = PullDownPopover(width: 360, key: "SessionPicker")
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
