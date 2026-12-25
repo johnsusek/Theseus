@@ -10,6 +10,7 @@ public final class ConversationPickState {
 
   private var held: SessionSettings?
   private var applying = 0
+  private var settle: Task<Void, Never>?
 
   /// Makes a state with no pending picks.
   public init() {}
@@ -95,6 +96,31 @@ public final class ConversationPickState {
       } catch {
         complete(.failure(error))
       }
+    }
+  }
+
+  /// Shows the pick at once but applies it only once picks stop arriving, so a burst of presses sends just the last one.
+  public func changeSoon(in session: Session, workspace: Workspace, remembers: Bool, _ edit: @escaping (inout SessionSettings) -> Void, apply: @escaping (LiveSession) async throws -> Void, changed: @escaping () -> Void, report: @escaping (any Error) -> Void) {
+    if let settle {
+      settle.cancel()
+      var settings = held ?? SessionSettings()
+      edit(&settings)
+      held = settings
+    } else {
+      begin(edit)
+    }
+
+    changed()
+    settle = Task {
+      do {
+        try await Task.sleep(for: .milliseconds(400))
+      } catch {
+        return
+      }
+
+      settle = nil
+      change(in: session, workspace: workspace, remembers: remembers, edit, apply: apply, changed: changed, report: report)
+      finish()
     }
   }
 

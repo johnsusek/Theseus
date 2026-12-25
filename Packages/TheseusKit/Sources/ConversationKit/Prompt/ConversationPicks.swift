@@ -253,7 +253,11 @@ extension ConversationController {
 
     let index = conversation.pickState.displayedEffort(applied.settings.effort).flatMap { levels.firstIndex(of: $0) }
     let level = levels[index.map { ($0 + 1) % levels.count } ?? 0]
-    change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
+    guard let session else { return }
+
+    conversation.pickState.changeSoon(in: session, workspace: host.workspace, remembers: true, { $0.effort = level }, apply: { try await $0.setEffort(level) }, changed: { self.showPicks(self.draftShortcode()?.shortcode) }) { error in
+      self.report(error, as: String(localized: .conversationEffortFailed))
+    }
   }
 
   /// A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
