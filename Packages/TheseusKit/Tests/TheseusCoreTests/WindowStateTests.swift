@@ -88,8 +88,7 @@ struct WindowStateTests {
     picked.showsSidebar = false
     picked.showsViewer = true
     picked.showsHistoryBar = true
-    picked.sidebar.lists = ["sessions", "library"]
-    picked.sidebar.listHeights = ["sessions": 0.6, "library": 0.4]
+    picked.sidebar.list = "library"
     picked.sidebar.sessions.order = .title
     picked.sidebar.sessions.grouping = .status
     picked.sidebar.sessions.showsPrompt = false

@@ -38,7 +38,7 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
     if let folder = represented as? URL { return folder }
     if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
 
-    if let sidebar = viewer.projectWindow.split.container, sidebar.holdsKeyboard(.library), let folder = sidebar.library.selectedFolder { return folder }
+    if let sidebar = viewer.projectWindow.split.container, sidebar.visibleKind == .library, let folder = sidebar.library.selectedFolder { return folder }
 
     return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
   }

@@ -10,17 +10,15 @@ final class ProjectWindowState {
   let projectState: ProjectState
   // The sidebar's choices, which the lists and their commands read and set. Each is its own property, so a change to one leaves the
   // observers of the others alone.
-  /// The keys of the lists the sidebar stacks; empty for the conversations alone.
-  var sidebarLists: [String]
-  /// Each stacked list's share of the stack's height, by its key.
-  var sidebarHeights: [String: Double]
+  /// The picked list's key; nil for the conversations.
+  var sidebarList: String?
   var sessionStyle: SidebarStyle
   /// The conversations pull-down's sort, grouping and filter; it draws rows as the sidebar does.
   var pickerStyle: SidebarStyle
   var showsFilterBar: Bool
   var libraryStyle: LibraryStyle
   /// The sidebar's choices together, as the window saves them.
-  var sidebar: SidebarChoices { SidebarChoices(lists: sidebarLists, listHeights: sidebarHeights, sessions: sessionStyle, picker: pickerStyle, showsFilterBar: showsFilterBar, libraryStyle: libraryStyle) }
+  var sidebar: SidebarChoices { SidebarChoices(list: sidebarList, sessions: sessionStyle, picker: pickerStyle, showsFilterBar: showsFilterBar, libraryStyle: libraryStyle) }
   @ObservationIgnored private(set) lazy var commands = SessionListCommands(window: self, style: \.sessionStyle)
   @ObservationIgnored private(set) lazy var pickerCommands = SessionListCommands(window: self, style: \.pickerStyle)
 
@@ -32,8 +30,8 @@ final class ProjectWindowState {
     return shown
   }
   @ObservationIgnored private(set) var container: SidebarContainer?
-  /// The lists on screen, none while the sidebar is hidden.
-  var sidebarKinds: Set<SidebarKind> = []
+  /// The list on screen, nil while the sidebar is hidden.
+  var sidebarKind: SidebarKind?
   /// The sessions the window has shown, most recently on screen first, for the history bar.
   /// Ignored, because the jump bar's observer writes it while it watches the window's state.
   @ObservationIgnored var recent: [Session] = []
@@ -41,8 +39,7 @@ final class ProjectWindowState {
   init(project: URL, projectStates: ProjectStates, sidebar: SidebarChoices, servers: WindowServers, discovery: ProjectFiles?, triggers: Triggers, bookmarks: BookmarkStore) {
     self.project = project
     projectState = projectStates.state(of: project)
-    sidebarLists = sidebar.lists
-    sidebarHeights = sidebar.listHeights
+    sidebarList = sidebar.list
     sessionStyle = sidebar.sessions
     pickerStyle = sidebar.picker
     showsFilterBar = sidebar.showsFilterBar

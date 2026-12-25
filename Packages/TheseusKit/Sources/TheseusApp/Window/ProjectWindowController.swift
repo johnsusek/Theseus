@@ -164,11 +164,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   required init?(coder: NSCoder) { fatalError("ProjectWindowController is built in code") }
 
   private func wireLists(_ container: SidebarContainer) {
-    container.onShownKindsChange = { [weak self] kinds in
-      guard let self, projectState.sidebarKinds != kinds else { return }
-
-      projectState.sidebarKinds = kinds
-    }
+    container.onVisibleKindChange = { [weak self] kind in self?.projectState.sidebarKind = kind }
     let sidebar = container.sessions
     sidebar.onOpen = { [unowned self] picked in services.windows.showConversation(picked, in: self) }
     sidebar.onBlur = { [services] in SidebarSettings.shared.readInView.formIntersection(services.windows.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
@@ -512,17 +508,16 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
   }
 
-  /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files takes the files off the sidebar's
-  /// stack, and closes the sidebar when they are the only list there.
+  /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files closes the sidebar.
   func setPane(_ pane: Pane, shown: Bool, for conversation: ConversationController) {
     guard isShown(pane, for: conversation) != shown else { return }
 
     switch pane {
     case .viewer: shown ? viewer.show() : viewer.hide()
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
-    case .files: shown ? split.showSidebar(.files, takesKeyboard: false) : split.hideSidebar(.files)
+    case .files: shown ? split.showSidebar(.files, takesKeyboard: false) : split.toggleSidebar(nil)
     case .changedFiles:
-      guard shown else { return split.hideSidebar(.files) }
+      guard shown else { return split.toggleSidebar(nil) }
 
       split.state.projectState.changedFilesOnly = true
       split.showSidebar(.files, takesKeyboard: false)
@@ -580,7 +575,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     if let picker = sessionPopover.list as? SessionPicker { refresh(picker) }
 
-    if let container = split.container, projectState.sidebarKinds.contains(.triggers) { container.triggers.refreshCells() }
+    if let container = split.container, projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
   }
 
   func refreshSidebar() {
@@ -591,9 +586,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, filter: projectState.commands.filter, now: .now)
     listed.sessions = layout.orderedSessions
 
-    let kinds = projectState.sidebarKinds
-
-    if kinds.contains(.sessions) { container.sessions.show(layout, style: style, query: query) }
+    if projectState.sidebarKind == .sessions { container.sessions.show(layout, style: style, query: query) }
   }
 
   private var conversationRoots: [Session] {
