@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "applet.toolsMissing.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Apple's Command Line Tools to build this applet."
+          }
+        }
+      }
+    },
+    "applet.toolsMissing.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Developer Tools Needed"
+          }
+        }
+      }
+    },
     "applet.version.edits": {
       "extractionState": "manual",
       "localizations": {

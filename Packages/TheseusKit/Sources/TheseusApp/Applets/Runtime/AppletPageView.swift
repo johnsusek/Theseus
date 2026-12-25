@@ -13,6 +13,8 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     case stopped(title: String, detail: String)
     /// An applet crashed the runner, and the notice offers to restart it.
     case crashed(detail: String)
+    /// Neither the Command Line Tools nor Xcode is installed, and the notice offers Apple's installer.
+    case toolsMissing
     /// The approval page of an applet the user has not approved: a line per capability, then why it asks. `vouch` is how the
     /// checkbox that lets Claude read and control the applet starts, nil for a manifest that cannot be approved.
     case approval(name: String, lines: [String], reason: String, folder: String, manifestHash: String?, vouch: Bool?)
@@ -240,6 +242,9 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     case .crashed(let detail):
       spinner.stopAnimation(nil)
       notice.show(title: String(localized: .appletStateCrashed), detail: detail, restartable: true)
+    case .toolsMissing:
+      spinner.stopAnimation(nil)
+      notice.showToolsMissing()
     case .approval(let name, let lines, let reason, let folder, let manifestHash, let vouch):
       spinner.stopAnimation(nil)
       notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: manifestHash != nil, vouch: manifestHash == nil ? nil : vouch)

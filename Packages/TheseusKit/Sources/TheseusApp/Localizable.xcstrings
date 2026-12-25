@@ -1223,6 +1223,17 @@
         }
       }
     },
+    "applet.installTools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install…"
+          }
+        }
+      }
+    },
     "applet.restart": {
       "extractionState": "manual",
       "localizations": {

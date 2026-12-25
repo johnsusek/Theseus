@@ -371,17 +371,33 @@ package final class DockHost {
     report(applet)
   }
 
-  /// Tells the applet's windows whether its newest sources fail to build while no turn runs.
+  /// Apple's installer for the developer tools opened this launch.
+  private var offeredTools = false
+
+  /// Tells the applet's windows whether its newest sources fail to build while no turn runs. Missing developer tools open Apple's
+  /// installer once a launch, since the user opened the applet.
   private func showBanner(for applet: DockApplet) {
     var problem: String?
 
-    if !applet.build.isHeld, case .failed(let diagnostics, let output) = applet.build.result {
+    switch applet.build.result {
+    case .failed(let diagnostics, let output) where !applet.build.isHeld:
       let errors = diagnostics.filter { $0.severity == .error }
 
       problem = errors.isEmpty ? output : errors.toolText
+    case .toolsMissing:
+      problem = AppletBuildResult.toolsMissingDetail
+    default:
+      break
     }
 
-    guard applet.banner != problem, let runner = applet.runner else { return }
+    guard let runner = applet.runner else { return }
+
+    if applet.build.result == .toolsMissing, !offeredTools {
+      offeredTools = true
+      Task { await AppletBuilds.installDeveloperTools() }
+    }
+
+    guard applet.banner != problem else { return }
 
     applet.banner = problem
     runner.setBuildProblem(problem)
@@ -565,6 +581,8 @@ package final class DockHost {
       errors = diagnostics.filter { $0.severity == .error }
     case .unavailable(let reason):
       throw ToolFailure("The applet cannot be built: \(reason)")
+    case .toolsMissing:
+      throw ToolFailure(AppletBuildResult.toolsMissingReply)
     case nil:
       throw ToolFailure("The applet has not been built.")
     }

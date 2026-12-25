@@ -99,6 +99,8 @@ final class LoadedApplet {
       return diagnostics.filter { $0.severity == .error }
     case .unavailable(let reason):
       throw ToolFailure("The applet cannot be built: \(reason)")
+    case .toolsMissing:
+      throw ToolFailure(AppletBuildResult.toolsMissingReply)
     case nil:
       throw ToolFailure("The applet has not been built.")
     }

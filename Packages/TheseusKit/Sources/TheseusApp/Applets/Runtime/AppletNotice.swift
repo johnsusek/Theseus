@@ -10,6 +10,7 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
   var onCancel: () -> Void = {}
   private let title = NSTextField(labelWithString: "")
   private let restart = NSButton(title: String(localized: .appletRestart), target: nil, action: nil)
+  private let install = NSButton(title: String(localized: .appletInstallTools), target: nil, action: nil)
   private let cancel = NSButton(title: String(localized: .commonCancel), target: nil, action: nil)
   private let approve = NSButton(title: String(localized: .appletApprovalOpen), target: nil, action: nil)
   private let vouch = NSButton(checkboxWithTitle: String(localized: .appletApprovalVouch), target: nil, action: nil)
@@ -40,6 +41,9 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
     restart.target = self
     restart.action = #selector(restartClicked)
     restart.isHidden = true
+    install.target = self
+    install.action = #selector(installClicked)
+    install.isHidden = true
     cancel.target = self
     cancel.action = #selector(cancelClicked)
     cancel.isHidden = true
@@ -49,7 +53,7 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
     approve.isHidden = true
     vouch.isHidden = true
 
-    let heading = NSStackView(views: [title, restart, cancel, approve])
+    let heading = NSStackView(views: [title, restart, install, cancel, approve])
     let column = NSStackView(views: [heading, vouch, scroll])
 
     heading.spacing = 12
@@ -114,7 +118,15 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
     vouch.isHidden = checked == nil
   }
 
+  /// Missing developer tools, beside the button that opens Apple's installer.
+  func showToolsMissing() {
+    show(AppletBuildResult.toolsMissingTitle, NSAttributedString(string: AppletBuildResult.toolsMissingDetail, attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.secondaryLabelColor]))
+    install.isHidden = false
+  }
+
   @objc private func restartClicked() { onRestart() }
+
+  @objc private func installClicked() { Task { await AppletBuilds.installDeveloperTools() } }
 
   @objc private func approveClicked() { onApprove() }
 
@@ -123,6 +135,7 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
   private func show(_ heading: String, _ body: NSAttributedString, restartable: Bool = false, approvable: Bool = false, cancellable: Bool = false) {
     title.stringValue = heading
     restart.isHidden = !restartable
+    install.isHidden = true
     approve.isHidden = !approvable
     cancel.isHidden = !cancellable
     vouch.isHidden = true

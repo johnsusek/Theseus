@@ -93,7 +93,7 @@ final class DockApplet {
     guard runner != nil else { return .idle }
 
     switch build.result {
-    case .failed, .unavailable:
+    case .failed, .unavailable, .toolsMissing:
       return .failed
     case .built(_, let generation):
       if failure?.generation == generation { return .failed }

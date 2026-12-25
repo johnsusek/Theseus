@@ -9,8 +9,16 @@ public enum AppletBuildResult: Equatable, Sendable {
   case built(dylib: URL, generation: Int)
   /// The compiler refused the sources. `output` is everything it printed.
   case failed(diagnostics: [CompilerDiagnostic], output: String)
-  /// Nothing can be compiled, as when the developer tools are missing.
+  /// Nothing can be compiled, as when the compiler cannot be found.
   case unavailable(String)
+  /// Neither the Command Line Tools nor Xcode is installed.
+  case toolsMissing
+
+  /// What a tab or window says while the developer tools are missing.
+  public static let toolsMissingTitle = String(localized: .appletToolsMissingTitle)
+  public static let toolsMissingDetail = String(localized: .appletToolsMissingDetail)
+  /// What Claude's tools say while the developer tools are missing.
+  public static let toolsMissingReply = "The applet cannot be built: neither the Command Line Tools nor Xcode is installed. Running xcode-select --install opens Apple's installer, which asks the user."
 }
 
 /// Compiles one applet's folder whenever its Swift files change. A change during a build queues one more build, however many
@@ -52,6 +60,8 @@ public final class AppletBuild {
   public func observe(_ observer: AnyObject, changed: @escaping () -> Void) {
     observers[ObjectIdentifier(observer)] = changed
   }
+
+  var isObserved: Bool { !observers.isEmpty }
 
   /// Stops calling `observer`'s closure. Once no observer is left, changes no longer start builds.
   public func stopObserving(_ observer: AnyObject) {
@@ -117,7 +127,10 @@ public final class AppletBuild {
         if let previous { prune(previous) }
       }
 
-      if case .unavailable = next { builtStamp = nil }
+      switch next {
+      case .unavailable, .toolsMissing: builtStamp = nil
+      case .built, .failed: break
+      }
 
       result = next
       announce()
@@ -184,6 +197,8 @@ public final class AppletBuild {
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       try Data(AppletSources.entrySource.utf8).write(to: entry, options: .atomic)
+
+      guard await builds.developerToolsInstalled() else { return .toolsMissing }
 
       let toolchain: AppletSources.Toolchain
 
@@ -267,6 +282,79 @@ public final class AppletBuilds {
   nonisolated static let timeLimit = Duration.seconds(60)
 
   private var found: AppletSources.Toolchain?
+  private var toolsFound = false
+  private var toolsWatch: Task<Void, Never>?
+
+  /// Whether `xcode-select` finds the Command Line Tools or Xcode. Asked before `xcrun`, whose shim would open Apple's installer
+  /// with no word from Theseus.
+  func developerToolsInstalled() async -> Bool {
+    if toolsFound { return true }
+
+    do {
+      let result = try await Subprocess.run(.path("/usr/bin/xcode-select"), arguments: ["-p"], output: .discarded, error: .discarded)
+
+      toolsFound = result.terminationStatus.isSuccess
+    } catch {
+      log.error("Could not run xcode-select: \(error.localizedDescription, privacy: .public)")
+    }
+
+    if !toolsFound { watchForTools() }
+
+    return toolsFound
+  }
+
+  /// Checks for the tools while any applet waits for them, and builds those applets again once they arrive.
+  private func watchForTools() {
+    guard toolsWatch == nil else { return }
+
+    toolsWatch = Task { [weak self] in
+      while true {
+        do {
+          try await Task.sleep(for: .seconds(10))
+        } catch {
+          return
+        }
+
+        guard let self else { return }
+
+        if !toolsFound {
+          guard !waitingForTools.isEmpty else {
+            toolsWatch = nil
+            return
+          }
+
+          do {
+            let result = try await Subprocess.run(.path("/usr/bin/xcode-select"), arguments: ["-p"], output: .discarded, error: .discarded)
+
+            toolsFound = result.terminationStatus.isSuccess
+          } catch {
+            log.error("Could not run xcode-select: \(error.localizedDescription, privacy: .public)")
+          }
+
+          guard toolsFound else { continue }
+        }
+
+        // Listed after the check, since a build can end without tools while it runs.
+        toolsWatch = nil
+        waitingForTools.forEach { $0.rebuild() }
+        return
+      }
+    }
+  }
+
+  /// Builds whose last compile found no developer tools, among those still observed: an unobserved one checks again when observed.
+  private var waitingForTools: [AppletBuild] { builds.values.filter { $0.isObserved && $0.result == .toolsMissing } }
+
+  /// Opens Apple's installer for the Command Line Tools, which asks the user and downloads them.
+  public static func installDeveloperTools() async {
+    do {
+      let result = try await Subprocess.run(.path("/usr/bin/xcode-select"), arguments: ["--install"], output: .discarded, error: .string(limit: 1 << 12))
+
+      if !result.terminationStatus.isSuccess { log.error("xcode-select --install failed: \(result.standardError ?? "", privacy: .public)") }
+    } catch {
+      log.error("Could not run xcode-select --install: \(error.localizedDescription, privacy: .public)")
+    }
+  }
 
   /// The compiler and SDK, looked up once a launch.
   func toolchain() async throws -> AppletSources.Toolchain {

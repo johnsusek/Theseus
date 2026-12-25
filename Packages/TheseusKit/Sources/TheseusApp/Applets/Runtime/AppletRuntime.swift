@@ -529,7 +529,7 @@ public final class AppletRuntime {
     guard let loaded = loadedApplets[folder.path] else { return .idle }
 
     switch loaded.build.result {
-    case .failed, .unavailable:
+    case .failed, .unavailable, .toolsMissing:
       return .buildFailed
     case .built(_, let generation):
       if loaded.failure?.generation == generation { return .buildFailed }

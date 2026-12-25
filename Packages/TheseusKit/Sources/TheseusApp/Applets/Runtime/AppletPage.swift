@@ -141,6 +141,8 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
       view.status = .errors(diagnostics.filter { $0.severity == .error }, output: output)
     case .unavailable(let reason):
       view.status = .stopped(title: String(localized: .appletCannotBuild), detail: reason)
+    case .toolsMissing:
+      view.status = .toolsMissing
     case .built(_, let generation):
       if let failure = loaded.failure, failure.generation == generation { view.status = .stopped(title: String(localized: .appletCannotRun), detail: failure.reason) }
     case nil:
