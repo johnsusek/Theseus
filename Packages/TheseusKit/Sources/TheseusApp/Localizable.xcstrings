@@ -2776,6 +2776,28 @@
         }
       }
     },
+    "menu.view.showSidebarInPanel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Sidebar in Panel"
+          }
+        }
+      }
+    },
+    "menu.view.showSidebarInWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Sidebar in Window"
+          }
+        }
+      }
+    },
     "menu.view.showToolbar": {
       "extractionState": "manual",
       "localizations": {
@@ -3963,6 +3985,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Warning"
+          }
+        }
+      }
+    },
+    "sidebar.window.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidebar"
           }
         }
       }

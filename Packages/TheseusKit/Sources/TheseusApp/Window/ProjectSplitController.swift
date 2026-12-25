@@ -3,27 +3,40 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// A project window's content: the sidebar of sessions, files and the other lists, and a slot that holds the conversation on screen
-/// and the Viewer over the bottom panel. The quick conversation has no sidebar.
+/// and the Viewer over the bottom panel. The quick conversation has no sidebar. While the sidebar window is in use, the sidebar
+/// column stays empty and collapsed, and the sidebar shows there while it follows this window.
 final class ProjectSplitController: NSSplitViewController {
   private static let autosaveName = "ProjectPanels"
   let state: ProjectWindowState
   var container: SidebarContainer? { state.container }
   let slot: ConversationSlot
+  private let sidebarSlot: SidebarSlot?
   private let sidebarItem: NSSplitViewItem?
-  var isSidebarShown: Bool { sidebarItem?.isCollapsed == false }
+  /// The app's sidebar window, for project windows.
+  private weak var sidebarWindow: SidebarWindow?
+  /// The sidebars show in the sidebar window.
+  private var inWindow: Bool { sidebarWindow?.isEnabled == true }
+  /// The sidebar shows, in its column or in the sidebar window.
+  var isSidebarShown: Bool {
+    guard let sidebarWindow, inWindow else { return sidebarItem?.isCollapsed == false }
+
+    return sidebarItem != nil && sidebarWindow.isShown && sidebarWindow.followed?.split === self
+  }
+  /// The sidebar column is open, or was when the sidebar moved to the sidebar window, which it opens to again when it comes back.
+  var showsSidebarPanel: Bool
   /// The sidebar and the conversation at their minimums, which is all that's left once the right panel collapses.
-  var minimumWidth: Double { (sidebarItem.map { max(0, $0.minimumThickness) + splitView.dividerThickness } ?? 0) + ViewerSplit.conversationMinimum }
+  var minimumWidth: Double { ((inWindow ? nil : sidebarItem).map { max(0, $0.minimumThickness) + splitView.dividerThickness } ?? 0) + ViewerSplit.conversationMinimum }
   private var collapseObservation: NSKeyValueObservation?
-  /// Whether the sidebar shows when the window opens, which the split's autosave would otherwise decide.
-  private let showsSidebarAtOpen: Bool
   /// Runs when the sidebar shows or hides, by a command or a divider drag.
   var onSidebarShownChange: () -> Void = {}
 
-  init(state: ProjectWindowState, servers: WindowServers, workspace: Workspace, showsSidebar: Bool) {
+  init(state: ProjectWindowState, servers: WindowServers, workspace: Workspace, showsSidebar: Bool, sidebarWindow: SidebarWindow?) {
     self.state = state
-    showsSidebarAtOpen = showsSidebar
+    showsSidebarPanel = showsSidebar
+    self.sidebarWindow = sidebarWindow
     slot = ConversationSlot(servers: servers, workspace: workspace, project: state.project)
-    sidebarItem = state.container.map { NSSplitViewItem(sidebarWithViewController: $0) }
+    sidebarSlot = state.container.map { _ in SidebarSlot() }
+    sidebarItem = sidebarSlot.map { NSSplitViewItem(sidebarWithViewController: $0) }
     super.init(nibName: nil, bundle: nil)
     let content = NSSplitViewItem(viewController: slot)
     content.canCollapseFromWindowResize = false
@@ -48,20 +61,59 @@ final class ProjectSplitController: NSSplitViewController {
     guard let sidebarItem else { return }
 
     splitView.autosaveName = Self.autosaveName
-    sidebarItem.isCollapsed = !showsSidebarAtOpen
+    sidebarItem.isCollapsed = inWindow || !showsSidebarPanel
+
+    if !inWindow { sidebarSlot?.show(container) }
+
     // Covers View > Show Sidebar, the toolbar button and dragging the divider closed or open.
     collapseObservation = sidebarItem.observe(\.isCollapsed) { [weak self] _, _ in
       MainActor.assumeIsolated {
         guard let self, let shows = self.sidebarItem.map({ !$0.isCollapsed }) else { return }
 
-        self.container?.setShown(shows)
+        if !self.inWindow {
+          self.showsSidebarPanel = shows
+          self.container?.setShown(shows)
+        }
+
         self.onSidebarShownChange()
       }
     }
   }
 
+  /// Puts the sidebar in its column as it was left, or, while the sidebar window is in use, leaves the column empty and collapsed and
+  /// shows the sidebar's list only while the sidebar window holds it.
+  func placeSidebar() {
+    guard let sidebarItem, let sidebarSlot, let container else { return }
+
+    if inWindow {
+      sidebarItem.isCollapsed = true
+      sidebarSlot.show(nil)
+      container.setShown(isSidebarShown)
+    } else {
+      sidebarSlot.show(container)
+      sidebarItem.isCollapsed = !showsSidebarPanel
+      container.setShown(showsSidebarPanel)
+    }
+
+    view.window?.contentMinSize.width = minimumWidth
+  }
+
+  /// The empty column's divider takes no drags while the sidebar window is in use, so it can't be dragged open.
+  override func splitView(_ splitView: NSSplitView, effectiveRect proposedEffectiveRect: NSRect, forDrawnRect drawnRect: NSRect, ofDividerAt dividerIndex: Int) -> NSRect {
+    guard !inWindow else { return .zero }
+
+    return super.splitView(splitView, effectiveRect: proposedEffectiveRect, forDrawnRect: drawnRect, ofDividerAt: dividerIndex)
+  }
+
   /// View > Show Sidebar and the toolbar's sidebar button.
   override func toggleSidebar(_ sender: Any?) {
+    if let sidebarWindow, inWindow {
+      // Only the followed window hides the sidebar window; show_pane for another window's conversation opens it.
+      guard sidebarWindow.followed?.split === self else { return sidebarWindow.reveal(takesKeyboard: false) }
+
+      return sidebarWindow.toggleSidebar(sender)
+    }
+
     guard let sidebarItem else { return }
 
     let shows = sidebarItem.isCollapsed
@@ -72,9 +124,15 @@ final class ProjectSplitController: NSSplitViewController {
 
   func shows(_ kind: SidebarKind) -> Bool { isSidebarShown && container?.kind == kind }
 
-  /// Shows `kind`'s list, opening the sidebar first when it is closed.
-  func showSidebar(_ kind: SidebarKind) {
+  /// Shows `kind`'s list, opening the sidebar first when it is closed. The sidebar window comes in front, and takes the keyboard when
+  /// `takesKeyboard`.
+  func showSidebar(_ kind: SidebarKind, takesKeyboard: Bool = true) {
     guard let container else { return }
+
+    if let sidebarWindow, inWindow {
+      sidebarWindow.reveal(takesKeyboard: takesKeyboard)
+      return container.show(kind)
+    }
 
     let opensSidebar = !isSidebarShown
     container.show(kind)
@@ -131,8 +189,8 @@ final class ProjectSplitController: NSSplitViewController {
       return menuItem?.isHidden != true
     }
 
-    if item.action == #selector(toggleSidebar(_:)), let sidebarItem {
-      (item as? NSMenuItem)?.title = String(localized: sidebarItem.isCollapsed ? .menuViewShowSidebar : .menuViewHideSidebar)
+    if item.action == #selector(toggleSidebar(_:)), sidebarItem != nil {
+      (item as? NSMenuItem)?.title = String(localized: isSidebarShown ? .menuViewHideSidebar : .menuViewShowSidebar)
       return true
     }
 

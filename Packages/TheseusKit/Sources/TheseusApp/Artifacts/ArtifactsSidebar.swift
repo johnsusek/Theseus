@@ -27,8 +27,14 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
   var selectedFolder: URL? { selectedRows.first?.folder }
 
+  /// The project window the list belongs to, also while it shows in the sidebar window.
+  private var host: ProjectWindowController? {
+    let controller = view.window?.windowController
+
+    return controller as? ProjectWindowController ?? (controller as? SidebarWindow)?.followed
+  }
+
   override func menuItems(for artifact: LocalArtifact) -> [NSMenuItem] {
-    let host = view.window?.windowController as? ProjectWindowController
     let title = host?.files?.holds(artifact.folder) == true ? String(localized: .artifactMenuShowFolder) : String(localized: .changesReveal)
     let show = NSMenuItem(title: title, action: #selector(showFolder(_:)), keyEquivalent: "")
     show.target = self
@@ -44,7 +50,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
   /// The clicked artifact from its context menu, else the selected one for the menu bar's Move to Trash.
   @objc func moveFilesToTrash(_ sender: Any?) {
     let artifact = (sender as? NSMenuItem)?.representedObject as? LocalArtifact ?? selectedRows.first
-    guard let artifact, let host = view.window?.windowController as? ProjectWindowController else { return }
+    guard let artifact, let host else { return }
 
     Task { [weak self, services = host.services] in
       do {
@@ -58,7 +64,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
   @objc private func showFolder(_ sender: NSMenuItem) {
     guard let folder = sender.representedObject as? URL else { return }
 
-    if let host = view.window?.windowController as? ProjectWindowController, host.files?.holds(folder) == true {
+    if let host, host.files?.holds(folder) == true {
       host.revealInSidebar(folder)
     } else {
       NSWorkspace.shared.activateFileViewerSelecting([folder])

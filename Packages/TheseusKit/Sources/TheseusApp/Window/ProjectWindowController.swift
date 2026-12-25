@@ -82,7 +82,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     wrapsLines = saved?.wrapsLines ?? true
     let servers = WindowServers(runner: services.previewServers)
     let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore)
-    split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true)
+    split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true, sidebarWindow: isProject ? services.windows.sidebarWindow : nil)
     let window: NSWindow
 
     switch style {
@@ -240,8 +240,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
   private func present(_ conversation: ConversationController) {
     let previous = shown
-    let responder = window?.firstResponder as? NSView
-    let keepsFocus = split.container.map { responder?.isDescendant(of: $0.view) == true } ?? false
+    // The sidebar can be in the sidebar window, which keeps the keyboard while picks there change this window's conversation. Its list
+    // stays that window's first responder after a click elsewhere, so it counts only while that window is key.
+    let keepsFocus = split.container.map { container in
+      guard let holder = container.view.window, holder === window || holder.isKeyWindow else { return false }
+
+      return (holder.firstResponder as? NSView)?.isDescendant(of: container.view) == true
+    } ?? false
 
     conversation.host = self
     conversation.viewer.viewController.fileView.wrapsLines = wrapsLines
@@ -299,6 +304,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
 
     navigator.show(conversation)
+
+    if services.windows.sidebarWindow.holdsKeyboard(for: self) { window?.makeKeyAndOrderFront(nil) }
+
     window?.makeFirstResponder(conversation.focusView)
   }
 
@@ -525,12 +533,12 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     switch pane {
     case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
-    case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
+    case .files: shown ? split.showSidebar(.files, takesKeyboard: false) : split.toggleSidebar(nil)
     case .changedFiles:
       guard shown else { return split.toggleSidebar(nil) }
 
       split.state.projectState.changedFilesOnly = true
-      split.showSidebar(.files)
+      split.showSidebar(.files, takesKeyboard: false)
     case .sidebar: split.toggleSidebar(nil)
     }
   }
@@ -703,6 +711,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     if action == #selector(ViewerWindow.toggleViewerWindow(_:)) { return services.windows.viewerWindow }
 
+    if action == #selector(SidebarWindow.toggleSidebarWindow(_:)) { return services.windows.sidebarWindow }
+
     return super.supplementalTarget(forAction: action, sender: sender)
   }
 
@@ -750,7 +760,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   var state: WindowState {
     let bars = split.slot.viewerSplit
     var state = WindowState(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero)
-    state.showsSidebar = split.isSidebarShown
+    state.showsSidebar = split.showsSidebarPanel
     state.showsViewer = showsViewer
     state.showsJumpBar = !bars.jumpBar.isHidden
     state.showsHistoryBar = !bars.historyBar.isHidden
@@ -817,10 +827,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     for conversation in conversations { conversation.close() }
 
-    // AppKit can make the Viewer window main next, which it ignores, so it takes the front project window left itself.
-    let viewerWindow = services.windows.viewerWindow
-
-    if viewerWindow.followed === self { viewerWindow.follow(NSApp.orderedWindows.lazy.compactMap { $0.windowController as? ProjectWindowController }.first { $0 !== self && $0.isProject }) }
+    services.windows.followFront(leaving: self)
 
     services.windows.closed(self, state: closing)
     services.applets.closeWindow(self)

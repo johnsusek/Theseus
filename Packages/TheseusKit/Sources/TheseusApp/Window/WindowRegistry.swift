@@ -22,6 +22,10 @@ public final class WindowRegistry {
   @ObservationIgnored private(set) var quick: ProjectWindowController?
   /// The app's one Viewer window, made with the registry so it follows the main window from launch.
   @ObservationIgnored private(set) lazy var viewerWindow = ViewerWindow { [unowned self] in all }
+  /// The app's one sidebar window, made with the registry for the same reason.
+  @ObservationIgnored private(set) lazy var sidebarWindow = SidebarWindow { [unowned self] in all }
+  /// The project window that was main last, which the Viewer and sidebar windows follow; nil while another kind of window was.
+  @ObservationIgnored private weak var followed: ProjectWindowController?
   @ObservationIgnored private var projectPanel: NSOpenPanel?
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   @ObservationIgnored private var isRestoring = false
@@ -32,6 +36,32 @@ public final class WindowRegistry {
   init(services: AppServices) {
     self.services = services
     _ = viewerWindow
+    _ = sidebarWindow
+    NotificationCenter.default.addObserver(self, selector: #selector(windowBecameMain(_:)), name: NSWindow.didBecomeMainNotification, object: nil)
+  }
+
+  @objc private func windowBecameMain(_ notification: Notification) {
+    // Open and save panels are main while they run, and stand for no window of their own; so does the Viewer window. The sidebar window
+    // never becomes main.
+    guard let main = notification.object as? NSWindow, main !== viewerWindow.window, !(main is NSPanel) else { return }
+
+    let host = main.windowController as? ProjectWindowController
+
+    follow(host?.isProject == true ? host : nil)
+  }
+
+  private func follow(_ host: ProjectWindowController?) {
+    followed = host
+    viewerWindow.follow(host)
+    sidebarWindow.follow(host)
+  }
+
+  /// A closing window that was main last hands the Viewer and sidebar windows to the front project window left, since AppKit can
+  /// make one of them main next, which they ignore.
+  func followFront(leaving closing: ProjectWindowController) {
+    guard followed === closing else { return }
+
+    follow(NSApp.orderedWindows.lazy.compactMap { $0.windowController as? ProjectWindowController }.first { $0 !== closing && $0.isProject })
   }
 
   /// The open project windows, front to back.
@@ -137,8 +167,9 @@ public final class WindowRegistry {
         host.window?.makeKeyAndOrderFront(nil)
       }
 
-      // The Viewer window opened with the first window that became main, under the ones restored after it.
+      // The Viewer and sidebar windows opened with the first window that became main, under the ones restored after it.
       viewerWindow.bringForward()
+      sidebarWindow.bringForward()
       isRestoring = false
       saveWindows()
     }
@@ -207,7 +238,7 @@ public final class WindowRegistry {
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
       open.projectWindow.navigator.show(open)
-      open.projectWindow.window?.makeKeyAndOrderFront(nil)
+      bringForward(open.projectWindow)
       return
     }
 
@@ -219,6 +250,13 @@ public final class WindowRegistry {
     }
 
     host.navigator.show(ConversationController(host: host, session: session))
+    bringForward(host)
+  }
+
+  /// Brings `host` forward with the keyboard, unless a pick in the sidebar window showing its sidebar made the change.
+  private func bringForward(_ host: ProjectWindowController) {
+    if sidebarWindow.holdsKeyboard(for: host), host.window?.isMiniaturized != true { return }
+
     host.window?.makeKeyAndOrderFront(nil)
   }
 

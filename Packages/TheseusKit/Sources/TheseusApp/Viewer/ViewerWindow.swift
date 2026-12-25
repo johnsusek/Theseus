@@ -60,20 +60,10 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
 
     window.setFrameAutosaveName(Self.frameName)
     retitle()
-    NotificationCenter.default.addObserver(self, selector: #selector(windowBecameMain(_:)), name: NSWindow.didBecomeMainNotification, object: nil)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerWindow is built in code") }
-
-  @objc private func windowBecameMain(_ notification: Notification) {
-    // Open and save panels are main while they run, and stand for no window of their own.
-    guard let main = notification.object as? NSWindow, main !== window, !(main is NSPanel) else { return }
-
-    let host = main.windowController as? ProjectWindowController
-
-    follow(host?.isProject == true ? host : nil)
-  }
 
   /// Takes the Viewer of `host`'s conversation on screen, or empties the window for nil.
   func follow(_ host: ProjectWindowController?) {
