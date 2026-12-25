@@ -21,10 +21,10 @@ let package = Package(
   dependencies: [
     .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.17.1"),
     .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
-    .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.4"),
+    .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6"),
     .package(url: "https://github.com/johnsusek/FolderKit", exact: "0.5.0"),
     .package(url: "https://github.com/johnsusek/TabKit", exact: "0.3.13"),
-    .package(url: "https://github.com/johnsusek/swift-markdown-engine", exact: "0.16.0-theseus.7"),
+    .package(url: "https://github.com/johnsusek/swift-markdown-engine", exact: "0.16.0"),
     .package(url: "https://github.com/swiftlang/swift-docc-plugin.git", from: "1.5.0")
   ],
   targets: [
