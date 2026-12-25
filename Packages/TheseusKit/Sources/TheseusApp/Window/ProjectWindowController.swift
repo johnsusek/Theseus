@@ -236,7 +236,10 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       window.setFrame(placed, display: false)
     }
 
+    // Ordering in moves a window that spans two screens onto one of them, so the frame goes back once it is on screen.
+    let final = window.frame
     window.makeKeyAndOrderFront(nil)
+    window.setFrame(final, display: true)
   }
 
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
