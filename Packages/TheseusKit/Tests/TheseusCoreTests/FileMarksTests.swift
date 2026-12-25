@@ -69,7 +69,7 @@ struct FileMarksTests {
       try Data().write(to: file)
     }
 
-    let found = await matchingFiles("login", root: base, ignored: [base.appending(path: "build").path])
+    let found = await matchingFiles("login", in: [base], ignored: [base.appending(path: "build").path])
 
     #expect(found.map(\.standardizedFileURL.path) == ["App/Deep/Nested/Login.swift", "Docs/old-login.md"].map { base.appending(path: $0).path })
   }
@@ -85,17 +85,17 @@ struct FileMarksTests {
     }
 
     for query in ["code review", "review code", "code-rev", "Code_Review.md"] {
-      let found = await matchingFiles(query, root: base, ignored: [])
+      let found = await matchingFiles(query, in: [base], ignored: [])
       #expect(found.map(\.lastPathComponent) == ["code-review-blah.md"], "\(query)")
     }
 
-    let search = await matchingFiles("search", root: base, ignored: [])
+    let search = await matchingFiles("search", in: [base], ignored: [])
     #expect(search.map(\.lastPathComponent) == ["FileSearch.swift", "Research.swift"])
 
     let paths = await matchingPaths("code review", root: base, ignored: [])
     #expect(paths == Set(["notes", "notes/code-review-blah.md"].map { base.appending(path: $0).path }))
 
-    let separatorsOnly = await matchingFiles(" - ", root: base, ignored: [])
+    let separatorsOnly = await matchingFiles(" - ", in: [base], ignored: [])
     #expect(separatorsOnly.isEmpty)
   }
 
@@ -108,7 +108,7 @@ struct FileMarksTests {
 
     let search = Task {
       let paths = await matchingPaths("login", root: base, ignored: [])
-      let files = await matchingFiles("login", root: base, ignored: [])
+      let files = await matchingFiles("login", in: [base], ignored: [])
       return (paths, files)
     }
     search.cancel()

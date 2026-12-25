@@ -56,19 +56,23 @@ public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = ski
   return Task.isCancelled ? [] : found
 }
 
-/// The files under `root` whose name contains every word of `query`, as one flat list: names where each word starts a word first, then
-/// names starting with the first word, then shorter names, then shorter paths. Skipped names and `ignored` paths are left out. The walk
-/// stops at `limit` files and returns no results if cancelled.
+/// The files under `roots` whose name contains every word of `query`, as one flat list: names where each word starts a word first, then
+/// names starting with the first word, then shorter names, then shorter paths. Skipped names and `ignored` paths are left out. Each
+/// root's walk stops at `limit` files, and the search returns no results if cancelled.
 @concurrent
-public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 500) async -> [URL] {
+public func matchingFiles(_ query: String, in roots: [URL], skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 500) async -> [URL] {
   let words = searchWords(query)
   var found: [URL] = []
 
-  walkNames(root: root, skipped: skipped, ignored: ignored) { url, _, isFolder in
-    guard nameMatches(url.lastPathComponent, words: words), !isFolder else { return true }
+  for root in roots {
+    var count = 0
+    walkNames(root: root, skipped: skipped, ignored: ignored) { url, _, isFolder in
+      guard nameMatches(url.lastPathComponent, words: words), !isFolder else { return true }
 
-    found.append(url)
-    return found.count < limit
+      found.append(url)
+      count += 1
+      return count < limit
+    }
   }
 
   guard !Task.isCancelled, let first = words.first else { return [] }
