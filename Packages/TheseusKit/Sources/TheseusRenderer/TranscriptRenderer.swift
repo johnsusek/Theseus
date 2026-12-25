@@ -655,8 +655,6 @@ public struct TranscriptRenderer {
       let color = row.isGap ? NSColor.tertiaryLabelColor : .labelColor
       style.firstLineHeadIndent = start
 
-      if renderStyle.truncatesDiffLines { style.lineBreakMode = .byTruncatingTail }
-
       if gutter > 0 {
         style.tabStops = [NSTextTab(textAlignment: .right, location: start + gutter - 12), NSTextTab(textAlignment: .left, location: start + gutter)]
         content.append(TranscriptStyle.text("\t" + (row.number.map(String.init) ?? "") + "\t", font: font, color: .tertiaryLabelColor))
