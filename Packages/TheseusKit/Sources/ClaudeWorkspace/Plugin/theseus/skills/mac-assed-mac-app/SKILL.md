@@ -1,0 +1,208 @@
+---
+name: "mac-assed-mac-app"
+description: "Use when building, porting, reviewing or quickly sketching a macOS app UI (Swift, SwiftUI, AppKit) so it behaves like a true Mac app, not an iOS, web or cross-platform one. For a Theseus applet, use applet-design."
+---
+
+# Mac-assed Mac app
+
+An app that is unapologetically a Mac app: native, uses system controls and conventions, plugs into OS features, and invents no custom non-Mac UI. "Native" is not enough; Catalyst ports and many SwiftUI apps are native and still feel wrong. Test: would a long-time Mac user feel at home with nothing to learn?
+
+Canon: NetNewsWire, Transmit, Nova, BBEdit, MarsEdit, Pages.
+
+## First: pick the archetype
+
+The archetype sets the scene type and which rules apply. Decide before writing UI.
+
+| Archetype | Scene | Last window closed | Comes with |
+|---|---|---|---|
+| Document (BBEdit, Pages) | `DocumentGroup` | keeps running | autosave, versions, revert, proxy icon, Open Recent, window tabs |
+| Library (NetNewsWire, Transmit) | `WindowGroup` + `NavigationSplitView` | keeps running, Dock click reopens | sidebar, list, detail; several windows onto one store |
+| Utility | `Window` | quits | one window, no New |
+| Menu bar extra | `MenuBarExtra` + `LSUIElement` | n/a | no Dock icon; Settings is still a real window |
+
+## Tiers and ids
+
+- Unmarked rules apply to every app.
+- (C) applies when the app has content of that kind: items, files, text, selections.
+- (O) is optional: do it when cheap or asked.
+
+Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
+
+## Menus
+- M1 Full menu bar: App, File, Edit, View, Window, Help, in that order, with the standard items.
+- M2 Every command lives in the menu bar; toolbar and context menus are shortcuts to it, never the only route.
+- M3 Commands act on the key window and its selection, and disable (never hide) when they don't apply.
+- M4 Titles use title case, end in an ellipsis when the command needs more input (Export…), and toggles rename themselves (Show Sidebar / Hide Sidebar).
+- M5 Settings… on ⌘, opens a window (Settings scene), never a tab, sheet or file.
+- M6 Standard shortcuts work and are never reassigned: ⌘N O S W Q Z ⇧⌘Z A C X V F G H M, ⌘, and ⌃⌘F.
+- M7 (C) Open Recent in file-based apps.
+- M8 (C) Services work, including from context menus.
+
+## Keyboard
+- K1 Every action reachable by keyboard; Tab moves focus; Return and Esc hit default and cancel.
+- K2 (C) Lists: arrows move, ⌘A selects all, ⌘-click and ⇧-click extend, Delete removes, Return or double-click opens, Space previews, typing jumps to a match.
+- K3 (C) In search/filter fields, Up/Down move through results while typing continues.
+- K4 Text fields are system text fields: Emacs bindings, user key bindings, system text replacements, smart quotes per system setting, spell check.
+
+## Windows
+- W1 Windows remember size and position, have a sensible minimum size, and restore with their state on relaunch.
+- W2 (C) Multiple windows where the archetype allows. Document apps use NSDocument / DocumentGroup: autosave, versions, revert, proxy icon.
+- W3 Inactive windows look subdued; only the key window's controls have color (`appearsActive`).
+- W4 Full screen works; document and library apps support window tabs.
+- W5 Last-window-closed behavior follows the archetype table.
+
+## Selection and focus
+- S1 (C) Selected rows in an unfocused view draw de-emphasized (gray).
+- S2 (C) Right-click on an unselected item draws a focus ring on that item, acts on that item, and does NOT change the selection. Right-click inside the selection acts on the whole selection.
+- S3 A focus ring shows which view takes keystrokes.
+- S4 (C) Hierarchies use an outline view: disclosure triangles in one list, with selection and keyboard behavior shared across levels.
+- S5 (C) A sidebar listing entries always has a filter field that matches on the title, and a sort/group pulldown. Pick the sort and group fields per content (date, name, kind, status, source); offer None as a group choice and an ascending/descending toggle. Persist the choice per window.
+
+## Look
+- L1 System controls, SF font, SF Symbols. Take the current system design from standard controls; never hard-code chrome, materials or corner radii.
+- L2 Laid out for pointer, keyboard and big windows: no iOS nav stacks, oversized buttons, full-page sheets or bottom tab bars.
+- L3 Hover states and tooltips on icon buttons.
+- L4 Respect Dark Mode, accent color, Reduce Motion, Reduce Transparency, Increase Contrast.
+- L5 Lay out toolbar items per pane on purpose in split views; let users customize the toolbar.
+- L6 Static text worth copying (values, paths, errors) is selectable.
+- L7 Controls look the way the system draws them. When a request (often a screenshot or mockup) needs custom drawing or overrides a stock control's look, say so before building and offer the closest stock control; Apple's design wins over the request's particulars unless the user insists. Custom views that remain are shared components in one folder, built once and reused.
+- L8 Two to four choices are a segmented control; more are a pop-up button.
+- L9 Words cost. Labels are as short as stays clear. No eyebrow, footer or summary text, no subtitle restating the title, and no explanatory text unless asked.
+- L10 (C) Icon-only table columns, such as a status or an On switch, go first and are as narrow as their header.
+- L11 Layout is declarative: sizing only as constraints and values set once on properties (init, class constants, enums), such as `minimumThickness`, `holdingPriority` or `preferredThicknessFraction`. No layout math in `viewDidAppear`, `viewWillAppear`, resize callbacks or per-frame code; when a layout seems to need code, say so before writing it.
+
+## Dialogs and settings
+- D1 Alerts and confirmations are sheets on their window, with verb-labeled buttons (Delete, not OK), a destructive role where it applies, and Return/Esc wired.
+- D2 Settings apply instantly (no OK or Apply), live in UserDefaults, and use toolbar-tabbed panes when there is more than one group.
+- D3 Open and save go through the system panels; files live where the user puts them.
+
+## System integration
+- I1 (C) Undo/Redo everywhere, with named actions (Undo Rename).
+- I2 (C) Copy/paste rich and plain types.
+- I3 (C) Drag and drop in and out wherever content can move (files, text, images, reordering), with feedback on the drag source.
+- I4 (C) Quick Look, Share menu and Print for content that suits them.
+- I5 VoiceOver labels on everything; full keyboard access.
+- I6 Launch fast, stay small, support sudden termination.
+- I7 (O) Spotlight, AppleScript, Shortcuts (App Intents).
+
+## Errors
+- E1 Never `try?` or `try!`. Use do/catch, and log the error unless the failure is an expected miss.
+
+## Tells
+Any of these is a fail on its own:
+- Hamburger menu, or commands that exist only in a button or popover.
+- Hand cursor on buttons.
+- In-window toasts or banners where an alert or a system notification belongs.
+- Custom title bar, window controls or scroll bars.
+- In-window back button standing in for sidebar or split navigation.
+- Settings in a sheet, a tab or a text file.
+- Menu items hidden instead of disabled.
+- Hierarchies built from stacked DisclosureGroups.
+
+## SwiftUI map
+
+Assumes macOS 14 or later; check the project's deployment target before using a row.
+
+| Need | API |
+|---|---|
+| Menu bar (M1, M2) | `.commands`, `CommandGroup(replacing:)`, `CommandMenu`, plus `SidebarCommands()`, `ToolbarCommands()`, `InspectorCommands()`, `TextEditingCommands()` |
+| Commands follow the key window (M3) | `focusedSceneValue` with `@FocusedValue` / `@FocusedBinding`; `.disabled` when the value is nil |
+| Settings (M5, D2) | `Settings { TabView { } }`, `@AppStorage`, `SettingsLink` |
+| List behavior (K2, S1, S2) | `List` / `Table` with `selection:` and `contextMenu(forSelectionType:menu:primaryAction:)`, `.onDeleteCommand`, `.quickLookPreview`; `.onMoveCommand` for arrows in a custom container |
+| Sidebar filter, sort, group (S5) | `.searchable(text:placement: .sidebar)` filtering on title; a `Menu` with `Picker`s for Sort By and Group By in the sidebar's toolbar item; `Section` per group; `@SceneStorage` for the choices |
+| Hierarchies (S4) | `Table(_:children:)`, or `OutlineGroup` in `List`; NSOutlineView when those fall short |
+| Default and cancel (K1) | `.keyboardShortcut(.defaultAction)`, `.keyboardShortcut(.cancelAction)`, `.onExitCommand` |
+| Arrows while typing (K3) | AppKit only: a focused SwiftUI text field eats the arrows, so wrap NSSearchField and handle `moveUp:` / `moveDown:` in the delegate's `control(_:textView:doCommandBy:)` |
+| Window state (W1) | `@SceneStorage`, `.defaultSize`, `.windowResizability`, `.frame(minWidth:minHeight:)` |
+| Inactive look (W3) | `@Environment(\.appearsActive)` |
+| Quit on last window (W5) | free when `Window` is the only scene; otherwise `applicationShouldTerminateAfterLastWindowClosed` via `NSApplicationDelegateAdaptor` |
+| Toolbar (L5) | `.toolbar(id:)` with `ToolbarItem(id:)` |
+| Tooltips, selectable text (L3, L6) | `.help()`, `.textSelection(.enabled)` |
+| Few choices (L8) | `Picker` with `.pickerStyle(.segmented)` |
+| Declarative sizing (L11) | `.frame(minWidth:idealWidth:maxWidth:)`, `.layoutPriority`, `Grid`, `ViewThatFits`; `NSSplitViewItem` properties in AppKit |
+| Alerts (D1) | `.alert` / `.confirmationDialog` with `Button(role: .destructive)`, `.dialogSuppressionToggle` |
+| File panels (D3) | `.fileImporter`, `.fileExporter` |
+| Undo (I1) | `@Environment(\.undoManager)`, `setActionName` |
+| Copy/paste, drag and drop (I2, I3) | `Transferable`, `.copyable`, `.pasteDestination`, `.draggable`, `.dropDestination`, `.onMove` |
+| Share, inspector (I4) | `ShareLink`, `.inspector(isPresented:)` |
+| Sudden termination (I6) | `NSSupportsSuddenTermination` in Info.plist; `disableSuddenTermination()` around unsaved work |
+
+- Prefer List / Table: they give the system selection states and the context-menu ring for free.
+- Since macOS 15 a plain List is no longer an NSTableView underneath, so don't count on NSTableView extras; type-select needs a wrapped NSTableView (`allowsTypeSelect`).
+- Drop to AppKit (NSViewRepresentable, NSTableView, NSDraggingSource, NSToolbar) when SwiftUI can't do it: context-menu ring outside List, drag source state, arrows while typing, type-select, precise toolbars, Services on custom views (`validRequestor(forSendType:returnType:)`).
+- Never ship an iOS layout as-is.
+
+## Runtime check
+A first pass written from code alone usually has problems that are obvious on screen. When you have access and permission to launch the app, take screenshots and drive it after every UI change and before replying, in a throwaway VM or a separate macOS account when tools for one are installed:
+- Look for truncated or clipped text, collapsed or oversized columns, overlapping views, empty panes and controls missing from the toolbar.
+- Use what you changed: click it, choose its menu item, press its shortcut, right-click it, Tab through it, and resize the window.
+- Fix what you find, then check again.
+
+Without that access, say so and list what to check by hand.
+
+## Review mode
+1. State the archetype.
+2. Give every rule one status by id: pass, fail, n/a or check by hand. Check by hand is for behavior that code can't confirm (S2 ring, W3 inactive look, K4 text behavior). Settle what you can with a runtime check; the rest stays check by hand.
+3. List fails first, worst first (unmarked, then (C), then (O)), each with its fix and file:line. Then any tells. Collapse passes and n/a to one line of ids each.
+4. End with the check-by-hand items as a test script: one action and one expected result per line.
+
+## Appearance audit
+Run on request ("appearance audit", "custom UI audit"), or as part of review mode for L7. It finds code whose only job is a look that no stock control gives. Report only; change nothing.
+1. Search for `draw(_:)` overrides; symbol images redrawn (`NSImage(size:flipped:drawingHandler:)`, `lockFocus`, compositing operations such as `.destinationOut` or `.sourceAtop`); `paletteColors` or baked tints on bezeled buttons; hard-coded alpha, inset or offset values with comments like "to match"; subviews added on top of controls; layer overrides (`backgroundColor`, `cornerRadius`, `borderColor`) on standard views; SwiftUI `.background` or `.overlay` shapes that restyle a stock control.
+2. For each hit give file:line, the look it produces, the stock control or API that comes closest, what would look different, and how many lines it would delete.
+3. Rank worst first: chains where custom code patches other custom code, then code that copies system rendering values, then one-off styling.
+4. Mark candidates for a shared component when the same custom look appears in more than one place.
+
+## Sketch mode
+Use when the user wants to brainstorm or iterate on a UI before any model, persistence or project structure exists. The sketch is one `.swift` file with hardcoded data, compiled with `swiftc` and relaunched in about two seconds.
+
+### Setup
+1. Pick the archetype, then a short PascalCase name, e.g. `Feeds`. The binary name becomes the app menu title.
+2. Copy `sketch-template.swift` from this skill's directory to `sketches/<Name>.swift` at the project root.
+3. Rename `SketchApp` to `<Name>App`, set the window title, and replace `ContentView` with a first pass at the UI.
+
+### Build and launch
+Build output goes to `$TMPDIR/ui-sketch/<Name>`, so only the `.swift` file lands in the project. Build:
+
+```bash
+dir="$TMPDIR/ui-sketch/<Name>"; mkdir -p "$dir"; swiftc -parse-as-library -Onone sketches/<Name>.swift -o "$dir/<Name>"
+```
+
+A failed build leaves the previous window running; fix the errors and rebuild. Then relaunch, setting `SKETCH_RELOAD=1` on every launch after the first so the window comes forward without taking focus:
+
+```bash
+pkill -f "$dir/<Name>"; rm -f "$dir/window"; SKETCH_RELOAD=1 SKETCH_WINDOW_FILE="$dir/window" nohup "$dir/<Name>" >"$dir/log" 2>&1 &
+```
+
+The app writes its window number to `$dir/window`. Wait for it, give layout a second, and capture:
+
+```bash
+for _ in {1..50}; do [ -s "$dir/window" ] && break; sleep 0.1; done; sleep 1; screencapture -x -o -l "$(cat "$dir/window")" "$dir/shot.png"
+```
+
+If `$dir/window` stays empty, read `$dir/log`.
+
+### Loop
+- Rebuild and relaunch after every edit, then do the runtime check. At minimum read `shot.png`; the user asked for this screenshot, so it is an exception to the no-screen-capture rule.
+- The window is usually not key when captured, so subdued colors are expected.
+- Check new or changed code against the sketch rules below; a new button, list or field usually needs its menu item, shortcut, context menu or keyboard behavior in the same edit.
+- Reply in a line or two: what changed, plus any visual problem or rule left for the user to decide.
+
+### Sketch rules
+- Everything lives in one file. Data is top-level `let` arrays of small structs with realistic, varied values (long names, empty states, odd lengths), so the layout gets stressed.
+- When several sketches of one app share code, each sketch gets `sketches/<Name>/<Name>.swift` and the common code goes in `sketches/Shared/*.swift`, passed to `swiftc` after the sketch.
+- Actions are empty closures or toggle local `@State`. No persistence, networking, async loading, view models or protocols.
+- Use real system containers: `NavigationSplitView`, `Table`, `List`, `Form`, `.toolbar`, `.inspector`, `.commands`.
+- Visible controls work against the hardcoded data: search filters, selection drives the detail pane, a sidebar choice changes the list. Actions that would write data stay stubs.
+- Don't name a type `Task`; it shadows Swift Concurrency.
+- Required in every sketch: all Tells; M1, M2, M3, M4, M6; K1, K2; S1, S2, S3; L1, L2, L3, L5, L6, L8, L9, L10, L11; D1; W3.
+- Required when the sketch shows that surface: M5 for Settings, W2 for documents or multiple windows, I3 and I4 when the UI implies dragging, sharing or previewing.
+- Skipped: W1 (the template pins the window on purpose), M7, M8, K3, K4, D2, D3, I1, I2, I5, I6, I7, E1.
+- When the user is choosing between layouts, put the alternatives in one sketch behind a toolbar `Picker` plus View menu items on ⌘1, ⌘2 and so on.
+
+### Limits
+- Each relaunch resets selection and scroll position. If the user is iterating on a deep state, make that state the `@State` default.
+- No Info.plist or entitlements: document types, sandbox, notifications, URL schemes and App Intents don't work. Stub them visually.
+
+### Finishing
+When the UI is settled, the sketch is the reference for the real app. Offer to write the model types and fields its view hierarchy implies, plus the skipped rules, into the project's notes.

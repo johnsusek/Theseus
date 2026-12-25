@@ -354,6 +354,10 @@ final class Launcher {
     if let custom = session.customModel { try customModels.apply(custom, to: &options) }
 
     configure(&options)
+
+    // A confined applet session has no Skill tool and reads only its folder; its guide carries the applet rules instead.
+    if confine == nil, options.environment["CLAUDE_CODE_SIMPLE"] != "1" { TheseusPlugin.add(to: &options) }
+
     confine?(&options)
     return options
   }

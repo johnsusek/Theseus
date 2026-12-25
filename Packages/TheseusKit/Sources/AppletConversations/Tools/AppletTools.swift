@@ -11,7 +11,7 @@ import ToolPages
 enum AppletTools {
   static let serverName = "applet"
 
-  /// The system prompt of every applet conversation, from AppletGuide.md in the agent's bundle.
+  /// The system prompt of every applet conversation, from AppletGuide.md in the agent's bundle, followed by the Mac conventions.
   static let guide: String = {
     guard let url = Bundle.module.url(forResource: "AppletGuide", withExtension: "md") else {
       log.error("AppletGuide.md is missing from the agent")
@@ -19,7 +19,7 @@ enum AppletTools {
     }
 
     do {
-      return try String(contentsOf: url, encoding: .utf8)
+      return try String(contentsOf: url, encoding: .utf8) + "\n\n" + TheseusPlugin.appletDesign
     } catch {
       log.error("Could not read AppletGuide.md: \(error.localizedDescription, privacy: .public)")
       return "AppletGuide.md did not read (\(error.localizedDescription)), so you have no guide to building this applet. Tell the user so before anything else."

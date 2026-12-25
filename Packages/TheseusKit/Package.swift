@@ -30,7 +30,7 @@ let package = Package(
   targets: [
     // Where Theseus keeps its files and how it reads and writes them; Foundation only, so every process and extension can link it.
     .target(name: "TheseusStorage"),
-    .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "TheseusStorage"]),
+    .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "TheseusStorage"], resources: [.copy("Plugin/theseus")]),
     // The account's plan usage and credits, their history on disk and the widgets' curves drawn from it, for the app and the agent.
     .target(name: "Usage", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "StatsSnapshot", "TheseusStorage"]),
     // Theseus's logic that needs no UI framework, so it builds and tests without the app.

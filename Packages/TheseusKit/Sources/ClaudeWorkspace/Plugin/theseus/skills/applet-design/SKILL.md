@@ -1,0 +1,77 @@
+---
+name: applet-design
+description: "Use before writing or changing the views of a Theseus applet (a folder with an applet.json and Swift files), so it looks and behaves like part of a Mac app. For a standalone Mac app, use mac-assed-mac-app."
+---
+
+# Mac conventions for applets
+
+Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI controls, system behavior, no custom chrome. Rule ids match the mac-assed-mac-app skill, so a review can cite them.
+
+## Where it runs
+
+| | Viewer tab (`ViewerTab`) | Dock (`AppletWindow`) |
+|---|---|---|
+| Window and menu bar | Theseus's; the tab has neither | its own windows, and a stock menu bar the applet cannot add to |
+| `.toolbar`, `.searchable`, `.navigationTitle` | show nothing; put the controls in a row above the content | draw in the window's toolbar |
+| Size | the Viewer can be a narrow side panel or a whole window | the person resizes the window |
+
+## Commands
+- M2 Every command has a visible route: a toolbar item in a Dock window, a control in the row above the content in a tab. Commands on items are also in the item's context menu.
+- M3 Commands act on the selection and disable, never hide, when they don't apply: `.disabled(selection.isEmpty)`.
+- M4 Titles use title case, end in an ellipsis when the command needs more input (Export…), and toggles rename themselves (Show Details / Hide Details).
+- M6 Give frequent commands a `.keyboardShortcut`, never a standard one (Command-N, O, S, W, Q, Z, A, C, X, V, F, G, H, M, comma) with another meaning.
+
+## Keyboard
+- K1 Every action is reachable by keyboard; Tab moves focus; Return and Esc press the `.keyboardShortcut(.defaultAction)` and `.cancelAction` buttons.
+- K2 (C) Lists are `List` or `Table` with `selection:`: arrows move, Command-A selects all, Command-click and Shift-click extend, Delete removes (`.onDeleteCommand`), Return or double-click opens (`contextMenu(forSelectionType:menu:primaryAction:)`).
+- K4 Text entry uses `TextField` and `TextEditor`, never a custom key handler for typing.
+
+## Selection and focus
+- S1 S2 S3 (C) `List` and `Table` draw selection gray when unfocused, a ring on the right-clicked row without changing the selection, and the focus ring; prefer them to stacks of rows.
+- S4 (C) Hierarchies use `OutlineGroup` in a `List` or `Table(_:children:)`.
+- S5 (C) A sidebar listing entries has a filter field matching on the title.
+
+## Look
+- L1 System controls, the system font through text styles (`.font(.headline)`, never `.system(size:)`), SF Symbols, and semantic colors (`.primary`, `.secondary`, `.tint`). No hard-coded colors, materials, shadows or corner radii.
+- L2 Laid out for a pointer and a keyboard: regular control sizes, split views (`NavigationSplitView`, `HSplitView`), no `NavigationStack` push navigation, oversized buttons, full-size sheets or bottom tab bars.
+- L3 Every icon-only button has a `.help` tooltip.
+- L4 Dark Mode, the accent color, Reduce Motion and Increase Contrast all work, which semantic colors and `@Environment(\.accessibilityReduceMotion)` give.
+- L6 Static text worth copying (values, paths, errors) has `.textSelection(.enabled)`.
+- L7 Controls look the way the system draws them. When a request (a screenshot, a mockup, "make it look like X") needs custom drawing or restyles a stock control, say so before building and offer the closest stock control. Build the custom look only if the person insists, as one reusable view in a file of its own.
+- L8 Two to four choices are a segmented `Picker` (`.pickerStyle(.segmented)`); more are a pop-up (`.pickerStyle(.menu)`).
+- L9 Words cost. Labels are as short as stays clear. No eyebrow, footer or summary text, no subtitle restating the title, and no explanatory text unless asked.
+- L10 (C) Icon-only table columns, such as a status or an On switch, go first and are as narrow as their header.
+- L11 Layout is declarative: stacks, `Grid`, `ViewThatFits`, `.frame(minWidth:idealWidth:maxWidth:)` and `.layoutPriority`, set once. No `GeometryReader` arithmetic, sizing in `onAppear` or per-frame layout code; when a layout seems to need it, say so before writing it.
+
+## Dialogs and settings
+- D1 Confirmations are `.confirmationDialog` or `.alert` with verb buttons (Delete, not OK) and `role: .destructive` where it applies. An action that can be undone needs no confirmation.
+- D2 Settings apply at once, with no OK or Apply button, and live in a data file (`@AppletFile("settings")`). A few options go in a popover or menu from one button; many go in a grouped `Form` (`.formStyle(.grouped)`) in their own `AppletWindow` or `ViewerTab`. Never in a sheet.
+- D3 Applets cannot open the person's files. In the Dock, files arrive by drag and drop as attachments.
+
+## System integration
+- I1 (C) In the Dock, register an undo for every change to data through `@Environment(\.undoManager)`, with `setActionName` (Undo Rename), so Edit > Undo works. `RecordBrowser` already does.
+- I2 (C) Values people reuse have Copy in their context menu, through `theseus.copy(_:)`.
+- I3 (C) Lists people order themselves reorder by dragging (`.onMove`).
+- I5 Every control has an accessibility label: icon buttons through `Label` or `.accessibilityLabel`, custom views through `.accessibilityElement` with a label. Claude's tools read and press the applet through these, so an unlabeled control is one Claude cannot find.
+
+## Code
+- E1 Never `try?` or `try!`. Use do/catch, and `theseus.log` the error unless the failure is an expected miss.
+
+## Tells
+Any of these fails on its own:
+- A hamburger menu.
+- A hand cursor on buttons (`.pointerStyle(.link)`, `NSCursor.pointingHand`).
+- A toast or banner where an alert or plain status text belongs.
+- Custom title bars, window controls or scroll bars, or controls drawn from shapes.
+- `.onTapGesture` on text or shapes standing in for a `Button`.
+- A `NavigationStack` back button standing in for a sidebar or split view.
+- Settings in a sheet or in a file the person edits by hand.
+- Context menu items hidden instead of disabled.
+- Hierarchies built from stacked `DisclosureGroup`s.
+
+## Runtime check
+When you have the tab or window tools (`computer`, `read_page`), look at each change to the layout once it has built, before replying:
+- Take a screenshot and read the elements.
+- Look for truncated or clipped text, collapsed or oversized columns, overlapping views and empty panes.
+- Use what you changed: click it, open its context menu, Tab through it.
+- Fix what you find, then check again.

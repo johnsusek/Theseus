@@ -120,7 +120,7 @@ The applet keeps running when you add a capability, but calls that need it fail 
 
 ## Mac conventions
 
-Build the applet the way a Mac app is built: stock controls, `NavigationSplitView` for a sidebar, `Table` for rows with columns, `.toolbar` for commands, `.searchable` for search, `.inspector` for details, `Form` for settings, and context menus on rows. No custom chrome, colors or drawn controls, no iOS navigation stacks, no oversized buttons.
+Build the applet the way a Mac app is built: stock controls, `NavigationSplitView` for a sidebar, `Table` for rows with columns, `.toolbar` for commands, `.searchable` for search, `.inspector` for details, and context menus on rows. The Mac conventions at the end of this guide apply to every view you write.
 
 ## The first build
 
