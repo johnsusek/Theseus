@@ -26,7 +26,7 @@ public struct Handoff: Equatable, Sendable {
     do {
       names = try FileManager.default.contentsOfDirectory(atPath: root.path)
     } catch {
-      if (error as? CocoaError)?.code != .fileReadNoSuchFile { log.error("Could not list \(root.path) for a handoff: \(error.localizedDescription)") }
+      if (error as? CocoaError)?.code != .fileReadNoSuchFile { log.error("Could not list \(root.path, privacy: .public) for a handoff: \(error.localizedDescription, privacy: .public)") }
 
       return nil
     }
@@ -41,7 +41,7 @@ public struct Handoff: Equatable, Sendable {
       text = try String(contentsOf: file, encoding: .utf8)
       modified = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     } catch {
-      log.error("Could not read \(file.path): \(error.localizedDescription)")
+      log.error("Could not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return nil
     }
 

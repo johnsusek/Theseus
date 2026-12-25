@@ -4,7 +4,7 @@ import TheseusCore
 /// Puts up an error as a sheet on `window`, bringing the window forward, or logs it when there is no window to show it on.
 @MainActor
 package func showError(_ error: any Error, as title: String, on window: NSWindow?) {
-  guard let window else { return log.error("\(title): \(error.localizedDescription)") }
+  guard let window else { return log.error("\(title, privacy: .public): \(error.localizedDescription, privacy: .public)") }
 
   let alert = NSAlert()
   alert.alertStyle = .warning

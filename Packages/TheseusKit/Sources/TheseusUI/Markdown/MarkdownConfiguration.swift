@@ -26,7 +26,7 @@ extension MarkdownEditorConfiguration {
 
       return try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
     } catch {
-      log.error("Emoji shortcodes failed to load: \(error)")
+      log.error("Emoji shortcodes failed to load: \(error, privacy: .public)")
       return [:]
     }
   }()

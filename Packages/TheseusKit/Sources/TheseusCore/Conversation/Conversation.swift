@@ -94,7 +94,7 @@ public final class Conversation {
     do {
       try workspace.changeSettings(of: session) { $0 = SessionSettings(transcript: session.transcript, fallback: ConversationPickState.lastChosen, models: InitializeInfo.Model.lastReported) }
     } catch {
-      log.error("Could not save recorded settings: \(error.localizedDescription)")
+      log.error("Could not save recorded settings: \(error.localizedDescription, privacy: .public)")
     }
   }
 
@@ -360,7 +360,7 @@ public final class Conversation {
       } catch let kept as ClaudeWorktree.Kept {
         await worktreeKept(kept)
       } catch {
-        log.error("Could not discard a blank session: \(error.localizedDescription)")
+        log.error("Could not discard a blank session: \(error.localizedDescription, privacy: .public)")
       }
     }
   }

@@ -114,7 +114,7 @@ public final class QuitCoordinator {
         let live = try await services.workspace.open(session, configure: SessionOptions.configureLaunch)
         try await live.send(prompt, initiator: .quitAutoResume)
       } catch {
-        log.error("Could not resume \(session.id): \(error.localizedDescription)")
+        log.error("Could not resume \(session.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
         let content = UNMutableNotificationContent()
         content.title = String(localized: .notificationResumeFailed)
         content.subtitle = session.title ?? session.lastPrompt ?? ""

@@ -23,7 +23,7 @@ enum LinkConsent {
       let shown = ContinuousClock.now
       guard let alert = CFUserNotificationCreate(nil, 0, kCFUserNotificationNoteAlertLevel, &failure, keys as CFDictionary), failure == 0,
             CFUserNotificationReceiveResponse(alert, 0, &response) == 0 else {
-        log.error("Link question not shown (\(failure))")
+        log.error("Link question not shown (\(failure, privacy: .public))")
         return false
       }
 

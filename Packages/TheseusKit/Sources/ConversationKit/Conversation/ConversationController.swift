@@ -278,7 +278,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
         do {
           try await live.engine.setPromptSuggestionsPaused(!isShown)
         } catch {
-          log.error("Could not pause prompt suggestions: \(error.localizedDescription)")
+          log.error("Could not pause prompt suggestions: \(error.localizedDescription, privacy: .public)")
         }
       }
     }
@@ -437,7 +437,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
     guard let live else { return }
 
-    for issue in live.issues.dropFirst(loggedIssues) { log.error("\(issue)") }
+    for issue in live.issues.dropFirst(loggedIssues) { log.error("\(issue, privacy: .public)") }
 
     loggedIssues = live.issues.count
   }
@@ -621,7 +621,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   /// An Agent call's row opens the subagent it started, which lists under this session.
   private func openAgent(_ toolUseId: String) {
     guard let agent = session?.children.first(where: { $0.agent?.toolUseId == toolUseId }) else {
-      log.error("No subagent session for the Agent call \(toolUseId)")
+      log.error("No subagent session for the Agent call \(toolUseId, privacy: .public)")
       return NSSound.beep()
     }
 

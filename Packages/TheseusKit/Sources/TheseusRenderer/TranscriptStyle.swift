@@ -303,7 +303,7 @@ public enum TranscriptStyle {
       attachment.image = image
       attachment.bounds = CGRect(x: 0, y: ((font.capHeight - image.size.height) / 2).rounded(), width: image.size.width, height: image.size.height)
     } else {
-      log.error("No SF Symbol named \(name)")
+      log.error("No SF Symbol named \(name, privacy: .public)")
     }
 
     symbols[key] = attachment

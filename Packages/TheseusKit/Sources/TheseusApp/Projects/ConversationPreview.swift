@@ -188,7 +188,7 @@ final class ConversationPreview: NSViewController {
 
       // Shown in place of the transcript, and not tried again until the conversation is picked again.
       if let failure {
-        log.error("Could not load the preview's history: \(failure.localizedDescription)")
+        log.error("Could not load the preview's history: \(failure.localizedDescription, privacy: .public)")
         self.generation += 1
         note.stringValue = String(localized: .Shared.conversationLoadFailed)
         note.isHidden = false

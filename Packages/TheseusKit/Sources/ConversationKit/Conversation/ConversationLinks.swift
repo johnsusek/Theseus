@@ -87,7 +87,7 @@ package struct ConversationLinks {
     let project = conversation.project
     let projects = workspace.projects.filter { $0.path == project } + workspace.projects.filter { $0.path != project }
     guard let mentioned = projects.lazy.flatMap(\.sessions).first(where: { $0.title == title || $0.rowTitle == title }) else {
-      log.error("No session titled \(title)")
+      log.error("No session titled \(title, privacy: .public)")
       return NSSound.beep()
     }
 

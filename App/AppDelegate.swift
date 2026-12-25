@@ -187,7 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     do {
       try await workspace.reload()
     } catch {
-      log.error("Could not scan the Claude projects: \(error.localizedDescription)")
+      log.error("Could not scan the Claude projects: \(error.localizedDescription, privacy: .public)")
     }
   }
 
