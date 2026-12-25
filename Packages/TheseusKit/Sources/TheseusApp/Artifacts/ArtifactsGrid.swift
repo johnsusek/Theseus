@@ -32,7 +32,7 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
     collection.delegate = self
     collection.isSelectable = true
     collection.backgroundColors = [.clear]
-    collection.setAccessibilityLabel(String(localized: .sidebarArtifacts))
+    collection.setAccessibilityLabel(String(localized: .sidebarLibrary))
     collection.onDoubleClick = { [unowned self] index in onOpen(artifact(at: index)) }
     collection.onOpen = { [unowned self] in
       guard let index = collection.selectionIndexPaths.first else { return }

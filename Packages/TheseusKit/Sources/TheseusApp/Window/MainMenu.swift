@@ -179,7 +179,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.tag),
       item(.sidebarRun, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.run.tag),
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "4", tag: SidebarKind.triggers.tag),
-      item(.sidebarArtifacts, #selector(ProjectSplitController.showSidebarKind(_:)), "5", tag: SidebarKind.artifacts.tag),
+      item(.sidebarLibrary, #selector(ProjectSplitController.showSidebarKind(_:)), "5", tag: SidebarKind.artifacts.tag),
       item(.sidebarSearch, #selector(ProjectSplitController.showSidebarKind(_:)), "6", tag: SidebarKind.search.tag),
       item(.sidebarMemories, #selector(ProjectSplitController.showSidebarKind(_:)), "7", tag: SidebarKind.memories.tag),
       item(.sidebarSkills, #selector(ProjectSplitController.showSidebarKind(_:)), "8", tag: SidebarKind.skills.tag),

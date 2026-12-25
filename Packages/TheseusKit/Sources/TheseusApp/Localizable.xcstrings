@@ -248,7 +248,7 @@
     },
     "projects.artifacts.none": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Artifact Selected" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Nothing Selected" } } }
     },
     "projects.artifacts.appletNote": {
       "extractionState": "manual",
@@ -280,11 +280,11 @@
     },
     "projects.artifacts.count.one": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "1 artifact" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "1 item" } } }
     },
     "projects.artifacts.count.many": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld artifacts" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld items" } } }
     },
     "projects.column.conversation": {
       "extractionState": "manual",
@@ -1059,7 +1059,7 @@
     },
     "projects.section.artifacts": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Artifacts" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Library" } } }
     },
     "projects.section.run": {
       "extractionState": "manual",
@@ -1218,7 +1218,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Artifacts"
+            "value": "No Items"
           }
         }
       }
@@ -4979,16 +4979,13 @@
         }
       }
     },
-    "sidebar.artifacts": {
+    "sidebar.applets": {
       "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Artifacts"
-          }
-        }
-      }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Applets" } } }
+    },
+    "sidebar.pages": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Pages" } } }
     },
     "toolbar.statusSessions": {
       "extractionState": "manual",

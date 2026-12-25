@@ -2,9 +2,10 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// A project window's artifacts list: the folders in the project with an `artifact.json` or `applet.json`, then the library's, narrowed by the filter
-/// text, the bookmarked artifacts first under Bookmarks. It draws as icons or rows, as the window's choice says, and a double click or
-/// Return shows an artifact in the Viewer. The rows' selection is the list's in both, so the grid's follows it.
+/// A project window's Library list: the folders in the project with an `artifact.json` or `applet.json`, and the library's applets, pages
+/// under Pages and applets under Applets, narrowed by the filter text, the bookmarked ones first under Bookmarks. It draws as icons
+/// or rows, as the window's choice says, and a double click or Return shows one in the Viewer. The rows' selection is the list's in
+/// both, so the grid's follows it.
 final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("artifact")
   var onSelect: (LocalArtifact) -> Void = { _ in }
@@ -33,7 +34,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
   init(discovery: ProjectFiles, window: ProjectWindowState, bookmarks: BookmarkStore) {
     self.discovery = discovery
     self.window = window
-    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.doubleClick, .returnKey], bookmarks: bookmarks, id: \.folder.path)
+    super.init(label: String(localized: .sidebarLibrary), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.doubleClick, .returnKey], bookmarks: bookmarks, id: \.folder.path)
     grid.onOpen = { [unowned self] in onSelect($0) }
     grid.onSelect = { [unowned self] artifact in
       guard let artifact else { return outline.deselectAll(nil) }
@@ -172,10 +173,10 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     grid.show(bookmarking(sections()), selected: selectedFolder)
   }
 
-  /// The project's artifacts the filter text matches, under a header while the library has some, then the library's.
+  /// The project's and the library's items the filter text matches, pages under Pages, then applets under Applets.
   override func sections() -> [Section] {
-    let library = artifacts(libraryArtifacts, matching: query)
-    return [Section(library.isEmpty ? nil : String(localized: .sidebarArtifacts), rows: artifacts(all ?? [], matching: query)), Section(String(localized: .sidebarLibrary), rows: library)]
+    let found = artifacts((all ?? []) + libraryArtifacts, matching: query)
+    return [Section(String(localized: .sidebarPages), rows: found.filter { !$0.isApplet }), Section(String(localized: .sidebarApplets), rows: found.filter(\.isApplet))]
   }
 
   override func lines(of artifact: LocalArtifact) -> Int { 2 }

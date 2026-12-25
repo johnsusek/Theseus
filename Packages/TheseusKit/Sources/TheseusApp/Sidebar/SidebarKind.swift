@@ -27,7 +27,7 @@ enum SidebarKind: String, CaseIterable {
     case .files: String(localized: .sidebarFiles)
     case .triggers: String(localized: .sidebarTriggers)
     case .memories: String(localized: .sidebarMemories)
-    case .artifacts: String(localized: .sidebarArtifacts)
+    case .artifacts: String(localized: .sidebarLibrary)
     case .run: String(localized: .sidebarRun)
     case .search: String(localized: .sidebarSearch)
     case .skills: String(localized: .sidebarSkills)
