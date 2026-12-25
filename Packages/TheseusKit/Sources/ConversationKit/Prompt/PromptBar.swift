@@ -136,6 +136,7 @@ final class PromptBar: NSView, NSMenuDelegate {
     fast.contentTintColor = .controlAccentColor
     fast.toolTip = String(localized: .menuConversationFastMode)
     effort.toolTip = withShortcut(String(localized: .menuConversationEffort), #selector(ConversationController.pickNextEffort(_:)))
+    transcript.toolTip = withShortcut(String(localized: .menuViewTranscript), #selector(ConversationController.pickNextTranscriptLevel(_:)))
 
     meter.setAccessibilityLabel(String(localized: .promptContext))
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))

@@ -207,7 +207,9 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       menu(.Shared.menuViewTranscript, [
         item(.Shared.menuViewTranscriptNormal, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
         item(.Shared.menuViewTranscriptVerbose, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.verbose.rawValue),
-        item(.Shared.menuViewTranscriptEverything, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
+        item(.Shared.menuViewTranscriptEverything, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue),
+        .separator(),
+        item(.menuViewTranscriptNext, #selector(ConversationController.pickNextTranscriptLevel(_:)), "o", [.command, .shift])
       ]),
       menu(.menuViewLens, TranscriptLens.allCases.enumerated().map { index, lens in
         let item = NSMenuItem(title: lens.title, action: #selector(ProjectWindowController.showLens(_:)), keyEquivalent: "")

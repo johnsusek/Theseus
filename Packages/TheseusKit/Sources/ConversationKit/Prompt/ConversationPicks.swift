@@ -203,6 +203,23 @@ extension ConversationController {
     }
   }
 
+  /// Moves this conversation to the next transcript level, back to Normal after Everything. Landing on the project's level drops
+  /// the conversation's own pick, so it follows View > Transcript again. Counts from the saved level, which the transcript takes
+  /// on a later pass, so repeated presses advance.
+  @objc package func pickNextTranscriptLevel(_ sender: Any?) {
+    guard let session else { return }
+
+    let projectLevel = host.transcriptLevel(in: project)
+    let current = session.transcriptLevel.flatMap(TranscriptLevel.init) ?? projectLevel
+    let next = TranscriptLevel(rawValue: current.rawValue + 1) ?? .normal
+
+    do {
+      try host.workspace.setTranscriptLevel(next == projectLevel ? nil : next.rawValue, of: session)
+    } catch {
+      report(error, as: String(localized: .conversationTranscriptLevelFailed))
+    }
+  }
+
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
   func pickItem(_ title: String, _ action: Selector, _ value: String?) -> NSMenuItem {
     let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
@@ -307,6 +324,8 @@ extension ConversationController {
       guard let session, session.customModel == nil else { return false }
 
       return canPick && conversation.appliedPicks.model?.supportedEffortLevels?.isEmpty == false
+    case #selector(pickNextTranscriptLevel(_:)):
+      return session != nil
     case #selector(pickPermissionMode(_:)):
       menuItem.state = pick == conversation.appliedPicks.settings.permissionMode?.rawValue ? .on : .off
       return canPick

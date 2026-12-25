@@ -2809,6 +2809,18 @@
         }
       }
     },
+    "menu.view.transcript.next": {
+      "comment": "View > Transcript item that moves the conversation in front to the next transcript level, back to Normal after Everything.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Level"
+          }
+        }
+      }
+    },
     "menu.view.sortBy": {
       "extractionState": "manual",
       "localizations": {
