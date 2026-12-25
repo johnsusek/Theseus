@@ -313,7 +313,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     projectPopover.close()
     sessionPopover.close()
-    changedFilesPopover.toggle(from: sender as? PullDownButton, in: window) { [unowned self] in ChangedFilesPicker(root: project, git: files.git, onPick: files.onSelect) }
+    changedFilesPopover.toggle(from: sender as? PullDownButton, in: window) { [unowned self] in ChangedFilesPicker(root: project, git: files.git, onPick: files.onOpen) }
   }
 
   /// The prompt's plan usage popover. Opening it reads the limits again.
