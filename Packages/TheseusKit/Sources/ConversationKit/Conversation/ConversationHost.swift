@@ -51,6 +51,8 @@ package protocol ConversationHost: AnyObject {
   var picksMode: Bool { get }
   /// Whether a blank conversation shows the handoffs at the roots of its project and added folders.
   var showsStartScreen: Bool { get }
+  /// The starred prompts, which a prompt's star and menu item toggle and the start screen offers; nil for a host without them.
+  var favoritePrompts: FavoritePrompts? { get }
   /// The session a relaunch would reopen the conversation with changed.
   func restorableSessionChanged()
 }
@@ -66,6 +68,7 @@ package extension ConversationHost {
   var blankPlaceholder: String? { nil }
   var picksMode: Bool { true }
   var showsStartScreen: Bool { false }
+  var favoritePrompts: FavoritePrompts? { nil }
   func restorableSessionChanged() {}
 }
 

@@ -212,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
     let drafts = services.sessionStores.drafts.files.map { ($0.url, $0.readError) }
 
-    for (file, error) in [(services.sessionStores.viewer.url, services.sessionStores.viewer.readError), (services.projectStates.url, services.projectStates.readError)] + drafts {
+    for (file, error) in [(services.sessionStores.viewer.url, services.sessionStores.viewer.readError), (services.projectStates.url, services.projectStates.readError), (services.favoritePrompts.url, services.favoritePrompts.readError)] + drafts {
       guard let error else { continue }
 
       let alert = NSAlert()

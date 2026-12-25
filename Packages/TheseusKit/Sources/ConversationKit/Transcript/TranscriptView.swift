@@ -29,6 +29,8 @@ package final class TranscriptView: NSView {
   var onOpenAgent: (String) -> Void = { _ in }
   /// A subagent's prompts have no place in a session to fork from.
   package var canFork = true
+  /// The starred prompts a prompt's star and menu item toggle; nil where prompts offer no star, as in a subagent's conversation.
+  var favorites: FavoritePrompts?
   /// Off while another process has the session open, since a prompt sent again restarts the session's process.
   package var canEdit = true
   /// Off while the session is busy, since another version shows only once the session's process is closed.
@@ -95,7 +97,8 @@ package final class TranscriptView: NSView {
   private var imageSize = TranscriptSettings.shared.imageSize
   private lazy var hover = TranscriptHoverAccessories(textView: textView, frame: { [unowned self] in frame(of: $0) }) { [unowned self] element, prompt in
     let commands = promptCommands(for: element, prompt: prompt)
-    return PromptActionsView(elementId: element.id, text: prompt, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
+    // A prompt of attachments alone has no text to star.
+    return PromptActionsView(elementId: element.id, text: prompt, favorites: prompt.allSatisfy(\.isWhitespace) ? nil : favorites, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
   }
   private var suspendedScroll: SavedScroll?
   private var backfill: Task<Void, Never>?
@@ -652,6 +655,7 @@ package final class TranscriptView: NSView {
     case edit(turn: Int, messageId: String, prompt: String)
     case fork(messageId: String)
     case version(turn: Int, promptId: String)
+    case favorite(prompt: String)
   }
 
   /// The commands a prompt offers, and its place among its versions.
@@ -686,6 +690,12 @@ package final class TranscriptView: NSView {
     case .version(let turn, let promptId):
       stepped = (turn, promptId)
       onShowVersion(promptId)
+    case .favorite(let prompt):
+      do {
+        try favorites?.toggle(prompt)
+      } catch {
+        showError(error, as: String(localized: .favoritesChangeFailed), on: window)
+      }
     }
   }
 
@@ -693,10 +703,13 @@ package final class TranscriptView: NSView {
     if let command = sender.representedObject as? PromptCommand { run(command) }
   }
 
-  /// A prompt's commands as menu items: Edit Prompt, Fork from Here, and the versions on either side of the one shown.
+  /// A prompt's commands as menu items: Edit Prompt, Fork from Here, Add to or Remove from Favorites, and the versions on either side
+  /// of the one shown.
   private func promptItems(for element: TranscriptElement, prompt: String) -> [NSMenuItem] {
     let commands = promptCommands(for: element, prompt: prompt)
     var entries: [(LocalizedStringResource, PromptCommand?)] = [(.transcriptEditPromptMenu, commands.edit), (.transcriptForkFromHere, commands.fork)]
+
+    if let favorites, !prompt.allSatisfy(\.isWhitespace) { entries.append((favorites.contains(prompt) ? .favoritesRemove : .favoritesAdd, .favorite(prompt: prompt))) }
 
     if let versions = commands.versions, commands.steps {
       let earlier = versions.index > 0 ? versions.ids[versions.index - 1] : nil

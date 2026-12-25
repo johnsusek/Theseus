@@ -151,17 +151,19 @@ final class VersionsMenuView: NSView, CardContent {
   }
 }
 
-/// The buttons under the prompt bubble the pointer is on: Copy, Edit to send it again from the same point, and Fork from Here to fork
-/// after its turn.
+/// The buttons under the prompt bubble the pointer is on: Copy, Edit to send it again from the same point, Fork from Here to fork
+/// after its turn, and the star that adds it to or removes it from the favorites.
 final class PromptActionsView: NSView {
   let elementId: String
   private let text: String
+  private let favorites: FavoritePrompts?
   private let onEdit: (() -> Void)?
   private let onFork: (() -> Void)?
 
-  init(elementId: String, text: String, onEdit: (() -> Void)?, onFork: (() -> Void)?) {
+  init(elementId: String, text: String, favorites: FavoritePrompts?, onEdit: (() -> Void)?, onFork: (() -> Void)?) {
     self.elementId = elementId
     self.text = text
+    self.favorites = favorites
     self.onEdit = onEdit
     self.onFork = onFork
     super.init(frame: .zero)
@@ -170,6 +172,7 @@ final class PromptActionsView: NSView {
       symbolButton("doc.on.doc", label: String(localized: .transcriptCopy), target: self, action: #selector(copyPrompt(_:))),
       onEdit.map { _ in symbolButton("pencil", label: String(localized: .transcriptEditPrompt), target: self, action: #selector(edit)) },
       onFork.map { _ in symbolButton("arrow.branch", label: String(localized: .transcriptForkFromHere), target: self, action: #selector(fork)) },
+      favorites.map { _ in symbolButton("star", label: "", target: self, action: #selector(toggleFavorite)) },
     ].compactMap { $0 }
 
     for (index, button) in buttons.enumerated() {
@@ -178,6 +181,17 @@ final class PromptActionsView: NSView {
     }
 
     frame.size = NSSize(width: Double(buttons.count) * 26 - 4, height: 18)
+
+    guard let favorites, let star = buttons.last else { return }
+
+    keepCurrent(self) { [text, weak star] _ in
+      guard let star else { return }
+
+      let isFavorite = favorites.contains(text)
+      let label = String(localized: isFavorite ? .favoritesRemove : .favoritesAdd)
+      star.image = NSImage(systemSymbolName: isFavorite ? "star.fill" : "star", accessibilityDescription: label)
+      star.toolTip = label
+    }
   }
 
   @available(*, unavailable)
@@ -188,6 +202,15 @@ final class PromptActionsView: NSView {
   @objc private func edit() { onEdit?() }
 
   @objc private func fork() { onFork?() }
+
+  /// The star follows the favorites, so a change from the context menu or another window shows on it too.
+  @objc private func toggleFavorite() {
+    do {
+      try favorites?.toggle(text)
+    } catch {
+      showError(error, as: String(localized: .favoritesChangeFailed), on: window)
+    }
+  }
 }
 
 /// Under the prompts queued behind the running turn, flush with their bubbles' right edge: Edit, which takes them back into the draft,

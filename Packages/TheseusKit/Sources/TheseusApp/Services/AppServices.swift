@@ -26,6 +26,8 @@ public final class AppServices {
   public let sessionStores: SessionStores
   private(set) lazy var bookmarkStore = BookmarkStore(directory: AppPaths.support)
   public private(set) lazy var projectStates = ProjectStates(directory: AppPaths.support)
+  /// The prompts starred in any window, which every project's start screen offers.
+  public private(set) lazy var favoritePrompts = FavoritePrompts(directory: AppPaths.support)
   public private(set) lazy var applets = AppletRuntime(services: self)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(runtime: applets)
   public let appletProcesses = AppletProcesses()

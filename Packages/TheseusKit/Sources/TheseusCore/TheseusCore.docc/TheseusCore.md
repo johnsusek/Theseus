@@ -30,6 +30,11 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``Handoff``
 - ``HandoffTask``
 
+### Favorite Prompts
+
+- ``FavoritePrompt``
+- ``FavoritePrompts``
+
 ### Prompt Drafts and Attachments
 
 - ``Draft``

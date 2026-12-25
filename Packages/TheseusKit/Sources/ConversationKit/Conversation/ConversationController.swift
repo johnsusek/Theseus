@@ -127,6 +127,14 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     content.transcript.cards.onEditQueued = { [unowned self] in editQueued() }
     content.startScreen.onOpen = { [unowned self] in host.open(.file($0), for: self) }
     content.startScreen.onSend = { [unowned self] in send($0) }
+    content.startScreen.favoriteStore = host.favoritePrompts
+    content.transcript.favorites = host.favoritePrompts
+    keepCurrent(self) { controller in
+      guard !controller.isClosed else { return }
+
+      let favorites = controller.host.favoritePrompts?.all ?? []
+      controller.content.startScreen.favorites = controller.showsStart ? favorites : []
+    }
     content.prompt.bar.worktree.target = self
     content.prompt.bar.worktree.action = #selector(toggleWorktree(_:))
     content.prompt.bar.meter.target = self
@@ -253,6 +261,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   private func attach(_ session: Session) {
     conversation.attach(session)
     content.transcript.canFork = session.agent == nil
+    content.transcript.favorites = session.agent == nil ? host.favoritePrompts : nil
     restorableSessionId = session.id
 
     observeSession()
@@ -508,8 +517,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
   // MARK: Start
 
-  /// A blank conversation on screen, in a host that asks for it, shows the handoffs found at its roots, read off the main actor each
-  /// time it comes up. Anything sent takes it down.
+  /// A blank conversation on screen, in a host that asks for it, shows the favorite prompts and the handoffs found at its roots, read
+  /// off the main actor each time it comes up. Anything sent takes it down.
   private func refreshStartScreen() {
     let wanted = host.showsStartScreen && !isClosed && display.isShown && !display.isLoadingHistory && isBlank && sent.isEmpty && session?.agent == nil && session?.owner == nil
     guard wanted != showsStart else { return }
@@ -518,6 +527,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     handoffLoad?.cancel()
     handoffLoad = nil
     content.startScreen.handoffs = []
+    content.startScreen.favorites = wanted ? host.favoritePrompts?.all ?? [] : []
     guard wanted else { return }
 
     let roots = [project] + host.workspace.addedFolders(for: project)
