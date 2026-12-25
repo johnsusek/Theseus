@@ -153,7 +153,7 @@ struct WorkspaceTests {
     #expect(workspace.session("d")?.closing == nil)
   }
 
-  @Test func tailReadsEarlyStopsContextAndWakeups() throws {
+  @Test func tailReadsWakeups() throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     func prompt(_ text: String, _ position: Int) -> JSONValue { ["type": "user", "turnPosition": .number(Double(position)), "cwd": "/tmp/repo", "message": ["role": "user", "content": .string(text)]] }
     func reply(_ text: String, cached: Double) -> JSONValue {
@@ -170,10 +170,10 @@ struct WorkspaceTests {
     try writeTranscript("d", folder: "-tmp-repo", lines: [prompt("Go", 1), reply("Looping.", cached: 100), scheduled, interruption, prompt("Again", 2), ended, reply("Done.", cached: 200)], age: 0)
 
     func tail(_ id: String) throws -> TurnTail { try #require(try TranscriptSummary.read(projectsDirectory.appending(path: "-tmp-repo/\(id).jsonl"))).tail }
-    #expect(try tail("a") == TurnTail(stop: .interrupted, contextTokens: 915, model: "claude-test"))
-    #expect(try tail("b") == TurnTail(stop: .failed, contextTokens: 915, model: "claude-test"))
-    #expect(try tail("c") == TurnTail(contextTokens: 1515, model: "claude-test", wakeup: Date(timeIntervalSince1970: 1_784_737_560)))
-    #expect(try tail("d") == TurnTail(contextTokens: 215, model: "claude-test"))
+    #expect(try tail("a") == TurnTail())
+    #expect(try tail("b") == TurnTail())
+    #expect(try tail("c") == TurnTail(wakeup: Date(timeIntervalSince1970: 1_784_737_560)))
+    #expect(try tail("d") == TurnTail())
   }
 
   @Test func longLastReplyKeepsTheLastPromptAndClosing() async throws {

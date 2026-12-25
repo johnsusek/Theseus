@@ -2554,17 +2554,6 @@
         }
       }
     },
-    "menu.view.hideStatusLine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Status Line"
-          }
-        }
-      }
-    },
     "menu.view.hideSidebar": {
       "extractionState": "manual",
       "localizations": {
@@ -2761,17 +2750,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Last Prompt"
-          }
-        }
-      }
-    },
-    "menu.view.showStatusLine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Status Line"
           }
         }
       }

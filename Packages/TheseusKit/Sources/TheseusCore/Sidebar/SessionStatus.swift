@@ -132,12 +132,12 @@ extension Session {
 public enum SessionMark: Equatable {
   /// Waiting on the user.
   case waiting
+  /// Waiting on the user to approve a plan.
+  case plan
   /// The last turn or the process failed.
   case failed
   /// Holding a reply not yet read.
   case unread
-  /// Idle until a wakeup it scheduled, which also stands in for the unread mark.
-  case scheduled(at: Date, isUnread: Bool)
   /// Working with nothing to count.
   case streaming
   /// Working through a task list, steps done of all its steps.
@@ -145,20 +145,13 @@ public enum SessionMark: Equatable {
   /// Waiting on background agents, finished of those started since the first turn that started one still running.
   case agents(done: Int, total: Int)
 
-  /// Nil when the session is finished and read with no wakeup ahead, or closed. Waiting on you comes first, then agents, then a task
-  /// list. Made from the session's `state`, with the counts of a working one.
+  /// Nil when the session is finished and read, or closed. Waiting on you comes first, then agents, then a task list. Made from the
+  /// session's `state`, with the counts of a working one.
   @MainActor
-  public init?(_ session: Session, now: Date = .now) {
-    let state = session.state
-
-    if RowStatus(state) == .finished, session.agent == nil, let wakeup = session.tail.wakeup, wakeup > now {
-      self = .scheduled(at: wakeup, isUnread: state.isUnread)
-      return
-    }
-
-    switch StatusMark(state) {
+  public init?(_ session: Session) {
+    switch StatusMark(session.state) {
     case nil: return nil
-    case .waiting: self = .waiting
+    case .waiting: self = session.request.map(RequestKind.init) == .plan ? .plan : .waiting
     case .failed: self = .failed
     case .unread: self = .unread
     case .running:
@@ -172,13 +165,12 @@ public enum SessionMark: Equatable {
     }
   }
 
-  /// The status mark it shows, with every working case as running. A scheduled wakeup shows unread while its reply is.
-  public var status: StatusMark? {
+  /// The status mark it shows, with every working case as running.
+  public var status: StatusMark {
     switch self {
-    case .waiting: .waiting
+    case .waiting, .plan: .waiting
     case .failed: .failed
     case .unread: .unread
-    case .scheduled(_, let isUnread): isUnread ? .unread : nil
     case .streaming, .tasks, .agents: .running
     }
   }
@@ -186,7 +178,7 @@ public enum SessionMark: Equatable {
   /// The share of the counted work done, from 0 to 1. Nil when nothing is counted.
   public var fraction: Double? {
     switch self {
-    case .tasks(let done, let total), .agents(let done, let total): Double(done) / Double(total)
+    case .tasks(let done, let total): Double(done) / Double(total)
     default: nil
     }
   }

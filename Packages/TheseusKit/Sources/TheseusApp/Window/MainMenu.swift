@@ -199,7 +199,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       projectsOnly(item(.projectsShowPreview, #selector(ProjectsWindowController.togglePreview(_:)))),
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
-      item(.menuViewShowStatusLine, #selector(SessionListCommands.toggleStatusLine(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
       item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:))),
       .separator(),

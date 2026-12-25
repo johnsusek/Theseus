@@ -120,6 +120,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``SessionActivityState``
 - ``RowStatus``
 - ``SessionMark``
+- ``SessionBadge``
 - ``StatusMark``
 - ``AttentionCounts``
 - ``AttentionSummary``

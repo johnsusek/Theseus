@@ -43,11 +43,11 @@ package struct ContextMeter: Equatable {
 
   package var fraction: Double { max > 0 ? min(Double(used) / Double(max), 1) : 0 }
 
-  /// Orange from half full, red from where the sidebar says the context is full.
+  /// Orange from half full, red from 80%.
   package var level: MeterRow.Level {
     switch fraction {
     case ..<0.5: .normal
-    case ..<Session.fullContext: .warning
+    case ..<0.8: .warning
     default: .critical
     }
   }

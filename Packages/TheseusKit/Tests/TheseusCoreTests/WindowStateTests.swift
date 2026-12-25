@@ -93,7 +93,6 @@ struct WindowStateTests {
     picked.sidebar.sessions.grouping = .status
     picked.sidebar.sessions.showsPrompt = false
     picked.sidebar.sessions.responseLines = 0
-    picked.sidebar.sessions.showsStatus = false
     picked.sidebar.showsFilterBar = false
     picked.sidebar.memoryOrder = .modified
     picked.sidebar.memoryGrouping = .date

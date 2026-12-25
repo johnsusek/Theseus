@@ -30,10 +30,6 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
   var onNest: ([Session], Session?) -> Void = { _, _ in }
   /// The question each session row had when the outline last asked its height.
   private var questions: [ObjectIdentifier: RowQuestion] = [:]
-  /// The session rows that had a status line then.
-  private var statusRows: Set<ObjectIdentifier> = []
-  /// The session rows that had a progress bar then.
-  private var barRows: Set<ObjectIdentifier> = []
   /// The session whose title is being edited in its row; the rows hold still until the edit ends.
   private var renaming: Session?
   /// The id of the folder whose name is being edited in its row.
@@ -465,34 +461,17 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
 
     let id = ObjectIdentifier(session)
     let question = session.rowQuestion
-    let hasStatus = hasStatusLine(session)
-    let hasBar = SidebarCell.hasBar(session)
     questions[id] = question
-
-    if hasStatus {
-      statusRows.insert(id)
-    } else {
-      statusRows.remove(id)
-    }
-
-    if hasBar {
-      barRows.insert(id)
-    } else {
-      barRows.remove(id)
-    }
-
-    return SidebarCell.height(style, rowSize, question: question, hasStatus: hasStatus, hasBar: hasBar)
+    return SidebarCell.height(style, rowSize, question: question)
   }
 
-  private func hasStatusLine(_ session: Session) -> Bool { style.hasStatusLine && !session.statusLine().isEmpty }
-
-  /// Gives new heights to the rows whose question, status line or progress bar came, went or changed since their height was last given.
+  /// Gives new heights to the rows whose question came, went or changed since their height was last given.
   private func noteRowHeights() {
     let rows = IndexSet((0..<outline.numberOfRows).filter { row in
       guard let session = outline.item(atRow: row) as? Session else { return false }
 
       let id = ObjectIdentifier(session)
-      return session.rowQuestion != questions[id] || hasStatusLine(session) != statusRows.contains(id) || SidebarCell.hasBar(session) != barRows.contains(id)
+      return session.rowQuestion != questions[id]
     })
 
     if !rows.isEmpty { outline.noteHeightOfRows(withIndexesChanged: rows) }
@@ -512,7 +491,6 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
     cell.show(session, style: style, size: rowSize, isBookmarked: bookmarks.isBookmarked(.conversation(session)))
     cell.isRenaming = renaming === session
-    cell.onBarChange = { [weak self] in self?.noteRowHeights() }
     return cell
   }
 

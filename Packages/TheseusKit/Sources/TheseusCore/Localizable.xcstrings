@@ -1047,109 +1047,6 @@
         }
       }
     },
-    "session.background.agents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld agent running"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld agents running"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "session.background.monitors": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld monitor running"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld monitors running"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "session.background.shells": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld shell running"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld shells running"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "session.background.workflows": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld workflow running"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld workflows running"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "session.contextFull": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Context %(percent)lld%% full"
-          }
-        }
-      }
-    },
     "session.exitCode": {
       "extractionState": "manual",
       "localizations": {
@@ -1190,17 +1087,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting elsewhere"
-          }
-        }
-      }
-    },
-    "session.wakesAt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wakes at %(time)@"
           }
         }
       }

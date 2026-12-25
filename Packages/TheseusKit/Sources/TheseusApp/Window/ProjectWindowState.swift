@@ -29,7 +29,6 @@ final class ProjectWindowState {
     var shown = pickerStyle
     shown.showsPrompt = sessionStyle.showsPrompt
     shown.responseLines = sessionStyle.responseLines
-    shown.showsStatus = sessionStyle.showsStatus
     return shown
   }
   @ObservationIgnored private(set) var container: SidebarContainer?

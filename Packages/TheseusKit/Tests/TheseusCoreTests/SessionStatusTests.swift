@@ -185,6 +185,29 @@ struct SessionStatusTests {
     #expect(SessionMark(session) == nil)
   }
 
+  @Test func badgesNameWhatWasLeftSetWhileAProcessIsUp() throws {
+    let session = sessions([("a", 1)])[0]
+    let wakeup = now.addingTimeInterval(600)
+    session.tail = TurnTail(wakeup: wakeup)
+    #expect(session.badges(now: now) == [])
+
+    session.owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
+    #expect(session.badges(now: now) == [.wakeup(wakeup)])
+    #expect(session.badges(now: now.addingTimeInterval(900)) == [])
+
+    let next = now.addingTimeInterval(300)
+    let create = { (id: String, recurring: Bool) in
+      [call(id, "CronCreate", ["cron": "*/5 * * * *", "recurring": .bool(recurring), "prompt": "Check"]), returned(id, "Scheduled", output: ["id": .string("job" + id), "recurring": .bool(recurring), "nextFireAt": .number(next.timeIntervalSince1970 * 1000)])]
+    }
+    let created = [prompt("Go")] + create("c1", false) + create("c2", true)
+    session.transcript = try transcript(created)
+    #expect(session.badges(now: now) == [.wakeup(next), .loop(next: next)])
+    #expect(session.badges(now: now.addingTimeInterval(400)) == [.wakeup(wakeup), .loop(next: nil)])
+
+    session.transcript = try transcript(created + [call("d1", "CronDelete", ["id": "jobc2"]), returned("d1", "Deleted")])
+    #expect(session.badges(now: now) == [.wakeup(next)])
+  }
+
   @Test func localPermissionWaitCountsAsActivity() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let projects = root.appending(path: "projects")
@@ -256,40 +279,13 @@ struct SessionStatusTests {
     #expect(updatedText(now.addingTimeInterval(-26 * 3600), now: now, calendar: calendar) == "Yesterday")
   }
 
-  @Test func statusLineNamesWhatWasLeftOpen() {
-    let session = sessions([("a", 1)])[0]
-    #expect(session.statusLine(now: now) == "")
-
-    // A window nobody has reported leaves the context out.
-    session.tail = TurnTail(stop: .interrupted, contextTokens: 180_000, model: "claude-status-test")
-    #expect(session.statusLine(now: now) == "Stopped")
-
-    ContextWindows.tokens["claude-status-test"] = 200_000
-    #expect(session.statusLine(now: now) == "Stopped \u{B7} Context 90% full")
-
-    session.tail = TurnTail(stop: .failed, contextTokens: 100_000, model: "claude-status-test")
-    #expect(session.statusLine(now: now) == "Failed")
-
-    // A wakeup fires only while a process has the session open.
-    session.tail = TurnTail(wakeup: now.addingTimeInterval(600))
-    #expect(session.statusLine(now: now) == "")
-    session.owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
-    #expect(session.statusLine(now: now).hasPrefix("Wakes at "))
-    #expect(session.statusLine(now: now.addingTimeInterval(900)) == "")
-  }
-
-  @Test func statusLineCountsBackgroundWorkWhileAProcessIsUp() throws {
+  @Test func agentMarkCountsTheAgentsStillRunning() throws {
     let session = sessions([("a", 1)])[0]
     let launch = { (id: String) in [call(id, "Agent", ["description": "Scan"]), returned(id, "launched", output: ["status": "async_launched", "agentId": .string("x" + id)])] }
-    session.transcript = try transcript([prompt("Go")] + launch("a1") + launch("a2"))
-    #expect(session.backgroundWork == [.agent: 2])
-    #expect(session.statusLine(now: now) == "")
-
-    session.owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
-    #expect(session.statusLine(now: now) == "2 agents running")
-
+    session.owner = SessionOwner(pid: 1, status: "busy", entrypoint: "cli")
     let first: JSONValue = ["type": "system", "subtype": "task_notification", "task_id": "xa1", "tool_use_id": "a1", "status": "completed"]
-    session.transcript = try transcript([prompt("Go")] + launch("a1") + launch("a2") + [first])
-    #expect(session.statusLine(now: now) == "1 agent running")
+    session.transcript = try transcript([prompt("Go")] + launch("a1") + launch("a2") + launch("a3") + [first])
+    #expect(SessionMark(session) == .agents(done: 1, total: 3))
+    #expect(SessionMark(session)?.fraction == nil)
   }
 }

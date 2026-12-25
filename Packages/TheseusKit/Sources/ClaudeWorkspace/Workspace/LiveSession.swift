@@ -383,9 +383,6 @@ public final class LiveSession {
         Task {
           await readApplied()
           await readContextUsage()
-
-          // Only this read follows a reply, whose model is the one the window belongs to.
-          if let model = session?.tail.model, let usage = contextUsage { ContextWindows.note(model, tokens: usage.maxTokens) }
         }
         Task { await readPlanUsage() }
       default:

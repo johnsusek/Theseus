@@ -15,20 +15,12 @@ extension NSTableView {
   }
 }
 
-/// A session's row. The style picks its parts: the title after its status mark, with a worktree symbol beside it, then the
-/// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height, except
-/// a row with a question, which shows it in place of the response with a button per choice on one line under it, a row with
-/// counted work, which shows a progress bar under its text, and a row whose conversation left something open, which says what
-/// on a status line at its foot.
+/// A session's row. The style picks its parts: the title after its status mark, with symbols at its right for a worktree, a fork
+/// and what the conversation left set to act later, then the last prompt in italics and the last response or what the session is
+/// doing. Every row of a style has the same height, except a row with a question, which shows it in place of the response with a
+/// button per choice on one line under it.
 final class SidebarCell: NSTableCellView {
   private static let buttonGap = 6.0
-  private static let barGap = 5.0
-  private static let barHeight = {
-    let bar = NSProgressIndicator()
-    bar.style = .bar
-    bar.controlSize = .mini
-    return ceil(bar.intrinsicContentSize.height)
-  }()
   /// The bezel's height: compact metrics pad a button's frame by several points past the bezel it draws.
   private static let buttonHeight = {
     let button = NSButton(title: "X", target: nil, action: nil)
@@ -45,13 +37,13 @@ final class SidebarCell: NSTableCellView {
   }()
   let title = sidebarLabel()
   private let mark = MarkView()
-  private let progress = NSProgressIndicator()
+  /// Room for each kind of `SessionBadge`, filled in the order `badges()` gives them.
+  private let scheduled = [MarkView(), MarkView(), MarkView()]
   private let worktree = NSImageView()
   private let fork = NSImageView()
   private let bookmark = BookmarkBadge()
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
-  private let status = sidebarLabel(.secondaryLabelColor)
   private var style = SidebarStyle.standard
   private var size = NSTableView.RowSizeStyle.default
   private var session: Session?
@@ -60,8 +52,6 @@ final class SidebarCell: NSTableCellView {
   private let answers = FadingControlRow()
   /// Counts the sessions the cell has shown, which ends the mark observer of the one before.
   private var markGeneration = 0
-  /// Called when the progress bar comes or goes outside a sidebar refresh, so the row takes its new height.
-  var onBarChange: () -> Void = {}
   /// While true the title is plain editable text across the row, and refreshes leave it alone.
   var isRenaming = false {
     didSet {
@@ -92,15 +82,8 @@ final class SidebarCell: NSTableCellView {
     title.lineBreakMode = .byTruncatingTail
     prompt.maximumNumberOfLines = 1
     prompt.lineBreakMode = .byTruncatingTail
-    status.maximumNumberOfLines = 1
-    status.lineBreakMode = .byTruncatingTail
-    progress.style = .bar
-    progress.isIndeterminate = false
-    progress.controlSize = .mini
-    progress.maxValue = 1
-    progress.isHidden = true
 
-    for view in [title, mark, progress, worktree, fork, bookmark, prompt, preview, status, answers] { addSubview(view) }
+    for view in [title, mark, worktree, fork, bookmark, prompt, preview, answers] + scheduled { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -110,9 +93,6 @@ final class SidebarCell: NSTableCellView {
 
   /// A label's own line height, which runs a point above the layout manager's default at some sizes, so a second line would not fit.
   static func lineHeight(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { lineHeight(points: style.textPoints(size)) }
-
-  /// The status line's text, two points under the row's other text.
-  static func statusPoints(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { style.textPoints(size) - 2 }
 
   static func lineHeight(points: Double) -> Double {
     if let height = lineHeights[points] { return height }
@@ -175,22 +155,16 @@ final class SidebarCell: NSTableCellView {
   }
 
   /// A row's height: every line the style shows with 9 points above and below, so a row with less text keeps the same height.
-  /// A question adds its line where the style shows no response, then its line of buttons, and counted work its progress bar. A
-  /// status line adds one more line under those.
-  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, question: RowQuestion? = nil, hasStatus: Bool = false, hasBar: Bool = false) -> Double {
+  /// A question adds its line where the style shows no response, then its line of buttons.
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, question: RowQuestion? = nil) -> Double {
     let counts = [1, style.showsPrompt ? 1 : 0, style.responseLines].filter { $0 > 0 }
     let base = style.titleOnly ? sidebarMetrics(size).rowHeight : 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
-    let statusLine = hasStatus ? lineHeight(points: statusPoints(style, size)) + 2 : 0
-    let bar = hasBar ? barGap + barHeight : 0
 
-    guard let question else { return base + bar + statusLine }
+    guard let question else { return base }
 
     let questionLine = style.responseLines == 0 ? lineHeight(style, size) + 2 : 0
-    return base + questionLine + buttonGap + buttonHeight + bar + statusLine
+    return base + questionLine + buttonGap + buttonHeight
   }
-
-  /// Counted work, a task list's steps or background agents, shows a bar under the row's text.
-  static func hasBar(_ session: Session) -> Bool { SessionMark(session)?.fraction != nil }
 
   /// Where the first line starts below the row's top, centering the text in the row.
   static func top(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { style.titleOnly ? (sidebarMetrics(size).rowHeight - lineHeight(style, size)) / 2 : 9 }
@@ -208,8 +182,8 @@ final class SidebarCell: NSTableCellView {
     let badgeRight = bounds.width - 6
     var badgesLeft = badgeRight
 
-    // The bookmark sits at the right edge, the worktree and fork symbols to its left, 16 points apart.
-    for badge: NSView in [bookmark, worktree, fork] where !badge.isHidden {
+    // The bookmark sits at the right edge, then what the conversation left set, then the worktree and fork symbols, 16 points apart.
+    for badge: NSView in [bookmark] + scheduled + [worktree, fork] where !badge.isHidden {
       badge.frame = NSRect(x: badgesLeft - 12, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
       badgesLeft -= 16
     }
@@ -234,16 +208,6 @@ final class SidebarCell: NSTableCellView {
 
     answers.isHidden = buttons.isEmpty
     answers.frame = NSRect(x: leading, y: top - 2 + Self.buttonGap, width: max(0, trailing - leading), height: Self.buttonHeight)
-
-    if !answers.isHidden { top = answers.frame.maxY + 2 }
-
-    progress.frame = NSRect(x: leading, y: top - 2 + Self.barGap, width: max(0, trailing - leading), height: Self.barHeight)
-
-    guard !status.isHidden else { return }
-
-    if !progress.isHidden { top = progress.frame.maxY + 2 }
-
-    status.frame = NSRect(x: leading, y: top, width: max(0, trailing - leading), height: Self.lineHeight(points: Self.statusPoints(style, size)))
   }
 
   @objc private func pressed(_ sender: NSButton) {
@@ -283,13 +247,8 @@ final class SidebarCell: NSTableCellView {
 
     showButtons(question)
     let lastPrompt = Self.promptText(session)
-    let statusText = style.hasStatusLine ? session.statusLine() : ""
 
     preview.font = font
-    status.font = .systemFont(ofSize: Self.statusPoints(style, size))
-    status.stringValue = statusText
-    status.isHidden = statusText.isEmpty
-
     worktree.isHidden = session.worktree == nil
     worktree.toolTip = session.worktree.map { String(localized: .sidebarWorktreeNamed(name: $0)) }
     fork.isHidden = !session.isFork
@@ -299,7 +258,7 @@ final class SidebarCell: NSTableCellView {
     preview.maximumNumberOfLines = max(style.responseLines, 1)
     preview.lineBreakMode = style.responseLines > 1 ? .byWordWrapping : .byTruncatingTail
     preview.stringValue = text
-    toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text), statusText].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text)].filter { !$0.isEmpty }.joined(separator: "\n\n")
     showTitle(withMark: rebinds)
     needsLayout = true
 
@@ -319,19 +278,12 @@ final class SidebarCell: NSTableCellView {
     if withMark { showMark() }
   }
 
-  /// The status mark, and for counted work a bar under the text in place of the mark's ring, which is too small to read.
+  /// The status mark, and the symbols at the right for what the conversation left set to act later.
   private func showMark() {
-    let shown = session.flatMap { SessionMark($0) }
-    let fraction = shown?.fraction
-    var look = isRenaming ? nil : shown?.mark
+    mark.show(isRenaming ? nil : session.flatMap { SessionMark($0) }?.mark)
+    let badges = session?.badges() ?? []
 
-    if fraction != nil { look?.value = nil }
-
-    mark.show(look)
-    progress.isHidden = fraction == nil
-    progress.doubleValue = fraction ?? 0
-    progress.toolTip = shown?.mark.label
-    progress.setAccessibilityLabel(shown?.mark.label)
+    for (index, view) in scheduled.enumerated() { view.show(badges.indices.contains(index) ? badges[index].mark : nil) }
   }
 
   /// Keeps the mark current in an observer of its own, started outside the sidebar's, so a running session's new messages redraw
@@ -346,12 +298,8 @@ final class SidebarCell: NSTableCellView {
       keepCurrent(self) { cell in
         guard cell.markGeneration == generation, cell.session != nil else { return }
 
-        let hadBar = !cell.progress.isHidden
         cell.showMark()
         cell.needsLayout = true
-
-        // Outside the observer, so the heights the sidebar reads for every row don't become this cell's to follow.
-        if hadBar == cell.progress.isHidden { Task { @MainActor in cell.onBarChange() } }
       }
     }
   }

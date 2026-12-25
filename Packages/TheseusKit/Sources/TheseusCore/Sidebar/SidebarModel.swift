@@ -89,13 +89,9 @@ public struct SidebarStyle: Codable, Equatable, Sendable {
   public var showsPrompt = true
   /// Lines of the last response, none to leave it out; rows that show it also get a bold title and separators.
   public var responseLines = 2
-  /// A line under a row for what its conversation left open.
-  public var showsStatus = true
 
   /// One title per row, sized like Finder and Safari's sidebars.
   public var titleOnly: Bool { !showsPrompt && responseLines == 0 }
-  /// A title-only row stays one line, so it has no status line.
-  public var hasStatusLine: Bool { showsStatus && !titleOnly }
 }
 
 extension SidebarStyle {
@@ -107,7 +103,6 @@ extension SidebarStyle {
     order = try container.decode(.order, else: order)
     showsPrompt = try container.decode(.showsPrompt, else: showsPrompt)
     responseLines = try container.decode(.responseLines, else: responseLines)
-    showsStatus = try container.decode(.showsStatus, else: showsStatus)
   }
 }
 

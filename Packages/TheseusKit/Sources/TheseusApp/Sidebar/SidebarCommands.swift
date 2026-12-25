@@ -123,8 +123,6 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
 
   @objc func toggleLastPrompt(_ sender: Any?) { window[keyPath: style].showsPrompt.toggle() }
 
-  @objc func toggleStatusLine(_ sender: Any?) { window[keyPath: style].showsStatus.toggle() }
-
   @objc func toggleFilterBar(_ sender: Any?) { window.showsFilterBar.toggle() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -139,7 +137,6 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     case #selector(filterSidebarPinned(_:)): menuItem.state = filter.keepsPinned ? .on : .off
     case #selector(showResponseLines(_:)): menuItem.state = menuItem.tag == style.responseLines ? .on : .off
     case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
-    case #selector(toggleStatusLine(_:)): menuItem.title = String(localized: style.showsStatus ? .menuViewHideStatusLine : .menuViewShowStatusLine)
     case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: window.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
     default: break
     }

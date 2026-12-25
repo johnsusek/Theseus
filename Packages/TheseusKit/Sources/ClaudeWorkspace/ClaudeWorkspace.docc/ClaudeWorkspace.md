@@ -37,7 +37,6 @@ ClaudeWorkspace sits on top of ClaudeEngine. Its reducers fold each `Message` in
 - ``DesktopMarks``
 - ``NextStep``
 - ``TurnTail``
-- ``ContextWindows``
 - ``ModelFallback``
 
 ### Custom Models
