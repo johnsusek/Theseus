@@ -189,7 +189,16 @@ extension ConversationController {
       if picked == nil { reset.action = nil }
 
       return items + [.separator(), reset]
+    case .lens:
+      return TranscriptLens.allCases.map { pickItem($0.title, #selector(pickLens(_:)), $0.rawValue) }
     }
+  }
+
+  /// The prompt row's Lens pull-down.
+  @objc func pickLens(_ sender: NSMenuItem) {
+    guard let lens = (sender.representedObject as? String).flatMap(TranscriptLens.init) else { return }
+
+    setLens(lens)
   }
 
   /// The prompt row's transcript level, for this conversation alone. Use Default goes back to the project's level.
@@ -326,6 +335,11 @@ extension ConversationController {
       return canPick && conversation.appliedPicks.model?.supportedEffortLevels?.isEmpty == false
     case #selector(pickNextTranscriptLevel(_:)):
       return session != nil
+    case #selector(pickLens(_:)):
+      guard let session, let lens = pick.flatMap(TranscriptLens.init) else { return false }
+
+      menuItem.state = lens == self.lens ? .on : .off
+      return lens == self.lens || TranscriptLens.filled(in: session.transcript).contains(lens)
     case #selector(pickPermissionMode(_:)):
       menuItem.state = pick == conversation.appliedPicks.settings.permissionMode?.rawValue ? .on : .off
       return canPick

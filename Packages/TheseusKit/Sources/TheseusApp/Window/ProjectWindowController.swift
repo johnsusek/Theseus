@@ -288,8 +288,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       controller.servers.show(conversation.folder, for: conversation)
       controller.shownModel.show(conversation.session?.live?.applied.model)
       controller.sidebar?.current = conversation.session
-      controller.chrome?.showLens(conversation.savedLens)
-      controller.chrome?.showFilledLenses(conversation.session.map { TranscriptLens.filled(in: $0.transcript) } ?? [.transcript], shown: conversation.savedLens)
       controller.retitle()
     }
   }
@@ -497,14 +495,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard TranscriptLens.allCases.indices.contains(sender.tag) else { return }
 
     current?.setLens(TranscriptLens.allCases[sender.tag])
-  }
-
-  /// The toolbar's lens control. A pick that did not take, as in a conversation with no session yet, goes back to the lens shown.
-  @objc func pickLens(_ sender: NSToolbarItemGroup) {
-    guard let current, TranscriptLens.allCases.indices.contains(sender.selectedIndex) else { return }
-
-    current.setLens(TranscriptLens.allCases[sender.selectedIndex])
-    chrome?.showLens(current.lens)
   }
 
   /// View > Lens > Show Transcript, or Show the lens last shown.

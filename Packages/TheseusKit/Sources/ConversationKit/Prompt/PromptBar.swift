@@ -41,6 +41,7 @@ final class PromptBar: NSView, NSMenuDelegate {
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
   private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptBar.circle(RowPullDown(frame: .zero, pullsDown: true)))
+  private let lensPicker = PromptBar.pullDown(.lens, label: .promptLens, popUp: PromptBar.circle(RowPullDown(frame: .zero, pullsDown: true)))
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
   private let leading = NSStackView()
@@ -53,6 +54,7 @@ final class PromptBar: NSView, NSMenuDelegate {
     ("effort", effort, String(localized: .menuConversationEffort)),
     ("fast", fast, String(localized: .menuConversationFastMode)),
     ("mode", mode, String(localized: .conversationSettingsPermissions)),
+    ("lens", lensPicker, String(localized: .promptLens)),
     ("transcript", transcript, String(localized: .menuViewTranscript)),
     ("context", meter, String(localized: .promptContext)),
     ("usage", usage, String(localized: .promptPlanUsage)),
@@ -85,6 +87,18 @@ final class PromptBar: NSView, NSMenuDelegate {
   /// Whether this conversation has a transcript level of its own, which tints the Transcript pull-down.
   var picksTranscript = false {
     didSet { transcript.contentTintColor = picksTranscript ? .controlAccentColor : .secondaryLabelColor }
+  }
+
+  /// The lens the transcript shows, whose symbol the Lens pull-down draws, tinted while it is not the whole transcript.
+  var lens = TranscriptLens.transcript {
+    didSet { showLens() }
+  }
+
+  private func showLens() {
+    let small = NSImage.SymbolConfiguration(pointSize: NSFont.smallSystemFontSize + 2, weight: .medium)
+    lensPicker.itemArray.first?.image = NSImage(systemSymbolName: lens.symbolName, accessibilityDescription: lens.title)?.withSymbolConfiguration(small)
+    lensPicker.contentTintColor = lens == .transcript ? .secondaryLabelColor : .controlAccentColor
+    lensPicker.setAccessibilityValue(lens.title)
   }
 
   /// Nil hides the worktree toggle: only a new conversation in a git repository can start in a worktree.
@@ -141,16 +155,23 @@ final class PromptBar: NSView, NSMenuDelegate {
     meter.setAccessibilityLabel(String(localized: .promptContext))
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
 
-    for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
+    for popUp in [mode, model, effort, transcript, lensPicker] { popUp.menu?.delegate = self }
 
     transcript.itemArray.first?.image = NSImage(systemSymbolName: "text.line.3.summary", accessibilityDescription: String(localized: .menuViewTranscript))?.withSymbolConfiguration(small)
-    (transcript.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
-    transcript.isBordered = true
-    transcript.bezelStyle = .accessoryBarAction
-    transcript.showsBorderOnlyWhileMouseInside = true
-    transcript.borderShape = .circle
-    transcript.imagePosition = .imageOnly
+
+    for popUp in [transcript, lensPicker] {
+      (popUp.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+      popUp.isBordered = true
+      popUp.bezelStyle = .accessoryBarAction
+      popUp.showsBorderOnlyWhileMouseInside = true
+      popUp.borderShape = .circle
+      popUp.imagePosition = .imageOnly
+    }
+
     transcript.contentTintColor = .secondaryLabelColor
+    // View > Lens > Show Diffs lives on the window controller, which ConversationKit cannot name.
+    lensPicker.toolTip = withShortcut(String(localized: .promptLens), Selector(("toggleLens:")))
+    showLens()
 
     cancelEdit.bezelStyle = .accessoryBarAction
     cancelEdit.isHidden = true
@@ -160,7 +181,7 @@ final class PromptBar: NSView, NSMenuDelegate {
 
     for view in [attach, worktree, model, effort, fast, mode] { leading.addArrangedSubview(view) }
 
-    for view in [transcript, meter, usage, cancelEdit, send] { trailing.addArrangedSubview(view) }
+    for view in [lensPicker, transcript, meter, usage, cancelEdit, send] { trailing.addArrangedSubview(view) }
 
     leading.spacing = 6
     trailing.spacing = 8
@@ -250,7 +271,7 @@ final class PromptBar: NSView, NSMenuDelegate {
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    guard let popUp = [mode, model, effort, transcript].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
+    guard let popUp = [mode, model, effort, transcript, lensPicker].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
 
     menu.items = [title] + menuItems(kind)
   }

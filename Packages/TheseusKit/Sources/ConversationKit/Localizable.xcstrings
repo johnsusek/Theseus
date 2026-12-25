@@ -1212,6 +1212,17 @@
         }
       }
     },
+    "prompt.lens": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lens"
+          }
+        }
+      }
+    },
     "prompt.context": {
       "extractionState": "manual",
       "localizations": {

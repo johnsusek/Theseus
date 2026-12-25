@@ -3935,17 +3935,6 @@
         }
       }
     },
-    "toolbar.lens": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lens"
-          }
-        }
-      }
-    },
     "toolbar.bottomPanel": {
       "extractionState": "manual",
       "localizations": {

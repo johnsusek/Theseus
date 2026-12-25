@@ -2,7 +2,7 @@ import AppKit
 
 /// The Conversation menu's submenus, whose items come from the conversation in front, as the prompt row's pull-downs' do.
 package enum SessionMenu: Int {
-  case model = 1, effort, mode, transcript, folder
+  case model = 1, effort, mode, transcript, folder, lens
 }
 
 /// `text` followed by the menu bar shortcut for `action`, for a control's tooltip; just `text` when the command has none.

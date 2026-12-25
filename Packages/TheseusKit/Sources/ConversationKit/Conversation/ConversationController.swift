@@ -165,6 +165,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
       if lens != .transcript { controller.lastLens = lens }
 
       if controller.content.transcript.lens != lens { controller.content.transcript.lens = lens }
+
+      controller.content.prompt.bar.lens = lens
     }
 
     content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }

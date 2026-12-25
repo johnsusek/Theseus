@@ -6,7 +6,6 @@ import TheseusCore
 extension NSToolbarItem.Identifier {
   static let newConversation = NSToolbarItem.Identifier("newConversation")
   static let bottomPanelToggle = NSToolbarItem.Identifier("bottomPanelToggle")
-  static let lensPicker = NSToolbarItem.Identifier("lensPicker")
   static let viewerToggle = NSToolbarItem.Identifier("viewerToggle")
   static let servers = NSToolbarItem.Identifier("servers")
   static let uncommitted = NSToolbarItem.Identifier("uncommitted")
@@ -32,7 +31,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .space, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .lensPicker, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .space, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .sidebarSeparator] + contentItems
   private unowned let window: NSWindow
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar5")
@@ -49,8 +48,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private let forwardMenu = NSMenu()
   private lazy var search = SearchField(identifier: .search, host: host)
   private lazy var statusSessions = StatusSessionsItem(identifier: .statusSessions, context: context)
-  /// The toolbar's lens control, which shows the lens of the conversation on screen.
-  private weak var lensPicker: NSToolbarItemGroup?
 
   init(window: NSWindow, split: ProjectSplitController, context: WindowContext, host: ProjectWindowController) {
     self.context = context
@@ -66,14 +63,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
-  }
-
-  /// Selects `lens` in the toolbar's lens control.
-  func showLens(_ lens: TranscriptLens) { lensPicker?.selectedIndex = TranscriptLens.allCases.firstIndex(of: lens) ?? 0 }
-
-  /// Fades the lenses with nothing to show, leaving the one shown.
-  func showFilledLenses(_ filled: Set<TranscriptLens>, shown: TranscriptLens) {
-    for (subitem, lens) in zip(lensPicker?.subitems ?? [], TranscriptLens.allCases) { subitem.isEnabled = lens == shown || filled.contains(lens) }
   }
 
   /// Focuses the toolbar's search field; false when the toolbar has none.
@@ -155,26 +144,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       }
 
       return search.item
-    }
-
-    if itemIdentifier == .lensPicker {
-      let lenses = TranscriptLens.allCases
-      let images = lenses.map { NSImage(systemSymbolName: $0.symbolName, accessibilityDescription: $0.title) ?? NSImage() }
-      let item = NSToolbarItemGroup(itemIdentifier: itemIdentifier, images: images, selectionMode: .selectOne, labels: lenses.map(\.title), target: host, action: #selector(ProjectWindowController.pickLens(_:)))
-      item.label = String(localized: .toolbarLens)
-      item.controlRepresentation = .collapsed
-
-      for (subitem, lens) in zip(item.subitems, lenses) {
-        // Show Diffs toggles the Diffs lens, so its segment teaches the shortcut.
-        subitem.toolTip = lens == .diffs ? withShortcut(lens.title, #selector(ProjectWindowController.toggleLens(_:))) : lens.title
-        subitem.autovalidates = false
-      }
-
-      item.selectedIndex = lenses.firstIndex(of: host.current?.savedLens ?? .transcript) ?? 0
-
-      if flag { lensPicker = item }
-
-      return item
     }
 
     if itemIdentifier == .servers { return serversItem() }
