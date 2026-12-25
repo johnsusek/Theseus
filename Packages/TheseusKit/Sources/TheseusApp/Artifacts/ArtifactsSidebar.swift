@@ -110,7 +110,8 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
   override func typeSelectTitle(of artifact: LocalArtifact) -> String? { artifact.manifest.name }
 
-  /// The name over the folder as the Files sidebar shows it: from the project, or under an added folder's name.
+  /// The applet's icon or a page's symbol, then the name over the folder as the Files sidebar shows it: from the project, or under an
+  /// added folder's name.
   override func cell(for artifact: LocalArtifact, shown: NSView?) -> NSView? {
     let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true, showsBookmark: true)
     let folder = artifact.folder.path
@@ -122,6 +123,14 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
       place = String(folder.dropFirst(project.path.count + 1))
     } else if let added = discovery.folders.first(where: { folder == $0.path || folder.hasPrefix($0.path + "/") }) {
       place = added.lastPathComponent + folder.dropFirst(added.path.count)
+    }
+
+    cell.iconWidth = 24
+
+    if artifact.isApplet {
+      cell.show(icon: AppletIcon.image(for: artifact.manifest, points: 24))
+    } else {
+      cell.show(icon: NSImage(systemSymbolName: "doc.richtext", accessibilityDescription: nil), tint: .secondaryLabelColor)
     }
 
     cell.show(title: artifact.manifest.name, subtitle: place)
