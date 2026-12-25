@@ -21,10 +21,10 @@ extension PullDownList {
 }
 
 /// A list that pulls down from a button in a popover and acts like a menu: the pointer highlights the row under it, a press on the
-/// button can drag to a row and release to pick it, and a click picks. The filter bar keeps the keyboard: arrows move the highlight,
-/// Return picks, Esc clears the filter and then closes, and Tab moves on to the bar's buttons. The popover is as tall as its rows, up
-/// to a height dragged at its bottom edge, and as wide as dragged at its sides, both saved under keys starting with `key`. A second
-/// press on the button closes it.
+/// button can drag to a row and release to pick it, a held press released anywhere else closes it, and a click picks. The filter bar
+/// keeps the keyboard: arrows move the highlight, Return picks, Esc clears the filter and then closes, and Tab moves on to the bar's
+/// buttons. The popover is as tall as its rows, up to a height dragged at its bottom edge, and as wide as dragged at its sides, both
+/// saved under keys starting with `key`. A second press on the button closes it.
 @MainActor
 final class PullDownPopover: NSObject, NSPopoverDelegate {
   private let width: CGFloat
@@ -68,13 +68,6 @@ final class PullDownPopover: NSObject, NSPopoverDelegate {
   }
 
   func close() { popover?.close() }
-
-  /// A press on the anchor goes through to it, so its action closes the popover instead of closing and reopening it.
-  func popoverShouldClose(_ popover: NSPopover) -> Bool {
-    guard let anchor, let event = NSApp.currentEvent, event.type == .leftMouseDown, let frame = event.window?.contentView?.superview else { return true }
-
-    return frame.hitTest(event.locationInWindow)?.isDescendant(of: anchor) != true
-  }
 
   /// Forgets the popover as it starts closing rather than once it has, so a press during the close animation, or on another button
   /// whose press closed it, opens a new one.
@@ -176,8 +169,9 @@ final class PullDownContent: NSViewController {
     if size != preferredContentSize { preferredContentSize = size }
   }
 
-  /// Lets a press on the button that opened the popover drag to a row and pick it on release.
-  func trackPress() { trackMenuPress(in: table, select: highlight, open: { pick(table.selectedRow) }) }
+  /// Lets a press on the button that opened the popover drag to a row and pick it on release, or close the popover on a release
+  /// anywhere else after a hold.
+  func trackPress() { trackMenuPress(in: table, select: highlight, open: { pick(table.selectedRow) }, close: onDone) }
 
   private func highlight(_ row: Int) {
     guard list.canPick(row) else { return }
