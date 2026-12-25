@@ -182,7 +182,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.sidebarLibrary, #selector(ProjectSplitController.showSidebarKind(_:)), "5", tag: SidebarKind.library.tag),
       item(.sidebarSearch, #selector(ProjectSplitController.showSidebarKind(_:)), "6", tag: SidebarKind.search.tag),
       item(.sidebarMemories, #selector(ProjectSplitController.showSidebarKind(_:)), "7", tag: SidebarKind.memories.tag),
-      item(.sidebarSkills, #selector(ProjectSplitController.showSidebarKind(_:)), "8", tag: SidebarKind.skills.tag),
       .separator(),
       menu(.menuViewSortBy, choiceItems(SidebarStyle.Order.self, action: #selector(SessionListCommands.sortSidebar(_:)))),
       menu(.menuViewGroupBy, [projectsOnly(item(.projectsGroupingProject, #selector(ProjectsWindowController.groupByProject(_:))))] + choiceItems(SidebarStyle.Grouping.self, action: #selector(SessionListCommands.groupSidebar(_:)))),

@@ -191,9 +191,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.files.actions.linkProject = project
     container.files.actions.linkTarget = sessionCommands
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
-    container.skills.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
-    container.skills.linkTarget = sessionCommands
-    keepCurrent(self) { controller in controller.split.container?.skills.follow(controller.workspaceProject?.sessions.compactMap(\.live) ?? []) }
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.library.onSelect = { [unowned self] item in showLibraryItem(item.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.

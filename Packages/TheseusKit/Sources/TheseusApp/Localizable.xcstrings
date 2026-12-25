@@ -5063,26 +5063,6 @@
         }
       }
     },
-    "sidebar.skills": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skills" } } }
-    },
-    "skills.empty": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Skills" } } }
-    },
-    "skills.grouping.source": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Source" } } }
-    },
-    "skills.onlyYou": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Only you can run this skill." } } }
-    },
-    "skills.onlyClaude": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Only Claude can load this skill." } } }
-    },
     "memories.empty": {
       "extractionState": "manual",
       "localizations": {

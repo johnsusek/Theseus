@@ -18,7 +18,7 @@ extension ItemLink {
     case .trigger: SidebarKind.triggers.symbol
     case .page: "globe"
     case .server, .task, .tab: SidebarKind.run.symbol
-    case .command: SidebarKind.skills.symbol
+    case .command: Skill.symbol
     }
   }
 }
@@ -90,7 +90,7 @@ extension AppServices {
 
 extension ProjectWindowController {
   /// Opens a bookmark in this window: a conversation, a file in the Viewer, a folder in the Files list, a library item, a server or
-  /// task as its Run row's double click does, a trigger in the Triggers list, a command in the Skills list, and a page in the Viewer. A
+  /// task as its Run row's double click does, a trigger in the Triggers list, a command as a new conversation, and a page in the Viewer. A
   /// pinned tab's link lives only in the Viewer's strip.
   func open(_ link: ItemLink) {
     let url = URL(filePath: link.key)
@@ -110,9 +110,7 @@ extension ProjectWindowController {
     case .trigger: revealTrigger(link.key)
     case .page: current?.showInViewer(.page(link.key))
     case .tab: break
-    case .command:
-      split.showSidebar(.skills)
-      split.container?.skills.reveal(link.key)
+    case .command: newConversation(nil)
     }
   }
 }

@@ -3,7 +3,7 @@ import TheseusCore
 
 /// Which list a project window's sidebar shows, in picker order. The raw value saves the kind.
 enum SidebarKind: String, CaseIterable {
-  case sessions, files, run, triggers, library, search, memories, skills
+  case sessions, files, run, triggers, library, search, memories
 
   /// The kind's View menu tag: its place in the picker.
   var tag: Int { Self.allCases.firstIndex(of: self) ?? 0 }
@@ -17,7 +17,6 @@ enum SidebarKind: String, CaseIterable {
     case .library: "fossil.shell"
     case .search: "magnifyingglass"
     case .memories: "brain"
-    case .skills: Skill.symbol
     }
   }
 
@@ -30,7 +29,6 @@ enum SidebarKind: String, CaseIterable {
     case .library: String(localized: .sidebarLibrary)
     case .run: String(localized: .sidebarRun)
     case .search: String(localized: .sidebarSearch)
-    case .skills: String(localized: .sidebarSkills)
     }
   }
 }
