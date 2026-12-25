@@ -61,7 +61,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   @objc func addToDock(_ sender: Any?) {
     guard let folder = folderToDock(sender), canAddToDock(folder) else { return }
 
-    let window = viewer.conversation.window
+    let window = viewer.window
 
     Task {
       do {
@@ -76,13 +76,13 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   @objc func undoSend(_ sender: Any?) {
     guard let folder = folder(sender) else { return }
 
-    let conversation = viewer.conversation
+    let window = viewer.window
 
     Task {
       do {
         try await services.applets.changes.undoSend(folder)
       } catch {
-        showError(error, as: String(localized: .appletSendUndoFailed), on: conversation.window)
+        showError(error, as: String(localized: .appletSendUndoFailed), on: window)
       }
     }
   }
@@ -91,7 +91,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   @objc func vouchForApplet(_ sender: Any?) {
     guard let folder = folder(sender) else { return }
 
-    services.applets.trust.vouch(for: folder, window: viewer.conversation.window)
+    services.applets.trust.vouch(for: folder, window: viewer.window)
   }
 
   private func linkedApplet(_ folder: URL) -> AppletSource? {
@@ -121,7 +121,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
 
       for conversation in services.windows.conversations { conversation.viewer.closeApplet(applet) }
     } catch {
-      showError(error, as: String(localized: .appletLinkFailed), on: viewer.conversation.window)
+      showError(error, as: String(localized: .appletLinkFailed), on: viewer.window)
     }
   }
 

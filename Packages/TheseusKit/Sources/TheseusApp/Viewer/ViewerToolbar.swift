@@ -25,6 +25,8 @@ final class ViewerToolbar: NSObject {
   weak var controller: ViewerViewController? {
     didSet {
       if let strip = oldValue?.strip, strip.superview === tabs { strip.removeFromSuperview() }
+
+      apply()
       guard let strip = controller?.strip, strip.superview !== tabs else { return }
 
       strip.removeFromSuperview()
@@ -114,6 +116,8 @@ final class ViewerToolbar: NSObject {
   /// Shows the tabs and what the selection can do.
   private func apply() {
     var shown: Set<NSToolbarItem.Identifier> = [.viewerTabs, .viewerNewTab]
+    // The Viewer window holds no Viewer while a window with none is main.
+    items[.viewerNewTab]?.isEnabled = controller != nil
 
     if let markdownSource {
       shown.insert(.viewerMarkdownSource)

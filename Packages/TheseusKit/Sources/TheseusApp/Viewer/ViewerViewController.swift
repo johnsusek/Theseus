@@ -242,6 +242,10 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   /// Turns the selected tab into its address field, once a Viewer just shown is in its window.
   func focusAddress() {
     loadViewIfNeeded()
+
+    // The Viewer window takes the keyboard for the address; the panel's window already has it.
+    if let window = view.window, window.windowController is ViewerWindow { window.makeKeyAndOrderFront(nil) }
+
     Task { strip.beginEditing() }
   }
 

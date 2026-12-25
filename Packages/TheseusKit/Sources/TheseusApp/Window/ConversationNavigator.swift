@@ -112,9 +112,9 @@ final class ConversationNavigator: NSObject, NSMenuItemValidation, NSToolbarItem
   }
 
   /// The mouse's back and forward buttons, and swipes over the conversation, which the window takes when this returns true. Over the
-  /// Viewer they take its Back and Forward, which go back and forward in a web page first.
+  /// Viewer they take its Back and Forward, which go back and forward in a web page first, also in the Viewer window.
   private func navigate(_ event: NSEvent) -> Bool {
-    guard event.window === window, let content = window?.contentView, let hit = content.hitTest(event.locationInWindow) else { return false }
+    guard let source = event.window, source === window || source === current?.viewer.viewController.view.window, let content = source.contentView, let hit = content.hitTest(event.locationInWindow) else { return false }
 
     switch event.type {
     case .otherMouseUp:
@@ -127,6 +127,8 @@ final class ConversationNavigator: NSObject, NSMenuItemValidation, NSToolbarItem
 
         return true
       }
+
+      guard source === window else { return false }
 
       if back { goBack(nil) } else { goForward(nil) }
 

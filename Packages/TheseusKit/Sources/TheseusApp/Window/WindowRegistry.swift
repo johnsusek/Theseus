@@ -20,6 +20,8 @@ public final class WindowRegistry {
   }
   /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
   @ObservationIgnored private(set) var quick: ProjectWindowController?
+  /// The app's one Viewer window, made with the registry so it follows the main window from launch.
+  @ObservationIgnored private(set) lazy var viewerWindow = ViewerWindow { [unowned self] in all }
   @ObservationIgnored private var projectPanel: NSOpenPanel?
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   @ObservationIgnored private var isRestoring = false
@@ -29,6 +31,7 @@ public final class WindowRegistry {
 
   init(services: AppServices) {
     self.services = services
+    _ = viewerWindow
   }
 
   /// The open project windows, front to back.
@@ -134,6 +137,8 @@ public final class WindowRegistry {
         host.window?.makeKeyAndOrderFront(nil)
       }
 
+      // The Viewer window opened with the first window that became main, under the ones restored after it.
+      viewerWindow.bringForward()
       isRestoring = false
       saveWindows()
     }

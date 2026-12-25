@@ -41,7 +41,7 @@ final class Viewer: NSObject {
   /// The off-screen window that holds the view while the conversation's window does not.
   var shelf: NSWindow?
   unowned let conversation: ConversationController
-  private let services: AppServices
+  let services: AppServices
   /// Claude showed something while the conversation was off screen, so the window's Viewer opens when it comes on screen.
   var opensWhenShown = false
   /// Takes in the conversation's session as it changes.
@@ -51,9 +51,6 @@ final class Viewer: NSObject {
   /// The view has a window: the conversation's, or the off-screen one.
   var isPlaced = false
   private(set) var isClosed = false
-
-  /// Whether the window shows its Viewer, for every conversation in it.
-  var wantsShown: Bool { conversation.projectWindow.showsViewer }
 
   /// The place a file link asked for, scrolled to once its file shows.
   var revealing: (id: String, place: FilePlace)?
@@ -438,7 +435,7 @@ final class Viewer: NSObject {
     }
 
     return Task { [weak self] in
-      guard let self, await drafts.confirmClosing(unsaved, in: conversation.window), !isClosed else { return false }
+      guard let self, await drafts.confirmClosing(unsaved, in: window), !isClosed else { return false }
 
       var updated = tabs
       mutate(&updated, pinIds)

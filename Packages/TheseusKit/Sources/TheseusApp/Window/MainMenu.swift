@@ -232,6 +232,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
+      item(.menuViewShowViewerInWindow, #selector(ViewerWindow.toggleViewerWindow(_:))),
       .separator(),
       item(.menuViewShowJumpBar, #selector(ProjectWindowController.toggleJumpBar(_:))),
       item(.menuViewShowHistoryBar, #selector(ProjectWindowController.toggleHistoryBar(_:))),

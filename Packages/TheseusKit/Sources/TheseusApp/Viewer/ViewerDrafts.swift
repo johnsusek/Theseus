@@ -42,7 +42,7 @@ final class ViewerDrafts {
     alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
 
     // The draft can sit in a conversation or tab that is not on screen, where the alert alone does not say which edit it means.
-    let isShown = viewer.map { $0.isVisible && $0.selected?.fileURL == first && NSApp.isActive && $0.conversation.window?.isVisible == true } ?? false
+    let isShown = viewer.map { $0.isVisible && $0.selected?.fileURL == first && NSApp.isActive && $0.window?.isVisible == true } ?? false
 
     if !isShown { alert.addButton(withTitle: String(localized: .viewerReviewChanges)) }
 
@@ -58,7 +58,7 @@ final class ViewerDrafts {
           alert.alertStyle = .warning
           alert.messageText = String(localized: .viewerSaveNamedFileFailed(name: url.lastPathComponent))
           alert.informativeText = error.localizedDescription
-          _ = await response(to: alert, in: viewer?.conversation.window ?? window)
+          _ = await response(to: alert, in: viewer?.window ?? window)
           return false
         }
       }
@@ -93,7 +93,7 @@ final class ViewerDrafts {
     guard let check = files.discardCheck(at: draft) else { return }
 
     Task { [weak self, weak viewer] in
-      guard let self, let viewer, await confirmReloading(draft, in: viewer.conversation.window), !viewer.isClosed, id == viewer.selectedId else { return }
+      guard let self, let viewer, await confirmReloading(draft, in: viewer.window), !viewer.isClosed, id == viewer.selectedId else { return }
       guard files.canDiscard(check, at: draft) else { return }
 
       viewer.viewController.reloadFile(discardingDraft: true)

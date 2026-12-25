@@ -47,12 +47,13 @@ extension Viewer: NSMenuItemValidation {
   }
 
   /// File > Close: closes the selected unpinned tab, the start page included, or moves off a pinned one to the nearest unpinned tab.
-  /// The last tab, with none pinned, closes and hides the Viewer. With only pinned tabs left, or the Viewer hidden, it closes the window.
+  /// The last tab, with none pinned, closes and hides the Viewer. With only pinned tabs left, or the Viewer hidden or in another window
+  /// than the key one, it closes the key window.
   @objc func closeTabOrWindow(_ sender: Any?) {
     let pins = pinIds
     let items = tabIds
 
-    guard isVisible, items.contains(where: { !pins.contains($0) }), let selection = tabs.selection, let index = items.firstIndex(of: selection) else {
+    guard isVisible, viewController.view.window === NSApp.keyWindow, items.contains(where: { !pins.contains($0) }), let selection = tabs.selection, let index = items.firstIndex(of: selection) else {
       NSApp.keyWindow?.performClose(sender)
       return
     }
@@ -173,7 +174,7 @@ extension Viewer: NSMenuItemValidation {
     do {
       try drafts.save(draft)
     } catch {
-      showError(error, as: String(localized: .viewerSaveFileFailed), on: conversation.window)
+      showError(error, as: String(localized: .viewerSaveFileFailed), on: window)
     }
   }
 

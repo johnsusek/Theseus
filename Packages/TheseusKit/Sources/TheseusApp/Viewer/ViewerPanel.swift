@@ -1,12 +1,17 @@
 import AppKit
 
-/// The right panel of a project window, which holds the Viewer of the conversation on screen while that Viewer is shown attached.
+/// The right panel of a project window, or the Viewer window's content, which holds the Viewer of the conversation on screen while
+/// that Viewer is shown there.
 final class ViewerPanel: NSViewController {
   /// The Viewer's controls in the window's toolbar.
   let toolbar = ViewerToolbar()
   /// The path of the file the Viewer shows, above the panel.
   let fileBar = FileJumpBar()
   private(set) weak var viewer: ViewerViewController?
+  /// What the Viewer window shows while it holds no Viewer.
+  private let watermark = NSImageView()
+  /// The panel is the Viewer window's, which shows the watermark while it holds no Viewer.
+  var showsWatermark = false
 
   /// The Markdown text view in the file bar, whose caret and headings its last segment follows as they're typed.
   private weak var watchedText: NSTextView?
@@ -36,7 +41,21 @@ final class ViewerPanel: NSViewController {
     if fileBar.isHidden != wasHidden { viewer?.safeAreaChanged() }
   }
 
-  override func loadView() { view = NSView() }
+  override func loadView() {
+    view = NSView()
+    watermark.image = NSImage(systemSymbolName: "inset.filled.righthalf.rectangle", accessibilityDescription: nil)
+    watermark.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 96, weight: .ultraLight)
+    watermark.contentTintColor = .quaternaryLabelColor
+    watermark.setAccessibilityElement(false)
+    watermark.translatesAutoresizingMaskIntoConstraints = false
+    watermark.isHidden = !showsWatermark
+    view.addSubview(watermark)
+
+    NSLayoutConstraint.activate([
+      watermark.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+      watermark.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor)
+    ])
+  }
 
   @objc private func selectionChanged(_ notification: Notification) { refreshFileBar() }
 
@@ -50,10 +69,12 @@ final class ViewerPanel: NSViewController {
     }
 
     viewer = controller
+    watermark.isHidden = !showsWatermark || controller != nil
 
     guard let controller else {
       toolbar.controller = nil
       toolbar.content = .tabs
+      toolbar.markdownSource = nil
       refreshFileBar()
       return
     }
@@ -69,6 +90,8 @@ final class ViewerPanel: NSViewController {
     controller.toolbar = toolbar
     toolbar.controller = controller
     refreshFileBar()
+    // The view arrives from a window with another safe area, which AppKit does not lay it out again for.
+    controller.safeAreaChanged()
     controller.refresh()
   }
 }
