@@ -119,7 +119,7 @@ extension ConversationBuilder {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
       }
 
-      built.elements.append(TranscriptElement(id: "\(turn.id)/footer", kind: .footer(TurnFooter(text: footer, replies: replies.joined(separator: "\n\n")))))
+      built.elements.append(TranscriptElement(id: "\(turn.id)/footer", kind: .footer(TurnFooter(text: footer, replies: replies.joined(separator: "\n\n"))), spacing: 8))
     }
 
     if let mode = context.layout.switchedMode { built.elements.insert(TranscriptElement(id: "\(turn.id)/mode", kind: .notice(symbol: "hand.raised", text: String(localized: .transcriptModeSwitched(mode: modeName(mode))), source: "")), at: 0) }
