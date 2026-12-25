@@ -1,4 +1,5 @@
 import AppKit
+import ConversationKit
 import TheseusUI
 
 /// The jump bar across the top of the conversation: the project, then the conversation on screen.
@@ -10,7 +11,7 @@ final class ConversationJumpBar: JumpBar {
     let projectItem = NSMenuItem(title: name, action: nil, keyEquivalent: "")
     projectItem.image = icon
     show([projectItem, NSMenuItem(title: title, action: nil, keyEquivalent: "")])
-    project.toolTip = String(localized: .toolbarSwitchProject)
-    session.toolTip = String(localized: .toolbarSwitchSession)
+    project.toolTip = withShortcut(String(localized: .toolbarSwitchProject), #selector(ProjectWindowController.switchProject(_:)))
+    session.toolTip = withShortcut(String(localized: .toolbarSwitchSession), #selector(ProjectWindowController.switchSession(_:)))
   }
 }

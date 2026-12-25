@@ -7,7 +7,7 @@ import TheseusUI
 /// following the projects once it closes.
 final class ProjectPicker: NSViewController, PullDownList, NSTableViewDataSource, NSTableViewDelegate {
   let table = NSTableView()
-  let bar = SidebarFilterBar(newTitle: String(localized: .projectOpen), action: #selector(openFolder(_:)))
+  let bar = SidebarFilterBar(newTitle: String(localized: .projectOpen), action: #selector(openProject(_:)))
   /// The project of the window the pull-down belongs to.
   private let current: URL
   /// The projects whose names hold the filter text.
@@ -47,7 +47,7 @@ final class ProjectPicker: NSViewController, PullDownList, NSTableViewDataSource
     scroll.autohidesScrollers = true
     view = scroll
 
-    bar.setNew(title: String(localized: .projectOpen), action: #selector(openFolder(_:)), target: self)
+    bar.setNew(title: String(localized: .projectOpen), action: #selector(openProject(_:)), target: self)
     bar.show(query: "", sortMenu: nil) { nil }
     bar.onQuery = { [unowned self] query in
       self.query = query
@@ -88,7 +88,7 @@ final class ProjectPicker: NSViewController, PullDownList, NSTableViewDataSource
     onPick(entry.path)
   }
 
-  @objc private func openFolder(_ sender: Any?) { onNew() }
+  @objc private func openProject(_ sender: Any?) { onNew() }
 
   func numberOfRows(in tableView: NSTableView) -> Int { rows?.count ?? 0 }
 

@@ -20,6 +20,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
       let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
       item.target = self
       item.representedObject = object
+      item.showMenuBarShortcut()
       return item
     }
 
@@ -49,6 +50,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
     for item in [new, reveal, remove] { item.target = self }
 
+    new.showMenuBarShortcut(of: #selector(newConversation(_:)))
     return [new, .separator(), reveal, .separator(), remove]
   }
 

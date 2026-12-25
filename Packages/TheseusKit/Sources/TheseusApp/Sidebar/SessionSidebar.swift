@@ -417,6 +417,7 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
         item.target = target
         item.representedObject = folder.folder
+        item.showMenuBarShortcut()
       }
 
       return

@@ -10,9 +10,10 @@ extension NSMenuItem {
     if #available(macOS 27, *) { preferredImageVisibility = .visible }
   }
 
-  /// Shows the shortcut the menu bar gives the same action, so a context menu teaches it.
-  @MainActor package func showMenuBarShortcut() {
-    guard let action, let shortcut = NSApp.mainMenu?.shortcutItem(for: action) else { return }
+  /// Shows the shortcut the menu bar gives the same action and tag, or `command` when the item's own action differs, so a context
+  /// menu teaches it.
+  @MainActor package func showMenuBarShortcut(of command: Selector? = nil) {
+    guard let action = command ?? action, let shortcut = NSApp.mainMenu?.shortcutItem(for: action, tag: tag) else { return }
 
     keyEquivalent = shortcut.keyEquivalent
     keyEquivalentModifierMask = shortcut.keyEquivalentModifierMask
@@ -48,11 +49,11 @@ extension NSMenuItem {
 }
 
 private extension NSMenu {
-  func shortcutItem(for action: Selector) -> NSMenuItem? {
+  func shortcutItem(for action: Selector, tag: Int) -> NSMenuItem? {
     for item in items {
-      if item.action == action, !item.keyEquivalent.isEmpty { return item }
+      if item.action == action, item.tag == tag, !item.isHidden, !item.keyEquivalent.isEmpty { return item }
 
-      if let found = item.submenu?.shortcutItem(for: action) { return found }
+      if let found = item.submenu?.shortcutItem(for: action, tag: tag) { return found }
     }
 
     return nil

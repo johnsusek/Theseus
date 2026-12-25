@@ -53,7 +53,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     self.newButton = newButton
     newButton.bezelStyle = .circular
     newButton.controlSize = .large
-    newButton.toolTip = title
+    newButton.toolTip = withShortcut(title, action)
     row.insertArrangedSubview(newButton, at: 0)
     row.setCustomSpacing(8, after: newButton)
   }
@@ -64,7 +64,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   /// Points the + button at what the list on screen makes new.
   func setNew(title: String, action: Selector, target: AnyObject?) {
     newButton?.isHidden = false
-    newButton?.toolTip = title
+    newButton?.toolTip = withShortcut(title, action)
     newButton?.setAccessibilityLabel(title)
     newButton?.action = action
     newButton?.target = target

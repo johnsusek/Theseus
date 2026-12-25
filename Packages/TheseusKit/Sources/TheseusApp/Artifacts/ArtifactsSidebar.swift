@@ -33,15 +33,18 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     let show = NSMenuItem(title: title, action: #selector(showFolder(_:)), keyEquivalent: "")
     show.target = self
     show.representedObject = artifact.folder
-    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: #selector(trashArtifact(_:)), keyEquivalent: "")
+    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: #selector(moveFilesToTrash(_:)), keyEquivalent: "")
     trash.target = self
     trash.representedObject = artifact
+    trash.showMenuBarShortcut()
     let commands = host?.current?.viewer.artifactCommands.menuItems(folder: artifact.folder) ?? []
     return linkItems(for: artifact) + [.separator(), show] + commands + [.separator(), trash]
   }
 
-  @objc private func trashArtifact(_ sender: NSMenuItem) {
-    guard let artifact = sender.representedObject as? LocalArtifact, let host = view.window?.windowController as? ProjectWindowController else { return }
+  /// The clicked artifact from its context menu, else the selected one for the menu bar's Move to Trash.
+  @objc func moveFilesToTrash(_ sender: Any?) {
+    let artifact = (sender as? NSMenuItem)?.representedObject as? LocalArtifact ?? selectedRows.first
+    guard let artifact, let host = view.window?.windowController as? ProjectWindowController else { return }
 
     Task { [weak self, services = host.services] in
       do {

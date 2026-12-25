@@ -23,6 +23,7 @@ enum SessionItems {
       let item = NSMenuItem(title: String(localized: entry.0), action: entry.1, keyEquivalent: "")
       item.target = target
       item.representedObject = sessions
+      item.showMenuBarShortcut()
       return item
     }
     let middle = extra.isEmpty ? [] : [NSMenuItem.separator()] + extra.map(item)

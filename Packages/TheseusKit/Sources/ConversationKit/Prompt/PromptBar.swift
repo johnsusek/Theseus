@@ -135,6 +135,7 @@ final class PromptBar: NSView, NSMenuDelegate {
     fast.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuConversationFastMode))?.withSymbolConfiguration(small)
     fast.contentTintColor = .controlAccentColor
     fast.toolTip = String(localized: .menuConversationFastMode)
+    effort.toolTip = withShortcut(String(localized: .menuConversationEffort), #selector(ConversationController.pickNextEffort(_:)))
 
     meter.setAccessibilityLabel(String(localized: .promptContext))
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))

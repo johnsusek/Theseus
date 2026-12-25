@@ -62,10 +62,10 @@ final class PermissionCardView: CardView, CardContent {
     checkbox?.lineBreakMode = .byTruncatingTail
     deny.target = self
     deny.action = #selector(pressDeny)
-    deny.toolTip = String(localized: .cardPermissionDenyTip(title: prompt.denyTitle))
+    deny.toolTip = withShortcut(prompt.denyTitle, #selector(ConversationController.denyRequest(_:)))
     allow.target = self
     allow.action = #selector(pressAllow)
-    allow.toolTip = String(localized: .cardPermissionAllowTip(title: prompt.allowTitle))
+    allow.toolTip = withShortcut(prompt.allowTitle, #selector(ConversationController.allowRequest(_:)))
 
     for view in [icon, title, bodyScroll, deny, allow] + [checkbox].compactMap({ $0 }) { addSubview(view) }
   }

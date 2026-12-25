@@ -164,7 +164,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.label = String(localized: .toolbarLens)
 
       for (subitem, lens) in zip(item.subitems, lenses) {
-        subitem.toolTip = lens.title
+        // Show Diffs toggles the Diffs lens, so its segment teaches the shortcut.
+        subitem.toolTip = lens == .diffs ? withShortcut(lens.title, #selector(ProjectWindowController.toggleLens(_:))) : lens.title
         subitem.autovalidates = false
       }
 
