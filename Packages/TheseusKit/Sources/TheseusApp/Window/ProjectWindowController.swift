@@ -709,10 +709,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     if triggerApproval.responds(to: action) { return triggerApproval }
 
-    if action == #selector(ViewerWindow.toggleViewerWindow(_:)) { return services.windows.viewerWindow }
-
-    if action == #selector(SidebarWindow.toggleSidebarWindow(_:)) { return services.windows.sidebarWindow }
-
     return super.supplementalTarget(forAction: action, sender: sender)
   }
 

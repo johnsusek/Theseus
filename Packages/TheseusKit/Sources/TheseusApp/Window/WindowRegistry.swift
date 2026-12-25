@@ -56,6 +56,13 @@ public final class WindowRegistry {
     sidebarWindow.follow(host)
   }
 
+  /// Settings > General > Single Window Mode: puts the sidebar and the Viewer back in each project window, or out in windows of their own.
+  func setSingleWindow(_ isOn: Bool) {
+    GeneralSettings.shared.singleWindow = isOn
+    viewerWindow.setEnabled(!isOn)
+    sidebarWindow.setEnabled(!isOn)
+  }
+
   /// A closing window that was main last hands the Viewer and sidebar windows to the front project window left, since AppKit can
   /// make one of them main next, which they ignore.
   func followFront(leaving closing: ProjectWindowController) {

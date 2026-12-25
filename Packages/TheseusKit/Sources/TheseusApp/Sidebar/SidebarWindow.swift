@@ -1,20 +1,19 @@
 import AppKit
 
-/// View > Show Sidebar in Window: one window for the app that holds, in place of the project windows' sidebar columns, the sidebar of
+/// With Single Window Mode off: one window for the app that holds, in place of the project windows' sidebar columns, the sidebar of
 /// the project window that was main last, with that window's list, filters and selection. Any other window becoming main, such as
 /// Settings or the quick conversation, leaves it empty under a watermark. It takes the keyboard but never becomes main, as an inspector
 /// does, so the followed window stays main for the menu bar and for marking a picked conversation read. Its close button hides the
 /// sidebar.
 @MainActor
 final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
-  private static let enabledKey = "SidebarInWindow"
   private static let shownKey = "SidebarWindowShown"
   private static let frameName = "Sidebar Window"
 
   /// The sidebars show here, not in the project windows' columns.
-  private(set) var isEnabled = UserDefaults.standard.bool(forKey: SidebarWindow.enabledKey)
+  private(set) var isEnabled = !GeneralSettings.shared.singleWindow
   /// The window is open, whichever sidebar it holds, and comes back open at launch.
-  private(set) var isShown = UserDefaults.standard.bool(forKey: SidebarWindow.shownKey) {
+  private(set) var isShown = UserDefaults.standard.object(forKey: SidebarWindow.shownKey) as? Bool ?? true {
     didSet { UserDefaults.standard.set(isShown, forKey: Self.shownKey) }
   }
   /// The project window whose sidebar the window holds, nil while another kind of window was main last.
@@ -100,9 +99,11 @@ final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValid
     window?.title = name ?? String(localized: .sidebarWindowTitle)
   }
 
-  /// View > Show Sidebar in Window, or in Panel: moves the sidebars between the project windows' columns and this window. The front
-  /// window's sidebar stays open or closed as it was.
-  @objc func toggleSidebarWindow(_ sender: Any?) {
+  /// Moves the sidebars between the project windows' columns and this window as Single Window Mode turns on or off. The front window's
+  /// sidebar stays open or closed as it was.
+  func setEnabled(_ enabled: Bool) {
+    guard enabled != isEnabled else { return }
+
     if isEnabled {
       followed?.split.showsSidebarPanel = isShown
     } else {
@@ -113,8 +114,7 @@ final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValid
       }
     }
 
-    isEnabled.toggle()
-    UserDefaults.standard.set(isEnabled, forKey: Self.enabledKey)
+    isEnabled = enabled
 
     for host in hosts() { host.split.placeSidebar() }
 
@@ -133,8 +133,6 @@ final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValid
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
-    case #selector(toggleSidebarWindow(_:)):
-      menuItem.title = String(localized: isEnabled ? .menuViewShowSidebarInPanel : .menuViewShowSidebarInWindow)
     case #selector(toggleSidebar(_:)):
       menuItem.title = String(localized: isShown ? .menuViewHideSidebar : .menuViewShowSidebar)
     default:

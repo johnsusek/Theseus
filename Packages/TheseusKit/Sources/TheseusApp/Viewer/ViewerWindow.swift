@@ -1,18 +1,17 @@
 import AppKit
 
-/// View > Show Viewer in Window: one window for the app that holds, in place of the project windows' right panels, the Viewer of the
+/// With Single Window Mode off: one window for the app that holds, in place of the project windows' right panels, the Viewer of the
 /// conversation on screen in the project window that was main last. Any other window becoming main, such as Settings or the quick
 /// conversation, leaves it empty under a watermark; this window becoming main changes nothing. Its close button hides the Viewer and
 /// keeps its tabs.
 @MainActor
 final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
-  private static let enabledKey = "ViewerInWindow"
   private static let shownKey = "ViewerWindowShown"
   private static let frameName = "Viewer Window"
   private static let items: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab]
 
   /// The Viewer shows here, not in the project windows' panels.
-  private(set) var isEnabled = UserDefaults.standard.bool(forKey: ViewerWindow.enabledKey)
+  private(set) var isEnabled = !GeneralSettings.shared.singleWindow
   /// The window is open, whichever Viewer it holds, and comes back open at launch.
   var isShown = UserDefaults.standard.bool(forKey: ViewerWindow.shownKey) {
     didSet { UserDefaults.standard.set(isShown, forKey: Self.shownKey) }
@@ -104,9 +103,11 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
     window?.subtitle = followedViewer.map { $0.conversation.projectWindow.projectName } ?? ""
   }
 
-  /// View > Show Viewer in Window, or in Panel: moves the Viewer between the project windows' right panels and this window. The front
+  /// Moves the Viewer between the project windows' right panels and this window as Single Window Mode turns on or off. The front
   /// window's Viewer stays open or closed as it was.
-  @objc func toggleViewerWindow(_ sender: Any?) {
+  func setEnabled(_ enabled: Bool) {
+    guard enabled != isEnabled else { return }
+
     if isEnabled {
       followed?.showsViewer = isShown
     } else {
@@ -114,8 +115,7 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
       followed?.current?.viewer.handBackKeyboard()
     }
 
-    isEnabled.toggle()
-    UserDefaults.standard.set(isEnabled, forKey: Self.enabledKey)
+    isEnabled = enabled
 
     for host in hosts() {
       host.current?.viewer.place()
@@ -139,8 +139,6 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
-    case #selector(toggleViewerWindow(_:)):
-      menuItem.title = String(localized: isEnabled ? .menuViewShowViewerInPanel : .menuViewShowViewerInWindow)
     case #selector(toggleViewer(_:)):
       if let followedViewer { return followedViewer.validateMenuItem(menuItem) }
 

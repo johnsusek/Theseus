@@ -172,7 +172,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     ]),
     menu(.menuView, [
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
-      item(.menuViewShowSidebarInWindow, #selector(SidebarWindow.toggleSidebarWindow(_:))),
       .separator(),
       item(SidebarSection.sessionsTitle, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.tag),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.tag),
@@ -233,7 +232,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
-      item(.menuViewShowViewerInWindow, #selector(ViewerWindow.toggleViewerWindow(_:))),
       .separator(),
       item(.menuViewShowJumpBar, #selector(ProjectWindowController.toggleJumpBar(_:))),
       item(.menuViewShowHistoryBar, #selector(ProjectWindowController.toggleHistoryBar(_:))),
