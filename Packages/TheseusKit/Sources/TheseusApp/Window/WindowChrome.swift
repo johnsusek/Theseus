@@ -162,6 +162,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let images = lenses.map { NSImage(systemSymbolName: $0.symbolName, accessibilityDescription: $0.title) ?? NSImage() }
       let item = NSToolbarItemGroup(itemIdentifier: itemIdentifier, images: images, selectionMode: .selectOne, labels: lenses.map(\.title), target: host, action: #selector(ProjectWindowController.pickLens(_:)))
       item.label = String(localized: .toolbarLens)
+      item.controlRepresentation = .collapsed
 
       for (subitem, lens) in zip(item.subitems, lenses) {
         // Show Diffs toggles the Diffs lens, so its segment teaches the shortcut.
