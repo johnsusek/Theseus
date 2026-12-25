@@ -21,7 +21,6 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
       (.appletDockMenu, #selector(addToDock(_:))),
       (.appletMenuUndoSend, #selector(undoSend(_:))),
       (.appletVouchAllow, #selector(vouchForApplet(_:))),
-      (.appletMenuShowSource, #selector(showAppletSource(_:))),
       (.appletMenuRemove, #selector(removeApplet(_:)))
     ]
 
@@ -103,14 +102,6 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
     }
   }
 
-  /// Opens the applet's folder on GitHub at the commit it came from.
-  @objc func showAppletSource(_ sender: Any?) {
-    guard let source = folder(sender).flatMap(linkedApplet), let link = URL(string: source.address).flatMap(AppletLink.init) else { return }
-
-    let tree = link.path.isEmpty ? "" : "/" + link.path
-    viewer.show(.page("https://github.com/\(link.owner)/\(link.repo)/tree/\(source.commit)\(tree)"))
-  }
-
   @objc func removeApplet(_ sender: Any?) {
     guard let folder = folder(sender), linkedApplet(folder) != nil else { return }
 
@@ -135,7 +126,7 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
       return folder(menuItem).map(runtime.changes.canUndoSend) == true
     case #selector(vouchForApplet(_:)):
       return folder(menuItem).map { runtime.trust.mayServe($0) && runtime.trust.vouchIsStale($0) } == true
-    case #selector(showAppletSource(_:)), #selector(removeApplet(_:)):
+    case #selector(removeApplet(_:)):
       return folder(menuItem).flatMap(linkedApplet) != nil
     default:
       return true

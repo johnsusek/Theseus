@@ -5624,7 +5624,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(address)@ is not a link to a Theseus Applet on GitHub."
+            "value": "%(address)@ is not a link to a Theseus Applet."
           }
         }
       }
@@ -5713,28 +5713,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non-default ref %(ref)@"
-          }
-        }
-      }
-    },
-    "applet.approval.unverifiedRef": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ref %(ref)@ (unverified)"
-          }
-        }
-      }
-    },
-    "applet.menu.showSource": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Source"
           }
         }
       }

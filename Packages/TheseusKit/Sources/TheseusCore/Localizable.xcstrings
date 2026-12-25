@@ -190,68 +190,13 @@
         }
       }
     },
-    "applet.download.refInvalid": {
+    "applet.download.downloadSize": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub did not name a commit for %(address)@."
-          }
-        }
-      }
-    },
-    "applet.download.refMissing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub has no branch or tag named %(name)@ in %(address)@."
-          }
-        }
-      }
-    },
-    "applet.download.unpack": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The repo's archive did not unpack: %(reason)@"
-          }
-        }
-      }
-    },
-    "applet.download.listing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The repo's archive could not be listed within the 8 MiB limit."
-          }
-        }
-      }
-    },
-    "applet.download.layout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The repo's archive is not laid out as GitHub's are."
-          }
-        }
-      }
-    },
-    "applet.download.specialFile": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The applet's archive contains a link or special file."
+            "value": "The download passed %(limit)lld MiB."
           }
         }
       }
@@ -262,40 +207,117 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The applet's archive subtree has more than 800 entries."
+            "value": "The applet's folder has more than 800 files."
           }
         }
       }
     },
-    "applet.download.expandedSize": {
+    "applet.download.folderMissing": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The applet's archive subtree expands to more than 50 MiB."
+            "value": "The repository has no folder %(path)@."
           }
         }
       }
     },
-    "applet.download.http": {
+    "applet.download.git": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub answered %(status)lld for %(path)@."
+            "value": "git could not fetch %(address)@: %(reason)@"
           }
         }
       }
     },
-    "applet.download.downloadSize": {
+    "applet.download.listing": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The download from %(host)@ passed %(limit)lld KiB."
+            "value": "The applet folder's file list passed 8 MiB."
+          }
+        }
+      }
+    },
+    "applet.download.moved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The branch or tag moved while the applet downloaded. Open the link again."
+          }
+        }
+      }
+    },
+    "applet.download.notPublic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(address)@ is private or does not exist."
+          }
+        }
+      }
+    },
+    "applet.download.output": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "git printed too much while fetching %(address)@."
+          }
+        }
+      }
+    },
+    "applet.download.refInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repository did not give a usable commit for %(address)@."
+          }
+        }
+      }
+    },
+    "applet.download.refMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(address)@ has no branch or tag named %(name)@."
+          }
+        }
+      }
+    },
+    "applet.download.specialFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The applet's folder holds a symbolic link or submodule."
+          }
+        }
+      }
+    },
+    "applet.download.timeLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "git ran past %(seconds)lld seconds and was stopped."
           }
         }
       }

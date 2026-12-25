@@ -44,7 +44,7 @@ public final class AppletInstaller {
 
       if existing?.matchesRef(of: source) == true, existing?.commit == source.commit { return try await show(link.folder, in: try currentConversation(in: origin)) }
 
-      let staged = try await download.stage(link, commit: source.commit)
+      let staged = try await download.stage(link, source: source)
       defer { discard(staged.staging) }
 
       let candidate = staged.staging.appending(path: "applet", directoryHint: .isDirectory)
@@ -213,9 +213,6 @@ extension AppletSource {
   /// The source and ref lines on an approval page or update sheet.
   var approvalDescription: String {
     let from = String(localized: .appletApprovalSource(address: address, commit: shortCommit))
-
-    guard let resolvedRef, let isDefaultBranch else { return from + "\n" + String(localized: .appletApprovalUnverifiedRef(ref: ref ?? "HEAD")) }
-
     let ref = isDefaultBranch ? String(localized: .appletApprovalDefaultRef(ref: resolvedRef)) : String(localized: .appletApprovalOtherRef(ref: resolvedRef))
     return from + "\n" + ref
   }

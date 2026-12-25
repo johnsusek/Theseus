@@ -12,7 +12,7 @@ A folder with an `index.html` is a web artifact instead; see [Artifacts](artifac
 - An applet adds Viewer tabs, each showing a SwiftUI view. Buttons, menus, popovers and sheets behave as they do in any Mac app.
 - Saving a file recompiles an applet in about two seconds and swaps the running views, which resets their `@State`.
 - An applet's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
-- An `applet://` link opens an applet someone published on GitHub, after you approve what it asks for.
+- An `applet://` link opens an applet someone published in a public git repository, after you approve what it asks for.
 
 ### With Claude
 
@@ -158,15 +158,15 @@ Applet code runs in a sandbox that can't read your files, read the clipboard, op
 
 ### Applets from links
 
-An address such as `applet://github.com/owner/repo/path?ref=main` names an applet folder in a public GitHub repository. Set `ref` to a branch or tag, or leave it out to use the repository's default branch. The folder holds `applet.json` and the Swift files, as any applet folder does.
+An address such as `applet://github.com/owner/repo/path?ref=main` names an applet folder in a public git repository that git can clone over HTTPS, on GitHub, GitLab, Codeberg, Bitbucket or your own server. After the host, the repository takes two parts of the address, or runs to the first part ending in `.git`, so a GitLab project in a subgroup is `applet://gitlab.com/group/subgroup/repo.git/path`. Set `ref` to a branch or tag, or leave it out to use the repository's default branch. The folder holds `applet.json` and the Swift files, as any applet folder does.
 
-Opening the link downloads the applet into your applet library at the commit the ref names and opens it on the approval page, which also shows the GitHub address and that commit. From there it follows the same rules as an applet in a cloned repository: the same capabilities, the same approval and the same checkbox for letting Claude read and control it. Nothing compiles until you click Open, and Remove Theseus Applet discards the download.
+Opening the link downloads the applet into your applet library at the commit the ref names and opens it on the approval page, which also shows the link's address and that commit. From there it follows the same rules as an applet in a cloned repository: the same capabilities, the same approval and the same checkbox for letting Claude read and control it. Nothing compiles until you click Open, and Remove Theseus Applet discards the download.
 
 Opening the link again after a new commit offers an update, which keeps your data files. An update that changes `applet.json` waits on the approval page again, and one that changes a Swift file ends Claude's access until you click Allow Claude, as a `git pull` would. Updates stop once `edit_applet` has changed the applet.
 
-Theseus imports `.swift`, `.json` and `.md` files and skips hidden files and folders, up to 200 files and 5 MiB. The compressed archive and the unpacked applet folder each have a 50 MiB limit, the archive listing 8 MiB, and the applet folder 800 entries, folders included. Symbolic links, hard links and special files in the applet folder refuse the download.
+Theseus imports `.swift`, `.json` and `.md` files and skips hidden files and folders, up to 200 files and 5 MiB. A download may write at most 250 MiB, the applet folder's file list 8 MiB, and the applet folder may hold 800 files. The download is refused if the applet folder holds a symbolic link or submodule.
 
-The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove Theseus Applet, which moves the applet library copy to the Trash.
+The tab's menu has Remove Theseus Applet, which moves the applet library copy to the Trash.
 
 ### Crashes
 
@@ -247,8 +247,8 @@ An applet is Swift source that Theseus compiles and runs on your Mac. One opened
 
 ### Before any code runs
 
-- A link names a folder in a public GitHub repository. Its branch or tag is resolved to a commit through GitHub’s API and the download is that commit’s tarball, so what you approve is one SHA.
-- The archive’s listing is checked before anything is unpacked: at most 50 MiB and 800 entries, with no symbolic links, hard links or special files under the applet’s folder. Only regular `.swift`, `.json` and `.md` files are copied in, at most 200 files and 5 MiB. Hidden files and folders are skipped, so `.claude/`, `.mcp.json` and the like never reach the Library copy.
+- A link names a folder in a public git repository served over HTTPS. Its host must be a DNS name; IP addresses, `localhost` and `.local` names are refused. `git ls-remote` resolves the branch or tag to a commit, and the download is that commit alone, so what you approve is one SHA. Git runs with no system or user config, no credential helper, no prompts and no hooks, over HTTPS only, following a redirect only on its first request, and it checks every object it receives.
+- The download is shallow and starts without file contents. The applet folder's file list is checked first: at most 800 files, with no symbolic links or submodules. Then only the folder's `.swift`, `.json` and `.md` files are checked out, and git is stopped, with every process it started, if the download passes 250 MiB or one git step runs past two minutes. Only regular files are copied in, at most 200 files and 5 MiB. Hidden files and folders are skipped, so `.claude/`, `.mcp.json` and the like never reach the Library copy.
 - The host draws the approval page, with one line for each capability `applet.json` asks for, and for an applet from a link its source address and commit. Nothing compiles until you click Open.
 - The host refuses an `applet.json` over 64 KB, and a name longer than 64 characters or holding a line break, control or format character, because it prints the name in its own prompts.
 - On the four consent sheets (link update, `open`, send and edit), Return does not confirm, and the confirming button stays disabled for the first half second.
@@ -314,6 +314,7 @@ What that leaves open:
 
 - An applet can draw anything in its tab, such as a fake sign-in form.
 - It can open separate windows, which macOS attributes to Theseus.
+- A link's host is checked by name only, and git follows a redirect on its first request to any HTTPS address, so a public DNS name that resolves to an address on your network, or a server that redirects there, sends git's HTTPS requests to it. Git sends no credentials, and nothing it fetches runs.
 - An applet in the Dock can read the clipboard, which one in a project cannot.
 - It can read your user name, the Mac's host name, serial number and hardware UUID, and the list of running apps. With `internet` it can send them anywhere.
 - It can list the windows on screen with each one's app name and title, other apps' windows included, such as a document's file name. It cannot capture their pixels.
@@ -381,6 +382,6 @@ An applet has less access to your Mac than every other method, **because no step
 
 An applet is behind the other rows in three ways:
 
-- Nobody reviews or signs it. Its only reputation is the repository or GitHub account it came from.
+- Nobody reviews or signs it. Its only reputation is the repository or account it came from.
 - The sandbox around it is young. Apple wrote the App Sandbox, but the deny rules, the XPC connection’s checks and the network rules first shipped in December 2026 and no one outside the project has attacked them, whereas browser sandboxes have had bug bounties on them since about 2010. The compile step also depends on `sandbox-exec`, which Apple marks deprecated.
 - The comparison is unfair to the tools above. They install software that works on your files, and an applet cannot: no capability gives it a file or a folder. A file’s contents reach it only when you ask Claude to send them with `send_to_applet`, which copies text into the applet’s data files. A tool that has to read or change your files cannot be an applet.

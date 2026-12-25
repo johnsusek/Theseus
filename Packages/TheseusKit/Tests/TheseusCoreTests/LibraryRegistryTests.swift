@@ -90,7 +90,7 @@ extension LibraryRegistry {
 
     try Data(#"{"name": "Pantry", "capabilities": {"ask": {}}}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
-    try AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
+    try AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: String(repeating: "ab", count: 20), resolvedRef: "refs/heads/main", isDefaultBranch: true).write(in: entry)
     #expect(try AppletSource.read(appletFolder: folder, library: library) != nil)
 
     let check = try ManifestCheck(folder: folder)

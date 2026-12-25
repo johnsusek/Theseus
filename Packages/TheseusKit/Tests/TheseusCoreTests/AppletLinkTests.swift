@@ -3,14 +3,15 @@ import Testing
 @testable import TheseusCore
 
 @Suite struct AppletLinkTests {
-  @Test func readsOwnerRepoPathAndRef() throws {
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/kitchen/pantry?ref=v1.2")!))
+  @Test func readsHostRepositoryPathAndRef() throws {
+    let link = try #require(AppletLink(URL(string: "applet://GitHub.com/someone/applets/kitchen/pantry?ref=v1.2")!))
 
-    #expect(link.owner == "someone")
-    #expect(link.repo == "applets")
+    #expect(link.host == "github.com")
+    #expect(link.repository == "someone/applets")
     #expect(link.path == "kitchen/pantry")
     #expect(link.ref == "v1.2")
     #expect(link.address == "applet://github.com/someone/applets/kitchen/pantry")
+    #expect(link.remote == URL(string: "https://github.com/someone/applets"))
     #expect(link.id.count == 16)
     #expect(link.folder.lastPathComponent == "applet")
   }
@@ -22,13 +23,28 @@ import Testing
     #expect(link.ref == nil)
   }
 
-  @Test func idIgnoresRefAndOwnerCase() throws {
+  @Test func aGitSuffixEndsTheRepository() throws {
+    let nested = try #require(AppletLink(URL(string: "applet://gitlab.com/group/sub/applets.git/kitchen/pantry?ref=v1")!))
+
+    #expect(nested.repository == "group/sub/applets.git")
+    #expect(nested.path == "kitchen/pantry")
+    #expect(nested.remote == URL(string: "https://gitlab.com/group/sub/applets.git"))
+
+    let single = try #require(AppletLink(URL(string: "applet://git.example.org/pantry.git")!))
+
+    #expect(single.repository == "pantry.git")
+    #expect(single.path.isEmpty)
+  }
+
+  @Test func idIgnoresRefAndRepositoryCase() throws {
     let first = try #require(AppletLink(URL(string: "applet://github.com/Someone/Applets/pantry?ref=main")!))
     let second = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/pantry")!))
     let other = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/timers")!))
+    let elsewhere = try #require(AppletLink(URL(string: "applet://codeberg.org/someone/applets/pantry")!))
 
     #expect(first.id == second.id)
     #expect(first.id != other.id)
+    #expect(first.id != elsewhere.id)
   }
 
   @Test func comparesRepositoryAndFolderBeforeReusingAnInstall() throws {
@@ -37,16 +53,25 @@ import Testing
     #expect(link.matchesAddress("applet://github.com/someone/applets/Pantry"))
     #expect(!link.matchesAddress("applet://github.com/someone/applets/pantry"))
     #expect(!link.matchesAddress("applet://github.com/another/applets/Pantry"))
+    #expect(!link.matchesAddress("applet://gitlab.com/Someone/Applets/Pantry"))
     #expect(!link.matchesAddress("applet://github.com/someone/applets/Pantry?ref=main"))
   }
 
   @Test(arguments: [
     "https://github.com/someone/applets",
-    "applet://gitlab.com/someone/applets",
     "applet://github.com/someone",
     "applet://github.com/someone/applets/../secrets",
     "applet://github.com/someone/applets/a%2Fb",
     "applet://github.com/someone/applets//pantry",
+    "applet://github.com/.git/pantry",
+    "applet://github.com:8443/someone/applets",
+    "applet://someone@github.com/someone/applets",
+    "applet://localhost/someone/applets",
+    "applet://intranet/someone/applets",
+    "applet://nas.local/someone/applets",
+    "applet://192.168.1.10/someone/applets",
+    "applet://[::1]/someone/applets",
+    "applet://-bad.example.com/someone/applets",
     "applet://github.com/someone/applets?ref=--upload-pack",
     "applet://github.com/someone/applets?ref=a..b",
     "applet://github.com/someone/applets?ref=",
@@ -66,7 +91,7 @@ import Testing
 
     #expect(try AppletSource.read(appletFolder: applet) == nil)
 
-    let source = AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: "0123456789abcdef")
+    let source = AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: "0123456789abcdef", resolvedRef: "refs/heads/main", isDefaultBranch: true)
     try source.write(in: entry)
 
     #expect(try AppletSource.read(appletFolder: applet) == nil)
@@ -83,7 +108,7 @@ import Testing
 
     #expect(try AppletSource.read(appletFolder: applet, library: library) == nil)
 
-    let source = AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: "0123456789abcdef")
+    let source = AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: "0123456789abcdef", resolvedRef: "refs/heads/main", isDefaultBranch: true)
     try source.write(in: entry)
 
     #expect(try AppletSource.read(appletFolder: applet, library: library) == source)
@@ -93,138 +118,164 @@ import Testing
 
 @Suite struct AppletDownloadTests {
   private let manager = FileManager.default
-  private let commit = String(repeating: "ab", count: 20)
 
-  /// A tarball holding one top folder with `applets/pantry` in it.
-  private func fixture(symlink: Bool = false, largeFile: String? = nil) throws -> URL {
-    let base = manager.temporaryDirectory.appending(path: "AppletDownloadTests-\(UUID().uuidString)", directoryHint: .isDirectory)
-    let repo = base.appending(path: "repos/someone/applets", directoryHint: .isDirectory)
-    let source = base.appending(path: "source", directoryHint: .isDirectory)
-    let applet = source.appending(path: "someone-applets-abababa/applets/pantry", directoryHint: .isDirectory)
+  /// A repository on `main` with an annotated tag `v1`, holding `applets/pantry` and a file beside it too large to import. It serves
+  /// fetches without file contents, as GitHub and GitLab do, so checkout fetches the folder's files on its own.
+  private func fixture(_ extra: (URL) throws -> Void = { _ in }) throws -> URL {
+    let repo = manager.temporaryDirectory.appending(path: "AppletDownloadTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let applet = repo.appending(path: "applets/pantry", directoryHint: .isDirectory)
 
-    for folder in [repo.appending(path: "tarball"), applet] { try manager.createDirectory(at: folder, withIntermediateDirectories: true) }
-
+    try manager.createDirectory(at: applet, withIntermediateDirectories: true)
     try Data(#"{"name": "Pantry"}"#.utf8).write(to: applet.appending(path: "applet.json"))
     try Data("struct Main {}".utf8).write(to: applet.appending(path: "Main.swift"))
+    try Data(count: AppletImport.byteLimit + 1).write(to: repo.appending(path: "unrelated.json"))
+    try extra(applet)
 
-    let other = source.appending(path: "someone-applets-abababa/unrelated.json")
-    try Data(count: AppletImport.byteLimit + 1).write(to: other)
-
-    if let largeFile { try Data(count: AppletImport.byteLimit + 1).write(to: applet.appending(path: largeFile)) }
-    if symlink { try manager.createSymbolicLink(atPath: applet.appending(path: "hosts.swift").path, withDestinationPath: "/etc/hosts") }
-
-    let tar = Process()
-    tar.executableURL = URL(filePath: "/usr/bin/tar")
-    tar.arguments = ["-czf", repo.appending(path: "tarball/\(commit)").path, "-C", source.path, "someone-applets-abababa"]
-    try tar.run()
-    tar.waitUntilExit()
-    #expect(tar.terminationStatus == 0)
-
-    return base
+    try git(["init", "-q", "-b", "main"], in: repo)
+    try git(["config", "uploadpack.allowFilter", "true"], in: repo)
+    try commit(repo, message: "Pantry")
+    try git(["tag", "-a", "v1", "-m", "First"], in: repo)
+    return repo
   }
 
-  @Test func stagesThePinnedCommit() async throws {
-    let base = try fixture()
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
-
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
-    let staged = try await stage(link, from: base)
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
-
-    #expect(staged.commit == commit)
-    #expect(!manager.fileExists(atPath: staged.root.appending(path: "unrelated.json").path))
-    #expect(try AppletImport.files(in: staged.root, path: link.path) == ["Main.swift", "applet.json"])
+  private func commit(_ repo: URL, message: String) throws {
+    try git(["add", "-A"], in: repo)
+    try git(["commit", "-q", "-m", message], in: repo)
   }
 
-  @Test func aRepoWithASymlinkIsRefused() async throws {
-    let base = try fixture(symlink: true)
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+  @discardableResult
+  private func git(_ arguments: [String], in folder: URL) throws -> String {
+    let process = Process()
+    let output = Pipe()
+    process.executableURL = URL(filePath: "/usr/bin/git")
+    process.arguments = arguments
+    process.currentDirectoryURL = folder
+    process.environment = ["HOME": "/var/empty", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@localhost",
+                           "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@localhost"]
+    process.standardOutput = output
+    try process.run()
 
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
-    await #expect(throws: AppletImport.Refusal.self) { try await stage(link, from: base) }
+    let data = output.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    #expect(process.terminationStatus == 0)
+    return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  @Test func refusesAnOversizedAppletBeforeExtractingIt() async throws {
-    let base = try fixture(largeFile: "large.json")
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+  private func link(_ address: String = "applet://github.com/someone/applets/applets/pantry") throws -> AppletLink { try #require(AppletLink(URL(string: address)!)) }
 
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
-    await #expect(throws: AppletImport.Refusal("The applet has more than 5 MiB of importable files.")) { try await stage(link, from: base) }
+  private func stage(_ link: AppletLink, from repo: URL) async throws -> AppletDownload.Staged {
+    let download = AppletDownload { _ in repo }
+    return try await download.stage(link, source: try await download.source(of: link))
   }
 
-  @Test func ignoredFilesDoNotCountAgainstTheAppletByteLimit() async throws {
-    let base = try fixture(largeFile: "large.png")
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+  @Test func resolvesTheDefaultBranch() async throws {
+    let repo = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
 
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
-    let staged = try await stage(link, from: base)
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
+    let source = try await AppletDownload { _ in repo }.source(of: try link())
 
-    #expect(try AppletImport.files(in: staged.root, path: link.path) == ["Main.swift", "applet.json"])
-  }
-
-  private func stage(_ link: AppletLink, from base: URL) async throws -> AppletDownload.Staged {
-    try await AppletDownload(base: base).stage(link, commit: commit) { try Data(contentsOf: $0) }
-  }
-
-  private var metadata: Data { Data(#"{"full_name":"Someone/Applets","default_branch":"main"}"#.utf8) }
-
-  private func reference(_ ref: String, type: String = "commit", sha: String) -> Data {
-    Data("""
-      {"ref":"\(ref)","object":{"type":"\(type)","sha":"\(sha)"}}
-      """.utf8)
-  }
-
-  @Test func resolvesTheExactDefaultBranch() async throws {
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets")!))
-    let source = try await AppletDownload().source(of: link) { url in
-      switch url.path() {
-      case "/repos/someone/applets": metadata
-      case "/repos/someone/applets/git/ref/heads/main": reference("refs/heads/main", sha: commit)
-      default: nil
-      }
-    }
-
-    #expect(source.commit == commit)
+    #expect(source.commit == (try git(["rev-parse", "HEAD"], in: repo)))
     #expect(source.resolvedRef == "refs/heads/main")
-    #expect(source.isDefaultBranch == true)
+    #expect(source.isDefaultBranch)
   }
 
-  @Test func resolvesAnAnnotatedTagAndKeepsItsIdentity() async throws {
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets?ref=v1")!))
-    let tag = String(repeating: "cd", count: 20)
-    let source = try await AppletDownload().source(of: link) { url in
-      switch url.path() {
-      case "/repos/someone/applets": metadata
-      case "/repos/someone/applets/git/ref/tags/v1": reference("refs/tags/v1", type: "tag", sha: tag)
-      case "/repos/someone/applets/git/tags/\(tag)":
-        Data("""
-          {"sha":"\(tag)","object":{"type":"commit","sha":"\(commit)"}}
-          """.utf8)
-      default: nil
-      }
-    }
+  @Test func resolvesAnAnnotatedTagToItsCommit() async throws {
+    let repo = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
 
-    #expect(source.commit == commit)
+    let tagged = try link("applet://github.com/someone/applets/applets/pantry?ref=v1")
+    let source = try await AppletDownload { _ in repo }.source(of: tagged)
+
+    #expect(source.commit == (try git(["rev-parse", "HEAD"], in: repo)))
     #expect(source.ref == "v1")
     #expect(source.resolvedRef == "refs/tags/v1")
-    #expect(source.isDefaultBranch == false)
-    #expect(!source.matchesRef(of: AppletSource(address: link.address, ref: "v1", commit: commit, resolvedRef: "refs/heads/v1")))
+    #expect(!source.isDefaultBranch)
+    #expect(!source.matchesRef(of: AppletSource(address: tagged.address, ref: "v1", commit: source.commit, resolvedRef: "refs/heads/v1", isDefaultBranch: false)))
   }
 
-  @Test func refusesAMissingOrMismatchedRef() async throws {
-    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets?ref=release")!))
+  @Test func refusesAMissingRef() async throws {
+    let repo = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
 
-    for data in [nil, reference("refs/heads/release-next", sha: commit)] {
-      await #expect(throws: AppletImport.Refusal.self) {
-        try await AppletDownload().source(of: link) { url in
-          switch url.path() {
-          case "/repos/someone/applets": metadata
-          case "/repos/someone/applets/git/ref/heads/release": data
-          default: nil
-          }
-        }
-      }
+    let missing = try link("applet://github.com/someone/applets/applets/pantry?ref=release")
+    await #expect(throws: AppletImport.Refusal.self) { try await AppletDownload { _ in repo }.source(of: missing) }
+  }
+
+  @Test func checksOutOnlyTheAppletsImportableFiles() async throws {
+    let repo = try fixture { applet in try Data("png".utf8).write(to: applet.appending(path: "icon.png")) }
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
+
+    let pantry = try link("applet://gitlab.com/group/sub/applets.git/applets/pantry")
+    let staged = try await stage(pantry, from: repo)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
+
+    #expect(staged.commit == (try git(["rev-parse", "HEAD"], in: repo)))
+    #expect(!manager.fileExists(atPath: staged.root.appending(path: "unrelated.json").path))
+    #expect(!manager.fileExists(atPath: staged.root.appending(path: "applets/pantry/icon.png").path))
+    #expect(try AppletImport.files(in: staged.root, path: pantry.path) == ["Main.swift", "applet.json"])
+  }
+
+  @Test func aSymlinkIsRefusedBeforeCheckout() async throws {
+    let repo = try fixture { applet in try manager.createSymbolicLink(atPath: applet.appending(path: "hosts.swift").path, withDestinationPath: "/etc/hosts") }
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
+
+    await #expect(throws: AppletImport.Refusal("The applet's folder holds a symbolic link or submodule.")) { try await stage(try link(), from: repo) }
+  }
+
+  @Test func aSubmoduleIsRefusedBeforeCheckout() async throws {
+    let repo = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
+
+    try git(["update-index", "--add", "--cacheinfo", "160000,\(try git(["rev-parse", "HEAD"], in: repo)),applets/pantry/vendor"], in: repo)
+    try git(["commit", "-q", "-m", "Vendor"], in: repo)
+
+    await #expect(throws: AppletImport.Refusal("The applet's folder holds a symbolic link or submodule.")) { try await stage(try link(), from: repo) }
+  }
+
+  @Test func anOversizedAppletIsRefusedOnImport() async throws {
+    let repo = try fixture { applet in try Data(count: AppletImport.byteLimit + 1).write(to: applet.appending(path: "large.json")) }
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
+
+    let pantry = try link()
+    let staged = try await stage(pantry, from: repo)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
+
+    #expect(throws: AppletImport.Refusal("The applet has more than 5 MiB of importable files.")) { try AppletImport.files(in: staged.root, path: pantry.path) }
+  }
+
+  @Test func aDownloadPastTheLimitIsRefused() async throws {
+    var noise = [UInt8](repeating: 0, count: 4 << 20)
+    arc4random_buf(&noise, noise.count)
+    let repo = try fixture { applet in try Data(noise).write(to: applet.appending(path: "noise.json")) }
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
+
+    let pantry = try link()
+    let download = AppletDownload(remote: { _ in repo }, downloadLimit: 1 << 20)
+    let source = try await download.source(of: pantry)
+
+    await #expect(throws: AppletImport.Refusal("The download passed 1 MiB.")) { try await download.stage(pantry, source: source) }
+  }
+
+  @Test func aRefThatMovedIsRefused() async throws {
+    let repo = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
+
+    let pantry = try link()
+    let download = AppletDownload { _ in repo }
+    let source = try await download.source(of: pantry)
+
+    try Data("struct Later {}".utf8).write(to: repo.appending(path: "applets/pantry/Later.swift"))
+    try commit(repo, message: "Later")
+
+    await #expect(throws: AppletImport.Refusal("The branch or tag moved while the applet downloaded. Open the link again.")) { try await download.stage(pantry, source: source) }
+  }
+
+  @Test func aMissingFolderIsRefused() async throws {
+    let repo = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: repo) } }
+
+    await #expect(throws: AppletImport.Refusal("The repository has no folder applets/timers.")) {
+      try await stage(try link("applet://github.com/someone/applets/applets/timers"), from: repo)
     }
   }
 }
