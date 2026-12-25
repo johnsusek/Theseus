@@ -7,8 +7,8 @@ extension PaneTable where Row == ConfigRow {
   /// count sorts up.
   static func config(_ section: ProjectsSection) -> PaneTable {
     let kind = PaneColumn<ConfigRow>.text("kind", section.kindTitle, width: 84, minimum: 70, sortsAscending: true) { $0.kind }
-    let name = PaneColumn<ConfigRow>.name("name", String(localized: section == .hooks ? .projectsConfigColumnEvent : .projectsConfigColumnName), width: 200, minimum: 140, fills: false, sortsAscending: true, isDimmed: \.isOverridden, tip: \.overrideTip) { ($0.name, nil) }
-    let project = PaneColumn<ConfigRow>.text("project", String(localized: .projectsColumnProject), width: 160, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName }
+    let name = PaneColumn<ConfigRow>.name("name", String(localized: section == .hooks ? .projectsConfigColumnEvent : .projectsConfigColumnName), width: 160, minimum: 120, fills: false, sortsAscending: true, isDimmed: \.isOverridden, tip: \.overrideTip) { ($0.name, nil) }
+    let project = PaneColumn<ConfigRow>.text("project", String(localized: .projectsColumnProject), width: 130, minimum: 100, sortsAscending: true, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectName }
     let detail = PaneColumn<ConfigRow>.text("detail", section.detailTitle, width: 340, minimum: 160, fills: true, sortsAscending: true, style: { label in
       // Paths and commands keep both ends when they truncate.
       if [.instructions, .mcpServers, .hooks].contains(section) { label.lineBreakMode = .byTruncatingMiddle }

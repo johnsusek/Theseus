@@ -175,7 +175,8 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
       tableColumn.title = column.title
       tableColumn.headerToolTip = column.headerTip
       tableColumn.minWidth = column.minimum ?? column.width
-      tableColumn.width = column.width
+      // A filling column starts narrow and takes the pane's spare width: a table wider than its pane at first layout never fits it again.
+      tableColumn.width = column.fills ? tableColumn.minWidth : column.width
       tableColumn.resizingMask = column.fills ? [.autoresizingMask, .userResizingMask] : .userResizingMask
       tableColumn.sortDescriptorPrototype = column.sortsAscending.map { NSSortDescriptor(key: column.id, ascending: $0) }
       table.addTableColumn(tableColumn)
@@ -211,6 +212,7 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     let container = NSView()
     scroll.documentView = table
     scroll.hasVerticalScroller = true
+    scroll.hasHorizontalScroller = true
     scroll.autohidesScrollers = true
 
     for shown in [scroll, empty] {
@@ -283,6 +285,11 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
   /// Shows only the columns whose ids `shown` holds, for a pane that lays out the same rows more than one way.
   func showColumns(_ shown: Set<String>) {
     for column in table.tableColumns { column.isHidden = !shown.contains(column.identifier.rawValue) }
+
+    // A hidden column's width goes to the filling column, so it starts narrow again and takes only the pane's spare width.
+    for column in table.tableColumns where column.resizingMask.contains(.autoresizingMask) { column.width = column.minWidth }
+
+    table.sizeToFit()
   }
 
   /// Shows the rows on screen as they read now, as when their times are relative to it.

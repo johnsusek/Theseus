@@ -38,6 +38,8 @@ final class ConfigPane: NSSplitViewController, SectionPane,SearchableSection {
     if section == .plugins || section == .mcpServers { table.onToggle = { [unowned self] in toggle($0) } }
 
     NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
+    // Sets the layout's columns before the first read, which lists nothing when the section is empty.
+    relist()
     reload()
   }
 
