@@ -1,6 +1,18 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSMotionUsageDescription" : {
+      "comment" : "Motion prompt, shown when the nod setting in Settings > General is first turned on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Head motion from your AirPods lets a nod allow a permission request and a shake deny it."
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "comment" : "Local Network prompt, shown the first time Theseus or the CLI it runs reaches a model server on the local network.",
       "extractionState" : "manual",

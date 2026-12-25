@@ -5628,6 +5628,72 @@
         }
       }
     },
+    "settings.general": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        }
+      }
+    },
+    "settings.headGestures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nod twice in AirPods to allow a permission request, shake twice to deny it"
+          }
+        }
+      }
+    },
+    "settings.headGestures.denied.text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow it in System Settings under Privacy & Security > Motion & Fitness."
+          }
+        }
+      }
+    },
+    "settings.headGestures.denied.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theseus has no access to head motion"
+          }
+        }
+      }
+    },
+    "settings.headGestures.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answers the request on screen while Theseus is the active app. The AirPods have to be the Mac’s sound output."
+          }
+        }
+      }
+    },
+    "settings.headGestures.openSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings"
+          }
+        }
+      }
+    },
     "settings.models": {
       "extractionState": "manual",
       "localizations": {

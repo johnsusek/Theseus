@@ -33,6 +33,7 @@ public final class AppServices {
   public let appletProcesses = AppletProcesses()
   public private(set) lazy var appletInstaller = AppletInstaller(runtime: applets) { [unowned self] in windows.all }
   public private(set) lazy var search = Search(services: self)
+  public private(set) lazy var headGestures = HeadGestureMonitor(workspace: workspace)
   private var projectFiles: [String: ProjectFiles] = [:]
 
   /// `modelServers` is the catalog `workspace` was made with.

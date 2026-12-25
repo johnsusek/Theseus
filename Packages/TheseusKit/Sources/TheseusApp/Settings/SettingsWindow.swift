@@ -1,26 +1,39 @@
 import AppKit
 import SwiftUI
 
-/// The Settings window: the servers whose models a new conversation can run on.
+/// The Settings window: toolbar tabs for the General pane and for the servers whose models a new conversation can run on.
 public final class SettingsWindowController: NSWindowController {
   public init(services: AppServices) {
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    super.init(window: window)
+    let tabs = NSTabViewController()
+    tabs.tabStyle = .toolbar
+    tabs.canPropagateSelectedChildViewControllerTitle = true
+    tabs.tabViewItems = [
+      Self.tab(GeneralPane(services: services), .settingsGeneral, "gearshape"),
+      Self.tab(ModelsPane(services: services).frame(width: 760, height: 520), .settingsModels, "cpu")
+    ]
 
-    let host = NSHostingController(rootView: ModelsPane(services: services))
-    // The window sizes the pane, never the other way.
-    host.sizingOptions = []
-    host.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
-    window.contentViewController = host
-    window.title = String(localized: .settingsModels)
-    window.contentMinSize = NSSize(width: 620, height: 400)
+    let window = NSWindow(contentViewController: tabs)
+    window.styleMask = [.titled, .closable, .miniaturizable]
+    window.toolbarStyle = .preference
     window.tabbingMode = .disallowed
     window.isRestorable = false
     window.isReleasedWhenClosed = false
     window.center()
-    window.setFrameAutosaveName("SettingsModels")
+    window.setFrameAutosaveName("Settings")
+    super.init(window: window)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SettingsWindowController is built in code") }
+
+  /// A pane whose size the window takes while its tab is selected.
+  private static func tab(_ pane: some View, _ title: LocalizedStringResource, _ symbol: String) -> NSTabViewItem {
+    let host = NSHostingController(rootView: pane)
+    host.sizingOptions = .preferredContentSize
+    host.title = String(localized: title)
+    let item = NSTabViewItem(viewController: host)
+    item.label = String(localized: title)
+    item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+    return item
+  }
 }

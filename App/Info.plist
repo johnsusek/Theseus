@@ -57,6 +57,8 @@
 	<string>© 2026 John Susek</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Theseus connects to model servers on your local network, such as LM Studio.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Head motion from your AirPods lets a nod allow a permission request and a shake deny it.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>SUEnableAutomaticChecks</key>

@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     services.triggers.start()
     services.appletProcesses.start(triggers: services.triggers)
     notifications.start()
+    services.headGestures.start()
 
     keepCurrent(services) { $0.pruneProjectFiles() }
 

@@ -8,6 +8,8 @@ public struct AppSettings {
   public enum Key: Sendable, Equatable {
     /// Whether the prompt suggests a next prompt after a turn.
     case promptSuggestions
+    /// Whether a double nod in AirPods allows the permission request on screen and a double shake denies it.
+    case headGestures
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
     /// The keys of the prompt row's controls hidden from its context menu, sorted.
@@ -26,6 +28,7 @@ public struct AppSettings {
     var name: String {
       switch self {
       case .promptSuggestions: "PromptSuggestions"
+      case .headGestures: "HeadGestures"
       case .sidebarHiddenLists: "SidebarHiddenLists"
       case .promptHiddenControls: "PromptHiddenControls"
       case .transcriptFontSize: "TranscriptFontSize"

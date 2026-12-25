@@ -48,13 +48,22 @@ package final class TranscriptAttachments: AttachmentSource {
   /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
   var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
 
+  /// The oldest unanswered request when a head gesture may answer it: a permission request, other than one to switch the permission
+  /// mode, whose card is at least half in view.
+  package var permissionRequestInView: PermissionRequest? {
+    guard let request = requests.first, RequestKind(request) == .permission, ToolKind(name: request.toolName, input: request.input) != .permissionMode,
+          let card = cards.object(forKey: Self.elementId(ofRequest: request.requestId) as NSString), card.window != nil, card.visibleRect.height >= card.bounds.height / 2 else { return nil }
+
+    return request
+  }
+
   /// Unanswered requests, oldest first.
   private(set) var requests: [PermissionRequest] = []
   private var projectName = ""
   /// What each unanswered request's card has picked, by request id.
   private var states: [String: RequestCardState] = [:]
-  /// The next-step and question cards now made, by element id. Weak, since TextKit drops a card's view with its element and when
-  /// it scrolls far out of sight.
+  /// The next-step, question and permission cards now made, by element id. Weak, since TextKit drops a card's view with its element
+  /// and when it scrolls far out of sight.
   private let cards = NSMapTable<NSString, NSView>.strongToWeakObjects()
   private let layoutDelegate = TranscriptLayoutDelegate()
   private unowned let textView: TranscriptTextView
@@ -185,7 +194,9 @@ package final class TranscriptAttachments: AttachmentSource {
 
     return ViewAttachment { [unowned self] in
       // A plan is read in full before it is approved, so it gets more room than a command or a diff.
-      PermissionCardView(prompt: prompt, body: body, bodyLimit: prompt.isPlan ? 360 : 320, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in answer(request, allow: allow) }
+      let card = PermissionCardView(prompt: prompt, body: body, bodyLimit: prompt.isPlan ? 360 : 320, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in answer(request, allow: allow) }
+      cards.setObject(card, forKey: Self.elementId(ofRequest: requestId) as NSString)
+      return card
     }
   }
 
