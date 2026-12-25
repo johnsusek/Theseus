@@ -6,9 +6,12 @@ final class SidebarSlot: NSViewController {
   /// What the sidebar window shows while it holds no sidebar.
   private let watermark = NSImageView()
   private let showsWatermark: Bool
+  /// The sidebar window's slot, whose picker and filter bar use small controls.
+  private let isCompact: Bool
 
-  init(showsWatermark: Bool = false) {
+  init(showsWatermark: Bool = false, isCompact: Bool = false) {
     self.showsWatermark = showsWatermark
+    self.isCompact = isCompact
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -46,6 +49,7 @@ final class SidebarSlot: NSViewController {
     guard let container else { return }
 
     container.removeFromParent()
+    container.isCompact = isCompact
     addChild(container)
     container.view.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(container.view)

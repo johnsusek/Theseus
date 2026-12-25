@@ -9,6 +9,14 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   /// Commands typed in the field, such as `moveDown:`; true when the list handled one.
   var onCommand: (Selector) -> Bool = { _ in false }
   let field = NSSearchField()
+  /// The size of the field, the + button and an accessory control.
+  var controlSize = NSControl.ControlSize.large {
+    didSet {
+      field.controlSize = controlSize
+      newButton?.controlSize = controlSize
+      (accessory as? NSControl)?.controlSize = controlSize
+    }
+  }
   private let filterButton = NSPopUpButton(frame: .zero, pullsDown: true)
   private let sortButton = NSPopUpButton(frame: .zero, pullsDown: true)
   private var newButton: NSButton?
@@ -86,6 +94,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     if shown !== accessory {
       accessory?.removeFromSuperview()
       accessory = shown
+
+      (shown as? NSControl)?.controlSize = controlSize
 
       if let shown { row.addArrangedSubview(shown) }
     }

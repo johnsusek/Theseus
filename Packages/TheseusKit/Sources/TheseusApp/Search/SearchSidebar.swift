@@ -34,6 +34,10 @@ final class SearchSidebar: SidebarListController<SearchListRow>, SidebarList, NS
   private var projects: [(title: String, groups: [SearchGroup])]?
   private let texts = SearchTexts()
   private var isTogglingAll = false
+  /// A small search field, as the sidebar window shows it.
+  var isCompact = false {
+    didSet { field.controlSize = isCompact ? .small : .regular }
+  }
 
   init() {
     let field = NSSearchField()

@@ -22,6 +22,14 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private var activation: SidebarActivation?
   var visibleKind: SidebarKind? { activation?.kind }
   private let picker = NSSegmentedControl()
+  /// Small picker and filter controls, as the sidebar window shows them.
+  var isCompact = false {
+    didSet {
+      guard isCompact != oldValue, isViewLoaded else { return }
+
+      sizeControls()
+    }
+  }
   private let filterBar = SidebarFilterBar(newTitle: String(localized: .Shared.conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
   /// Where the lists go: down to the filter bar, or to the bottom edge while the bar is hidden.
   private let lists = NSLayoutGuide()
@@ -46,7 +54,6 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   override func loadView() {
     view = NSView()
     picker.trackingMode = .selectOne
-    picker.font = .systemFont(ofSize: NSFont.systemFontSize(for: .regular))
     picker.segmentDistribution = .fillEqually
     picker.borderShape = .capsule
 
@@ -60,6 +67,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     picker.menu?.autoenablesItems = false
     segments = visibleKinds()
     rebuildPicker()
+    sizeControls()
 
     filterBar.translatesAutoresizingMaskIntoConstraints = false
     filterBar.onQuery = { [unowned self] query in list(kind).query = query }
@@ -81,6 +89,13 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
     keepCurrent(self) { $0.followLists() }
+  }
+
+  private func sizeControls() {
+    picker.controlSize = isCompact ? .small : .regular
+    picker.font = .systemFont(ofSize: NSFont.systemFontSize(for: picker.controlSize))
+    filterBar.controlSize = isCompact ? .small : .large
+    search.isCompact = isCompact
   }
 
   private func rebuildPicker() {
