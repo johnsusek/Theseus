@@ -757,6 +757,12 @@ final class FileCell: NSTableCellView {
   private let detail = NSTextField(labelWithString: "")
   let bookmark = BookmarkBadge()
 
+  /// The color of the text after the name, the secondary color unless set.
+  var detailColor: NSColor {
+    get { detail.textColor ?? .secondaryLabelColor }
+    set { detail.textColor = newValue }
+  }
+
   init() {
     super.init(frame: .zero)
     identifier = Self.identifier
@@ -810,7 +816,8 @@ final class FileCell: NSTableCellView {
     textField?.stringValue = name
     textField?.textColor = dimmed ? .tertiaryLabelColor : .labelColor
     self.detail.stringValue = detail ?? ""
-  }}
+  }
+}
 
 /// The file tree's outline, Finder-style: Return renames, Cmd-Down opens, Space toggles Quick Look and Escape closes it.
 final class FileOutlineView: NSOutlineView {

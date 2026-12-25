@@ -86,7 +86,7 @@ final class ChangedFilesPicker: NSViewController, PullDownList, NSTableViewDataS
 
   func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { MenuRowView() }
 
-  /// A row names the file, then its folder in the secondary color.
+  /// A row names the file, then its folder in the tertiary color.
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
     guard let path = path(at: row) else { return nil }
 
@@ -95,6 +95,7 @@ final class ChangedFilesPicker: NSViewController, PullDownList, NSTableViewDataS
     let change = changes[path]
     let cell = tableView.makeView(withIdentifier: FileCell.identifier, owner: nil) as? FileCell ?? FileCell()
     cell.show(name: (path as NSString).lastPathComponent, icon: NSWorkspace.shared.icon(forFile: path), dimmed: change == .deleted, change: change, unwatched: false, detail: folder.isEmpty ? nil : folder)
+    cell.detailColor = .tertiaryLabelColor
     cell.toolTip = relative
     return cell
   }
