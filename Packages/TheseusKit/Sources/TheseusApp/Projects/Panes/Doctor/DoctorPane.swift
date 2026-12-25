@@ -11,6 +11,7 @@ final class DoctorPane: NSSplitViewController, SectionPane {
   private let findings = DoctorFindings()
   private let table = PaneTable.problems()
   private let detail = DoctorDetail()
+  private let checkupButton = NSButton(title: String(localized: .projectsDoctorCheckup), target: nil, action: nil)
   /// All, Errors or Warnings.
   let filterBar: PaneFilterBar? = PaneFilterBar([
     PaneFilter(id: "severity", label: String(localized: .projectsDoctorProblems), options: [
@@ -23,6 +24,11 @@ final class DoctorPane: NSSplitViewController, SectionPane {
   init(services: AppServices) {
     self.services = services
     super.init(nibName: nil, bundle: nil)
+    checkupButton.controlSize = .small
+    checkupButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    checkupButton.target = self
+    checkupButton.action = #selector(runCheckup(_:))
+    filterBar?.trailingViews = [checkupButton]
     table.bar = filterBar
     filterBar?.onChange = { [unowned self] in showRows() }
     stack(table, over: detail, autosaveName: "ProjectsDoctor")
@@ -127,5 +133,15 @@ final class DoctorPane: NSSplitViewController, SectionPane {
 
     let draft = conversation.content.prompt.draft
     conversation.content.prompt.draft = draft.isEmpty ? problem.prompt : draft + "\n\n" + problem.prompt
+  }
+
+  /// Sends /doctor, the CLI's own checkup, in a new conversation in the picked project's window, or in Scratch with every project
+  /// listed. Claude looks at what these checks can't (usage, instructions, hooks, permissions) and asks before changing anything.
+  @objc private func runCheckup(_ sender: Any?) {
+    let folder = scope.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? services.workspace.scratchDirectory
+    services.windows.openConversation(in: folder)
+    guard let conversation = services.windows.window(for: folder)?.current, conversation.isBlank else { return NSSound.beep() }
+
+    conversation.send("/doctor")
   }
 }

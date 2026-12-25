@@ -21,6 +21,7 @@ extension DoctorProblem {
     case .frontmatterUnclosed: String(localized: .projectsDoctorFrontmatterUnclosedTitle)
     case .agentIncomplete: String(localized: .projectsDoctorAgentIncompleteTitle)
     case .sharedName: String(localized: .projectsDoctorSharedNameTitle)
+    case .claudeDuplicate: String(localized: .projectsDoctorClaudeDuplicateTitle)
     case .importMissing: String(localized: .projectsDoctorImportMissingTitle)
     case .memoryLinkMissing: String(localized: .projectsDoctorMemoryLinkMissingTitle)
     case .serverNeedsSignIn: String(localized: .projectsDoctorServerNeedsSignInTitle)
@@ -46,6 +47,7 @@ extension DoctorProblem {
     case .frontmatterUnclosed: String(localized: .projectsDoctorFrontmatterUnclosedExplanation)
     case .agentIncomplete: String(localized: .projectsDoctorAgentIncompleteExplanation)
     case .sharedName: String(localized: .projectsDoctorSharedNameExplanation)
+    case .claudeDuplicate: String(localized: .projectsDoctorClaudeDuplicateExplanation)
     case .importMissing: String(localized: .projectsDoctorImportMissingExplanation)
     case .memoryLinkMissing: String(localized: .projectsDoctorMemoryLinkMissingExplanation)
     case .serverNeedsSignIn: String(localized: .projectsDoctorServerNeedsSignInExplanation)
@@ -91,7 +93,9 @@ extension DoctorProblem {
 
   /// The draft a fix conversation starts with: the problem, then the file and the reason as they are.
   var prompt: String {
-    let facts = [file.map { ($0.path as NSString).abbreviatingWithTildeInPath }, reasonText].compactMap { $0 }
+    // Every copy of claude is the fact, not only the first, which is the file.
+    let files = kind == .claudeDuplicate ? text : file.map { ($0.path as NSString).abbreviatingWithTildeInPath }
+    let facts = [files, reasonText].compactMap { $0 }
     var parts = [String(localized: .projectsDoctorPrompt(title: title, item: item, explanation: explanation))]
 
     if !facts.isEmpty { parts.append(facts.joined(separator: "\n")) }

@@ -7,10 +7,10 @@ public struct DoctorProblem: Sendable, Equatable, Identifiable {
     case claudeMissing, settingsUnreadable, stateUnreadable, pluginListUnreadable, mcpConfigUnreadable, launchUnreadable
     case serverCommandMissing, launchCommandMissing, pluginNotInstalled, pluginMissing
     case brokenLink, skillFileMissing, frontmatterUnclosed, agentIncomplete, sharedName
-    case importMissing, memoryLinkMissing, serverNeedsSignIn, skillUnused
+    case claudeDuplicate, importMissing, memoryLinkMissing, serverNeedsSignIn, skillUnused
 
     /// An error keeps something from loading or running; a warning is advice.
-    public var isError: Bool { ![.importMissing, .memoryLinkMissing, .serverNeedsSignIn, .skillUnused].contains(self) }
+    public var isError: Bool { ![.claudeDuplicate, .importMissing, .memoryLinkMissing, .serverNeedsSignIn, .skillUnused].contains(self) }
   }
 
   /// What kind of thing the problem is about.

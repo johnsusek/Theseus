@@ -48,7 +48,17 @@ private struct Examination {
     self.now = now
 
     switch claude {
-    case .found(let searchPath): self.searchPath = searchPath
+    case .found(let searchPath):
+      self.searchPath = searchPath
+      let installs = DoctorChecks.executables(named: "claude", on: searchPath)
+      guard installs.count > 1 else { break }
+
+      // The first runs; an install's own updater keeps writing to its copy, so the one that runs can fall behind unseen.
+      let lines = installs.map { file in
+        let target = file.resolvingSymlinksInPath()
+        return target.path == file.path ? name(of: file, in: nil) : "\(name(of: file, in: nil)) -> \(name(of: target, in: nil))"
+      }
+      problems.append(DoctorProblem(.claudeDuplicate, .installation, item: name(of: installs[0], in: nil), file: installs[0], text: lines.joined(separator: "\n")))
     case .missing(let searchPath):
       self.searchPath = searchPath
       problems.append(DoctorProblem(.claudeMissing, .installation, item: "claude", text: searchPath.split(separator: ":").joined(separator: "\n")))

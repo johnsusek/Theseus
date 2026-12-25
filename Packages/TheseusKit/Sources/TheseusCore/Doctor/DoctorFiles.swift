@@ -172,6 +172,18 @@ extension DoctorChecks {
     return searchPath.split(separator: ":").contains { FileManager.default.isExecutableFile(atPath: URL(filePath: String($0)).appending(path: name).path) }
   }
 
+  /// The files `name` runs as in the folders of `searchPath`, in its order. Links to one file, and a folder listed twice, count once.
+  static func executables(named name: String, on searchPath: String) -> [URL] {
+    var seen: Set<String> = []
+    return searchPath.split(separator: ":").map { URL(filePath: String($0)).appending(path: name) }.filter { file in
+      // A folder passes isExecutableFile, but the shell skips it.
+      var isFolder: ObjCBool = false
+      guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder), !isFolder.boolValue else { return false }
+
+      return FileManager.default.isExecutableFile(atPath: file.path) && seen.insert(file.resolvingSymlinksInPath().path).inserted
+    }
+  }
+
   /// A server or launch configuration as JSON, without `env` and `headers`, which can hold keys.
   static func describe(_ entry: [String: Any]) -> String? {
     do {

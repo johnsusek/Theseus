@@ -843,6 +843,18 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Its tools stay unavailable until you sign in." } } }
     },
+    "projects.doctor.claudeDuplicate.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "More than one claude" } } }
+    },
+    "projects.doctor.claudeDuplicate.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The first one listed runs. Updates to the others have no effect." } } }
+    },
+    "projects.doctor.checkup": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Run Checkup" } } }
+    },
     "projects.doctor.skillUnused.title": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skill unused in 90 days" } } }

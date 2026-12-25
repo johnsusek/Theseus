@@ -110,6 +110,39 @@ struct DoctorTests {
     #expect(Set(problems.map(\.id)).count == problems.count)
   }
 
+  @Test func findsASecondClaude() throws {
+    let home = try scratchFolder()
+    let config = home.appending(path: ".claude", directoryHint: .isDirectory)
+
+    for path in ["first/claude", "versions/2.0.0", "other/claude"] {
+      try write("", to: home.appending(path: path))
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.appending(path: path).path)
+    }
+
+    for folder in ["linked", "again"] {
+      try FileManager.default.createDirectory(at: home.appending(path: folder), withIntermediateDirectories: true)
+      try FileManager.default.createSymbolicLink(at: home.appending(path: "\(folder)/claude"), withDestinationURL: home.appending(path: "versions/2.0.0"))
+    }
+
+    let check = { (folders: [String]) in
+      let searchPath = folders.map { home.appending(path: $0).path }.joined(separator: ":")
+      return DoctorChecks.all(home: home, config: config, globalConfig: home.appending(path: ".claude.json"), projects: [], claude: .found(searchPath: searchPath), now: .now)
+    }
+
+    // One file by two links, and a folder listed twice, are one install.
+    #expect(check(["linked", "again", "linked", "missing"]).isEmpty)
+
+    // A folder named claude is not an install.
+    try FileManager.default.createDirectory(at: home.appending(path: "folder/claude"), withIntermediateDirectories: true)
+    #expect(check(["folder", "linked"]).isEmpty)
+
+    let problems = check(["first", "linked", "again", "other"])
+    #expect(problems.map(\.kind) == [.claudeDuplicate])
+    #expect(problems.first?.item == "~/first/claude")
+    #expect(problems.first?.text == "~/first/claude\n~/linked/claude -> ~/versions/2.0.0\n~/other/claude")
+    #expect(problems.first?.kind.isError == false)
+  }
+
   private func scratchFolder() throws -> URL {
     let folder = FileManager.default.temporaryDirectory.appending(path: "DoctorTests-\(UUID().uuidString)", directoryHint: .isDirectory).resolvingSymlinksInPath()
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -59,11 +59,11 @@ public enum SlashCompletion {
 
   /// Built-in commands that are retired, act only on the CLI's terminal view, run only in server-launched sessions, work through
   /// claude.ai or cloud sessions, that Theseus does itself (New Conversation, Compact, the context and usage gauges, the model,
-  /// effort and fast controls, Rename, and the Projects window's MCP Servers and Doctor), or that John chose not to list.
+  /// effort and fast controls, Rename, and the Projects window's MCP Servers), or that John chose not to list.
   static let hidden: Set<String> = [
     "agents", "extra-usage", "color", "focus", "heapdump", "workflow-launch-exec",
     "ultrareview", "send-to-project", "design", "slides", "whiteboard", "design-sync", "design-consent", "design-revoke",
-    "clear", "compact", "context", "usage", "usage-credits", "model", "effort", "fast", "rename", "mcp", "doctor",
+    "clear", "compact", "context", "usage", "usage-credits", "model", "effort", "fast", "rename", "mcp",
     "recap", "config", "auto-mode-setup", "run-skill-generator", "list-agents", "import", "debug", "team-onboarding"
   ]
 

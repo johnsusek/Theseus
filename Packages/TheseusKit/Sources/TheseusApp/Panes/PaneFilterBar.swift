@@ -31,6 +31,8 @@ final class PaneFilterBar: NSViewController {
   var onChange: () -> Void = {}
   /// A pick changed; the window keeps the picks.
   var onStore: ([String: String]) -> Void = { _ in }
+  /// The pane's own controls at the bar's trailing end, set before the view loads.
+  var trailingViews: [NSView] = []
 
   init(_ filters: [PaneFilter]) {
     order = filters
@@ -58,6 +60,8 @@ final class PaneFilterBar: NSViewController {
       stack.addView(control, in: filter.isTrailing ? .trailing : .leading)
       show(filter.id)
     }
+
+    for view in trailingViews { stack.addView(view, in: .trailing) }
 
     container.addSubview(stack)
     container.addSubview(separator)
