@@ -1,8 +1,11 @@
 import AppKit
 import SwiftUI
+import TheseusUI
 
 /// The Settings window: toolbar tabs for the General pane and for the servers whose models a new conversation can run on.
 public final class SettingsWindowController: NSWindowController {
+  private let savedFrame: SavedFrame
+
   public init(services: AppServices) {
     let tabs = NSTabViewController()
     tabs.tabStyle = .toolbar
@@ -18,8 +21,10 @@ public final class SettingsWindowController: NSWindowController {
     window.tabbingMode = .disallowed
     window.isRestorable = false
     window.isReleasedWhenClosed = false
-    window.center()
-    window.setFrameAutosaveName("Settings")
+    savedFrame = SavedFrame(window, name: "Settings")
+
+    if !savedFrame.restore() { window.center() }
+
     super.init(window: window)
   }
 

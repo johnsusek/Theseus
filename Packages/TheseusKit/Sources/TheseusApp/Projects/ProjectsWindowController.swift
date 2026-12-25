@@ -13,6 +13,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   let table = ConversationTable()
   private let preview: ConversationPreview
   private let previewItem: NSSplitViewItem
+  private let savedFrame: SavedFrame
   /// The conversations over the preview.
   private let lower = NSSplitViewController()
   /// The conversations, or the picked section's pane in their place.
@@ -53,6 +54,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     preview = ConversationPreview(services: services)
     previewItem = NSSplitViewItem(viewController: preview)
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    savedFrame = SavedFrame(window, name: "Projects")
     super.init(window: window)
 
     // The table over the selected conversation's transcript.
@@ -88,8 +90,9 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = split
     toolbar = ProjectsToolbar(window: window, host: self)
-    window.center()
-    window.setFrameAutosaveName("Projects")
+
+    if !savedFrame.restore() { window.center() }
+
     window.delegate = self
 
     for section in ProjectsSection.allCases {

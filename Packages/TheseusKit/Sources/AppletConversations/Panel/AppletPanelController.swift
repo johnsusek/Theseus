@@ -16,6 +16,7 @@ final class AppletPanelController: NSWindowController, NSWindowDelegate, NSMenuI
   private(set) var conversations: [ConversationController] = []
   private(set) var current: ConversationController?
   private let planPopover = ControlPopover()
+  private let savedFrame: SavedFrame
   /// Esc or the close button hid the panel.
   var onHide: () -> Void = {}
 
@@ -31,6 +32,7 @@ final class AppletPanelController: NSWindowController, NSWindowDelegate, NSMenuI
     self.agent = agent
     project = folder.standardizedFileURL
     let panel = AppletPanel()
+    savedFrame = SavedFrame(panel, name: "Applet Panel \(AppletBundle.id(of: folder.standardizedFileURL))")
     super.init(window: panel)
 
     panel.isReleasedWhenClosed = false
@@ -86,9 +88,7 @@ final class AppletPanelController: NSWindowController, NSWindowDelegate, NSMenuI
   func open(beside appletWindow: NSRect) {
     guard let window else { return }
 
-    let name = "Applet Panel \(id)"
-
-    if !window.isVisible, !window.setFrameUsingName(name), let visible = (NSScreen.screens.first { $0.frame.intersects(appletWindow) } ?? NSScreen.main)?.visibleFrame {
+    if !window.isVisible, !savedFrame.restore(), let visible = (NSScreen.screens.first { $0.frame.intersects(appletWindow) } ?? NSScreen.main)?.visibleFrame {
       var frame = window.frame
 
       if appletWindow.isEmpty {
@@ -102,7 +102,6 @@ final class AppletPanelController: NSWindowController, NSWindowDelegate, NSMenuI
       window.setFrame(frame, display: false)
     }
 
-    window.setFrameAutosaveName(name)
     window.orderFrontRegardless()
     window.makeKey()
   }

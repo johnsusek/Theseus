@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// With Single Window Mode off: one window for the app that holds, in place of the project windows' sidebar columns, the sidebar of
 /// the project window that was main last, with that window's list, filters and selection. Any other window becoming main, such as
@@ -8,7 +9,6 @@ import AppKit
 @MainActor
 final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
   private static let shownKey = "SidebarWindowShown"
-  private static let frameName = "Sidebar Window"
 
   /// The sidebars show here, not in the project windows' columns.
   private(set) var isEnabled = !GeneralSettings.shared.singleWindow
@@ -21,10 +21,12 @@ final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValid
   private let slot = SidebarSlot(showsWatermark: true)
   /// The open project windows, whose columns give up or take back their sidebars as the option changes.
   private let hosts: () -> [ProjectWindowController]
+  private let savedFrame: SavedFrame
 
   init(hosts: @escaping () -> [ProjectWindowController]) {
     self.hosts = hosts
     let window = KeyOnlyWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
+    savedFrame = SavedFrame(window, name: "Sidebar")
     super.init(window: window)
 
     // A content view controller sizes the window to its view, so the view starts at the window's size.
@@ -37,9 +39,8 @@ final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValid
     window.contentMinSize = NSSize(width: 220, height: 320)
     window.delegate = self
 
-    if !window.setFrameUsingName(Self.frameName) { window.center() }
+    if !savedFrame.restore() { window.center() }
 
-    window.setFrameAutosaveName(Self.frameName)
     retitle()
   }
 

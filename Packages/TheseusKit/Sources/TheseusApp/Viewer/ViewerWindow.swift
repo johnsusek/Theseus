@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// With Single Window Mode off: one window for the app that holds, in place of the project windows' right panels, the Viewer of the
 /// project window that was main last. Any other window becoming main, such as Settings or the quick
@@ -7,7 +8,6 @@ import AppKit
 @MainActor
 final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
   private static let shownKey = "ViewerWindowShown"
-  private static let frameName = "Viewer Window"
   private static let items: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab]
 
   /// The Viewer shows here, not in the project windows' panels.
@@ -21,6 +21,7 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   private let panel = ViewerPanel()
   /// The open project windows, whose panels give up or take back their Viewers as the option changes.
   private let hosts: () -> [ProjectWindowController]
+  private let savedFrame: SavedFrame
 
   /// The followed window's Viewer, while the option is on.
   private var followedViewer: Viewer? { isEnabled ? followed?.viewer : nil }
@@ -28,6 +29,7 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   init(hosts: @escaping () -> [ProjectWindowController]) {
     self.hosts = hosts
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
+    savedFrame = SavedFrame(window, name: "Viewer")
     super.init(window: window)
 
     // A split item gives the file bar the same place under the toolbar as in a project window.
@@ -55,9 +57,8 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
     window.contentMinSize = NSSize(width: 480, height: 320)
     window.delegate = self
 
-    if !window.setFrameUsingName(Self.frameName) { window.center() }
+    if !savedFrame.restore() { window.center() }
 
-    window.setFrameAutosaveName(Self.frameName)
     retitle()
   }
 
