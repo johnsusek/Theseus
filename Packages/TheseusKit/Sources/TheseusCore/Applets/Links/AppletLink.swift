@@ -1,7 +1,7 @@
 import Foundation
 import TheseusStorage
 
-/// A `theseus://github.com/<owner>/<repo>/<path>?ref=<ref>` address naming an applet folder in a public GitHub repo. With no `ref` the
+/// An `applet://github.com/<owner>/<repo>/<path>?ref=<ref>` address naming an applet folder in a public GitHub repo. With no `ref` the
 /// repo's default branch is meant.
 public struct AppletLink: Equatable, Sendable {
   /// The repo's owner on GitHub.
@@ -14,7 +14,7 @@ public struct AppletLink: Equatable, Sendable {
   public let ref: String?
 
   /// The URL scheme of applet links.
-  public static let scheme = "theseus"
+  public static let scheme = "applet"
   /// The one host applet links name.
   public static let host = "github.com"
 

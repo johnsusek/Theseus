@@ -126,11 +126,11 @@ targets:
         NSLocalNetworkUsageDescription: Theseus connects to model servers on your local network, such as LM Studio.
         # The nod setting in Settings > General reads head motion from AirPods while a permission request waits.
         NSMotionUsageDescription: Head motion from your AirPods lets a nod allow a permission request and a shake deny it.
-        # theseus://github.com/<owner>/<repo>/<path> links open a shared applet's approval page.
+        # applet://github.com/<owner>/<repo>/<path> links open a shared applet's approval page.
         CFBundleURLTypes:
           - CFBundleURLName: net.johnsolo.Theseus.applet-link
             CFBundleURLSchemes:
-              - theseus
+              - applet
         CFBundleDocumentTypes:
           - CFBundleTypeName: Folder
             CFBundleTypeRole: Viewer

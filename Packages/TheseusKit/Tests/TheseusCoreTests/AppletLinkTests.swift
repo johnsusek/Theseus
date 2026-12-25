@@ -4,55 +4,55 @@ import Testing
 
 @Suite struct AppletLinkTests {
   @Test func readsOwnerRepoPathAndRef() throws {
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets/kitchen/pantry?ref=v1.2")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/kitchen/pantry?ref=v1.2")!))
 
     #expect(link.owner == "someone")
     #expect(link.repo == "applets")
     #expect(link.path == "kitchen/pantry")
     #expect(link.ref == "v1.2")
-    #expect(link.address == "theseus://github.com/someone/applets/kitchen/pantry")
+    #expect(link.address == "applet://github.com/someone/applets/kitchen/pantry")
     #expect(link.id.count == 16)
     #expect(link.folder.lastPathComponent == "applet")
   }
 
   @Test func theRepoRootNeedsNoPathAndRefIsOptional() throws {
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/pantry")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/pantry")!))
 
     #expect(link.path.isEmpty)
     #expect(link.ref == nil)
   }
 
   @Test func idIgnoresRefAndOwnerCase() throws {
-    let first = try #require(AppletLink(URL(string: "theseus://github.com/Someone/Applets/pantry?ref=main")!))
-    let second = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets/pantry")!))
-    let other = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets/timers")!))
+    let first = try #require(AppletLink(URL(string: "applet://github.com/Someone/Applets/pantry?ref=main")!))
+    let second = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/pantry")!))
+    let other = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/timers")!))
 
     #expect(first.id == second.id)
     #expect(first.id != other.id)
   }
 
   @Test func comparesRepositoryAndFolderBeforeReusingAnInstall() throws {
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/Someone/Applets/Pantry?ref=main")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/Someone/Applets/Pantry?ref=main")!))
 
-    #expect(link.matchesAddress("theseus://github.com/someone/applets/Pantry"))
-    #expect(!link.matchesAddress("theseus://github.com/someone/applets/pantry"))
-    #expect(!link.matchesAddress("theseus://github.com/another/applets/Pantry"))
-    #expect(!link.matchesAddress("theseus://github.com/someone/applets/Pantry?ref=main"))
+    #expect(link.matchesAddress("applet://github.com/someone/applets/Pantry"))
+    #expect(!link.matchesAddress("applet://github.com/someone/applets/pantry"))
+    #expect(!link.matchesAddress("applet://github.com/another/applets/Pantry"))
+    #expect(!link.matchesAddress("applet://github.com/someone/applets/Pantry?ref=main"))
   }
 
   @Test(arguments: [
     "https://github.com/someone/applets",
-    "theseus://gitlab.com/someone/applets",
-    "theseus://github.com/someone",
-    "theseus://github.com/someone/applets/../secrets",
-    "theseus://github.com/someone/applets/a%2Fb",
-    "theseus://github.com/someone/applets//pantry",
-    "theseus://github.com/someone/applets?ref=--upload-pack",
-    "theseus://github.com/someone/applets?ref=a..b",
-    "theseus://github.com/someone/applets?ref=",
-    "theseus://github.com/someone/applets?ref=refs/pull/1/head",
-    "theseus://github.com/someone/applets?ref=0123456789abcdef0123456789abcdef01234567",
-    "theseus://github.com/someone/applets?ref=release/./stable",
+    "applet://gitlab.com/someone/applets",
+    "applet://github.com/someone",
+    "applet://github.com/someone/applets/../secrets",
+    "applet://github.com/someone/applets/a%2Fb",
+    "applet://github.com/someone/applets//pantry",
+    "applet://github.com/someone/applets?ref=--upload-pack",
+    "applet://github.com/someone/applets?ref=a..b",
+    "applet://github.com/someone/applets?ref=",
+    "applet://github.com/someone/applets?ref=refs/pull/1/head",
+    "applet://github.com/someone/applets?ref=0123456789abcdef0123456789abcdef01234567",
+    "applet://github.com/someone/applets?ref=release/./stable",
   ])
   func refusesOtherAddresses(_ address: String) {
     #expect(AppletLink(URL(string: address)!) == nil)
@@ -66,7 +66,7 @@ import Testing
 
     #expect(try AppletSource.read(appletFolder: applet) == nil)
 
-    let source = AppletSource(address: "theseus://github.com/someone/applets", ref: nil, commit: "0123456789abcdef")
+    let source = AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: "0123456789abcdef")
     try source.write(in: entry)
 
     #expect(try AppletSource.read(appletFolder: applet) == nil)
@@ -83,7 +83,7 @@ import Testing
 
     #expect(try AppletSource.read(appletFolder: applet, library: library) == nil)
 
-    let source = AppletSource(address: "theseus://github.com/someone/applets", ref: nil, commit: "0123456789abcdef")
+    let source = AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: "0123456789abcdef")
     try source.write(in: entry)
 
     #expect(try AppletSource.read(appletFolder: applet, library: library) == source)
@@ -127,7 +127,7 @@ import Testing
     let base = try fixture()
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets/applets/pantry")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
     let staged = try await stage(link, from: base)
     defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
 
@@ -140,7 +140,7 @@ import Testing
     let base = try fixture(symlink: true)
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets/applets/pantry")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
     await #expect(throws: AppletImport.Refusal.self) { try await stage(link, from: base) }
   }
 
@@ -148,7 +148,7 @@ import Testing
     let base = try fixture(largeFile: "large.json")
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets/applets/pantry")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
     await #expect(throws: AppletImport.Refusal("The applet has more than 5 MiB of importable files.")) { try await stage(link, from: base) }
   }
 
@@ -156,7 +156,7 @@ import Testing
     let base = try fixture(largeFile: "large.png")
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets/applets/pantry")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets/applets/pantry")!))
     let staged = try await stage(link, from: base)
     defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
 
@@ -176,7 +176,7 @@ import Testing
   }
 
   @Test func resolvesTheExactDefaultBranch() async throws {
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets")!))
     let source = try await AppletDownload().source(of: link) { url in
       switch url.path() {
       case "/repos/someone/applets": metadata
@@ -191,7 +191,7 @@ import Testing
   }
 
   @Test func resolvesAnAnnotatedTagAndKeepsItsIdentity() async throws {
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets?ref=v1")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets?ref=v1")!))
     let tag = String(repeating: "cd", count: 20)
     let source = try await AppletDownload().source(of: link) { url in
       switch url.path() {
@@ -213,7 +213,7 @@ import Testing
   }
 
   @Test func refusesAMissingOrMismatchedRef() async throws {
-    let link = try #require(AppletLink(URL(string: "theseus://github.com/someone/applets?ref=release")!))
+    let link = try #require(AppletLink(URL(string: "applet://github.com/someone/applets?ref=release")!))
 
     for data in [nil, reference("refs/heads/release-next", sha: commit)] {
       await #expect(throws: AppletImport.Refusal.self) {

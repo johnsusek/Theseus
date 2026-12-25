@@ -38,7 +38,7 @@
 			<string>net.johnsolo.Theseus.applet-link</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>theseus</string>
+				<string>applet</string>
 			</array>
 		</dict>
 	</array>

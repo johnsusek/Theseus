@@ -12,7 +12,7 @@ A folder with an `index.html` is a web artifact instead; see [Artifacts](artifac
 - An applet adds Viewer tabs, each showing a SwiftUI view. Buttons, menus, popovers and sheets behave as they do in any Mac app.
 - Saving a file recompiles an applet in about two seconds and swaps the running views, which resets their `@State`.
 - An applet's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
-- A `theseus://` link opens an applet someone published on GitHub, after you approve what it asks for.
+- An `applet://` link opens an applet someone published on GitHub, after you approve what it asks for.
 
 ### With Claude
 
@@ -158,7 +158,7 @@ Applet code runs in a sandbox that can't read your files, read the clipboard, op
 
 ### Applets from links
 
-An address such as `theseus://github.com/owner/repo/path?ref=main` names an applet folder in a public GitHub repository. Set `ref` to a branch or tag, or leave it out to use the repository's default branch. The folder holds `applet.json` and the Swift files, as any applet folder does.
+An address such as `applet://github.com/owner/repo/path?ref=main` names an applet folder in a public GitHub repository. Set `ref` to a branch or tag, or leave it out to use the repository's default branch. The folder holds `applet.json` and the Swift files, as any applet folder does.
 
 Opening the link downloads the applet into your Library at the commit the ref names and opens it on the approval page, which also shows the GitHub address and that commit. From there it follows the same rules as an applet in a cloned repository: the same capabilities, the same approval and the same checkbox for letting Claude read and control it. Nothing compiles until you click Open, and Remove Theseus Applet discards the download.
 
@@ -243,7 +243,7 @@ Claude in an applet's panel can read and write only the applet's folder. It gets
 
 # Applet security
 
-An applet is Swift source that Theseus compiles and runs on your Mac. One opened from a `theseus://` link, or found in a repository you cloned, was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the process that runs an applet from outside its sandbox: the Theseus app for an applet in a project, and Theseus’s background agent for an applet in the Dock.
+An applet is Swift source that Theseus compiles and runs on your Mac. One opened from an `applet://` link, or found in a repository you cloned, was written by someone else and is treated as hostile code, with the exceptions under Known gaps. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the process that runs an applet from outside its sandbox: the Theseus app for an applet in a project, and Theseus’s background agent for an applet in the Dock.
 
 ### Before any code runs
 
