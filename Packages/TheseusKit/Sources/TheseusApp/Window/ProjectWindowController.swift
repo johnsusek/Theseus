@@ -313,22 +313,13 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     window?.makeFirstResponder(conversation.focusView)
   }
 
-  /// The toolbar's Changed Files item: the files git has changes to in a pull-down, as the sidebar's tree shows them with its Changed
-  /// Files Only filter on.
+  /// The toolbar's Changed Files item: the files git has changes to in a pull-down list.
   @objc func showChangedFiles(_ sender: Any?) {
     guard let window, let files else { return }
 
     projectPopover.close()
     sessionPopover.close()
-    changedFilesPopover.toggle(from: sender as? NSButton, in: window) { [unowned self] in
-      let list = FileSidebar(root: project, discovery: files.discovery, projectState: files.projectState, git: files.git, bookmarks: services.bookmarkStore, changedOnly: true)
-      list.onSelect = files.onSelect
-      list.onOpen = files.onOpen
-      list.actions.pinProject = project
-      list.actions.pinTarget = sessionCommands
-      list.activate(SidebarActivation(.files))
-      return ChangedFilesPicker(list: list)
-    }
+    changedFilesPopover.toggle(from: sender as? NSButton, in: window) { [unowned self] in ChangedFilesPicker(root: project, git: files.git, onPick: files.onSelect) }
   }
 
   /// The prompt's plan usage popover. Opening it reads the limits again.

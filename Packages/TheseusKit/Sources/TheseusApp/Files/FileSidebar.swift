@@ -64,10 +64,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   var onSelect: (URL) -> Void = { _ in }
   /// A file double-clicked, for a Viewer tab that stays.
   var onOpen: (URL) -> Void = { _ in }
-  /// Rows are highlighted as a menu's items, and a selection shows nothing, since a pull-down acts only on a pick.
-  var isMenu = false
-  /// Runs after rows come or go, so a pull-down can fit them.
-  var onRowsChange: () -> Void = {}
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchedPaths: Set<String> = []
   private var watchers: [String: Task<Void, Never>] = [:]
@@ -76,8 +72,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// Files git has changes to and the folders holding them.
   private var changed: [String: FileChange] = [:]
   private var changedOnly = false
-  /// The tree shows only changed files whatever the project's filter says, as the toolbar's popover does.
-  private let alwaysChangedOnly: Bool
   /// Paths whose name contains the filter field's text, the folders holding them and everything in a matching folder; nil while the
   /// field is empty.
   private var matches: Set<String>?
@@ -100,8 +94,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// The item whose name is being edited in place.
   var renaming: FileNode?
   lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.actions.showError(error, action, names: name.map { [$0] } ?? []) }
-  init(root: URL, discovery: ProjectFiles, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore, changedOnly: Bool = false) {
-    alwaysChangedOnly = changedOnly
+  init(root: URL, discovery: ProjectFiles, projectState: ProjectState, git: UncommittedFiles, bookmarks: BookmarkStore) {
     self.discovery = discovery
     self.projectState = projectState
     self.git = git
@@ -150,7 +143,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     outline.menu?.delegate = self
     connectActions()
     keepCurrent(self) { sidebar in
-      let filters = sidebar.alwaysChangedOnly || sidebar.projectState.changedFilesOnly
+      let filters = sidebar.projectState.changedFilesOnly
       guard filters != sidebar.changedOnly else { return }
 
       sidebar.changedOnly = filters
@@ -392,8 +385,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     scheduleIgnoreRefresh()
     // A pinned item may have come or gone when names did. Locating pins reads their bookmark data, so a change that only rewrites files skips it.
     if Set(old.keys) != kept { refreshPins() }
-
-    onRowsChange()
   }
 
   /// Stops following a folder that went away, and everything listed under it.
@@ -564,7 +555,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     restoreSelection(selection)
     isReloading = false
     unwatchClosed()
-    onRowsChange()
   }
 
   /// Stops watching the folders the tree no longer shows open, or that only a filter opened. A folder that opens again watches anew.
@@ -668,8 +658,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { isGap(item) ? 10 : outlineView.rowHeight }
 
-  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { isMenu ? MenuRowView() : nil }
-
   /// The gap is an empty row, which VoiceOver should pass over.
   func outlineView(_ outlineView: NSOutlineView, didAdd rowView: NSTableRowView, forRow row: Int) {
     rowView.setAccessibilityElement(!isGap(outlineView.item(atRow: row)))
@@ -702,8 +690,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
-    onRowsChange()
-
     guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
 
     // A folder whose watch failed tries again each time it opens.
@@ -716,8 +702,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
-    onRowsChange()
-
     guard let node = notification.userInfo?["NSObject"] as? FileNode, !isReloading else { return }
 
     unwatchClosed()
@@ -727,7 +711,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {
-    guard !isReloading, !isMenu else { return }
+    guard !isReloading else { return }
 
     panelControl.refresh()
 
