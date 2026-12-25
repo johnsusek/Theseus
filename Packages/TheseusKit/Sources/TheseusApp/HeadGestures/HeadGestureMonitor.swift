@@ -6,19 +6,23 @@ import CoreMotion
 import Observation
 import TheseusCore
 
-/// Answers the permission card on screen from head movement in AirPods: two nods allow it and two shakes deny it. Motion is read only
-/// while the setting is on, Theseus is the active app and some conversation waits on a permission request, and a gesture answers only
-/// the oldest request of the conversation shown in the key window, with its card in view. Plans, questions and requests to switch the
-/// permission mode take no gesture. AirPods send motion to the device they play audio for, so nothing arrives while the Mac's sound
-/// output is something else.
+/// Answers the permission card on screen from head movement in AirPods: two nods allow it and two shakes deny it, and after the first
+/// nod or shake the card shows the button the gesture would press as pressed. Motion is read only while the setting is on, Theseus is
+/// the active app and some conversation waits on a permission request, and a gesture answers only the oldest request of the
+/// conversation shown in the key window, with its card in view. Plans, questions and requests to switch the permission mode take no
+/// gesture. AirPods send motion to the device they play audio for, so nothing arrives while the Mac's sound output is something else.
 @MainActor @Observable
 public final class HeadGestureMonitor {
+  private typealias Target = (cards: TranscriptAttachments, request: PermissionRequest)
+
   @ObservationIgnored private let workspace: Workspace
   @ObservationIgnored private let motion = CMHeadphoneMotionManager()
   @ObservationIgnored private var detector = HeadGestureDetector()
   @ObservationIgnored private var isReading = false
   /// The request the detector's samples were read under. A nod that began under another request, or under none, answers nothing.
   @ObservationIgnored private var watched: String?
+  /// The card that shows a gesture under way, by the cards that hold it and its request's id.
+  @ObservationIgnored private var leaning: (cards: TranscriptAttachments, requestId: String)?
   /// Observation sees neither change, so the app's activation and the samples read them again.
   private var isActive = NSApp.isActive
   private var access = CMHeadphoneMotionManager.authorizationStatus()
@@ -28,11 +32,11 @@ public final class HeadGestureMonitor {
 
   /// The request a gesture would answer now, of the conversation on screen in the key window. The history page and the other lenses
   /// cover its card, and a prompt being edited or rewound leaves the transcript no requests.
-  private var target: (session: Session, request: PermissionRequest)? {
+  private var target: Target? {
     guard NSApp.isActive, let controller = NSApp.target(forAction: #selector(ConversationController.allowRequest(_:))) as? ConversationController, controller.window?.isKeyWindow == true,
-          !controller.showsHistory, controller.lens == .transcript, let session = controller.session, let request = controller.content.transcript.cards.permissionRequestInView else { return nil }
+          !controller.showsHistory, controller.lens == .transcript, let request = controller.content.transcript.cards.permissionRequestInView else { return nil }
 
-    return (session, request)
+    return (controller.content.transcript.cards, request)
   }
 
   init(workspace: Workspace) { self.workspace = workspace }
@@ -89,6 +93,7 @@ public final class HeadGestureMonitor {
 
     isReading = reads
     watched = nil
+    lean(nil, on: nil)
     guard reads else { return motion.stopDeviceMotionUpdates() }
 
     motion.startDeviceMotionUpdates(to: .main) { [weak self] motion, error in
@@ -114,10 +119,28 @@ public final class HeadGestureMonitor {
       detector = HeadGestureDetector()
     }
 
-    guard let target, let gesture = detector.take(sample) else { return }
+    guard let target else { return lean(nil, on: nil) }
+    guard let gesture = detector.take(sample) else { return lean(detector.started, on: target) }
 
     log.notice("A head \(gesture == .nod ? "nod allowed" : "shake denied", privacy: .public) request \(target.request.requestId, privacy: .public)")
-    target.session.answerPermission(target.request, allow: gesture == .nod)
-    NSSound(named: gesture == .nod ? "Glass" : "Basso")?.play()
+    // The button stays pressed while its card fades out, as the card answers a click.
+    lean(gesture, on: target)
+    leaning = nil
+    target.cards.answerOldestRequest(allow: gesture == .nod)
+    // System Settings calls these Jump and Pebble.
+    NSSound(named: gesture == .nod ? "Frog" : "Bottle")?.play()
+  }
+
+  /// Shows `gesture` under way on the card of `target`, and takes an earlier one off the card that showed it.
+  private func lean(_ gesture: HeadGesture?, on target: Target?) {
+    if let leaning, gesture == nil || leaning.requestId != target?.request.requestId || leaning.cards !== target?.cards {
+      leaning.cards.lean(nil, onRequest: leaning.requestId)
+      self.leaning = nil
+    }
+
+    guard let gesture, let target else { return }
+
+    target.cards.lean(gesture == .nod, onRequest: target.request.requestId)
+    leaning = (target.cards, target.request.requestId)
   }
 }

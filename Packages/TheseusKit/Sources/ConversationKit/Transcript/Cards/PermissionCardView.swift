@@ -20,6 +20,15 @@ final class PermissionCardView: CardView, CardContent {
   private let state: RequestCardState
   private let layoutDelegate: TranscriptLayoutDelegate
   private let answer: (Bool) -> Void
+  /// The answer a head gesture under way would give, whose button shows as pressed.
+  var leaning: Bool? {
+    didSet {
+      guard leaning != oldValue else { return }
+
+      allow.isHighlighted = leaning == true
+      deny.isHighlighted = leaning == false
+    }
+  }
 
   /// `body` scrolls inside the card once it is taller than `bodyLimit`.
   init(prompt: PermissionPrompt, body: NSAttributedString, bodyLimit: CGFloat, layoutDelegate: TranscriptLayoutDelegate, state: RequestCardState, answer: @escaping (Bool) -> Void) {

@@ -8,7 +8,8 @@ enum HeadGesture: Equatable {
 }
 
 /// Finds a double nod or a double shake in the head's attitude as headphones report it. A gesture is four quick strokes in turn on
-/// one axis, down-up-down-up or left-right-left-right, so a single nod, a glance aside and a slow change of posture are none.
+/// one axis, down-up-down-up or left-right-left-right, so a single nod, a glance aside and a slow change of posture are none. The first
+/// two strokes start the gesture, which `started` reports while the next stroke can still follow.
 struct HeadGestureDetector {
   /// The head's attitude in radians at `time`. Only the changes between samples are read, so any reference frame does.
   struct Sample {
@@ -61,6 +62,20 @@ struct HeadGestureDetector {
 
     init(size: Double) { self.size = size }
 
+    /// The latest strokes that took turns closely enough to begin one gesture, with the stroke under way once it is big enough, while
+    /// the next stroke can still follow: the last of them is under way or ended at most a pause before `time`, or a smaller stroke under
+    /// way turned back from it within a pause.
+    func run(at time: TimeInterval) -> [Stroke] {
+      let counted = strokes + [open].compactMap(\.self).filter { abs($0.size) >= size }
+      guard let latest = counted.last else { return [] }
+
+      let isTurning = open.map { ($0.size > 0) != (latest.size > 0) && $0.start - latest.end <= pause } == true
+      guard isTurning || time - latest.end <= pause else { return [] }
+
+      let turns = zip(counted, counted.dropFirst()).reversed().prefix { earlier, later in (earlier.size > 0) != (later.size > 0) && later.start - earlier.end <= pause }.count
+      return Array(counted.suffix(turns + 1))
+    }
+
     /// Whether a stroke that counts ended at `time` or later, the one under way included.
     func moved(since time: TimeInterval) -> Bool {
       (strokes + [open].compactMap(\.self)).contains { abs($0.size) >= size && $0.end >= time }
@@ -96,10 +111,13 @@ struct HeadGestureDetector {
   private var last: Sample?
   /// The time reading starts, or starts again after a gesture. A stroke before it puts it off.
   private var readsFrom: TimeInterval?
+  /// The gesture under way as of the latest sample, once one nod or one shake of it is done.
+  private(set) var started: HeadGesture?
 
   /// Takes the next sample and returns the gesture it completes.
   mutating func take(_ sample: Sample) -> HeadGesture? {
     defer { last = sample }
+    started = nil
     let start = readsFrom ?? sample.time + Self.settle
     readsFrom = start
     guard let last, sample.time > last.time else { return nil }
@@ -130,7 +148,19 @@ struct HeadGestureDetector {
     // A nod with a turn in it, or a shake with a nod in it, is neither.
     let isNod = pitch.isGesture && !yaw.moved(since: pitch.strokes[0].start)
     let isShake = yaw.isGesture && !pitch.moved(since: yaw.strokes[0].start)
-    guard pitch.isGesture || yaw.isGesture else { return nil }
+    guard pitch.isGesture || yaw.isGesture else {
+      let half = Self.strokeCount / 2
+      let nods = pitch.run(at: sample.time)
+      let shakes = yaw.run(at: sample.time)
+
+      if nods.count >= half, !yaw.moved(since: nods[0].start) {
+        started = .nod
+      } else if shakes.count >= half, !pitch.moved(since: shakes[0].start) {
+        started = .shake
+      }
+
+      return nil
+    }
 
     pitch.forget()
     yaw.forget()

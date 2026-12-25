@@ -104,7 +104,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
       showPicks(takeShortcode()?.shortcode)
     }
     content.prompt.onAttachmentsChange = { [unowned self] attachments in host.drafts.setAttachments(attachments, for: conversation.draftKey) }
-    content.transcript.cards.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
+    // A card answers after its fade, which can end after the window closed.
+    content.transcript.cards.onDecision = { [weak self] request, decision in self?.session?.live?.respond(to: request, with: decision) }
     wire(content.transcript)
     content.transcript.cards.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }

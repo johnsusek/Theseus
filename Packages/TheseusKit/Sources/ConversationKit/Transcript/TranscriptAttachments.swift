@@ -46,12 +46,12 @@ package final class TranscriptAttachments: AttachmentSource {
   }
 
   /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
-  var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
+  var oldestRequestKind: RequestKind? { oldestRequest.map(RequestKind.init) }
 
   /// The oldest unanswered request when a head gesture may answer it: a permission request, other than one to switch the permission
   /// mode, whose card is at least half in view.
   package var permissionRequestInView: PermissionRequest? {
-    guard let request = requests.first, RequestKind(request) == .permission, ToolKind(name: request.toolName, input: request.input) != .permissionMode,
+    guard let request = oldestRequest, RequestKind(request) == .permission, ToolKind(name: request.toolName, input: request.input) != .permissionMode,
           let card = cards.object(forKey: Self.elementId(ofRequest: request.requestId) as NSString), card.window != nil, card.visibleRect.height >= card.bounds.height / 2 else { return nil }
 
     return request
@@ -62,6 +62,10 @@ package final class TranscriptAttachments: AttachmentSource {
   private var projectName = ""
   /// What each unanswered request's card has picked, by request id.
   private var states: [String: RequestCardState] = [:]
+  /// Requests answered while their cards fade out. A second click leaves one alone, and the menu commands and head gestures pass over
+  /// it to the next.
+  private var answering: Set<String> = []
+  private var oldestRequest: PermissionRequest? { requests.first { !answering.contains($0.requestId) } }
   /// The next-step, question and permission cards now made, by element id. Weak, since TextKit drops a card's view with its element
   /// and when it scrolls far out of sight.
   private let cards = NSMapTable<NSString, NSView>.strongToWeakObjects()
@@ -97,12 +101,18 @@ package final class TranscriptAttachments: AttachmentSource {
     self.requests = requests
     self.projectName = projectName
     states = states.filter { state in requests.contains { $0.requestId == state.key } }
+    answering.formIntersection(requests.map(\.requestId))
+  }
+
+  /// Shows the answer a head gesture under way would give on a request's card as its button pressed, or none with nil.
+  package func lean(_ allow: Bool?, onRequest requestId: String) {
+    (cards.object(forKey: Self.elementId(ofRequest: requestId) as NSString) as? PermissionCardView)?.leaning = allow
   }
 
   /// Conversation > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
   /// with what is picked on its card, and Skip Question. Returns false when the question's card has no complete answer yet.
-  @discardableResult func answerOldestRequest(allow: Bool) -> Bool {
-    guard let request = requests.first else { return false }
+  @discardableResult package func answerOldestRequest(allow: Bool) -> Bool {
+    guard let request = oldestRequest else { return false }
 
     guard RequestKind(request) == .question else {
       answer(request, allow: allow)
@@ -124,8 +134,20 @@ package final class TranscriptAttachments: AttachmentSource {
 
   private func questionCard(_ request: PermissionRequest) -> QuestionCardView? { cards.object(forKey: Self.elementId(ofRequest: request.requestId) as NSString) as? QuestionCardView }
 
+  /// The card fades out before the answer takes it out of the transcript, so it leaves as the press ends and not in a cut.
   private func answer(_ request: PermissionRequest, allow: Bool) {
-    onDecision(request, permissionDecision(for: request, allow: allow, always: states[request.requestId]?.always ?? false))
+    guard answering.insert(request.requestId).inserted else { return }
+
+    let decision = permissionDecision(for: request, allow: allow, always: states[request.requestId]?.always ?? false)
+    guard let card = cards.object(forKey: Self.elementId(ofRequest: request.requestId) as NSString), card.window != nil else { return onDecision(request, decision) }
+
+    Task { [weak self] in
+      await NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.2
+        card.animator().alphaValue = 0
+      }
+      self?.onDecision(request, decision)
+    }
   }
 
   package func taskCard(_ steps: [PlanStep]) -> NSTextAttachment { ViewAttachment { TaskCardView(steps: steps) } }
@@ -226,7 +248,9 @@ package final class TranscriptAttachments: AttachmentSource {
   }
 
   package func promptFile(_ url: URL) -> NSTextAttachment {
-    ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { AttachmentTile(url: url, imageData: nil, side: TranscriptStyle.promptFileSide) }
+    ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { [unowned self] in
+      AttachmentTile(url: url, imageData: nil, side: TranscriptStyle.promptFileSide, onOpen: { [unowned self] in textView.quickLook([url as NSURL], at: 0) })
+    }
   }
 
   package func picture(_ image: SentFile, columnWidth: CGFloat) -> NSTextAttachment {
