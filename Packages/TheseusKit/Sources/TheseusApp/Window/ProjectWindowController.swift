@@ -19,6 +19,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   private let context: WindowContext
   var services: AppServices { context.services }
   let style: Style
+  /// The quick conversation's frame, kept apart from the project windows' saved states.
+  private let savedFrame: SavedFrame?
   var isProject: Bool { style == .project }
   var servers: WindowServers { context.servers }
   let split: ProjectSplitController
@@ -95,6 +97,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
 
     context = WindowContext(project: state.project, services: services, servers: servers, panel: split.slot.panel, navigator: ConversationNavigator(window: window, slot: split.slot))
+    savedFrame = isProject ? nil : SavedFrame(window, name: "Quick Conversation")
     super.init(window: window)
     context.controller = self
     navigator.onPresent = { [unowned self] in present($0) }
@@ -202,14 +205,11 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   func open(at saved: CGRect = .zero) {
     guard let window else { return }
 
-    if style == .quick {
-      let name = "Quick Conversation"
-
-      if !window.setFrameUsingName(name), let visible = NSScreen.main?.visibleFrame {
+    if let savedFrame {
+      if !savedFrame.restore(), let visible = NSScreen.main?.visibleFrame {
         window.setFrameOrigin(NSPoint(x: visible.midX - window.frame.width / 2, y: visible.minY + (visible.height - window.frame.height) * 2 / 3))
       }
 
-      window.setFrameAutosaveName(name)
       return window.makeKeyAndOrderFront(nil)
     }
 
@@ -320,7 +320,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     projectPopover.close()
     sessionPopover.close()
-    changedFilesPopover.toggle(from: sender as? NSButton, in: window) { [unowned self] in ChangedFilesPicker(root: project, git: files.git, onPick: files.onSelect) }
+    changedFilesPopover.toggle(from: sender as? PullDownButton, in: window) { [unowned self] in ChangedFilesPicker(root: project, git: files.git, onPick: files.onSelect) }
   }
 
   /// The prompt's plan usage popover. Opening it reads the limits again.

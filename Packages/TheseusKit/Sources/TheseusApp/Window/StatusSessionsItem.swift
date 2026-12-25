@@ -8,22 +8,23 @@ import TheseusCore
 final class StatusSessionsItem: NSObject, NSMenuDelegate {
   typealias Group = (name: String, sessions: [(session: Session, mark: StatusMark?)])
 
-  let item: NSMenuToolbarItem
+  let item: NSToolbarItem
+  private let button: PullDownButton
   private let context: WindowContext
 
   init(identifier: NSToolbarItem.Identifier, context: WindowContext) {
     self.context = context
-    item = NSMenuToolbarItem(itemIdentifier: identifier)
+    item = NSToolbarItem(itemIdentifier: identifier)
+    let menu = NSMenu()
+    button = PullDownButton(menu: menu)
     super.init()
     let title = String(localized: .toolbarStatusSessions)
     item.label = title
     item.paletteLabel = title
-    item.showsIndicator = false
-    // The menu always lists an item, since a pull-down with nothing under its title item does not open.
-    let menu = NSMenu()
+    button.bezelStyle = .toolbar
+    button.imagePosition = .imageOnly
+    item.view = button
     menu.delegate = self
-    menu.items = emptyMenuItems()
-    item.menu = menu
     keepCurrent(self) { $0.showCount() }
   }
 
@@ -54,36 +55,31 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     let isDone = counts[.unread] > 0
     let isRunning = counts[.running] > 0
     let symbol = NSImage(systemSymbolName: isDone || isRunning ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right", accessibilityDescription: summary)
-    item.image = symbol
+    button.image = symbol
 
     // Filled while a conversation runs or finished unread. The left bubble is the palette's secondary layer: accent when unread, gray while running.
     if isDone {
-      item.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .controlAccentColor]))
+      button.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .controlAccentColor]))
     } else if isRunning {
-      item.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .secondaryLabelColor]))
+      button.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .secondaryLabelColor]))
     }
 
     item.badge = count > 0 ? .count(count) : nil
     item.toolTip = count == 0 ? item.label : summary
   }
 
-  private func emptyMenuItems() -> [NSMenuItem] {
-    let empty = NSMenuItem(title: String(localized: .toolbarStatusSessionsEmpty), action: nil, keyEquivalent: "")
-    empty.isEnabled = false
-    return [NSMenuItem(), empty]
-  }
-
-  /// Built as the menu opens, so sessions leave the recent window without a timer. Like a pull-down button, the toolbar item
-  /// takes the first item as its title and leaves it out of the menu, so a blank one leads.
+  /// Built as the menu opens, so sessions leave the recent window without a timer.
   func menuNeedsUpdate(_ menu: NSMenu) {
     let groups = groups
 
     guard !groups.isEmpty else {
-      menu.items = emptyMenuItems()
+      let empty = NSMenuItem(title: String(localized: .toolbarStatusSessionsEmpty), action: nil, keyEquivalent: "")
+      empty.isEnabled = false
+      menu.items = [empty]
       return
     }
 
-    menu.items = [NSMenuItem()] + groups.flatMap { group in
+    menu.items = groups.flatMap { group in
       [NSMenuItem.sectionHeader(title: group.name)] + group.sessions.map { session, _ in
         NSMenuItem.session(session, mark: SessionMark(session)?.mark, slotted: true, action: #selector(showSession(_:)), target: self)
       }

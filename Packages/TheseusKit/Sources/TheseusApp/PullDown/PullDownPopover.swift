@@ -30,7 +30,7 @@ final class PullDownPopover: NSObject, NSPopoverDelegate {
   private let width: CGFloat
   private let key: String
   private var popover: NSPopover?
-  private weak var anchor: NSButton?
+  private weak var anchor: PullDownButton?
   private var anchorShowsBorderOnHover = false
 
   init(width: CGFloat, key: String) {
@@ -42,8 +42,8 @@ final class PullDownPopover: NSObject, NSPopoverDelegate {
   var list: (any PullDownList)? { (popover?.contentViewController as? PullDownContent)?.list }
 
   /// Shows the list `make` builds hanging from `anchor`, or from the top middle of `window` without one, or closes the popover when
-  /// it is open. The anchor keeps its bezel while the popover shows.
-  func toggle(from anchor: NSButton?, in window: NSWindow, make: () -> any PullDownList) {
+  /// it is open. The anchor keeps its bezel, lit, while the popover shows.
+  func toggle(from anchor: PullDownButton?, in window: NSWindow, make: () -> any PullDownList) {
     if let popover { return popover.close() }
 
     let content = PullDownContent(list: make(), width: width, key: key)
@@ -58,6 +58,7 @@ final class PullDownPopover: NSObject, NSPopoverDelegate {
     if let anchor {
       anchorShowsBorderOnHover = anchor.showsBorderOnlyWhileMouseInside
       anchor.showsBorderOnlyWhileMouseInside = false
+      anchor.showsPullDown = true
       popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: anchor.isFlipped ? .maxY : .minY)
     } else if let view = window.contentView {
       popover.show(relativeTo: NSRect(x: view.bounds.midX, y: window.contentLayoutRect.maxY - 1, width: 1, height: 1), of: view, preferredEdge: .minY)
@@ -81,6 +82,7 @@ final class PullDownPopover: NSObject, NSPopoverDelegate {
     guard notification.object as? NSPopover === popover else { return }
 
     anchor?.showsBorderOnlyWhileMouseInside = anchorShowsBorderOnHover
+    anchor?.showsPullDown = false
     anchor = nil
     popover = nil
   }
