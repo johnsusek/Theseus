@@ -43,8 +43,9 @@ final class StartScreen: NSScrollView {
     document.addSubview(stack)
     documentView = document
 
-    let fill = stack.widthAnchor.constraint(equalTo: document.widthAnchor, constant: -Self.margin * 2)
-    fill.priority = .defaultHigh
+    // Below every split view holding priority, so the panels never decide how wide the conversation is.
+    let fill = stack.widthAnchor.constraint(equalToConstant: Self.maxWidth)
+    fill.priority = .init(1)
     // The document is only as tall as the panels need, and never shorter than the visible area.
     let fit = document.heightAnchor.constraint(equalTo: contentView.heightAnchor)
     fit.priority = .defaultLow
