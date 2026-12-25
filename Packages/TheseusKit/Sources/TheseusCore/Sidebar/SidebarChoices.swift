@@ -18,11 +18,13 @@ public enum ArtifactStyle: Int, CaseIterable, Codable, Sendable {
   case icons, list
 }
 
-/// A window's sidebar as the View menu and the lists' sort menus set it: the list picked, the conversations' sort, grouping and rows,
-/// the filter bar, and the memories' and skills' sort and grouping.
+/// A window's sidebar as the View menu and the lists' sort menus set it: the lists stacked in it, the conversations' sort, grouping and
+/// rows, the filter bar, and the memories' and skills' sort and grouping.
 public struct SidebarChoices: Codable, Equatable, Sendable {
-  /// The picked list's key; nil for the conversations.
-  public var list: String?
+  /// The keys of the lists the sidebar stacks; empty for the conversations alone.
+  public var lists: [String] = []
+  /// Each stacked list's share of the stack's height, by its key.
+  public var listHeights: [String: Double] = [:]
   /// The conversations list's sort, grouping and rows.
   public var sessions = SidebarStyle()
   /// The conversations pull-down's sort and grouping.
@@ -34,8 +36,9 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
   public var skillGrouping = SkillGrouping.source
   public var artifactStyle = ArtifactStyle.icons
 
-  public init(list: String? = nil, sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source, artifactStyle: ArtifactStyle = .icons) {
-    self.list = list
+  public init(lists: [String] = [], listHeights: [String: Double] = [:], sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source, artifactStyle: ArtifactStyle = .icons) {
+    self.lists = lists
+    self.listHeights = listHeights
     self.sessions = sessions
     self.picker = picker
     self.showsFilterBar = showsFilterBar
@@ -48,7 +51,9 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
   /// Every field reads its default here, so choices saved before a field existed keep the rest.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.init(list: try container.decodeIfPresent(String.self, forKey: .list))
+    self.init()
+    lists = try container.decode(.lists, else: lists)
+    listHeights = try container.decode(.listHeights, else: listHeights)
     sessions = try container.decode(.sessions, else: sessions)
     picker = try container.decode(.picker, else: picker)
     showsFilterBar = try container.decode(.showsFilterBar, else: showsFilterBar)

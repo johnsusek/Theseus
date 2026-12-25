@@ -39,7 +39,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     if let folder = represented as? URL { return folder }
     if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
 
-    if let sidebar = viewer.projectWindow.split.container, sidebar.visibleKind == .artifacts, let folder = sidebar.artifacts.selectedFolder { return folder }
+    if let sidebar = viewer.projectWindow.split.container, sidebar.holdsKeyboard(.artifacts), let folder = sidebar.artifacts.selectedFolder { return folder }
 
     return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
   }

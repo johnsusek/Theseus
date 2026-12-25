@@ -122,7 +122,16 @@ final class ProjectSplitController: NSSplitViewController {
     container?.setShown(shows)
   }
 
-  func shows(_ kind: SidebarKind) -> Bool { isSidebarShown && container?.kind == kind }
+  func shows(_ kind: SidebarKind) -> Bool { isSidebarShown && container?.kinds.contains(kind) == true }
+
+  /// Takes `kind`'s list off the sidebar's stack, or closes the sidebar when it is the only list there.
+  func hideSidebar(_ kind: SidebarKind) {
+    guard let container, shows(kind) else { return }
+
+    guard container.kinds.count > 1 else { return toggleSidebar(nil) }
+
+    container.hide(kind)
+  }
 
   /// Shows `kind`'s list, opening the sidebar first when it is closed. The sidebar window comes in front, and takes the keyboard when
   /// `takesKeyboard`.
@@ -143,11 +152,15 @@ final class ProjectSplitController: NSSplitViewController {
     }
   }
 
-  /// View > Sessions, Files and Triggers.
+  /// View > Sessions, Files and the other lists: adds the list to the sidebar's stack and moves the keyboard to it, or takes it off
+  /// the stack when it has the keyboard already.
   @objc func showSidebarKind(_ sender: NSMenuItem) {
     guard SidebarKind.allCases.indices.contains(sender.tag) else { return }
 
-    showSidebar(SidebarKind.allCases[sender.tag])
+    let kind = SidebarKind.allCases[sender.tag]
+    guard let container, shows(kind), container.holdsKeyboard(kind), container.kinds.count > 1 else { return showSidebar(kind) }
+
+    container.hide(kind)
   }
 
   /// View > Transcript, for every conversation in the project without a level of its own from the prompt row.

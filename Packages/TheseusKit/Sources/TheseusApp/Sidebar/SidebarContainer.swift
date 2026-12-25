@@ -2,10 +2,12 @@ import AppKit
 import ConversationKit
 import TheseusCore
 
-/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks or search results, as
-/// Xcode picks its navigators, over the chosen list, over the filter bar. The choice and the filter bar are the window's own, saved with it. Each list keeps its own filter text; the
-/// Run and Search lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
-/// context menu hides any list from it, in every window.
+/// A project window's sidebar: a segmented control picking among sessions, files, triggers, memories, skills, artifacts, servers and
+/// tasks and search results, over a stack of the picked lists, each over its own filter bar. Any number of lists stack, parted by
+/// dividers that drag, in the picker's order; one always stays. The stack, its lists' heights and the filter bars are the window's
+/// own, saved with it.
+/// Each list keeps its own filter text; the Run and Search lists have no filter bar: launch.json's servers and tasks.json's tasks come
+/// in handfuls, and the toolbar's search field is Search's query. The picker's context menu hides any list from it, in every window.
 final class SidebarContainer: NSViewController, NSMenuDelegate {
   private unowned let window: ProjectWindowState
   let sessions: SessionSidebar
@@ -16,19 +18,20 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let artifacts: ArtifactsSidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
-  private(set) var kind: SidebarKind = .sessions
+  /// The lists in the stack.
+  private(set) var kinds: Set<SidebarKind> = [.sessions]
+  /// The list shown by name last, which takes the keyboard with the sidebar.
+  private var front = SidebarKind.sessions
   /// The kinds the picker has a segment for, in its order.
   private var segments: [SidebarKind] = []
-  var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
+  var onShownKindsChange: (Set<SidebarKind>) -> Void = { _ in }
   private var isShown = false
-  private var activation: SidebarActivation?
-  var visibleKind: SidebarKind? { activation?.kind }
+  /// The lists on screen: the stack, while the sidebar shows.
+  var shownKinds: Set<SidebarKind> { isShown ? kinds : [] }
+  private var ordered: [SidebarKind] { SidebarKind.allCases.filter(kinds.contains) }
   private let picker = NSSegmentedControl()
-  private let filterBar = SidebarFilterBar(newTitle: String(localized: .Shared.conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
-  /// Where the lists go: down to the filter bar, or to the bottom edge while the bar is hidden.
-  private let lists = NSLayoutGuide()
-  private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
-  private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+  private let stack = SidebarStack()
+  private var panes: [SidebarKind: SidebarPane] = [:]
 
   init(window: ProjectWindowState, sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar) {
     self.window = window
@@ -41,7 +44,11 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     self.servers = servers
     super.init(nibName: nil, bundle: nil)
 
-    if let saved = window.sidebarList.flatMap(SidebarKind.init(rawValue:)) { kind = saved }
+    let saved = Set(window.sidebarLists.compactMap(SidebarKind.init(rawValue:)))
+    guard !saved.isEmpty else { return }
+
+    kinds = saved
+    front = ordered[0]
   }
 
   @available(*, unavailable)
@@ -49,13 +56,10 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
   override func loadView() {
     view = NSView()
-    picker.trackingMode = .selectOne
+    picker.trackingMode = .selectAny
     picker.font = .systemFont(ofSize: NSFont.systemFontSize(for: .regular))
     picker.segmentDistribution = .fillEqually
     picker.borderShape = .capsule
-
-    if #available(macOS 27, *) { picker.role = .tabs }
-
     picker.target = self
     picker.action = #selector(pick(_:))
     picker.translatesAutoresizingMaskIntoConstraints = false
@@ -65,25 +69,26 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     segments = visibleKinds()
     rebuildPicker()
 
-    filterBar.translatesAutoresizingMaskIntoConstraints = false
-    filterBar.onQuery = { [unowned self] query in list(kind).query = query }
+    stack.splitView.isVertical = false
+    stack.splitView.dividerStyle = .thin
+    stack.onResize = { [unowned self] in saveHeights() }
+    // A height for the saved shares to divide before the sidebar has its own, which then scales them.
+    stack.view.frame.size.height = 1000
+    addChild(stack)
+    stack.view.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(picker)
-    view.addSubview(filterBar)
-    view.addLayoutGuide(lists)
+    view.addSubview(stack.view)
 
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
       picker.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
       picker.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
-      lists.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
-      lists.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      lists.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      filterBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      filterBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+      stack.view.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
+      stack.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      stack.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      stack.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
-    showKind()
-    keepCurrent(self) { $0.followFilterBar() }
+    restack()
     keepCurrent(self) { $0.followLists() }
   }
 
@@ -95,7 +100,11 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
       picker.setToolTip(withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.tag), forSegment: index)
     }
 
-    picker.selectedSegment = segments.firstIndex(of: kind) ?? -1
+    selectSegments()
+  }
+
+  private func selectSegments() {
+    for (index, kind) in segments.enumerated() { picker.setSelected(kinds.contains(kind), forSegment: index) }
   }
 
   /// The lists the user has not hidden. One always stays, so the picker is never empty.
@@ -106,12 +115,14 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     return visible.isEmpty ? [.sessions] : visible
   }
 
-  /// Keeps the picker to the lists that are not hidden, and leaves a list once it is hidden.
+  /// Keeps the picker to the lists that are not hidden, and takes a list off the stack once it is hidden.
   private func followLists() {
     segments = visibleKinds()
     rebuildPicker()
+    let kept = kinds.intersection(segments)
+    guard kept != kinds else { return }
 
-    if SidebarSettings.shared.hiddenLists.contains(kind.rawValue), let first = segments.first { select(first) }
+    setKinds(kept.isEmpty ? [segments[0]] : kept)
   }
 
   // MARK: Picker menu
@@ -154,29 +165,29 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     }
   }
 
-  private func place(_ child: NSViewController) {
-    addChild(child)
-    child.view.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(child.view)
-    NSLayoutConstraint.activate([
-      child.view.topAnchor.constraint(equalTo: lists.topAnchor),
-      child.view.leadingAnchor.constraint(equalTo: lists.leadingAnchor),
-      child.view.trailingAnchor.constraint(equalTo: lists.trailingAnchor),
-      child.view.bottomAnchor.constraint(equalTo: lists.bottomAnchor)
-    ])
+  private func pane(_ kind: SidebarKind) -> SidebarPane {
+    if let pane = panes[kind] { return pane }
+
+    let pane = SidebarPane(kind, list: list(kind), window: window)
+    panes[kind] = pane
+    return pane
   }
 
-  /// A hidden bar gives its room to the list.
-  private func showFilterBar(_ shows: Bool) {
-    filterBar.isHidden = !shows
-    (shows ? listsToEdge : listsAboveBar).isActive = false
-    (shows ? listsAboveBar : listsToEdge).isActive = true
-  }
-
+  /// A click adds the segment's list to the stack or takes it off; with Option, it leaves that list alone in the stack.
   @objc private func pick(_ sender: NSSegmentedControl) {
-    guard segments.indices.contains(sender.selectedSegment) else { return }
+    let picked = Set(segments.indices.filter(sender.isSelected(forSegment:)).map { segments[$0] })
+    let clicked = picked.symmetricDifference(kinds).first
 
-    show(segments[sender.selectedSegment])
+    if let clicked, NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+      setKinds([clicked])
+    } else {
+      setKinds(picked.isEmpty ? kinds : picked)
+    }
+
+    guard let clicked, kinds.contains(clicked) else { return }
+
+    front = clicked
+    focus()
   }
 
   func setShown(_ shown: Bool) {
@@ -184,84 +195,111 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     loadViewIfNeeded()
     isShown = shown
-    showKind()
+    restack()
   }
 
-  /// Shows `kind`'s list and moves the keyboard to it. A hidden list asked for by name gets its segment back.
+  /// Adds `kind`'s list to the stack and moves the keyboard to it. A hidden list asked for by name gets its segment back.
   func show(_ kind: SidebarKind) {
     SidebarSettings.shared.hiddenLists.remove(kind.rawValue)
-    select(kind)
+    setKinds(kinds.union([kind]))
+    front = kind
     focus()
   }
 
-  private func select(_ kind: SidebarKind) {
-    self.kind = kind
-    window.sidebarList = kind.rawValue
+  /// Takes `kind`'s list off the stack, unless it is the only one there.
+  func hide(_ kind: SidebarKind) {
+    guard kinds.count > 1 else { return }
+
+    setKinds(kinds.subtracting([kind]))
+  }
+
+  /// `kind`'s list has the keyboard. A window that is not key keeps its first responder, so the list counts only in the key window.
+  func holdsKeyboard(_ kind: SidebarKind) -> Bool { panes[kind]?.holdsFirstResponder == true && view.window?.isKeyWindow == true }
+
+  /// The keyboard stays in the sidebar when its list leaves the stack.
+  private func setKinds(_ next: Set<SidebarKind>) {
+    let losesKeyboard = kinds.subtracting(next).contains { panes[$0]?.holdsFirstResponder == true }
+    kinds = next
+
+    if !kinds.contains(front) { front = ordered[0] }
+
+    let keys = ordered.map(\.rawValue)
+
+    if window.sidebarLists != keys { window.sidebarLists = keys }
+
     guard isViewLoaded else { return }
 
-    showKind()
+    restack()
+
+    if losesKeyboard { focus() }
   }
 
   func focus() {
-    guard let kind = visibleKind else { return }
+    guard isShown else { return }
 
-    list(kind).focus()
+    list(front).focus()
   }
 
-  private func showKind() {
-    picker.selectedSegment = segments.firstIndex(of: kind) ?? -1
-    let next = isShown ? kind : nil
-    guard visibleKind != next else { return }
+  /// Brings the stack in line with `kinds`, in the picker's order, and starts or ends each list's work.
+  private func restack() {
+    for item in stack.splitViewItems {
+      guard let pane = item.viewController as? SidebarPane, !kinds.contains(pane.kind) else { continue }
 
-    defer { onVisibleKindChange(next) }
-
-    if let previous = visibleKind {
-      activation = nil
-      list(previous).view.isHidden = true
+      pane.setShown(false)
+      stack.removeSplitViewItem(item)
     }
 
-    guard let next else { return }
+    for (index, kind) in ordered.enumerated() {
+      let pane = pane(kind)
 
-    let child = list(next)
+      if pane.parent == nil {
+        pane.view.frame.size.height = startHeight(kind)
+        let item = NSSplitViewItem(viewController: pane)
+        item.minimumThickness = SidebarPane.minimumHeight
+        stack.insertSplitViewItem(item, at: index)
+      }
 
-    if child.parent == nil { place(child) }
-
-    child.view.isHidden = false
-    let activation = SidebarActivation(next)
-    self.activation = activation
-    let content = child.barContent
-    showFilterBar(content != nil && window.showsFilterBar)
-    child.activate(activation)
-    guard let content else { return }
-
-    if let new = content.new {
-      filterBar.setNew(title: new.title, action: new.action, target: new.target)
-    } else {
-      filterBar.hideNew()
+      pane.setShown(isShown)
     }
 
-    filterBar.show(query: child.query, sortMenu: content.sortMenu, accessory: content.accessory, filterState: content.filterState)
+    selectSegments()
+    onShownKindsChange(shownKinds)
+  }
+
+  /// The height a list's view joins the stack at, which the split view sizes its item from: its saved share before the sidebar is on
+  /// screen, so the heights come back as they were, and after that the average of the lists there.
+  private func startHeight(_ kind: SidebarKind) -> CGFloat {
+    let heights = stack.splitViewItems.map(\.viewController.view.frame.height)
+    guard view.window != nil, !heights.isEmpty else { return (window.sidebarHeights[kind.rawValue] ?? 1 / Double(kinds.count)) * stack.splitView.bounds.height }
+
+    return heights.reduce(0, +) / CGFloat(heights.count)
+  }
+
+  /// Keeps each stacked list's share of the stack's height, to the hundredth, so a window resize that keeps the shares saves nothing.
+  private func saveHeights() {
+    let stacked = stack.splitViewItems.compactMap { $0.viewController as? SidebarPane }
+    let total = stacked.map(\.view.frame.height).reduce(0, +)
+    guard isShown, stack.splitView.bounds.height > 0, total > 0 else { return }
+
+    let heights = Dictionary(uniqueKeysWithValues: stacked.map { ($0.kind.rawValue, Double(($0.view.frame.height / total * 100).rounded() / 100)) })
+
+    if window.sidebarHeights != heights { window.sidebarHeights = heights }
   }
 
   /// Clears the conversations filter, which hides empty folders, so a folder just made has a row to edit.
   func clearConversationFilter() {
     guard !sessions.query.isEmpty else { return }
 
-    sessions.query = ""
-    if kind == .sessions { filterBar.field.stringValue = "" }
+    pane(.sessions).clearQuery()
   }
+}
 
-  /// Hiding the bar also clears every query, so no hidden search narrows a list.
-  private func followFilterBar() {
-    let shows = window.showsFilterBar
-    showFilterBar(shows && list(kind).barContent != nil)
-    guard !shows else { return }
+/// The stack's split view, which reports each resize of its lists.
+private final class SidebarStack: NSSplitViewController {
+  var onResize: () -> Void = {}
 
-    let filtered = SidebarKind.allCases.map(list).filter { !$0.query.isEmpty }
-    guard !filtered.isEmpty else { return }
-
-    filterBar.field.stringValue = ""
-
-    for narrowed in filtered { narrowed.query = "" }
+  override func splitViewDidResizeSubviews(_ notification: Notification) {
+    super.splitViewDidResizeSubviews(notification)
+    onResize()
   }
 }
