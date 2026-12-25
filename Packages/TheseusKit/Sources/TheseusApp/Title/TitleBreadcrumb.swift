@@ -48,28 +48,16 @@ final class TitleBreadcrumb: NSView {
 }
 
 /// One half of the breadcrumb: an optional icon and a name on a button whose bezel shows on hover, and stays while its pull-down is
-/// open. Its action goes up the responder chain to the window's controller.
-final class BreadcrumbSegment: NSButton {
-  init(action: Selector) {
-    super.init(frame: .zero)
-    title = ""
+/// open.
+final class BreadcrumbSegment: PullDownButton {
+  override init(action: Selector) {
+    super.init(action: action)
     bezelStyle = .accessoryBarAction
     showsBorderOnlyWhileMouseInside = true
     imagePosition = .imageLeading
     imageHugsTitle = true
     font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
     lineBreakMode = .byTruncatingTail
-    self.action = action
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("BreadcrumbSegment is built in code") }
-
-  /// Opens on mouse-down, as a pop-up button does, so the pull-down's rows can take a drag that started here.
-  override func mouseDown(with event: NSEvent) {
-    guard isEnabled else { return }
-
-    sendAction(action, to: target)
   }
 
   func show(_ name: String, icon image: NSImage?) {

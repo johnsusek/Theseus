@@ -56,7 +56,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   private(set) lazy var sessionCommands = SessionCommands(context: context, split: split, listed: listed)
   private(set) lazy var triggerApproval = TriggerApproval(context: context, split: split)
   private let planPopover = ControlPopover()
-  private let changedFilesPopover = ControlPopover()
+  private let changedFilesPopover = PullDownPopover(width: 320, heightKey: "ChangedFilesHeight")
   private let projectPopover = PullDownPopover(width: 320, heightKey: "ProjectPickerHeight")
   private let sessionPopover = PullDownPopover(width: 360, heightKey: "SessionPickerHeight")
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
@@ -310,22 +310,22 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     window?.makeFirstResponder(conversation.focusView)
   }
 
-  /// The toolbar's Changed Files item: the files git has changes to in a popover, as the sidebar's tree shows them with its Changed
-  /// Files Only filter on. The popover is as tall as the changed files and the folders holding them, up to a limit.
+  /// The toolbar's Changed Files item: the files git has changes to in a pull-down, as the sidebar's tree shows them with its Changed
+  /// Files Only filter on.
   @objc func showChangedFiles(_ sender: Any?) {
-    if let open = changedFilesPopover.popover { return open.close() }
+    guard let window, let files else { return }
 
-    guard let item = sender as? NSToolbarItem, let files else { return }
-
-    let list = FileSidebar(root: project, discovery: files.discovery, projectState: files.projectState, git: files.git, bookmarks: services.bookmarkStore, changedOnly: true)
-    list.onSelect = files.onSelect
-    list.onOpen = files.onOpen
-    list.actions.pinProject = project
-    list.actions.pinTarget = sessionCommands
-    list.activate(SidebarActivation(.files))
-    let rows = markedPaths(files.git.paths, root: project).count
-    list.preferredContentSize = NSSize(width: 320, height: min(max(rows * 28 + 12, 120), 480))
-    changedFilesPopover.open(list) { $0.show(relativeTo: item) }
+    projectPopover.close()
+    sessionPopover.close()
+    changedFilesPopover.toggle(from: sender as? NSButton, in: window) { [unowned self] in
+      let list = FileSidebar(root: project, discovery: files.discovery, projectState: files.projectState, git: files.git, bookmarks: services.bookmarkStore, changedOnly: true)
+      list.onSelect = files.onSelect
+      list.onOpen = files.onOpen
+      list.actions.pinProject = project
+      list.actions.pinTarget = sessionCommands
+      list.activate(SidebarActivation(.files))
+      return ChangedFilesPicker(list: list)
+    }
   }
 
   /// The prompt's plan usage popover. Opening it reads the limits again.
@@ -353,6 +353,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard let window else { return }
 
     sessionPopover.close()
+    changedFilesPopover.close()
     projectPopover.toggle(from: crumb(sender, \.project), in: window) { [unowned self] in
       ProjectPicker(current: project, entries: { [services] query in
         projectEntries(services.workspace.projects, open: services.windows.openProjects, query: query, exists: listsProjectFolder)
@@ -371,6 +372,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard let window else { return }
 
     projectPopover.close()
+    changedFilesPopover.close()
     sessionPopover.toggle(from: crumb(sender, \.session), in: window) { [unowned self] in
       projectState.pickerCommands.query = ""
       let list = SessionSidebar(bookmarks: services.bookmarkStore, commands: projectState.pickerCommands)

@@ -64,6 +64,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   var onSelect: (URL) -> Void = { _ in }
   /// A file double-clicked, for a Viewer tab that stays.
   var onOpen: (URL) -> Void = { _ in }
+  /// Rows are highlighted as a menu's items, and a selection shows nothing, since a pull-down acts only on a pick.
+  var isMenu = false
+  /// Runs after rows come or go, so a pull-down can fit them.
+  var onRowsChange: () -> Void = {}
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchedPaths: Set<String> = []
   private var watchers: [String: Task<Void, Never>] = [:]
@@ -388,6 +392,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     scheduleIgnoreRefresh()
     // A pinned item may have come or gone when names did. Locating pins reads their bookmark data, so a change that only rewrites files skips it.
     if Set(old.keys) != kept { refreshPins() }
+
+    onRowsChange()
   }
 
   /// Stops following a folder that went away, and everything listed under it.
@@ -558,6 +564,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     restoreSelection(selection)
     isReloading = false
     unwatchClosed()
+    onRowsChange()
   }
 
   /// Stops watching the folders the tree no longer shows open, or that only a filter opened. A folder that opens again watches anew.
@@ -661,6 +668,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { isGap(item) ? 10 : outlineView.rowHeight }
 
+  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { isMenu ? MenuRowView() : nil }
+
   /// The gap is an empty row, which VoiceOver should pass over.
   func outlineView(_ outlineView: NSOutlineView, didAdd rowView: NSTableRowView, forRow row: Int) {
     rowView.setAccessibilityElement(!isGap(outlineView.item(atRow: row)))
@@ -693,6 +702,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
+    onRowsChange()
+
     guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
 
     // A folder whose watch failed tries again each time it opens.
@@ -705,6 +716,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
+    onRowsChange()
+
     guard let node = notification.userInfo?["NSObject"] as? FileNode, !isReloading else { return }
 
     unwatchClosed()
@@ -714,7 +727,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {
-    guard !isReloading else { return }
+    guard !isReloading, !isMenu else { return }
 
     panelControl.refresh()
 
