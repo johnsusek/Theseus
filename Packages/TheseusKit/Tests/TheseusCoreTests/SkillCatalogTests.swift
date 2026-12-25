@@ -70,11 +70,12 @@ import TheseusCore
     #expect(initCommand.arguments == ["focus"])
   }
 
-  @Test func leavesOutBuiltInCommandsClaudeCannotLoad() throws {
-    let snapshot = SkillSnapshot(loadable: [try loadable("code-review", "built-in")], commands: [.init(name: "clear", description: "Clear", builtin: true), .init(name: "code-review", description: "Review", argumentHint: "[low]", builtin: true)])
+  @Test func listsBuiltInCommandsTheSlashMenuLists() throws {
+    let snapshot = SkillSnapshot(loadable: [try loadable("code-review", "built-in")], commands: [.init(name: "clear", description: "Clear", builtin: true), .init(name: "code-review", description: "Review", argumentHint: "[low]", builtin: true), .init(name: "init", description: "Init", builtin: true)])
     let skills = SkillCatalog.skills(from: snapshot, project: try temp(), config: try temp())
 
-    #expect(skills.map(\.name) == ["code-review"])
+    #expect(skills.map(\.name) == ["code-review", "init"])
+    #expect(skills[1].group == .builtIn && skills[1].file == nil && !skills[1].modelInvocable)
     #expect(skills[0].description == "Review")
     #expect(skills[0].userInvocable && skills[0].modelInvocable && skills[0].takesArguments)
   }

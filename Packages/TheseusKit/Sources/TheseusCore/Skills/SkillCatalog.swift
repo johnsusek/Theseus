@@ -4,7 +4,8 @@ import Foundation
 /// Joins a snapshot's two lists into skills. What the CLI reports is the source of truth; disk is read only for frontmatter, and for the file of a
 /// skill only the user can run, which the CLI reports without a path.
 public enum SkillCatalog {
-  /// The project's skills, sorted by group and then title: every one Claude can load, then the user-only commands the CLI did not build in.
+  /// The project's skills, sorted by group and then title: every one Claude can load, the user-only commands the CLI did not build in,
+  /// and the CLI's own commands the prompt's `/` menu lists, under Built-in.
   public static func skills(from snapshot: SkillSnapshot, project: URL, config: URL = ClaudePaths.configDirectory) -> [Skill] {
     let commands = Dictionary(snapshot.commands.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
     let loadableNames = Set(snapshot.loadable.map(\.name))
@@ -21,19 +22,17 @@ public enum SkillCatalog {
       skills.append(skill(command.name, group: found?.group ?? .other, file: found?.file, command: command, loadable: false))
     }
 
+    for command in SlashCompletion.listed(in: snapshot) {
+      let description = command.description.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+      skills.append(Skill(name: command.name, group: .builtIn, file: nil, description: description, argumentHint: command.argumentHint, aliases: command.aliases, userInvocable: true, modelInvocable: false, arguments: Skill.argumentNames(hint: command.argumentHint), namesArguments: false))
+    }
+
     return skills.sorted { ($0.group, $0.title.lowercased()) < ($1.group, $1.title.lowercased()) }
   }
 
-  /// Everything the user can run with a slash, sorted as `skills(from:)` sorts: the skills they can run, and the CLI's own commands the
-  /// prompt's `/` menu lists, under Built-in. A built-in skill the menu hides is left out too.
+  /// The skills the user can run with a slash, leaving out a built-in skill the prompt's `/` menu hides.
   public static func commands(from snapshot: SkillSnapshot, project: URL, config: URL = ClaudePaths.configDirectory) -> [Skill] {
-    let builtIns = SlashCompletion.listed(in: snapshot).map { command in
-      let description = command.description.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-      return Skill(name: command.name, group: .builtIn, file: nil, description: description, argumentHint: command.argumentHint, aliases: command.aliases, userInvocable: true, modelInvocable: false, arguments: Skill.argumentNames(hint: command.argumentHint), namesArguments: false)
-    }
-
-    let runnable = skills(from: snapshot, project: project, config: config).filter { $0.userInvocable && !($0.group == .builtIn && SlashCompletion.hidden.contains($0.name)) }
-    return (runnable + builtIns).sorted { ($0.group, $0.title.lowercased()) < ($1.group, $1.title.lowercased()) }
+    skills(from: snapshot, project: project, config: config).filter { $0.userInvocable && !($0.group == .builtIn && SlashCompletion.hidden.contains($0.name)) }
   }
 
   private static func skill(_ name: String, group: Skill.Group, file: URL?, command: SkillSnapshot.Command?, loadable: Bool) -> Skill {
