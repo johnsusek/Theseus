@@ -56,8 +56,8 @@ public final class WindowRegistry {
     sidebarWindow.follow(host)
   }
 
-  /// Settings > General > Single Window Mode: puts the sidebar and the Viewer back in each project window, or out in windows of their own.
-  func setSingleWindow(_ isOn: Bool) {
+  /// View > Single Window Mode: puts the sidebar and the Viewer back in each project window, or out in windows of their own.
+  public func setSingleWindow(_ isOn: Bool) {
     GeneralSettings.shared.singleWindow = isOn
     viewerWindow.setEnabled(!isOn)
     sidebarWindow.setEnabled(!isOn)

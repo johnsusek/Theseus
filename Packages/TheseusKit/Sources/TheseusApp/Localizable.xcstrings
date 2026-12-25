@@ -2787,6 +2787,17 @@
         }
       }
     },
+    "menu.view.singleWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single Window Mode"
+          }
+        }
+      }
+    },
     "menu.view.showViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -5661,17 +5672,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "General"
-          }
-        }
-      }
-    },
-    "settings.singleWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Single window mode"
           }
         }
       }

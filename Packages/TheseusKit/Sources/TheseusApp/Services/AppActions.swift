@@ -15,6 +15,7 @@ public protocol AppActions {
   func closeTabOrWindow(_ sender: Any?)
   func editBookmarks(_ sender: Any?)
   func togglePromptSuggestions(_ sender: Any?)
+  func toggleSingleWindow(_ sender: Any?)
   func togglePauseAllTriggers(_ sender: Any?)
   func answerRow(_ sender: NSControl)
   func increaseTranscriptFontSize(_ sender: Any?)
