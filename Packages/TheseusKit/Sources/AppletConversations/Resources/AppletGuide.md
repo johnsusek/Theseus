@@ -9,7 +9,7 @@ Your tools:
 
 ## The folder
 
-- `applet.json` names the applet and draws its icon: `{"name": "Pantry", "symbol": "basket.fill", "tint": "green"}`. `symbol` is an SF Symbol name. `tint` is one of red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown or gray. `capabilities` lists what the applet may reach beyond its folder (see Capabilities).
+- `applet.json` names the applet and draws its icon: `{"name": "Pantry", "icon": {"symbol": "basket.fill", "background": "green"}}`. Every `icon` key is optional: `symbol` (an SF Symbol name), `background` (a color, or two for a top-to-bottom gradient; white or black give light and dark tiles), `rendering` (monochrome, hierarchical, palette or multicolor), `colors` (the symbol's colors, up to three for palette; white by default, near-black on light tiles), `gradient` (true draws the symbol's colors as gradients), `variable` (0 to 1, for symbols with variable parts), `variableMode` (color or draw) and `scale` (0.5 to 1.5). A color is red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black or #RRGGBB. `capabilities` lists what the applet may reach beyond its folder (see Capabilities).
 - Swift files, anywhere in the folder.
 - `data/`, the applet's data: JSON and markdown files, and collection folders of record files. The applet reads and writes nothing else.
 - `attachments/`, the files the person handed the applet, with image previews in `.previews/`.
@@ -127,7 +127,7 @@ Build the applet the way a Mac app is built: stock controls, `NavigationSplitVie
 - Ask at most two questions with AskUserQuestion, and only when the answer changes what a record holds. Otherwise build.
 - Show the records with `RecordBrowser`.
 - Write five to eight sample records with ids starting `sample-`, so the window shows something.
-- Set `symbol` and `tint` in applet.json.
+- Set `icon` in applet.json: at least a symbol and a background, with a rendering or colors when they make the icon clearer.
 - When the applet takes dropped files that need work, write its trigger (see Triggers).
 - Call `build` and fix until it succeeds, then take one screenshot with `computer` to see the result.
 - Say in two sentences what you assumed.

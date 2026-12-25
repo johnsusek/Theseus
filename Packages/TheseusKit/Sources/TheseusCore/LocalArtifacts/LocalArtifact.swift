@@ -17,20 +17,17 @@ public struct LocalArtifact: Equatable, Sendable {
     public var name: String
     /// Each declared capability's settings, by capability name; nil when the manifest declares none.
     public var capabilities: [String: Options]?
-    /// An SF Symbol name for the applet's icon, drawn in white on a tile in `tint`.
-    public var symbol: String?
-    /// One of `AppletTint`'s names.
-    public var tint: String?
+    /// An applet's icon: a symbol on a tile.
+    public var icon: Icon?
 
     /// Makes a manifest without checking `name`; decoding is where a bad name is refused.
-    public init(name: String, capabilities: [String: Options]? = nil, symbol: String? = nil, tint: String? = nil) {
+    public init(name: String, capabilities: [String: Options]? = nil, icon: Icon? = nil) {
       self.name = name
       self.capabilities = capabilities
-      self.symbol = symbol
-      self.tint = tint
+      self.icon = icon
     }
 
-    private enum CodingKeys: String, CodingKey { case name, capabilities, symbol, tint }
+    private enum CodingKeys: String, CodingKey { case name, capabilities, icon }
 
     /// Refuses a name that could pass for other text where Theseus shows it: one over 64 Unicode scalars, so stacked combining marks
     /// count, or with a line break or a control or format character such as a direction override.
@@ -38,8 +35,7 @@ public struct LocalArtifact: Equatable, Sendable {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       name = try container.decode(String.self, forKey: .name)
       capabilities = try container.decodeIfPresent([String: Options].self, forKey: .capabilities)
-      symbol = try container.decodeIfPresent(String.self, forKey: .symbol)
-      tint = try container.decodeIfPresent(String.self, forKey: .tint)
+      icon = try container.decodeIfPresent(Icon.self, forKey: .icon)
       guard name.unicodeScalars.count <= LocalArtifact.nameLimit else { throw ToolFailure("The manifest's name is longer than \(LocalArtifact.nameLimit) characters.") }
 
       if let scalar = name.unicodeScalars.first(where: CharacterSet.newlines.contains) {

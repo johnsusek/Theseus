@@ -35,12 +35,34 @@ Claude's page tools and `show_applet` read and open only an applet you let Claud
 ```json
 {
   "name": "Tip Calculator",
-  "symbol": "percent",
-  "tint": "green"
+  "icon": {"symbol": "percent", "background": "green"}
 }
 ```
 
-`symbol` is an SF Symbol name and `tint` is one of red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown or gray. Together they draw the applet's icon, which shows in its Viewer tab, the Artifacts list, search, bookmarks, the start page and the Dock. Without them the icon is a gray tile with a dashed outline.
+`icon` draws the applet's icon, which shows in its Viewer tab, the Artifacts list, search, bookmarks, the start page and the Dock. Without it the icon is a gray tile with a dashed outline. Every key is optional:
+
+| Key | Value |
+| --- | --- |
+| `symbol` | An SF Symbol name. |
+| `background` | A color, or a list of two for a top-to-bottom gradient. Blue when left out. |
+| `rendering` | `monochrome` (the default), `hierarchical`, `palette` or `multicolor`. |
+| `colors` | The symbol's colors: one for monochrome or hierarchical, up to three for palette. White when left out, or near-black on a white or other light tile. |
+| `gradient` | `true` draws the symbol's colors as gradients. |
+| `variable` | A value from 0 to 1 for symbols with variable parts, such as `wifi` or `speaker.wave.3.fill`. |
+| `variableMode` | `color` dims the parts above the value; `draw` leaves them out. |
+| `scale` | 0.5 to 1.5 times the symbol's standard size, for symbols that look too large or small. |
+
+A color is red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black or `#RRGGBB`.
+
+```json
+"icon": {
+  "symbol": "speaker.wave.3.fill",
+  "rendering": "palette",
+  "colors": ["white", "yellow"],
+  "variable": 0.6,
+  "background": ["indigo", "black"]
+}
+```
 
 3. Add Swift files. One of them declares `struct Main: Applet`, whose body lists the applet's tabs:
 

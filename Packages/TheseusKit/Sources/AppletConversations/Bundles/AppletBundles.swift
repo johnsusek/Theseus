@@ -60,9 +60,9 @@ final class AppletBundles {
     try await NSWorkspace.shared.openApplication(at: try await bundle(of: folder), configuration: NSWorkspace.OpenConfiguration())
   }
 
-  /// The applet's manifest changed: a bundle this Theseus would write differently, such as for a new `symbol` or `tint`, is written
+  /// The applet's manifest changed: a bundle this Theseus would write differently, such as for a new `icon`, is written
   /// again, which records the new code hash for the host's next listener, and the running applet's Dock tile is set. Returns what is
-  /// wrong with the symbol or tint, whose icon is then the template's.
+  /// wrong with the icon, which is then the template's.
   func updateIcon(of folder: URL) async throws -> [String] {
     let drawn = try drawIcon(of: folder)
     guard try await rewrite(folder, icns: drawn.icns) else { return drawn.problems }
@@ -74,7 +74,7 @@ final class AppletBundles {
     return drawn.problems
   }
 
-  /// The icon the applet's manifest asks for, as icns, and what is wrong with its symbol or tint, which is logged and gives the template.
+  /// The icon the applet's manifest asks for, as icns, and what is wrong with its `icon`, which is logged and gives the template.
   private func drawIcon(of folder: URL) throws -> (icns: Data, problems: [String]) {
     var manifest = LocalArtifact.Manifest(name: "")
 

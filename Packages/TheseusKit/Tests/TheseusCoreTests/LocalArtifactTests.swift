@@ -27,23 +27,37 @@ import Testing
     return status
   }
 
-  @Test func manifestSymbolAndTintRoundTrip() throws {
-    let manifest = LocalArtifact.Manifest(name: "Pantry", symbol: "carrot.fill", tint: "orange")
+  @Test func manifestIconRoundTrips() throws {
+    let icon = LocalArtifact.Manifest.Icon(symbol: "carrot.fill", rendering: "palette", colors: ["white", "#FF9500"], gradient: true, variable: 0.4, variableMode: "draw", background: ["orange", "red"], scale: 1.1)
+    let manifest = LocalArtifact.Manifest(name: "Pantry", icon: icon)
     let decoded = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: JSONEncoder().encode(manifest))
     let plain = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"Pantry"}"#.utf8))
     let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(LocalArtifact.Manifest(name: "Pantry"))) as? [String: String])
 
     #expect(decoded == manifest)
-    #expect(plain.symbol == nil && plain.tint == nil)
+    #expect(plain.icon == nil)
     #expect(json == ["name": "Pantry"])
   }
 
-  @Test func anUnknownTintStillDecodes() throws {
-    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","symbol":"star","tint":"chartreuse"}"#.utf8))
+  @Test func aBackgroundIsOneColorOrAList() throws {
+    let one = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","icon":{"background":"teal"}}"#.utf8))
+    let two = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","icon":{"background":["teal","blue"]}}"#.utf8))
+    let written = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(one)) as? [String: Any])
 
-    #expect(manifest.tint == "chartreuse")
-    #expect(AppletTint(rawValue: "chartreuse") == nil)
-    #expect(AppletTint(rawValue: "indigo") == .indigo)
+    #expect(one.icon?.background == ["teal"])
+    #expect(two.icon?.background == ["teal", "blue"])
+    #expect((written["icon"] as? [String: Any])?["background"] as? String == "teal")
+  }
+
+  @Test func anUnknownColorStillDecodes() throws {
+    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","icon":{"symbol":"star","background":"chartreuse"}}"#.utf8))
+
+    #expect(manifest.icon?.background == ["chartreuse"])
+    #expect(AppletColor("chartreuse") == nil)
+    #expect(AppletColor("indigo") == .system(.indigo))
+    #expect(AppletColor("#ff0000") == .rgb(red: 1, green: 0, blue: 0))
+    #expect(AppletColor("#ff00") == nil)
+    #expect(AppletColor("#+12345") == nil)
   }
 
   @Test func servesFilesAndIndex() throws {

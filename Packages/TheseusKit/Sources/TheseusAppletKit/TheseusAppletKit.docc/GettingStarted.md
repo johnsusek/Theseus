@@ -13,10 +13,10 @@ This applet lists chores with a switch for each, kept in `data/chores.json`.
 `applet.json` names the applet:
 
 ```json
-{"name": "Chores", "symbol": "checklist", "tint": "green"}
+{"name": "Chores", "icon": {"symbol": "checklist", "background": "green"}}
 ```
 
-`symbol` is an SF Symbol name and `tint` one of red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown or gray. Together they draw the applet's icon when it runs from the Dock. An edit to `applet.json` stops the applet on its approval page until the user clicks Open again.
+`icon` draws the applet's icon when it runs from the Dock. Its keys are `symbol`, an SF Symbol name; `background`, one color or two for a gradient; `rendering`, one of monochrome, hierarchical, palette or multicolor; `colors`, the symbol's colors; `gradient`; `variable`, a value from 0 to 1; `variableMode`, color or draw; and `scale`, 0.5 to 1.5. A color is a system color name, white, black or `#RRGGBB`. An edit to `applet.json` stops the applet on its approval page until the user clicks Open again.
 
 ### Declare Main
 
