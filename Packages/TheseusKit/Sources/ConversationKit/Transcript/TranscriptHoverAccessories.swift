@@ -13,38 +13,55 @@ final class TranscriptHoverAccessories {
   private let frame: (String) -> CGRect?
   /// The buttons under a prompt bubble, for the prompt's element and its text as sent.
   private let makePromptActions: (TranscriptElement, String) -> PromptActionsView
-  /// The footers now made. Weak, since TextKit drops a footer's view with its element and when it scrolls far out of sight.
-  private let footers = NSHashTable<TurnFooterView>.weakObjects()
+  /// A turn's footer and where it goes, in the gap under the turn's last line.
+  private let footerPlace: (Int) -> (footer: TurnFooter, origin: NSPoint)?
+  /// The footer of the turn under the pointer.
+  private var footerView: TurnFooterView?
   /// The buttons under the prompt bubble the pointer is on.
   private var promptActions: PromptActionsView?
   /// The buttons on the code block the pointer is on.
   private var codeButtons: CodeButtonsView?
 
-  init(textView: TranscriptTextView, frame: @escaping (String) -> CGRect?, promptActions: @escaping (TranscriptElement, String) -> PromptActionsView) {
+  init(textView: TranscriptTextView, frame: @escaping (String) -> CGRect?, footer: @escaping (Int) -> (footer: TurnFooter, origin: NSPoint)?, promptActions: @escaping (TranscriptElement, String) -> PromptActionsView) {
     self.textView = textView
     self.frame = frame
+    footerPlace = footer
     makePromptActions = promptActions
   }
 
-  /// A turn's footer, which shows while the pointer is over its turn.
-  func footer(_ footer: TurnFooter, turn: Int) -> TurnFooterView {
-    let view = TurnFooterView(footer: footer, turn: turn, isShown: turn == hoveredTurn)
-    footers.add(view)
-    return view
-  }
-
-  /// The pointer moved onto `element`, or off the text.
+  /// The pointer moved onto `element`, or off the text. The footer stays while the pointer is on it.
   func update(over element: TranscriptElement?) {
     let turn = element?.turn
+    let pointer = textView.window.map { textView.convert($0.mouseLocationOutsideOfEventStream, from: nil) }
+    let isOnFooter = pointer.map { footerView?.frame.insetBy(dx: -4, dy: -4).contains($0) == true } ?? false
 
-    if turn != hoveredTurn {
+    if turn != hoveredTurn, !isOnFooter {
       hoveredTurn = turn
-
-      for footer in footers.allObjects { footer.animator().alphaValue = footer.turn == turn ? 1 : 0 }
+      updateFooter()
     }
 
     updatePromptActions(for: element)
     updateCodeButtons()
+  }
+
+  /// Puts the footer of the turn under the pointer where the turn's text now ends, or takes it away.
+  func updateFooter() {
+    guard let turn = hoveredTurn, let place = footerPlace(turn) else {
+      footerView?.removeFromSuperview()
+      footerView = nil
+      return
+    }
+
+    if footerView?.turn != turn {
+      footerView?.removeFromSuperview()
+      let view = TurnFooterView(footer: place.footer, turn: turn)
+      view.alphaValue = 0
+      textView.addSubview(view)
+      view.animator().alphaValue = 1
+      footerView = view
+    }
+
+    footerView?.frame.origin = place.origin
   }
 
   /// Shows the buttons under a prompt bubble while the pointer is on the bubble or on the buttons, and hides them otherwise.

@@ -196,6 +196,18 @@ public struct TranscriptText {
   /// The first element that renders something in `turn`, or in the nearest turn after it that has one.
   public func firstElement(from turn: Int) -> TranscriptElement? { entries.first { ($0.element.turn ?? -1) >= turn && $0.length > 0 }?.element }
 
+  /// The footer of `turn`, with the ids of the element above it and of the first element after it that render something.
+  public func footer(of turn: Int) -> (footer: TurnFooter, above: String, below: String?)? {
+    for (index, entry) in entries.enumerated() where entry.element.turn == turn {
+      guard case .footer(let footer) = entry.element.kind else { continue }
+      guard let above = entries[..<index].last(where: { $0.length > 0 }) else { return nil }
+
+      return (footer, above.element.id, entries[(index + 1)...].first { $0.length > 0 }?.element.id)
+    }
+
+    return nil
+  }
+
   /// Where an element's text is in a storage of `length` characters.
   public func range(of id: String, in length: Int) -> NSRange? {
     entries.first { $0.element.id == id }.map { NSRange(location: $0.start, length: min($0.length, length - $0.start)) }

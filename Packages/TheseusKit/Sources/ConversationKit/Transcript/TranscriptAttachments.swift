@@ -146,12 +146,6 @@ package final class TranscriptAttachments: AttachmentSource {
     ViewAttachment { [unowned self] in SendNowView(onSend: { [unowned self] in onSendNow() }, onEdit: { [unowned self] in onEditQueued() }) }
   }
 
-  package func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment {
-    guard let turn else { return NSTextAttachment() }
-
-    return ViewAttachment { [unowned self] in hover.footer(footer, turn: turn) }
-  }
-
   package func versionsMenu(_ versions: PromptVersions, turn: Int?) -> NSTextAttachment {
     guard let turn else { return NSTextAttachment() }
 

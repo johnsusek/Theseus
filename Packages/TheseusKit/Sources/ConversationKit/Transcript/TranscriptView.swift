@@ -95,7 +95,7 @@ package final class TranscriptView: NSView {
   private var text = TranscriptText()
   private var fontSize = TranscriptSettings.shared.size
   private var imageSize = TranscriptSettings.shared.imageSize
-  private lazy var hover = TranscriptHoverAccessories(textView: textView, frame: { [unowned self] in frame(of: $0) }) { [unowned self] element, prompt in
+  private lazy var hover = TranscriptHoverAccessories(textView: textView, frame: { [unowned self] in frame(of: $0) }, footer: { [unowned self] in footerPlace(of: $0) }) { [unowned self] element, prompt in
     let commands = promptCommands(for: element, prompt: prompt)
     // A prompt of attachments alone has no text to star.
     return PromptActionsView(elementId: element.id, text: prompt, favorites: prompt.allSatisfy(\.isWhitespace) ? nil : favorites, onEdit: commands.edit.map { command in { [unowned self] in run(command) } }, onFork: commands.fork.map { command in { [unowned self] in run(command) } })
@@ -332,6 +332,7 @@ package final class TranscriptView: NSView {
     hover.updatePromptActions(for: nil)
     content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
     hover.updateCodeButtons()
+    hover.updateFooter()
     emptyNote.isHidden = true
   }
 
@@ -495,6 +496,7 @@ package final class TranscriptView: NSView {
         scrollView.contentChanged(wasEmpty: false)
         hover.updatePromptActions(for: nil)
         hover.updateCodeButtons()
+        hover.updateFooter()
       }
     }
   }
@@ -539,6 +541,7 @@ package final class TranscriptView: NSView {
 
     // A code block's buttons stay through a streaming reply, moved to where the block now is.
     hover.updateCodeButtons()
+    hover.updateFooter()
 
     // Text that got shorter, or a window moved to other turns, can leave an edge of the loaded turns in view, where no scroll can
     // move to ask for more. The clip moves made here are placements, which the scroll view does not report.
@@ -632,6 +635,7 @@ package final class TranscriptView: NSView {
     } anchor: { elementAnchor($0) } find: { elementOffset($0) }
 
     hover.updateCodeButtons()
+    hover.updateFooter()
     scheduleBackfill()
   }
 
@@ -844,6 +848,14 @@ package final class TranscriptView: NSView {
     }
 
     scrollView.followBottom()
+  }
+
+  /// A turn's footer, and where it goes: at the column's left edge, centered in the gap between the turn's last line and the text after it.
+  private func footerPlace(of turn: Int) -> (footer: TurnFooter, origin: NSPoint)? {
+    guard let found = text.footer(of: turn), let above = frame(of: found.above) else { return nil }
+
+    let below = found.below.flatMap { frame(of: $0) }?.minY ?? above.maxY + 18
+    return (found.footer, NSPoint(x: textView.textContainerOrigin.x, y: ((above.maxY + below - 18) / 2).rounded()))
   }
 
   /// Where an element's text is in the text view.

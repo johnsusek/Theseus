@@ -13,8 +13,6 @@ public protocol AttachmentSource: AnyObject {
   func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment
   /// The button under queued prompts that stops the running turn so they run now.
   func sendNowCard() -> NSTextAttachment
-  /// The time, duration and Copy button under the finished turn `turn`.
-  func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment
   /// The menu of a prompt's versions over the prompt of `turn`.
   func versionsMenu(_ versions: PromptVersions, turn: Int?) -> NSTextAttachment
   /// A next-step card, which closes by toggling its element `id`.
