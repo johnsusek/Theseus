@@ -12,7 +12,11 @@ final class TitleBreadcrumb: NSView {
     let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.compact.right", accessibilityDescription: nil) ?? NSImage())
     chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
     chevron.contentTintColor = .secondaryLabelColor
-    session.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
+    // Both halves truncate down to these minimums, the session first, before the toolbar moves other items to its overflow menu.
+    project.setContentCompressionResistancePriority(.fittingSizeCompression + 2, for: .horizontal)
+    session.setContentCompressionResistancePriority(.fittingSizeCompression + 1, for: .horizontal)
+    project.widthAnchor.constraint(greaterThanOrEqualToConstant: 90).isActive = true
+    session.widthAnchor.constraint(greaterThanOrEqualToConstant: 80).isActive = true
     session.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
 
     let row = NSStackView(views: (showsProject ? [project] : []) + (showsProject && showsSession ? [chevron] : []) + (showsSession ? [session] : []))
