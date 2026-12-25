@@ -26,9 +26,11 @@ extension SessionMark {
     case .streaming: return Mark(symbol: "ellipsis.circle", tint: tint, motion: .continuous, label: status.title)
     case .tasks(let done, let total): return Mark(symbol: "ellipsis.circle", tint: tint, value: fraction, draws: true, label: String(localized: .Components.markTasksDone(done: done.formatted(), total: total.formatted())))
     case .agents(let done, let total):
+      let label = String(localized: .Components.markAgentsFinished(done: done.formatted(), total: total.formatted()))
+      guard total - done > 1 else { return Mark(symbol: "ellipsis.circle", tint: tint, motion: .continuous, label: label) }
+
       // SF Symbols number circles up to 50.
-      let running = min(total - done, 50)
-      return Mark(symbol: "\(running).circle", tint: tint, label: String(localized: .Components.markAgentsFinished(done: done.formatted(), total: total.formatted())))
+      return Mark(symbol: "\(min(total - done, 50)).circle", tint: tint, label: label)
     }
   }
 }
