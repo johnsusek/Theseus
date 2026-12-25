@@ -263,6 +263,12 @@ final class Viewer: NSObject {
       icon = .image(image)
     }
 
+    if item.kind == .web, let url = URL(string: item.address), url.isFileURL {
+      let image = tabIcons[id] ?? NSWorkspace.shared.icon(forFile: url.path)
+      tabIcons[id] = image
+      icon = .image(image)
+    }
+
     if item.kind == .applet, let image = tabIcons[id] ?? appletFolder(item).map({ AppletIcon.image(of: $0, points: 16) }) {
       tabIcons[id] = image
       icon = .image(image)
