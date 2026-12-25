@@ -4149,6 +4149,17 @@
         }
       }
     },
+    "terminal.pressAnyKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press any key to close."
+          }
+        }
+      }
+    },
     "terminal.exited": {
       "extractionState": "manual",
       "localizations": {

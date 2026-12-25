@@ -168,6 +168,7 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
       rows.end(id)
       onFinish?(output, status)
     }
+    terminals[id]?.onDismiss = { [weak self] in self?.closeTerminal(id) }
     isShown = true
   }
 

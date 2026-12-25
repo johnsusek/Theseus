@@ -2,11 +2,14 @@ import AppKit
 import SwiftTerm
 
 /// A login shell in a folder, running a command when it is given one. The shell starts once the view is on screen, so it starts at
-/// the size it has there. On exit it hands over the text the shell left on screen and in scrollback, and its exit status.
+/// the size it has there. On exit it hands over the text the shell left on screen and in scrollback, and its exit status, then asks
+/// for a key, which calls `onDismiss`.
 final class EmbeddedTerminal: LocalProcessTerminalView {
   private let directory: URL
   private let code: String?
   private let onExit: (_ output: String, _ status: Int32?) -> Void
+  var onDismiss: () -> Void = {}
+  private var keyMonitor: Any?
   private var isStarted = false
   /// Set by `start` before the view has its size, so the shell starts on the first nonzero size.
   private var startsWhenSized = false
@@ -73,8 +76,14 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
 
     let output = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     let status = exitCode.map { String(localized: .terminalExited(status: Int($0))) } ?? String(localized: .terminalEnded)
-    feed(text: "\r\n\(status)\r\n")
+    feed(text: "\r\n\(status) \(String(localized: .terminalPressAnyKey))\r\n")
     onExit(output, exitCode)
+    keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      guard let self, event.window === window, window?.firstResponder === self, event.modifierFlags.isDisjoint(with: .command) else { return event }
+
+      onDismiss()
+      return nil
+    }
   }
 
   private func bufferRows() -> [String] {
@@ -83,6 +92,9 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
 
   /// An interactive shell ignores SIGTERM, so it first gets SIGHUP, which ends it and the jobs it started, as closing a Terminal window does.
   func close() {
+    if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+
+    keyMonitor = nil
     let shell = process.shellPid
 
     if shell > 0 { kill(shell, SIGHUP) }
