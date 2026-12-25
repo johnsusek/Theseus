@@ -124,15 +124,9 @@ final class DoctorPane: NSSplitViewController, SectionPane {
     onShow(section)
   }
 
-  /// Opens a new conversation with the problem as its draft, in the project's window, or in Scratch for the user's own setup. Anything
-  /// already typed in the blank conversation stays, above the problem.
+  /// Opens a new conversation with the problem as its draft, in the project's window, or in Scratch for the user's own setup.
   private func fix(_ problem: DoctorProblem) {
-    let folder = problem.project ?? services.workspace.scratchDirectory
-    services.windows.openConversation(in: folder)
-    guard let conversation = services.windows.window(for: folder)?.current, conversation.isBlank else { return }
-
-    let draft = conversation.content.prompt.draft
-    conversation.content.prompt.draft = draft.isEmpty ? problem.prompt : draft + "\n\n" + problem.prompt
+    services.windows.draftConversation(in: problem.project ?? services.workspace.scratchDirectory, problem.prompt)
   }
 
   /// Sends /doctor, the CLI's own checkup, in a new conversation in the picked project's window, or in Scratch with every project

@@ -4,10 +4,10 @@ import AppKit
 /// is configured with.
 public enum ProjectsSection: String, CaseIterable, Sendable {
   case bookmarks, artifacts, run, triggers, search
-  case skills, agents, memories, instructions, plugins, mcpServers, hooks, permissions, doctor
+  case skills, agents, memories, instructions, plugins, mcpServers, hooks, permissions, doctor, coach
 
   /// The rows under the Configuration header.
-  static let configuration: [ProjectsSection] = [.skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions, .doctor]
+  static let configuration: [ProjectsSection] = [.skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions, .doctor, .coach]
 
   /// Whether each configuration row is a file of its own, rather than an entry in a settings file.
   var rowsAreFiles: Bool { [.skills, .agents, .memories, .instructions].contains(self) }
@@ -28,6 +28,7 @@ public enum ProjectsSection: String, CaseIterable, Sendable {
     case .hooks: String(localized: .projectsSectionHooks)
     case .permissions: String(localized: .projectsSectionPermissions)
     case .doctor: String(localized: .projectsSectionDoctor)
+    case .coach: String(localized: .projectsSectionCoach)
     }
   }
 
@@ -47,6 +48,7 @@ public enum ProjectsSection: String, CaseIterable, Sendable {
     case .hooks: "terminal"
     case .permissions: "hand.raised"
     case .doctor: "stethoscope"
+    case .coach: "megaphone"
     }
   }
 }
@@ -70,6 +72,8 @@ extension ProjectsWindowController {
       let doctor = DoctorPane(services: services)
       doctor.onShow = { [unowned self] in sidebar.pick($0) }
       return doctor
+    case .coach:
+      return CoachPane(services: services)
     }
   }
 }

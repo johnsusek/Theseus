@@ -627,6 +627,182 @@
         }
       }
     },
+    "projects.coach.view": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "View" } } }
+    },
+    "projects.coach.view.advice": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Advice" } } }
+    },
+    "projects.coach.view.conversations": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Conversations" } } }
+    },
+    "projects.coach.run": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Run Insights" } } }
+    },
+    "projects.coach.subtitle": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Insights from %(date)@" } } }
+    },
+    "projects.coach.none": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Insights Report" } } }
+    },
+    "projects.coach.unreadable": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Can't Read the Insights Report" } } }
+    },
+    "projects.coach.conversations.none": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Conversations" } } }
+    },
+    "projects.coach.conversations.unreadable": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Can't Read the Report's Conversations" } } }
+    },
+    "projects.coach.noneSelected": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Nothing Selected" } } }
+    },
+    "projects.coach.try": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Try in New Conversation" } } }
+    },
+    "projects.coach.copy": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Copy" } } }
+    },
+    "projects.coach.openConversation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Conversation" } } }
+    },
+    "projects.coach.column.advice": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Advice" } } }
+    },
+    "projects.coach.column.summary": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Summary" } } }
+    },
+    "projects.coach.column.kind": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Kind" } } }
+    },
+    "projects.coach.column.outcome": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Outcome" } } }
+    },
+    "projects.coach.column.conversation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Conversation" } } }
+    },
+    "projects.coach.column.friction": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Friction" } } }
+    },
+    "projects.coach.column.toolErrors": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Tool Errors" } } }
+    },
+    "projects.coach.column.interruptions": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Interruptions" } } }
+    },
+    "projects.coach.column.started": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Started" } } }
+    },
+    "projects.coach.kind.glance": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "At a Glance" } } }
+    },
+    "projects.coach.kind.friction": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Friction" } } }
+    },
+    "projects.coach.kind.instruction": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "CLAUDE.md Addition" } } }
+    },
+    "projects.coach.kind.feature": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Feature to Try" } } }
+    },
+    "projects.coach.kind.pattern": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Usage Pattern" } } }
+    },
+    "projects.coach.kind.horizon": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "On the Horizon" } } }
+    },
+    "projects.coach.kind.win": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Win" } } }
+    },
+    "projects.coach.outcome.achieved": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Achieved" } } }
+    },
+    "projects.coach.outcome.mostly": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Mostly Achieved" } } }
+    },
+    "projects.coach.outcome.partly": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Partly Achieved" } } }
+    },
+    "projects.coach.outcome.not": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Not Achieved" } } }
+    },
+    "projects.coach.outcome.unclear": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Unclear" } } }
+    },
+    "projects.coach.notJudged": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Not Judged" } } }
+    },
+    "projects.coach.frictionCount": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(name)@ (%(count)lld)" } } }
+    },
+    "projects.coach.prompts": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld prompt" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld prompts" } } } } } }
+    },
+    "projects.coach.minutes": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld min" } } }
+    },
+    "projects.coach.toolErrors": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld tool error" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld tool errors" } } } } } }
+    },
+    "projects.coach.interruptions": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld interruption" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld interruptions" } } } } } }
+    },
+    "projects.coach.commits": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld commit" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld commits" } } } } } }
+    },
+    "projects.coach.lines": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "+%(added)lld -%(removed)lld lines" } } }
+    },
+    "projects.coach.prompt.instruction": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Add this to CLAUDE.md:\n\n%(text)@" } } }
+    },
+    "projects.coach.prompt.feature": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Set up %(feature)@ like this:\n\n%(example)@" } } }
+    },
     "projects.doctor.problems": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Problems" } } }
@@ -1179,6 +1355,10 @@
     "projects.section.doctor": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Doctor" } } }
+    },
+    "projects.section.coach": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Coach" } } }
     },
     "applet.approval.notSaved": {
       "extractionState": "manual",

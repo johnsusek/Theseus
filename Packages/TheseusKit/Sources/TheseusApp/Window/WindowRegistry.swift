@@ -212,6 +212,16 @@ public final class WindowRegistry {
     UserDefaults.standard.set(project.path, forKey: "LastProject")
   }
 
+  /// Opens a blank conversation in `folder` with `text` as its draft. Anything already typed in the blank conversation stays, above
+  /// the text.
+  func draftConversation(in folder: URL, _ text: String) {
+    openConversation(in: folder)
+    guard let conversation = window(for: folder)?.current, conversation.isBlank else { return }
+
+    let draft = conversation.content.prompt.draft
+    conversation.content.prompt.draft = draft.isEmpty ? text : draft + "\n\n" + text
+  }
+
   /// Folders opened from Finder or the Dock answer an open Open panel, so the panel goes. A folder that launched the app waits for
   /// `firstScan`, since its conversation saves records.json and would replace the records the scan has not read yet.
   public func open(_ folders: [URL], after firstScan: Task<Void, Never>) {
