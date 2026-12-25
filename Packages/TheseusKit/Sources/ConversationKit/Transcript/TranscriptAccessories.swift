@@ -57,13 +57,13 @@ final class CodeButtonsView: NSView {
 }
 
 /// Under a finished turn: Copy for its replies, then its time and duration. It shows while the pointer is over its turn.
-final class TurnFooterView: NSView {
+final class TurnFooterView: NSView, CardContent {
   let turn: Int
   private let replies: String
 
   override var isFlipped: Bool { true }
 
-  init(footer: TurnFooter, turn: Int) {
+  init(footer: TurnFooter, turn: Int, isShown: Bool) {
     self.turn = turn
     replies = footer.replies
     super.init(frame: .zero)
@@ -84,11 +84,13 @@ final class TurnFooterView: NSView {
 
     label.frame.origin = NSPoint(x: x, y: 1)
     addSubview(label)
-    frame.size = NSSize(width: label.frame.maxX, height: 18)
+    alphaValue = isShown ? 1 : 0
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("TurnFooterView is built in code") }
+
+  func height(for width: CGFloat) -> CGFloat { 18 }
 
   @objc private func copyReplies(_ sender: NSButton) { copyShowingCheck(replies, from: sender) }
 }

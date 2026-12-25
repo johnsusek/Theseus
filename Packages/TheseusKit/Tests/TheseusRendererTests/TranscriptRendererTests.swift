@@ -268,6 +268,7 @@ final class StubAttachments: AttachmentSource {
   func pageCard(_ page: PageCard) -> NSTextAttachment { NSTextAttachment() }
   func widgetCard(_ widget: Widget, id: String) -> NSTextAttachment { NSTextAttachment() }
   func sendNowCard() -> NSTextAttachment { NSTextAttachment() }
+  func footer(_ footer: TurnFooter, turn: Int?) -> NSTextAttachment { NSTextAttachment() }
   func versionsMenu(_ versions: PromptVersions, turn: Int?) -> NSTextAttachment { NSTextAttachment() }
   func nextStepCard(_ step: NextStep, id: String) -> NSTextAttachment { NSTextAttachment() }
   func thumbnail(_ thumbnail: Thumbnail, size: NSSize) -> NSTextAttachment { NSTextAttachment() }

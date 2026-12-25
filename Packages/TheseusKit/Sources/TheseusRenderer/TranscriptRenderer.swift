@@ -181,9 +181,8 @@ public struct TranscriptRenderer {
       return [line(attachment { $0.permissionCard(requestId: requestId) })]
     case .nextStep(let step):
       return [line(attachment { $0.nextStepCard(step, id: element.id) })]
-    case .footer:
-      // It takes no room: the transcript floats it in the gap under its turn while the pointer is over the turn.
-      return []
+    case .footer(let footer):
+      return [line(attachment { $0.footer(footer, turn: element.turn) })]
     case .page(let page):
       return [line(attachment { $0.pageCard(page) })]
     case .widget(let widget):
