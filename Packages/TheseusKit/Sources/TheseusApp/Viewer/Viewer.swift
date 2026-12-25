@@ -103,7 +103,7 @@ final class Viewer: NSObject {
       case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
       case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil
       case .file, .artifact, .trigger: ViewerPin(link: link)
-      case .conversation, .page, .tab: nil
+      case .conversation, .page, .tab, .command: nil
       }
     }
     let pinnedServers = Set(pinned.compactMap(\.server?.name))
@@ -253,7 +253,8 @@ final class Viewer: NSObject {
 
     let canReload = reloadable[id] ?? supportsReload(item)
     reloadable[id] = canReload
-    let buttons = canReload ? [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))] : []
+    let reload = String(localized: .viewerTabReload)
+    let buttons = canReload ? [TabButton(id: "reload", symbol: "arrow.clockwise", label: reload, toolTip: withShortcut(reload, #selector(Viewer.reloadViewerPage(_:))))] : []
     var icon = TabItem.Icon.symbol(item.kind.symbolName)
 
     if item.kind == .file {

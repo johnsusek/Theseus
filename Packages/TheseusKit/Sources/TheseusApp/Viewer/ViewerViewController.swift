@@ -59,11 +59,19 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     strip.editsSelectedTab = true
     strip.fieldPlaceholder = String(localized: .viewerAddress)
     strip.onAction = { [unowned self] action in viewer?.handle(action) }
-    fileSearch.attach(to: strip, root: { [unowned self] in viewer?.folder ?? URL(filePath: NSHomeDirectory()) }) { [unowned self] url in
+    fileSearch.attach(to: strip, roots: { [unowned self] in
+      guard let folder = viewer?.folder else { return [URL(filePath: NSHomeDirectory())] }
+
+      return [folder] + services.workspace.addedFolders(for: folder)
+    }) { [unowned self] url in
       viewer?.show(.file(url))
       focusContent()
     }
     strip.showsNewTab = false
+    strip.closeToolTip = withShortcut(String(localized: .menuViewerCloseTab), #selector(Viewer.closeViewerTab(_:)))
+    strip.prepareMenuItem = { item, action in
+      if case .close = action { item.showMenuBarShortcut(of: #selector(Viewer.closeViewerTab(_:))) }
+    }
     strip.titleFont = .systemFont(ofSize: NSFont.systemFontSize)
     strip.centersTabs = true
     strip.centeringView = view

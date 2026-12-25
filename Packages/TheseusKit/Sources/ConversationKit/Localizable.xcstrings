@@ -1,6 +1,30 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "commands.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Commands" } } }
+    },
+    "commands.send": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Send" } } }
+    },
+    "commands.sendLabel": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Send %(command)@" } } }
+    },
+    "commands.fieldLabel": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(command)@, %(argument)@" } } }
+    },
+    "commands.removeFailed": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Remove Bookmark" } } }
+    },
+    "commands.removeBookmark": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Remove Bookmark" } } }
+    },
     "favorites.add": {
       "extractionState": "manual",
       "localizations": {
@@ -184,28 +208,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show %(page)@ in the Viewer"
-          }
-        }
-      }
-    },
-    "card.permission.allowTip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(title)@ (Command-Return)"
-          }
-        }
-      }
-    },
-    "card.permission.denyTip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(title)@ (Command-Escape)"
           }
         }
       }
@@ -969,7 +971,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow (Command-Return)"
+            "value": "Allow"
           }
         }
       }
@@ -1002,7 +1004,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Answer the Questions (Command-Y)"
+            "value": "Answer the Questions"
           }
         }
       }
@@ -1024,7 +1026,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deny (Command-Escape)"
+            "value": "Deny"
           }
         }
       }
@@ -1079,7 +1081,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review the Plan (Command-Y)"
+            "value": "Review the Plan"
           }
         }
       }
