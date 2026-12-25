@@ -173,6 +173,25 @@ enum SearchItem {
     }
   }
 
+  /// The file the thing is, which a drag carries out; nil for a message, a server, a page's bookmark and a setting.
+  var file: URL? {
+    switch self {
+    case .conversation(let session): session.transcriptFile
+    case .message, .server: nil
+    case .bookmark(let bookmark): bookmark.link.isFileBacked ? bookmark.path.map { URL(filePath: $0) } : nil
+    case .artifact(let listed, _): listed.folder
+    case .trigger(let trigger): URL(filePath: trigger.item.path)
+    case .config(let section, let row): section.rowsAreFiles ? row.file : nil
+    }
+  }
+
+  /// What the icon view shows: the plain document for a conversation, the file's icon, or the kind's symbol.
+  var icon: NSImage {
+    if case .conversation = self { return GridItem.documentIcon }
+
+    return GridItem.icon(file: file, symbol: kind.symbol)
+  }
+
   /// Whether the thing lists under the project at `path`: the project's own, and the configuration every project shares.
   func lists(in path: String) -> Bool {
     if case .config(_, let row) = self { return row.loads(in: path) }

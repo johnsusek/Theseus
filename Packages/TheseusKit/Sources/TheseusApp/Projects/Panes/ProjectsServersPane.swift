@@ -28,6 +28,7 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane,SearchableSe
     stack(table, over: output, autosaveName: "ProjectsServersOutput")
     table.onSelect = { [unowned self] in output.show(table.selected) }
     table.onOpen = { [unowned self] in activate($0) }
+    table.symbol = ProjectsSection.run.symbol
     table.menuItems = { [unowned self] in menuItems($0) }
     output.onShow = { [unowned self] in scan() }
     NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)

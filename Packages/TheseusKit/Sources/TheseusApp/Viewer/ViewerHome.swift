@@ -29,7 +29,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   var menuForBookmark: (ItemLink) -> NSMenu? = { _ in nil }
   /// The folder of the applet an item shows.
   var appletFolder: (ViewerItem) -> URL? = { _ in nil }
-  let collection = ViewerCollectionView()
+  let collection = IconCollectionView()
   private let scroll = NSScrollView()
   private let placeholder = ViewerPlaceholder()
   private let sizeSlider = NSSlider()
@@ -49,8 +49,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     flow.minimumLineSpacing = 0
     flow.minimumInteritemSpacing = 0
     collection.collectionViewLayout = flow
-    collection.register(ViewerIconItem.self, forItemWithIdentifier: ViewerIconItem.identifier)
-    collection.register(ViewerSectionHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: ViewerSectionHeader.identifier)
+    collection.register(IconGridItem.self, forItemWithIdentifier: IconGridItem.identifier)
+    collection.register(IconGridHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: IconGridHeader.identifier)
     collection.dataSource = self
     collection.delegate = self
     collection.isSelectable = true
@@ -146,7 +146,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     version = thumbnails.version
 
     for index in collection.indexPathsForVisibleItems() {
-      guard let cell = collection.item(at: index) as? ViewerIconItem else { continue }
+      guard let cell = collection.item(at: index) as? IconGridItem else { continue }
 
       configure(cell, at: index)
     }
@@ -188,7 +188,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     flow.itemSize = NSSize(width: settings.itemWidth, height: settings.itemHeight)
 
     for index in collection.indexPathsForVisibleItems() {
-      if let cell = collection.item(at: index) as? ViewerIconItem { configure(cell, at: index) }
+      if let cell = collection.item(at: index) as? IconGridItem { configure(cell, at: index) }
     }
   }
 
@@ -238,7 +238,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   }
 
   /// The item's icon cell, scrolled into view, while the start page shows.
-  func cell(for id: String) -> ViewerIconItem? { indexPath(of: id).flatMap { collection.item(at: $0) as? ViewerIconItem } }
+  func cell(for id: String) -> IconGridItem? { indexPath(of: id).flatMap { collection.item(at: $0) as? IconGridItem } }
 
   func numberOfSections(in collectionView: NSCollectionView) -> Int { sections.count }
 
@@ -249,14 +249,14 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { sections[section].entries.count }
 
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
-    let item = collectionView.makeItem(withIdentifier: ViewerIconItem.identifier, for: indexPath)
+    let item = collectionView.makeItem(withIdentifier: IconGridItem.identifier, for: indexPath)
 
-    if let cell = item as? ViewerIconItem { configure(cell, at: indexPath) }
+    if let cell = item as? IconGridItem { configure(cell, at: indexPath) }
 
     return item
   }
 
-  private func configure(_ cell: ViewerIconItem, at index: IndexPath) {
+  private func configure(_ cell: IconGridItem, at index: IndexPath) {
     let listed = entry(at: index)
     let look = appletLooks[key(of: listed)]
 
@@ -295,14 +295,14 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   }
 
   func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind, at indexPath: IndexPath) -> NSView {
-    let header = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: ViewerSectionHeader.identifier, for: indexPath)
+    let header = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: IconGridHeader.identifier, for: indexPath)
 
-    (header as? ViewerSectionHeader)?.title.stringValue = sections[indexPath.section].title
+    (header as? IconGridHeader)?.title.stringValue = sections[indexPath.section].title
     return header
   }
 
   func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, referenceSizeForHeaderInSection section: Int) -> NSSize {
-    NSSize(width: collectionView.bounds.width, height: ViewerSectionHeader.height)
+    NSSize(width: collectionView.bounds.width, height: IconGridHeader.height)
   }
 
   func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, insetForSectionAt section: Int) -> NSEdgeInsets {

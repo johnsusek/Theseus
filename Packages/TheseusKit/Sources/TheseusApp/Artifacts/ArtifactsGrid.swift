@@ -11,7 +11,7 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
   private static let settings = FolderIconViewSettings(iconSize: 48, iconSpacing: 25, textSize: 11)
   private static let inset = 8.0
   let scroll = NSScrollView()
-  let collection = ViewerCollectionView()
+  let collection = IconCollectionView()
   var onOpen: (LocalArtifact) -> Void = { _ in }
   /// The selected artifact, nil once nothing is selected.
   var onSelect: (LocalArtifact?) -> Void = { _ in }
@@ -26,8 +26,8 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
     flow.minimumInteritemSpacing = 0
     flow.itemSize = NSSize(width: Self.settings.itemWidth, height: Self.settings.itemHeight)
     collection.collectionViewLayout = flow
-    collection.register(ViewerIconItem.self, forItemWithIdentifier: ViewerIconItem.identifier)
-    collection.register(ViewerSectionHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: ViewerSectionHeader.identifier)
+    collection.register(IconGridItem.self, forItemWithIdentifier: IconGridItem.identifier)
+    collection.register(IconGridHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: IconGridHeader.identifier)
     collection.dataSource = self
     collection.delegate = self
     collection.isSelectable = true
@@ -79,9 +79,9 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
   func numberOfSections(in collectionView: NSCollectionView) -> Int { sections.count }
 
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
-    let item = collectionView.makeItem(withIdentifier: ViewerIconItem.identifier, for: indexPath)
+    let item = collectionView.makeItem(withIdentifier: IconGridItem.identifier, for: indexPath)
     let artifact = artifact(at: indexPath)
-    (item as? ViewerIconItem)?.show(name: artifact.manifest.name, icon: artifact.icon(points: Self.settings.iconSize), toolTip: artifact.folder.path, settings: Self.settings)
+    (item as? IconGridItem)?.show(name: artifact.manifest.name, icon: artifact.icon(points: Self.settings.iconSize), toolTip: artifact.folder.path, settings: Self.settings)
     return item
   }
 
@@ -92,15 +92,15 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
   }
 
   func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind, at indexPath: IndexPath) -> NSView {
-    let header = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: ViewerSectionHeader.identifier, for: indexPath)
-    (header as? ViewerSectionHeader)?.title.stringValue = sections[indexPath.section].title ?? ""
+    let header = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: IconGridHeader.identifier, for: indexPath)
+    (header as? IconGridHeader)?.title.stringValue = sections[indexPath.section].title ?? ""
     return header
   }
 
   func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, referenceSizeForHeaderInSection section: Int) -> NSSize {
     guard sections[section].title != nil else { return NSSize(width: 0, height: Self.inset) }
 
-    return NSSize(width: collectionView.bounds.width, height: ViewerSectionHeader.height)
+    return NSSize(width: collectionView.bounds.width, height: IconGridHeader.height)
   }
 
   func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, insetForSectionAt section: Int) -> NSEdgeInsets {

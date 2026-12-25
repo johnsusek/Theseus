@@ -10,15 +10,17 @@ extension NSToolbarItem.Identifier {
   static let projectsGroupBy = NSToolbarItem.Identifier("projectsGroupBy")
   static let projectsSortBy = NSToolbarItem.Identifier("projectsSortBy")
   static let projectsPreview = NSToolbarItem.Identifier("projectsPreview")
+  static let projectsListView = NSToolbarItem.Identifier("projectsListView")
 }
 
-/// The Projects window's toolbar. The sidebar's arrangement and New Conversation sit over the sidebar. Over the conversations, Back, Forward and Next Needing
-/// Attention lead the title, the filter, Group By and Sort By follow it, and Show Preview and the field sit at the trailing end. The items
-/// that act on the conversations disable while a section's pane shows in their place.
+/// The Projects window's toolbar. The sidebar's arrangement and New Conversation sit over the sidebar. Over the conversations, Back,
+/// Forward, the Table or Icons picker and Next Needing Attention lead the title, the filter, Group By and Sort By follow it, and Show
+/// Preview and the field sit at the trailing end. The items that act on the conversations disable while a section's pane shows in
+/// their place.
 @MainActor
 final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let defaultItems: [NSToolbarItem.Identifier] = [
-    .toggleSidebar, .projectsArrangement, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextNeedingAttention, .projectsFilter,
+    .toggleSidebar, .projectsArrangement, .flexibleSpace, .newConversation, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .projectsListView, .nextNeedingAttention, .projectsFilter,
     .projectsGroupBy, .projectsSortBy, .flexibleSpace, .projectsPreview, .search
   ]
   private static let conversationItems: [NSToolbarItem.Identifier] = [.projectsFilter, .projectsGroupBy, .projectsSortBy]
@@ -78,6 +80,7 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     }
 
     arrangementPicker.selectedSegment = arrangements.firstIndex(of: host.sidebar.arrangement) ?? 0
+    (items[.projectsListView] as? NSToolbarItemGroup)?.selectedIndex = host.showsIcons ? 1 : 0
     items[.sessionBack]?.validate()
     items[.sessionForward]?.validate()
     items[.projectsPreview]?.toolTip = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
@@ -135,6 +138,14 @@ final class ProjectsToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
         item.image = NSImage(systemSymbolName: "folder", accessibilityDescription: item.label)
       }
 
+      return item
+    case .projectsListView:
+      let labels = [String(localized: .projectsViewTable), String(localized: .projectsViewIcons)]
+      let images = ["list.bullet", "square.grid.2x2"].enumerated().map { index, symbol in NSImage(systemSymbolName: symbol, accessibilityDescription: labels[index]) ?? NSImage() }
+      let item = NSToolbarItemGroup(itemIdentifier: identifier, images: images, selectionMode: .selectOne, labels: labels, target: host, action: #selector(ProjectsWindowController.pickListView(_:)))
+      item.label = String(localized: .projectsViewLabel)
+      item.paletteLabel = item.label
+      item.selectedIndex = host.showsIcons ? 1 : 0
       return item
     case .newConversation:
       let item = pullDown(identifier, String(localized: .menuFileNewConversation), "square.and.pencil", items: [NSMenuItem(), chooseFolderItem()])

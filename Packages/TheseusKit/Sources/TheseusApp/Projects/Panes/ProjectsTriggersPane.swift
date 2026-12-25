@@ -22,6 +22,7 @@ final class ProjectsTriggersPane: NSSplitViewController, SectionPane,SearchableS
     stack(table, over: detail, autosaveName: "ProjectsTriggersConversation")
     table.onSelect = { [unowned self] in showDetail() }
     table.onOpen = { [unowned self] in open($0) }
+    table.file = { URL(filePath: $0.item.path) }
     table.menuItems = { [unowned self] in menuItems($0) }
 
     // The rows show outside this observation, which follows only what they list, not the conversation under them.

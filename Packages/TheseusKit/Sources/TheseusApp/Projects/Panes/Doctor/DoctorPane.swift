@@ -28,6 +28,7 @@ final class DoctorPane: NSSplitViewController, SectionPane {
     stack(table, over: detail, autosaveName: "ProjectsDoctor")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.menuItems = { [unowned self] in menuItems($0) }
+    table.symbol = ProjectsSection.doctor.symbol
     detail.onShow = { [unowned self] in showSection($0) }
     detail.onFix = { [unowned self] in fix($0) }
     keepCurrent(self) { pane in pane.showRows() }

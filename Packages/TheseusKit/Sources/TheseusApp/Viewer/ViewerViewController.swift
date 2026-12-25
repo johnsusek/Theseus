@@ -264,7 +264,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   }
 
   /// The file's icon on the start page while that shows.
-  private func cell(for url: URL) -> ViewerIconItem? { content.home.cell(for: ViewerItems.fileId(url)) }
+  private func cell(for url: URL) -> IconGridItem? { content.home.cell(for: ViewerItems.fileId(url)) }
 
   /// Shows the file's icon on the start page in Quick Look.
   func quickLook(_ url: URL) { content.home.quickLook(ViewerItems.fileId(url)) }
@@ -274,7 +274,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     guard let viewer else { return }
 
     if let cell = cell(for: url) {
-      return cell.beginRename(url.lastPathComponent, settings: content.home.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
+      cell.beginRename(url.lastPathComponent, settings: content.home.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
+      return
     }
 
     guard let window = view.window else { return NSSound.beep() }

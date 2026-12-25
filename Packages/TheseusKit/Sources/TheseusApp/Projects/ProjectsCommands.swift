@@ -279,6 +279,17 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
   @objc func togglePreview(_ sender: Any?) { style.showsPreview.toggle() }
 
+  @objc func showAsTable(_ sender: Any?) { style.iconLists.remove(listKey) }
+
+  @objc func showAsIcons(_ sender: Any?) { style.iconLists.insert(listKey) }
+
+  /// The toolbar's Table or Icons picker.
+  @objc func pickListView(_ sender: NSToolbarItemGroup) {
+    if sender.selectedIndex == 1 { return showAsIcons(sender) }
+
+    showAsTable(sender)
+  }
+
   private func projectsGrouping(_ grouping: SidebarStyle.Grouping) -> ProjectsGrouping {
     switch grouping {
     case .none: .none
@@ -312,6 +323,12 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(toggleShowArchived(_:)): menuItem.state = style.showsArchived ? .on : .off
     case #selector(togglePreview(_:)):
       menuItem.title = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
+      return true
+    case #selector(showAsTable(_:)):
+      menuItem.state = showsIcons ? .off : .on
+      return true
+    case #selector(showAsIcons(_:)):
+      menuItem.state = showsIcons ? .on : .off
       return true
     default: return true
     }

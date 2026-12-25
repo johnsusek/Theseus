@@ -39,6 +39,11 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
 
       AppSettings.shared.write(style, .projectsStyle)
 
+      if style.iconLists != oldValue.iconLists {
+        showListView()
+        toolbar?.refresh()
+      }
+
       // A section's filters change only its own pane, which lists its rows again itself.
       guard style.filters == oldValue.filters else { return }
 
@@ -152,6 +157,18 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   /// The pane of the section picked, nil while the conversations show.
   var pane: SectionPane? { sidebar.section.flatMap { panes[$0] } }
 
+  /// The key under which the window keeps whether the list showing shows as icons.
+  var listKey: String { sidebar.section?.rawValue ?? "conversations" }
+
+  var showsIcons: Bool { style.iconLists.contains(listKey) }
+
+  /// Shows the list showing as icons or in its table, as the window keeps for it.
+  private func showListView() {
+    guard let pane else { return table.showsIcons = showsIcons }
+
+    pane.rowTable.showsIcons = showsIcons
+  }
+
   /// Shows the picked section's pane in place of the conversations, which show for Conversations and a project. A pane's
   /// view loads the first time it shows, and the pane lists the picked project's things.
   private func showPick() {
@@ -166,6 +183,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     shown?.detailItem?.isCollapsed = !style.showsPreview
     shown?.scope = sidebar.scopePath
     shown?.didShow()
+    showListView()
     toolbar?.refresh()
   }
 

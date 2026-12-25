@@ -32,6 +32,8 @@ final class ConfigPane: NSSplitViewController, SectionPane,SearchableSection {
     stack(table, over: detail, autosaveName: "ProjectsConfigSplit.\(section.rawValue)")
     table.onSelect = { [unowned self] in detail.show(table.selected) }
     table.onOpen = { [unowned self] in open($0) }
+    table.file = { section.rowsAreFiles ? $0.file : nil }
+    table.symbol = section.symbol
     table.onSort = { [unowned self] in relist() }
     table.menuItems = { [unowned self] in menuItems($0) }
 

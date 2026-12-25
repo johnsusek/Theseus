@@ -1,13 +1,14 @@
 import AppKit
 import FolderKit
 
-/// The collection view of the start page, which selects like Finder's icon view: a click selects, Command and Shift add to the
-/// selection, and a drag across empty space draws a marquee. A double click opens the item under it, Return opens the selection,
-/// Space toggles Quick Look, and a right click offers the item's menu with that item marked and the selection left alone.
-final class ViewerCollectionView: NSCollectionView {
+/// An icon view that selects like Finder's: a click selects, Command and Shift add to the selection, and a drag across empty space
+/// draws a marquee. A double click opens the item under it, Return opens the selection, Space toggles Quick Look, Delete reaches the
+/// owner where it takes the key, and a right click offers the item's menu with that item marked and the selection left alone.
+final class IconCollectionView: NSCollectionView {
   var onDoubleClick: (IndexPath) -> Void = { _ in }
   var onOpen: () -> Void = {}
   var onSpace: () -> Void = {}
+  var onDelete: (() -> Void)?
   var menuForItem: (IndexPath) -> NSMenu? = { _ in nil }
   private var menuTarget: IndexPath?
   private var keyObservers: [NSObjectProtocol] = []
@@ -26,7 +27,7 @@ final class ViewerCollectionView: NSCollectionView {
     addGestureRecognizer(click)
   }
 
-  required init?(coder: NSCoder) { fatalError("ViewerCollectionView is built in code") }
+  required init?(coder: NSCoder) { fatalError("IconCollectionView is built in code") }
 
   isolated deinit {
     for observer in keyObservers { NotificationCenter.default.removeObserver(observer) }
@@ -44,6 +45,9 @@ final class ViewerCollectionView: NSCollectionView {
 
     if event.keyCode == 49 { return onSpace() }
 
+    // Delete and Forward Delete.
+    if [51, 117].contains(event.keyCode), let onDelete { return onDelete() }
+
     super.keyDown(with: event)
   }
 
@@ -60,9 +64,9 @@ final class ViewerCollectionView: NSCollectionView {
   }
 
   private func mark(_ index: IndexPath?) {
-    (menuTarget.flatMap(item(at:)) as? ViewerIconItem)?.isMenuTarget = false
+    (menuTarget.flatMap(item(at:)) as? IconGridItem)?.isMenuTarget = false
     menuTarget = index
-    (index.flatMap(item(at:)) as? ViewerIconItem)?.isMenuTarget = true
+    (index.flatMap(item(at:)) as? IconGridItem)?.isMenuTarget = true
   }
 
   override func becomeFirstResponder() -> Bool {
@@ -88,14 +92,15 @@ final class ViewerCollectionView: NSCollectionView {
   }
 
   private func updateMarks() {
-    for item in visibleItems() { (item as? ViewerIconItem)?.updateMark() }
+    for item in visibleItems() { (item as? IconGridItem)?.updateMark() }
   }
 }
 
-/// An item of the start page: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop behind the
-/// picture and the selection color behind the name; the item under a context menu gets the backdrop alone.
-final class ViewerIconItem: NSCollectionViewItem {
-  static let identifier = NSUserInterfaceItemIdentifier("ViewerIconItem")
+/// An icon view's item: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop behind the
+/// picture and the selection color behind the name; the item under a context menu gets the backdrop alone. A drag shows the icon
+/// and the name as Finder's does.
+final class IconGridItem: NSCollectionViewItem {
+  static let identifier = NSUserInterfaceItemIdentifier("IconGridItem")
   private let cell = FolderIconItemView()
 
   var isMenuTarget = false { didSet { updateMark() } }
@@ -104,9 +109,12 @@ final class ViewerIconItem: NSCollectionViewItem {
 
   override func loadView() { view = cell }
 
+  override var draggingImageComponents: [NSDraggingImageComponent] { cell.draggingImageComponents }
+
   /// Edits the item's name in place, with the name selected up to its extension, and hands the typed name to `commit` unless
-  /// Escape cancels.
-  func beginRename(_ name: String, settings: FolderIconViewSettings, commit: @escaping (String) -> Void) {
+  /// Escape calls `cancel`; false when the name field can't take the keyboard, which leaves the item as it was.
+  @discardableResult
+  func beginRename(_ name: String, settings: FolderIconViewSettings, commit: @escaping (String) -> Void, cancel: @escaping () -> Void = {}) -> Bool {
     let end = { [weak self] in
       self?.cell.endRename()
       self?.view.window?.makeFirstResponder(self?.collectionView)
@@ -115,11 +123,18 @@ final class ViewerIconItem: NSCollectionViewItem {
     cell.configureForRename(initialText: name, textSize: settings.textSize, commit: { typed in
       end()
       commit(typed)
-    }, cancel: end)
+    }, cancel: {
+      end()
+      cancel()
+    })
 
-    guard let field = cell.renameField, view.window?.makeFirstResponder(field) == true else { return }
+    guard let field = cell.renameField, view.window?.makeFirstResponder(field) == true else {
+      cell.endRename()
+      return false
+    }
 
     field.currentEditor()?.selectedRange = NSRange(location: 0, length: ((name as NSString).deletingPathExtension as NSString).length)
+    return true
   }
 
   func show(name: String, icon: NSImage, toolTip: String, settings: FolderIconViewSettings) {
@@ -132,7 +147,7 @@ final class ViewerIconItem: NSCollectionViewItem {
   }
 
   func updateMark() {
-    cell.isEmphasized = (collectionView as? ViewerCollectionView)?.isEmphasized == true
+    cell.isEmphasized = (collectionView as? IconCollectionView)?.isEmphasized == true
 
     if isSelected {
       cell.mark = .selected
@@ -142,9 +157,9 @@ final class ViewerIconItem: NSCollectionViewItem {
   }
 }
 
-/// A section's title on the start page.
-final class ViewerSectionHeader: NSView, NSCollectionViewElement {
-  static let identifier = NSUserInterfaceItemIdentifier("ViewerSectionHeader")
+/// A section's title in an icon view.
+final class IconGridHeader: NSView, NSCollectionViewElement {
+  static let identifier = NSUserInterfaceItemIdentifier("IconGridHeader")
   static let height = 36.0
   let title = NSTextField(labelWithString: "")
 
@@ -164,7 +179,7 @@ final class ViewerSectionHeader: NSView, NSCollectionViewElement {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ViewerSectionHeader is built in code") }
+  required init?(coder: NSCoder) { fatalError("IconGridHeader is built in code") }
 
   /// Clicks on it land on the empty space around the items.
   override func hitTest(_ point: NSPoint) -> NSView? { nil }

@@ -9,6 +9,9 @@ public enum ProjectsSection: String, CaseIterable, Sendable {
   /// The rows under the Configuration header.
   static let configuration: [ProjectsSection] = [.skills, .agents, .memories, .instructions, .plugins, .mcpServers, .hooks, .permissions, .doctor]
 
+  /// Whether each configuration row is a file of its own, rather than an entry in a settings file.
+  var rowsAreFiles: Bool { [.skills, .agents, .memories, .instructions].contains(self) }
+
   var title: String {
     switch self {
     case .bookmarks: String(localized: .projectsSectionBookmarks)

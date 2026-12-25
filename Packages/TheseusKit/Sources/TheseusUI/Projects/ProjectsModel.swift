@@ -39,6 +39,8 @@ package struct ProjectsStyle: Codable, Equatable {
   package var showsPreview = true
   /// Each section's filter bar picks, by section and then by control.
   package var filters: [String: [String: String]] = [:]
+  /// The lists that show as icons, by section, or `conversations` for the conversations.
+  package var iconLists: Set<String> = []
 
   package init() {}
 
@@ -52,6 +54,7 @@ package struct ProjectsStyle: Codable, Equatable {
     showsArchived = try container.decode(.showsArchived, else: showsArchived)
     showsPreview = try container.decode(.showsPreview, else: showsPreview)
     filters = try container.decode(.filters, else: filters)
+    iconLists = try container.decode(.iconLists, else: iconLists)
   }
 }
 

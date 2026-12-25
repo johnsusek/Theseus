@@ -44,6 +44,8 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane,SearchableSecti
     view = NSView()
     embed(table)
     table.onOpen = { [unowned self] in services.open($0.link, path: $0.path) }
+    table.file = { $0.link.isFileBacked ? $0.path.map { URL(filePath: $0) } : nil }
+    table.symbol = ProjectsSection.bookmarks.symbol
     table.menuItems = { [unowned self] in menuItems($0) }
     table.onDelete = { [unowned self] in table.selected.map(remove) }
     allowMoves()

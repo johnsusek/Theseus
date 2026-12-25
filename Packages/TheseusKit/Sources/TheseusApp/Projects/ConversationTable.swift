@@ -13,9 +13,12 @@ final class GroupRow {
   init(_ group: ProjectsGroup) { self.group = group }
 }
 
-/// The Projects window's table: conversations under a row per group, or on their own, with subagents under their conversation.
+/// The Projects window's table: conversations under a row per group, or on their own, with subagents under their conversation. As
+/// icons, each group is a section of its conversations, and subagents don't show. A drag copies the conversations' transcripts out.
 final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
-  private let outline = NSOutlineView()
+  private let outline = ReturnOutlineView()
+  private let scroll = NSScrollView()
+  private let grid = RowGrid(label: String(localized: .projectsConversations))
   private let empty = NSTextField(labelWithString: String(localized: .projectsEmpty))
   private let rowMenu = NSMenu()
   private let headerMenu = NSMenu()
@@ -50,8 +53,30 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
   /// A double-click or Return on conversations.
   var onOpen: ([Session]) -> Void = { _ in }
 
-  /// The rows selected: conversations and groups.
-  var selectedItems: [AnyObject] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as AnyObject? } }
+  var showsIcons = false {
+    didSet {
+      guard showsIcons != oldValue else { return }
+
+      // The selection as the view that showed holds it, since `selectedItems` already reads the other one.
+      let selected: [AnyObject] = oldValue ? sessions(grid.selectedIds) : outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as AnyObject? }
+      loadViewIfNeeded()
+      scroll.isHidden = showsIcons
+      grid.scroll.isHidden = !showsIcons
+
+      if showsIcons { showGrid() }
+
+      select(selected)
+      view.window?.makeFirstResponder(showsIcons ? grid.collection : outline)
+      onSelect()
+    }
+  }
+
+  /// The rows selected: conversations and groups, or the conversations selected as icons.
+  var selectedItems: [AnyObject] {
+    guard !showsIcons else { return sessions(grid.selectedIds) }
+
+    return outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as AnyObject? }
+  }
 
   var selectedSessions: [Session] { selectedItems.compactMap { $0 as? Session } }
 
@@ -81,6 +106,9 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     outline.usesAlternatingRowBackgroundColors = true
     outline.rowHeight = 26
     outline.allowsMultipleSelection = true
+    outline.dragsFromContent = true
+    outline.setDraggingSourceOperationMask(.copy, forLocal: false)
+    outline.setDraggingSourceOperationMask(.copy, forLocal: true)
     outline.dataSource = self
     outline.delegate = self
     outline.setAccessibilityLabel(String(localized: .projectsConversations))
@@ -91,23 +119,33 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     outline.target = self
     outline.doubleAction = #selector(openClicked(_:))
 
-    let scroll = NSScrollView()
     scroll.documentView = outline
     scroll.hasVerticalScroller = true
     scroll.autohidesScrollers = true
     scroll.translatesAutoresizingMaskIntoConstraints = false
+    grid.scroll.translatesAutoresizingMaskIntoConstraints = false
+    grid.scroll.isHidden = true
+    grid.onSelect = { [unowned self] in onSelect() }
+    grid.onOpen = { [unowned self] in onOpen(sessions($0)) }
+    grid.menuItems = { [unowned self] in menuItems(sessions($0), []) }
+    grid.collection.onDelete = { [unowned self] in if !grid.selectedIds.isEmpty { onDelete() } }
     empty.font = .preferredFont(forTextStyle: .title3)
     empty.textColor = .secondaryLabelColor
     empty.translatesAutoresizingMaskIntoConstraints = false
 
     let container = NSView()
     container.addSubview(scroll)
+    container.addSubview(grid.scroll)
     container.addSubview(empty)
     NSLayoutConstraint.activate([
       scroll.topAnchor.constraint(equalTo: container.topAnchor),
       scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
       scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      grid.scroll.topAnchor.constraint(equalTo: container.topAnchor),
+      grid.scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+      grid.scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      grid.scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
       empty.centerXAnchor.constraint(equalTo: container.centerXAnchor),
       empty.centerYAnchor.constraint(equalTo: container.centerYAnchor)
     ])
@@ -115,6 +153,22 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     NotificationCenter.default.addObserver(self, selector: #selector(menuOpened(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(menuClosed(_:)), name: NSMenu.didEndTrackingNotification, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(scrollEnded(_:)), name: NSScrollView.didEndLiveScrollNotification, object: scroll)
+  }
+
+  /// The listed conversations with `ids`, in that order.
+  private func sessions(_ ids: [AnyHashable]) -> [Session] {
+    let listed = Dictionary(listedSessions.map { (AnyHashable($0.id), $0) }) { first, _ in first }
+    return ids.compactMap { listed[$0] }
+  }
+
+  /// Shows the conversations as icons: a titled section per group, or one section when nothing groups them.
+  private func showGrid() {
+    let item = { (session: Session) in GridItem(id: AnyHashable(session.id), name: session.rowTitle, icon: GridItem.documentIcon, file: session.transcriptFile) }
+    let groups = rows.compactMap { $0 as? GroupRow }
+
+    guard !groups.isEmpty else { return grid.show([(nil, rows.compactMap { ($0 as? Session).map(item) })]) }
+
+    grid.show(groups.map { group in (group.group.title, (nested[ObjectIdentifier(group)] ?? []).compactMap { ($0 as? Session).map(item) }) })
   }
 
   @objc private func scrollEnded(_ notification: Notification) {
@@ -175,6 +229,15 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     expand(rows)
     isReloading = false
     empty.isHidden = !rows.isEmpty
+
+    // The icon view keeps what still lists selected without reporting it, so a conversation that went reports here.
+    if showsIcons {
+      let before = grid.selectedIds
+      showGrid()
+
+      if grid.selectedIds != before { onSelect() }
+    }
+
     // A row that moved was removed and inserted, which drops it from the selection.
     outline.selectRowIndexes(IndexSet(selected.map { outline.row(forItem: $0) }.filter { $0 >= 0 }), byExtendingSelection: false)
   }
@@ -206,6 +269,8 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
   /// Shows the current values of the rows on screen in their cells.
   func refreshCells() {
     guard renaming == nil else { return }
+
+    if showsIcons { showGrid() }
 
     let visible = outline.rows(in: outline.visibleRect)
 
@@ -247,6 +312,25 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
 
   /// Edits the conversation's title in its row, opening the rows above it first; false when the table doesn't list it.
   func beginRename(_ session: Session) -> Bool {
+    if showsIcons {
+      renaming = session
+      let began = grid.beginRename(AnyHashable(session.id)) { [unowned self] typed in
+        renaming = nil
+        let title = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if title != session.rowTitle { onRename(session, title) }
+
+        showHeld()
+      } cancel: { [unowned self] in
+        renaming = nil
+        showHeld()
+      }
+
+      if !began { renaming = nil }
+
+      return began
+    }
+
     for item in ancestors(of: session) { outline.expandItem(item) }
 
     let row = outline.row(forItem: session)
@@ -304,6 +388,12 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
   /// Selects `items` and shows the first, opening the rows above them first; false when none of them is listed.
   @discardableResult
   func select(_ items: [AnyObject]) -> Bool {
+    if showsIcons {
+      let ids = items.compactMap { ($0 as? Session).map { AnyHashable($0.id) } }
+      grid.select(ids)
+      return !grid.selectedIds.isEmpty
+    }
+
     for item in items {
       for ancestor in ancestors(of: item) { outline.expandItem(ancestor) }
     }
@@ -380,6 +470,11 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
   }
 
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { nested[ObjectIdentifier(item as AnyObject)] != nil }
+
+  /// A conversation carries its transcript file.
+  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
+    (item as? Session)?.transcriptFile.map { $0 as NSURL }
+  }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     guard let tableColumn, let column = ConversationColumn(rawValue: tableColumn.identifier.rawValue) else { return nil }

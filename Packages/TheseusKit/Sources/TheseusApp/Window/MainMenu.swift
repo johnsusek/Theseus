@@ -198,6 +198,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
         item(.projectsShowArchived, #selector(ProjectsWindowController.toggleShowArchived(_:)))
       ])),
       projectsOnly(.separator()),
+      projectsOnly(item(.projectsViewAsTable, #selector(ProjectsWindowController.showAsTable(_:)))),
+      projectsOnly(item(.projectsViewAsIcons, #selector(ProjectsWindowController.showAsIcons(_:)))),
       projectsOnly(item(.projectsShowPreview, #selector(ProjectsWindowController.togglePreview(_:)))),
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),

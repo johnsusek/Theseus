@@ -25,6 +25,7 @@ final class ProjectsArtifactsPane: NSSplitViewController, SectionPane,Searchable
     stack(table, over: page, autosaveName: "ProjectsArtifacts")
     table.onSelect = { [unowned self] in page.show(table.selected) }
     table.onOpen = { [services] in services.open($0) }
+    table.file = { $0.folder }
     table.onSort = { [unowned self] in sort() }
     table.menuItems = { [unowned self] in menuItems($0) }
     table.onToggle = { [unowned self] in toggle($0) }

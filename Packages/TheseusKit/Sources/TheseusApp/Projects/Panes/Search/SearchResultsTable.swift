@@ -18,10 +18,13 @@ enum SearchRow {
 }
 
 /// The Search row's results in one table: a group row per kind with its count, and Show All or Show Less where it holds more than it
-/// lists, over the things of that kind under shared columns. Group rows take no selection; the arrows step over them.
+/// lists, over the things of that kind under shared columns. Group rows take no selection; the arrows step over them. As icons, each
+/// kind is a section of what it lists. A drag copies the things' files out.
 final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, RowSelecting {
   private static let groupIdentifier = NSUserInterfaceItemIdentifier("group")
   private let table = ListTableView()
+  private let scroll = NSScrollView()
+  private let grid = RowGrid(label: String(localized: .projectsSectionSearch))
   private let empty = NSTextField(labelWithString: "")
   private(set) var rows: [SearchRow] = []
   /// The row Back or Forward asked for before it listed, selected by the next listing if it holds it.
@@ -40,7 +43,43 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
   /// The filters over the table, set before the view loads.
   var bar: PaneFilterBar?
 
-  var selected: SearchItem? { rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].item : nil }
+  var showsIcons = false {
+    didSet {
+      guard showsIcons != oldValue else { return }
+
+      // The selection as the view that showed holds it, since `selectedItems` already reads the other one.
+      let ids = oldValue ? grid.selectedIds : table.selectedRowIndexes.filter(rows.indices.contains).compactMap { rows[$0].item.map { AnyHashable($0.id) } }
+      loadViewIfNeeded()
+      scroll.isHidden = showsIcons
+      grid.scroll.isHidden = !showsIcons
+
+      // The icon view leaves the table's cells alone while it shows.
+      if showsIcons {
+        showGrid()
+      } else {
+        table.reloadData()
+      }
+
+      select(ids)
+      view.window?.makeFirstResponder(showsIcons ? grid.collection : table)
+    }
+  }
+
+  /// The things selected, in the order they list.
+  var selectedItems: [SearchItem] {
+    if showsIcons {
+      let ids = Set(grid.selectedIds)
+      return rows.compactMap(\.item).filter { ids.contains(AnyHashable($0.id)) }
+    }
+
+    return table.selectedRowIndexes.filter(rows.indices.contains).compactMap { rows[$0].item }
+  }
+
+  /// The selected thing while only one is.
+  var selected: SearchItem? {
+    let shown = selectedItems
+    return shown.count == 1 ? shown.first : nil
+  }
 
   var emptyText: String {
     get { empty.stringValue }
@@ -77,7 +116,15 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
     table.menu?.delegate = self
     table.target = self
     table.doubleAction = #selector(openClicked(_:))
-    table.onReturn = { [unowned self] in selected.map(onOpen) }
+    table.onReturn = { [unowned self] in open(selectedItems) }
+    table.allowsMultipleSelection = true
+    table.dragsFromContent = true
+    table.setDraggingSourceOperationMask(.copy, forLocal: false)
+    table.setDraggingSourceOperationMask(.copy, forLocal: true)
+    grid.scroll.isHidden = true
+    grid.onSelect = { [unowned self] in onSelect() }
+    grid.onOpen = { [unowned self] ids in open(rows.compactMap(\.item).filter { ids.contains(AnyHashable($0.id)) }) }
+    grid.menuItems = { [unowned self] ids in rows.compactMap(\.item).first { AnyHashable($0.id) == ids.first }.map(menuItems) ?? [] }
     empty.font = .preferredFont(forTextStyle: .title3)
     empty.textColor = .secondaryLabelColor
   }
@@ -86,24 +133,25 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
   required init?(coder: NSCoder) { fatalError("SearchResultsTable is built in code") }
 
   override func loadView() {
-    let scroll = NSScrollView()
     let container = NSView()
     scroll.documentView = table
     scroll.hasVerticalScroller = true
     scroll.autohidesScrollers = true
 
-    for shown in [scroll, empty] {
+    for shown in [scroll, grid.scroll, empty] {
       shown.translatesAutoresizingMaskIntoConstraints = false
       container.addSubview(shown)
     }
 
     var top = scroll.topAnchor.constraint(equalTo: container.topAnchor)
+    var gridTop = grid.scroll.topAnchor.constraint(equalTo: container.topAnchor)
 
     if let bar {
       addChild(bar)
       bar.view.translatesAutoresizingMaskIntoConstraints = false
       container.addSubview(bar.view)
       top = scroll.topAnchor.constraint(equalTo: bar.view.bottomAnchor)
+      gridTop = grid.scroll.topAnchor.constraint(equalTo: bar.view.bottomAnchor)
       NSLayoutConstraint.activate([
         bar.view.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
         bar.view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
@@ -116,6 +164,10 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
       scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
       scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      gridTop,
+      grid.scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+      grid.scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      grid.scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
       empty.centerXAnchor.constraint(equalTo: container.centerXAnchor),
       empty.centerYAnchor.constraint(equalTo: container.centerYAnchor)
     ])
@@ -125,17 +177,51 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
   /// Lists `rows`, keeping the selected thing selected while it lists.
   func show(_ rows: [SearchRow]) {
     loadViewIfNeeded()
-    let kept = wanted ?? selected.map { AnyHashable($0.id) }
+    let kept = wanted.map { [$0] } ?? selectedItems.map { AnyHashable($0.id) }
     wanted = nil
     self.rows = rows
     empty.isHidden = !rows.isEmpty
     isReloading = true
     table.reloadData()
-    let index = rows.firstIndex { $0.item.map { AnyHashable($0.id) } == kept }
-    table.selectRowIndexes(index.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
+
+    if showsIcons { showGrid() }
+
+    select(kept)
     isReloading = false
 
-    if selectedId != kept { onSelect() }
+    if Set(selectedItems.map { AnyHashable($0.id) }) != Set(kept) { onSelect() }
+  }
+
+  /// Shows the things as icons, a section per kind.
+  private func showGrid() {
+    var sections: [(title: String?, items: [GridItem])] = []
+
+    for row in rows {
+      switch row {
+      case .group(let kind, _, _): sections.append((kind.title, []))
+      case .item(let item):
+        if sections.isEmpty { sections.append((nil, [])) }
+
+        sections[sections.count - 1].items.append(GridItem(id: AnyHashable(item.id), name: item.name, icon: item.icon, file: item.file))
+      }
+    }
+
+    grid.show(sections)
+  }
+
+  /// Selects the things with `ids` in the view showing, and scrolls to the first.
+  private func select(_ ids: [AnyHashable]) {
+    guard !showsIcons else { return grid.select(ids) }
+
+    let indexes = IndexSet(rows.indices.filter { index in rows[index].item.map { ids.contains(AnyHashable($0.id)) } == true })
+    table.selectRowIndexes(indexes, byExtendingSelection: false)
+
+    if let first = indexes.first { table.scrollRowToVisible(first) }
+  }
+
+  /// Opens each of `opened`, read before any opens, since opening one can list the rows again.
+  private func open(_ opened: [SearchItem]) {
+    for item in opened { onOpen(item) }
   }
 
   /// Draws the Details cells of the messages `changes` picks again, as when their snippets arrive.
@@ -152,17 +238,25 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
 
   func select(id wantedId: AnyHashable?) {
     wanted = nil
-    let index = wantedId.flatMap { wantedId in rows.firstIndex { $0.item.map { AnyHashable($0.id) } == wantedId } }
 
-    if wantedId != nil, index == nil { wanted = wantedId }
+    if let wantedId, !rows.contains(where: { $0.item.map { AnyHashable($0.id) } == wantedId }) { wanted = wantedId }
 
-    table.selectRowIndexes(index.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
+    select(wantedId.map { [$0] } ?? [])
 
-    if let index { table.scrollRowToVisible(index) }
+    // The table reports its own selection; the icon view reports only the user's.
+    if showsIcons { onSelect() }
   }
 
   @objc private func openClicked(_ sender: Any?) {
-    if rows.indices.contains(table.clickedRow), let item = rows[table.clickedRow].item { onOpen(item) }
+    let row = table.clickedRow
+    guard rows.indices.contains(row), let item = rows[row].item else { return }
+
+    open(table.isRowSelected(row) ? selectedItems : [item])
+  }
+
+  /// A thing carries its file.
+  func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
+    rows.indices.contains(row) ? rows[row].item?.file.map { $0 as NSURL } : nil
   }
 
   @objc private func expandClicked(_ sender: NSButton) {
@@ -237,9 +331,13 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
 
   func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? { rows[row].item?.name }
 
-  /// A click on a group row keeps the selection. An arrow that lands on one goes on to the thing past it, or stays where it was at
-  /// the top.
+  /// A selection across groups leaves their rows out. A click on a group row keeps the selection. An arrow that lands on one goes on
+  /// to the thing past it, or stays where it was at the top.
   func tableView(_ tableView: NSTableView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
+    let things = proposed.filteredIndexSet { rows[$0].item != nil }
+
+    if proposed.count > 1, !things.isEmpty { return things }
+
     guard let index = proposed.first, rows[index].item == nil else { return proposed }
 
     guard NSApp.currentEvent?.type == .keyDown else { return tableView.selectedRowIndexes }
@@ -251,7 +349,7 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
   func tableViewSelectionDidChange(_ notification: Notification) {
     guard !isReloading else { return }
 
-    if selected != nil { wanted = nil }
+    if !selectedItems.isEmpty { wanted = nil }
 
     onSelect()
   }
