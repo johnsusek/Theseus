@@ -105,6 +105,7 @@ package final class PromptField: NSView {
     editor.onDropFiles = { [unowned self] urls in attachFiles(urls) }
     editor.onChange = { [unowned self] in draftChanged() }
     attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
+    attachmentStrip.onLeave = { [unowned self] in window?.makeFirstResponder(textView) }
     attachmentStrip.isHidden = true
     textView.setAccessibilityLabel(String(localized: .promptLabel))
 
