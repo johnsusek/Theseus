@@ -136,6 +136,8 @@ public enum SessionMark: Equatable {
   case failed
   /// Holding a reply not yet read.
   case unread
+  /// Idle until a wakeup it scheduled, which also stands in for the unread mark.
+  case scheduled(at: Date, isUnread: Bool)
   /// Working with nothing to count.
   case streaming
   /// Working through a task list, steps done of all its steps.
@@ -143,11 +145,18 @@ public enum SessionMark: Equatable {
   /// Waiting on background agents, finished of those started since the first turn that started one still running.
   case agents(done: Int, total: Int)
 
-  /// Nil when the session is finished and read, or closed. Waiting on you comes first, then agents, then a task list. Made from the
-  /// session's `state`, with the counts of a working one.
+  /// Nil when the session is finished and read with no wakeup ahead, or closed. Waiting on you comes first, then agents, then a task
+  /// list. Made from the session's `state`, with the counts of a working one.
   @MainActor
-  public init?(_ session: Session) {
-    switch StatusMark(session.state) {
+  public init?(_ session: Session, now: Date = .now) {
+    let state = session.state
+
+    if RowStatus(state) == .finished, session.agent == nil, let wakeup = session.tail.wakeup, wakeup > now {
+      self = .scheduled(at: wakeup, isUnread: state.isUnread)
+      return
+    }
+
+    switch StatusMark(state) {
     case nil: return nil
     case .waiting: self = .waiting
     case .failed: self = .failed
@@ -163,12 +172,13 @@ public enum SessionMark: Equatable {
     }
   }
 
-  /// The status mark it shows, with every working case as running.
-  public var status: StatusMark {
+  /// The status mark it shows, with every working case as running. A scheduled wakeup shows unread while its reply is.
+  public var status: StatusMark? {
     switch self {
     case .waiting: .waiting
     case .failed: .failed
     case .unread: .unread
+    case .scheduled(_, let isUnread): isUnread ? .unread : nil
     case .streaming, .tasks, .agents: .running
     }
   }
@@ -195,7 +205,7 @@ extension Session {
     return (started.count { !$0.status.isActive }, started.count)
   }
 
-  /// The task list's steps while some are left: the desktop app's plan, else the CLI's task list.
+  /// The task list's steps while some are left: the desktop app's plan, else the CLI's task list. Nil for a single step, which has no progress to show.
   fileprivate var stepCounts: (done: Int, total: Int)? {
     guard agent == nil else { return nil }
 
@@ -203,6 +213,6 @@ extension Session {
     let plan = transcript.toolCalls.contains { $0.kind == .planUpdate } ? transcriptPlan(transcript).steps.map { $0.status == .completed } : []
     let steps = plan.isEmpty ? (live?.taskList.tasks ?? TaskList(transcript).tasks).map { $0.status == .completed } : plan
     let done = steps.count { $0 }
-    return done < steps.count ? (done, steps.count) : nil
+    return steps.count > 1 && done < steps.count ? (done, steps.count) : nil
   }
 }
