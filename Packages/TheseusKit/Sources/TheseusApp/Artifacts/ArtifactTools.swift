@@ -57,7 +57,7 @@ enum ArtifactTools {
 
         // Nothing of a folder the user has not vouched for reaches the reply: no name, titles or compiler output.
         if runtime.trust.approval(of: applet.folder) == .unapproved {
-          conversation.viewer.show(MountAddress(applet: applet.id), title: applet.manifest.name)
+          conversation.viewer.show(MountAddress(applet: applet.id), title: applet.manifest.name, selecting: conversation.isShown)
           return "Applet \(applet.id) waits for the user on its approval page."
         }
 
@@ -116,7 +116,7 @@ enum ArtifactTools {
   private static func appletFolder(_ call: HostToolCall, _ session: Session, _ conversation: ConversationController) throws -> URL {
     if let path = call.arguments["applet"]?.string { return FilePaths.resolve(path, in: session.workingDirectory) }
 
-    guard let shown = conversation.viewer.shownAppletPage else { throw ToolFailure("The Viewer shows no applet; name its folder in applet.") }
+    guard let shown = conversation.viewer.appletTab(nil, for: conversation) else { throw ToolFailure("The Viewer shows no applet; name its folder in applet.") }
 
     return shown.loaded.folder
   }

@@ -9,8 +9,6 @@ import TheseusCore
 @MainActor @Observable
 final class ConversationNavigator: NSObject, NSMenuItemValidation, NSToolbarItemValidation {
   private var history = NavigationHistory<ConversationController>()
-  /// Conversations that left the forward history with unsaved Viewer edits.
-  private var drafts: [ConversationController] = []
   /// Puts the conversation the history lands on on screen.
   @ObservationIgnored var onPresent: (ConversationController) -> Void = { _ in }
   /// The history has nothing left to show.
@@ -20,7 +18,7 @@ final class ConversationNavigator: NSObject, NSMenuItemValidation, NSToolbarItem
   @ObservationIgnored private var inputMonitor: Any?
 
   var current: ConversationController? { history.current }
-  var conversations: [ConversationController] { history.unique + drafts }
+  var conversations: [ConversationController] { history.unique }
   private var canGoBack: Bool { !history.back.isEmpty }
   private var canGoForward: Bool { !history.forward.isEmpty }
 
@@ -37,23 +35,18 @@ final class ConversationNavigator: NSObject, NSMenuItemValidation, NSToolbarItem
   }
 
   /// Shows `conversation` as the newest entry in the history, adding it to the window when it is new here.
-  /// A conversation dropped from the forward history stays open while it has unsaved Viewer edits.
   func show(_ conversation: ConversationController) {
     let before = history.unique
-    drafts.removeAll { $0 === conversation }
     history.visit(conversation)
     onPresent(conversation)
 
-    for dropped in before where !history.entries.contains(where: { $0 === dropped }) {
-      if dropped.viewer.drafts.hasUnsaved { drafts.append(dropped) } else { dropped.close() }
-    }
+    for dropped in before where !history.entries.contains(where: { $0 === dropped }) { dropped.close() }
   }
 
   /// Takes `conversation` out of the window and its history.
   func remove(_ conversation: ConversationController) {
     let wasCurrent = conversation === current
 
-    drafts.removeAll { $0 === conversation }
     history.remove(conversation)
 
     guard wasCurrent else { return }
@@ -104,7 +97,6 @@ final class ConversationNavigator: NSObject, NSMenuItemValidation, NSToolbarItem
   /// The window is closing: the history empties and the mouse and swipes stop reaching it.
   func close() {
     history = NavigationHistory()
-    drafts.removeAll()
 
     if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
 

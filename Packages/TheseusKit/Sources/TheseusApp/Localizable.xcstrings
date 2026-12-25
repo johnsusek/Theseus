@@ -4738,17 +4738,6 @@
         }
       }
     },
-    "viewer.home.elsewhere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open in Other Conversations"
-          }
-        }
-      }
-    },
     "files.revealInSidebar": {
       "extractionState": "manual",
       "localizations": {

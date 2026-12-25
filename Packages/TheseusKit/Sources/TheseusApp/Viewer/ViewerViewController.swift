@@ -94,7 +94,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
-    content.home.onServer = { [unowned self] name in viewer?.conversation.projectWindow.servers.activate(.server(name)) }
+    content.home.onServer = { [unowned self] name in viewer?.projectWindow.servers.activate(.server(name)) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 
@@ -104,10 +104,10 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     content.home.menuForServer = { [unowned self] name in
       let menu = NSMenu()
 
-      menu.items = viewer?.conversation.projectWindow.servers.items(for: .server(name)) ?? []
+      menu.items = viewer?.projectWindow.servers.items(for: .server(name)) ?? []
       return menu
     }
-    content.home.onPin = { [unowned self] link in viewer?.conversation.projectWindow.open(link) }
+    content.home.onPin = { [unowned self] link in viewer?.projectWindow.open(link) }
     content.home.appletFolder = { [unowned self] item in viewer?.appletFolder(item) }
     content.home.menuForPin = { [unowned self] link in
       let menu = NSMenu()
@@ -397,7 +397,7 @@ extension ViewerViewController: LinkSource {
   var selectedLinks: [ItemLink] {
     guard let viewer, let item = viewer.selected else { return [] }
 
-    let host = viewer.conversation.projectWindow
+    let host = viewer.projectWindow
     let runtime = services.applets
     let folder: URL?
 

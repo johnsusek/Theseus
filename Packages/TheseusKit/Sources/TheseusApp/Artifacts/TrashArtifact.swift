@@ -18,6 +18,6 @@ extension AppServices {
 
     let applet = LocalArtifact.id(for: folder)
 
-    for conversation in windows.conversations { conversation.viewer.closeApplet(applet) }
+    for viewer in windows.viewers { viewer.closeApplet(applet) }
   }
 }

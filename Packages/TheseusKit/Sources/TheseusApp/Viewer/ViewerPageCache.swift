@@ -65,18 +65,18 @@ final class ViewerPageCache {
     if pages.finishDriving() { coolSpares() }
   }
 
-  /// Cools all but the page showing and the few each factory used last, or with `all`, every page no running turn drives.
-  func coolSpares(all: Bool = false) {
+  /// Cools all but the page showing and the few each factory used last.
+  func coolSpares() {
     for factory in factories {
-      let candidates = pages.coolingCandidates(shown: all ? nil : viewer.shown, limit: all ? 0 : ViewerCooling.limit) { owners[$0.id] === factory }
+      let candidates = pages.coolingCandidates(shown: viewer.shown) { owners[$0.id] === factory }
 
-      for page in candidates where !cooling.contains(page.id) { cool(page, by: factory, all: all) }
+      for page in candidates where !cooling.contains(page.id) { cool(page, by: factory) }
     }
   }
 
   /// A page with a picture to take keeps showing until it has it, and then cools only if it is still one to cool and not the page a
   /// Viewer on screen shows, since a tab selected, driven or shown again meanwhile uses it.
-  private func cool(_ page: any ViewerTabPage, by factory: any ViewerPageFactory, all: Bool) {
+  private func cool(_ page: any ViewerTabPage, by factory: any ViewerPageFactory) {
     let isLast = !pages.loaded.contains { $0 !== page && $0.itemId == page.itemId }
     guard page.hasPicture, isLast, viewer.keepsItem(page.itemId) else { return leave(page) }
 
@@ -87,7 +87,7 @@ final class ViewerPageCache {
 
       cooling.remove(page.id)
       let onScreen = viewer.isOnScreen ? viewer.shown : nil
-      guard pages.stillToCool(page, shown: all ? nil : viewer.shown, onScreen: onScreen, limit: all ? 0 : ViewerCooling.limit, among: { self.owners[$0.id] === factory }) else { return }
+      guard pages.stillToCool(page, shown: viewer.shown, onScreen: onScreen, among: { self.owners[$0.id] === factory }) else { return }
 
       if let image { viewer.thumbnails.setSnapshot(image, for: page.itemId) }
 

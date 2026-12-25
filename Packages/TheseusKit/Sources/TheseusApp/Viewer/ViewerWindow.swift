@@ -1,7 +1,7 @@
 import AppKit
 
 /// With Single Window Mode off: one window for the app that holds, in place of the project windows' right panels, the Viewer of the
-/// conversation on screen in the project window that was main last. Any other window becoming main, such as Settings or the quick
+/// project window that was main last. Any other window becoming main, such as Settings or the quick
 /// conversation, leaves it empty under a watermark; this window becoming main changes nothing. Its close button hides the Viewer and
 /// keeps its tabs.
 @MainActor
@@ -16,14 +16,14 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   var isShown = UserDefaults.standard.bool(forKey: ViewerWindow.shownKey) {
     didSet { UserDefaults.standard.set(isShown, forKey: Self.shownKey) }
   }
-  /// The project window whose conversation the window follows, nil while another kind of window was main last.
+  /// The project window whose Viewer the window holds, nil while another kind of window was main last.
   private(set) weak var followed: ProjectWindowController?
   private let panel = ViewerPanel()
   /// The open project windows, whose panels give up or take back their Viewers as the option changes.
   private let hosts: () -> [ProjectWindowController]
 
-  /// The followed conversation's Viewer, while the option is on.
-  private var followedViewer: Viewer? { isEnabled ? followed?.current?.viewer : nil }
+  /// The followed window's Viewer, while the option is on.
+  private var followedViewer: Viewer? { isEnabled ? followed?.viewer : nil }
 
   init(hosts: @escaping () -> [ProjectWindowController]) {
     self.hosts = hosts
@@ -64,21 +64,21 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerWindow is built in code") }
 
-  /// Takes the Viewer of `host`'s conversation on screen, or empties the window for nil.
+  /// Takes the Viewer of `host`, or empties the window for nil.
   func follow(_ host: ProjectWindowController?) {
     guard host !== followed else { return }
 
-    let previous = followed?.current?.viewer
+    let previous = followed?.viewer
     followed = host
     guard isEnabled else { return }
 
     previous?.place()
-    host?.current?.viewer.place()
+    host?.viewer.place()
     place()
   }
 
   /// Holds the followed Viewer while it shows, and opens or closes the window to match. Only showing the Viewer brings an open window
-  /// in front, so following another conversation leaves the windows in their order.
+  /// in front, so following another window leaves the windows in their order.
   func place() {
     panel.show(followedViewer?.attachedController)
     retitle()
@@ -97,11 +97,8 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
     if window.isMiniaturized { window.deminiaturize(nil) } else { window.orderFront(nil) }
   }
 
-  /// The Window menu lists the window under the conversation it shows.
-  func retitle() {
-    window?.title = followedViewer.map { $0.conversation.conversationTitle } ?? String(localized: .viewerWindowTitle)
-    window?.subtitle = followedViewer.map { $0.conversation.projectWindow.projectName } ?? ""
-  }
+  /// The Window menu lists the window under the project it shows.
+  func retitle() { window?.title = followedViewer.map { $0.projectWindow.projectName } ?? String(localized: .viewerWindowTitle) }
 
   /// Moves the Viewer between the project windows' right panels and this window as Single Window Mode turns on or off. The front
   /// window's Viewer stays open or closed as it was.
@@ -112,13 +109,13 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
       followed?.showsViewer = isShown
     } else {
       isShown = followed?.showsViewer == true
-      followed?.current?.viewer.handBackKeyboard()
+      followed?.viewer.handBackKeyboard()
     }
 
     isEnabled = enabled
 
     for host in hosts() {
-      host.current?.viewer.place()
+      host.viewer.place()
       host.placeViewer()
     }
 
@@ -150,10 +147,10 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
     return true
   }
 
-  /// Menu commands no view here takes reach the followed conversation: its Viewer, the commands for the applet it shows, and the
-  /// conversation itself.
+  /// Menu commands no view here takes reach the followed window's conversation on screen: the conversation, the Viewer, and the
+  /// commands for the applet it shows.
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
-    followedViewer?.conversation.target(forAction: action) ?? super.supplementalTarget(forAction: action, sender: sender)
+    followedViewer?.conversation?.target(forAction: action) ?? super.supplementalTarget(forAction: action, sender: sender)
   }
 
   /// Back and Forward, and the commands that need the Viewer visible, read whether the window is minimized.

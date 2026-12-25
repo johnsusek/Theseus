@@ -1,36 +1,53 @@
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import TheseusUI
 
-/// Follows a conversation's session for its Viewer: takes in a new session's saved tabs, opens the files a SendUserFile call sends,
-/// lists the start page again as the transcript changes, and frees the pages a turn's tools used when it ends.
+/// Follows one conversation for its window's Viewer: tells the Viewer when the transcript changed, opens the files a SendUserFile call
+/// sends, lets the Viewer's mod tabs follow the conversation on screen, and frees the pages a turn's tools used when it ends.
 @MainActor
-final class ViewerFollower {
-  private unowned let viewer: Viewer
+final class ViewerFollower: ConversationViewer {
+  private unowned let conversation: ConversationController
+  /// The live page the conversation's tools last used, which they act on when they name no tab while it is off screen.
+  weak var page: LivePage?
   /// The transcript revision last taken in, nil until the conversation loads or after it went off screen.
   private var revision: Int?
+  private var sessionId: String?
   /// The transcript changed during a turn and the start page has not listed it yet.
   private var homeIsStale = false
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the session first loads.
   private var sentCalls: Set<String>?
 
-  init(viewer: Viewer) { self.viewer = viewer }
+  init(conversation: ConversationController) { self.conversation = conversation }
+
+  private var viewer: Viewer { conversation.viewer }
+
+  var responders: [AnyObject] { [viewer, viewer.artifactCommands] }
+
+  /// The window's Viewer stays as it is for the conversation that comes on screen next, and this one is taken in whole when it returns.
+  func suspend() {
+    revision = nil
+    viewer.takeIn(conversation)
+  }
+
+  func finishDriving() { viewer.finishDriving() }
 
   /// Takes the conversation's state whenever it changes.
   func follow(_ followed: Session, isBusy: Bool) {
-    let changedSession = followed.id != viewer.session.id
+    let changedSession = followed.id != sessionId
     let needsUpdate = changedSession || followed.transcriptRevision != revision
 
     if needsUpdate {
       revision = followed.transcriptRevision
-      viewer.session.history.invalidateTranscript()
+      viewer.transcriptChanged(followed.id)
     }
 
     if changedSession {
+      sessionId = followed.id
       sentCalls = nil
-      viewer.adopt(followed.id)
-      viewer.modPages.observe(followed)
     }
+
+    if conversation.isShown { viewer.modPages.observe(followed) }
 
     if !isBusy { viewer.finishDriving() }
 
@@ -41,15 +58,15 @@ final class ViewerFollower {
 
     guard needsUpdate else { return }
 
-    if changedSession || viewer.tabs.ids.contains(where: { $0 != ViewerTabs.homeId && !viewer.session.isPinned($0) && viewer.session.history.place(for: $0) == nil }) { viewer.update() }
+    if changedSession { viewer.update() }
 
     let sends = followed.transcript.toolCalls.filter { $0.kind == .sentFile && $0.status == .completed }
     let fresh = sentCalls.map { seen in sends.filter { !seen.contains($0.id) } } ?? []
     sentCalls = Set(sends.map(\.id))
 
     for call in fresh {
-      for file in SentFileShowing.files(of: call, in: viewer.folder) {
-        if case .viewer(let target) = file.showing { viewer.show(target) }
+      for file in SentFileShowing.files(of: call, in: conversation.folder) {
+        if case .viewer(let target) = file.showing { viewer.show(target, selecting: conversation.isShown) }
       }
     }
 
@@ -57,7 +74,4 @@ final class ViewerFollower {
     homeIsStale = isBusy && !changedSession
     if !homeIsStale { viewer.refreshHome() }
   }
-
-  /// Forgets the revision taken in, so the conversation's next state is taken in whole.
-  func forgetRevision() { revision = nil }
 }

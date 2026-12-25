@@ -7,8 +7,8 @@ import TheseusCore
 import TheseusUI
 import WebKit
 
-/// A conversation's Viewer: its tabs, what the conversation keeps for the start page, and the few pages that are loaded. A tab whose
-/// page has gone cold keeps its place and loads again when it is selected.
+/// A project window's Viewer, which every conversation in the window shares: its tabs, what the conversations showed, and the few pages
+/// that are loaded. A tab whose page has gone cold keeps its place and loads again when it is selected.
 @MainActor
 final class Viewer: NSObject {
   @MainActor private final class HomeObservation {}
@@ -24,8 +24,10 @@ final class Viewer: NSObject {
   private var reloadable: [String: Bool] = [:]
   private var reloadRevision = -1
   private var homeObservation: HomeObservation?
-  /// The saved tabs, what the conversation showed and opened, and the project's pins.
-  let session: ViewerSession
+  /// The saved tabs, what the conversations showed and the user opened, and the project's pins.
+  let record: ViewerRecord
+  /// The sessions whose transcripts changed since the kept items last took them in.
+  private var staleTranscripts: Set<String> = []
   private(set) lazy var pages = ViewerPageCache(viewer: self)
   private(set) lazy var livePages = ViewerLivePages(viewer: self, services: services)
   private(set) lazy var appletPages = ViewerAppletPages(viewer: self, runtime: services.applets)
@@ -38,17 +40,11 @@ final class Viewer: NSObject {
   private(set) lazy var drafts = ViewerDrafts(files: viewController.fileView, viewer: self)
   /// The commands for the applet a tab or the sidebar shows.
   private(set) lazy var artifactCommands = ArtifactCommands(viewer: self, services: services)
-  /// The off-screen window that holds the view while the conversation's window does not.
+  /// The off-screen window that holds the view while its window does not.
   var shelf: NSWindow?
-  unowned let conversation: ConversationController
+  unowned let projectWindow: ProjectWindowController
   let services: AppServices
-  /// Claude showed something while the conversation was off screen, so the window's Viewer opens when it comes on screen.
-  var opensWhenShown = false
-  /// Takes in the conversation's session as it changes.
-  private(set) lazy var follower = ViewerFollower(viewer: self)
-  /// Lets go of the pages of a conversation that has been off screen for a while.
-  private var cooling: Task<Void, Never>?
-  /// The view has a window: the conversation's, or the off-screen one.
+  /// The view has a window: the project window, the Viewer window, or the off-screen one.
   var isPlaced = false
   private(set) var isClosed = false
 
@@ -65,13 +61,18 @@ final class Viewer: NSObject {
   var shownMod: ModPanePage? { shown as? ModPanePage }
   /// The open tabs of mod panes, with their addresses.
   var modTabs: [(id: String, address: ModAddress)] { tabIds.compactMap { id in item(id).flatMap { ModAddress($0.address) }.map { (id, $0) } } }
-  var folder: URL { conversation.folder }
+  var folder: URL { projectWindow.project }
+  /// The conversation on screen in the window.
+  var conversation: ConversationController? { projectWindow.current }
 
-  init(conversation: ConversationController, services: AppServices) {
-    self.conversation = conversation
+  init(projectWindow: ProjectWindowController, services: AppServices) {
+    self.projectWindow = projectWindow
     self.services = services
     viewController = ViewerViewController(services: services)
-    session = ViewerSession(store: services.sessionStores.viewer, project: services.projectStates.state(of: conversation.project))
+    let project = projectWindow.project
+    // The quick conversation's window is a second window of its project.
+    let key = (projectWindow.isProject ? "" : "quick:") + project.standardizedFileURL.path
+    record = ViewerRecord(store: services.viewers, key: key, project: services.projectStates.state(of: project))
     super.init()
     viewController.viewer = self
     thumbnails.onChange = { [unowned self] in viewController.refreshHomeThumbnails() }
@@ -81,10 +82,10 @@ final class Viewer: NSObject {
     fileActions.beginRename = { [unowned self] url in viewController.beginRename(url) }
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
-    conversation.connectSidebar(to: fileActions)
+    projectWindow.connectSidebar(to: fileActions)
     NotificationCenter.default.addObserver(self, selector: #selector(filesRemoved(_:)), name: FileOperations.itemsRemoved, object: nil)
     pinsChanged()
-    openOnPinned()
+    restore()
     // Takes in the project's pinned tabs as they change. A closed Viewer reads nothing, which ends the observation.
     keepCurrent(self) { viewer in
       guard !viewer.isClosed, viewer.shownPins != viewer.availablePins else { return }
@@ -97,8 +98,8 @@ final class Viewer: NSObject {
   /// What the start page lists. A pinned server lists only among the pins.
   var home: ViewerHomeContent {
     let servers = servers
-    let tasks = Set(conversation.projectWindow.servers.entries.filter(\.id.isTask).map(\.name))
-    let pinned = services.projectStates.state(of: conversation.project).pins.compactMap { link -> ViewerPin? in
+    let tasks = Set(projectWindow.servers.entries.filter(\.id.isTask).map(\.name))
+    let pinned = services.projectStates.state(of: folder).pins.compactMap { link -> ViewerPin? in
       switch link.kind {
       case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
       case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil
@@ -108,32 +109,49 @@ final class Viewer: NSObject {
     }
     let pinnedServers = Set(pinned.compactMap(\.server?.name))
 
-    return ViewerHomeContent(mods: modTabs.compactMap { item($0.id) }, pinned: pinned,servers: servers.filter { !pinnedServers.contains($0.name) }, elsewhere: elsewhere)
+    return ViewerHomeContent(mods: modTabs.compactMap { item($0.id) }, pinned: pinned, servers: servers.filter { !pinnedServers.contains($0.name) })
   }
 
-  /// What the transcript showed and what the user opened, resolved when the start page or an item needs it.
-  private var kept: [ViewerItem] { session.history.kept(in: currentTranscript, folder: folder) }
+  /// What the transcripts showed and what the user opened, resolved when the start page or an item needs it.
+  private var kept: [ViewerItem] {
+    catchUp()
+    return record.history.kept()
+  }
 
-  /// The transcript of the session the Viewer saves under, nil before it adopts the conversation's.
-  var currentTranscript: Transcript? {
-    guard let followed = conversation.session, followed.id == session.id else { return nil }
+  /// The transcript of `session` changed, so the kept items take it in when next read.
+  func transcriptChanged(_ session: String) { staleTranscripts.insert(session) }
 
-    return followed.transcript
+  /// Takes in what the changed transcripts of the window's conversations showed.
+  private func catchUp() {
+    guard !staleTranscripts.isEmpty else { return }
+
+    for conversation in projectWindow.conversations { takeIn(conversation) }
+
+    staleTranscripts = []
+  }
+
+  /// Takes in what the transcript of `conversation` showed, when it changed since last taken in. A conversation leaving the screen
+  /// comes through here before its history is let go, which would otherwise list nothing.
+  func takeIn(_ conversation: ConversationController) {
+    guard let session = conversation.session, staleTranscripts.remove(session.id) != nil else { return }
+
+    let source = ViewerTranscript(session: session.id, transcript: session.transcript, folder: conversation.folder)
+    record.history.setShown(ViewerItems.shown(in: source), for: session.id)
+  }
+
+  /// Adds `entry` to what the user opened. False when the item is kept already.
+  @discardableResult
+  func keep(_ entry: ViewerEntry) -> Bool {
+    catchUp()
+    return record.history.keep(entry)
   }
 
   var servers: [ViewerServer] {
-    conversation.projectWindow.servers.entries.compactMap { entry in
+    projectWindow.servers.entries.compactMap { entry in
       guard let address = entry.address else { return nil }
 
       return ViewerServer(name: entry.name, address: address, isRunning: entry.isRunning)
     }
-  }
-
-  /// The tabs open in the other conversations the window's sidebar shows rows for that are not open here, the most recently active conversation's first.
-  var elsewhere: [ViewerItem] {
-    let others = (conversation.projectWindow.sidebar?.shownSessions ?? []).filter { $0.id != session.id }.sorted { $0.lastActive > $1.lastActive }
-
-    return session.tabs(of: others.map(\.id), except: Set(tabIds)).map { ViewerItem(id: $0.id, origin: .elsewhere, address: $0.address, title: $0.title) }
   }
 
   /// Shows what the start page lists now, while it is selected.
@@ -156,7 +174,7 @@ final class Viewer: NSObject {
   }
 
   /// A mod pin appears only in conversations whose mod roster contains the pane.
-  private var availablePins: [ViewerEntry] { session.shownPins(hasPane: modPages.contains) }
+  private var availablePins: [ViewerEntry] { record.shownPins(hasPane: modPages.contains) }
 
   /// The ids of the pins the conversation shows, which lead the strip.
   var pinIds: [String] { availablePins.map(\.id) }
@@ -174,7 +192,7 @@ final class Viewer: NSObject {
   var tabGroup: TabGroup { tabs.group(pinned: pinIds, tab: tabItem(_:pinned:)) }
 
   func syncModTabs() {
-    for (id, address) in modTabs where !modPages.contains(address) && !session.isPinned(id) {
+    for (id, address) in modTabs where !modPages.contains(address) && !record.isPinned(id) {
       tabs.discard(id, pinned: pinIds)
       releaseTabContents(id, closingPane: false)
     }
@@ -190,7 +208,7 @@ final class Viewer: NSObject {
     let pins = availablePins
     let leaving = shownPins.filter { shown in !pins.contains { $0.id == shown.id } }
 
-    for entry in leaving where session.history.place(for: entry.id) == nil { session.history.setPlace(entry) }
+    for entry in leaving where record.history.place(for: entry.id) == nil { record.history.setPlace(entry) }
 
     let keeping = unpinned + leaving.map(\.id).filter { drafts.unsaved(at: item($0)?.fileURL) != nil }
 
@@ -216,13 +234,8 @@ final class Viewer: NSObject {
     } else if homeObservation == nil {
       let observation = HomeObservation()
       homeObservation = observation
-      // The start page lists other conversations' tabs and the project's pins, which `home` reads.
-      keepCurrent(observation) { [weak self] _ in
-        guard let self else { return }
-
-        _ = session.tabsRevision
-        refreshHome()
-      }
+      // The start page lists the project's pins and servers, which `home` reads.
+      keepCurrent(observation) { [weak self] _ in self?.refreshHome() }
     }
   }
 
@@ -232,9 +245,10 @@ final class Viewer: NSObject {
     refreshHome()
   }
 
-  /// A tab's or the start page's item: one the conversation keeps, where its tab last was, or that place alone.
+  /// A tab's or the start page's item: one the Viewer keeps, where its tab last was, or that place alone.
   func item(_ id: String) -> ViewerItem? {
-    session.history.item(id, pin: session.pin(for: id), in: currentTranscript, folder: folder) ?? elsewhere.first { $0.id == id }
+    catchUp()
+    return record.history.item(id, pin: record.pin(for: id))
   }
 
   /// A tab as the strip shows it: its item's title, address and icon, its unsaved edits, and its reload button.
@@ -280,42 +294,23 @@ final class Viewer: NSObject {
     return TabItem(id: id, title: title, icon: icon, toolTip: item.address, isEdited: isEdited, fieldText: item.address, buttons: buttons, isPinned: pinned)
   }
 
-  // MARK: Session
+  // MARK: Window
 
-  /// Each live page holds a web process, so five minutes off screen cools every page no running turn drives.
-  func suspend() {
-    follower.forgetRevision()
-    cooling?.cancel()
-    cooling = Task { [weak self] in
-      do {
-        try await Task.sleep(for: .seconds(300))
-      } catch {
-        return
-      }
-
-      self?.pages.coolSpares(all: true)
-    }
-  }
-
-  /// Loads the tab in front again when suspending cooled it.
-  func resume() {
-    cooling?.cancel()
-    cooling = nil
-
-    if let selected, selected.kind != .file, shown == nil { present(selected.id) }
-  }
-
-  /// Brings back the session's saved tabs. What was opened before the session had an id, or under a session that started over, comes
-  /// along.
-  func adopt(_ id: String) {
-    if let state = session.adopt(id, unpinned: tabs.ids) {
+  /// Brings back the window's saved tabs.
+  private func restore() {
+    if let state = record.restore() {
       livePages.restoreTabs(state.tabs.map(\.id))
       tabs.restore(state.tabs.map(\.id), selection: state.selection, pinned: pinIds)
     }
 
-    // Every conversation saves the start page it opened with, which would come back beside the pins.
     openOnPinned()
-    save()
+  }
+
+  /// A turn's end frees the pages its tools used, once no conversation of the window is running one.
+  func finishDriving() {
+    guard !projectWindow.conversations.contains(where: { $0.session?.isBusyInConversation == true }) else { return }
+
+    pages.finishDriving()
   }
 
   /// A project with pinned tabs opens on the first of them instead of a start page that is the only other tab.
@@ -327,12 +322,12 @@ final class Viewer: NSObject {
     tabs.select(first)
   }
 
-  /// Saves the conversation's tabs and any local addresses for the project's pins. A closed Viewer saves nothing, so a late refresh
-  /// cannot bring back the tabs of a blank conversation the workspace has forgotten.
+  /// Saves the tabs and any local addresses for the project's pins. A closed Viewer saves nothing, so the window's last tabs stay as it
+  /// closed with them.
   private func save() {
     guard !isClosed else { return }
 
-    session.save(tabs: tabs.ids, selection: tabs.selection) { item($0)?.entry }
+    record.save(tabs: tabs.ids, selection: tabs.selection) { item($0)?.entry }
   }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
@@ -347,8 +342,9 @@ final class Viewer: NSObject {
   // MARK: Tabs
 
   /// Selects a tab, opening one when the item has none, loads its page when that has gone cold, and selects its file in the files
-  /// sidebar of a conversation on screen. A folder opens in the Finder instead.
-  func present(_ id: String) {
+  /// sidebar. A folder opens in the Finder instead. Without `selecting`, for a conversation off screen, the tab opens behind the one
+  /// selected and is marked.
+  func present(_ id: String, selecting: Bool = true) {
     guard id != ViewerTabs.homeId else {
       tabs.openHome()
       return refresh()
@@ -372,8 +368,15 @@ final class Viewer: NSObject {
       }
     }
 
-    // Files and tabs from other conversations keep their place when they open here.
-    if item.kind == .file || item.origin == .elsewhere { session.history.setPlace(item.entry) }
+    // A tab keeps its place, so it shows even when the transcript that showed it is no longer loaded.
+    if item.kind == .file || record.history.place(for: id) == nil { record.history.setPlace(item.entry) }
+
+    guard selecting || id == selectedId else {
+      if !hasTab(id) { tabs.open(id, selecting: false, pinned: pinIds) }
+
+      tabs.markActivity(id)
+      return refresh()
+    }
 
     if hasTab(id) { tabs.select(id) } else { tabs.open(id, pinned: pinIds) }
 
@@ -381,7 +384,7 @@ final class Viewer: NSObject {
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
 
-    if let file, conversation.isShown { conversation.projectWindow.files?.reveal(file) }
+    if let file { projectWindow.files?.reveal(file) }
 
     pages.coolSpares()
     refresh()
@@ -405,18 +408,18 @@ final class Viewer: NSObject {
 
     switch action {
     case .togglePin(let id):
-      if session.isPinned(id) {
-        session.unpin(id)
+      if record.isPinned(id) {
+        record.unpin(id)
         pinsChanged(keeping: [id])
       } else if let entry = item(id)?.entry {
-        session.pin(entry)
+        record.pin(entry)
         pinsChanged()
       }
 
       update()
     case .move(let id, let destination):
-      if session.isPinned(id) {
-        session.movePin(id, to: destination, among: availablePins)
+      if record.isPinned(id) {
+        record.movePin(id, to: destination, among: availablePins)
       } else {
         let index = max(pinIds.count, destination)
         change { $0.apply(.move(id, to: index), pinned: $1) }
@@ -472,7 +475,7 @@ final class Viewer: NSObject {
     for id in removed { releaseTabContents(id) }
 
     if let pin, removed.contains(pin) {
-      session.unpin(pin)
+      record.unpin(pin)
       shownPins = availablePins
     }
 
@@ -545,20 +548,25 @@ final class Viewer: NSObject {
   // MARK: Showing
 
   /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. What the user opens is kept. A `preview`
-  /// file takes the preview tab, which the next preview replaces; a preview with unsaved edits stays instead.
-  func show(_ target: ViewerTarget, preview: Bool = false) {
+  /// file takes the preview tab, which the next preview replaces; a preview with unsaved edits stays instead. Without `selecting`, for
+  /// a conversation off screen, the tab opens behind the one selected and the Viewer stays as it is.
+  func show(_ target: ViewerTarget, preview: Bool = false, selecting: Bool = true) {
     switch target {
     case .page(let address):
       guard let url = BrowserAddress.url(from: address, in: folder) else { return NSSound.beep() }
 
-      open(url, reloads: false)
+      open(url, reloads: false, selecting: selecting)
+      guard selecting else { return }
     case .file(let url, let place):
       let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
+
+      if !hasTab(entry.id) { record.history.setPlace(entry) }
+
+      keep(entry)
+
+      guard selecting else { return present(entry.id, selecting: false) }
+
       revealing = place.map { (entry.id, $0) }
-
-      if !hasTab(entry.id) { session.history.setPlace(entry) }
-
-      session.history.keep(entry, in: currentTranscript, folder: folder)
 
       guard preview else {
         tabs.open(entry.id, pinned: pinIds)
@@ -586,9 +594,9 @@ final class Viewer: NSObject {
     open(url, reloads: true)
   }
 
-  /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
-  /// lands on is kept.
-  private func open(_ url: URL, reloads: Bool) {
+  /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it, or without
+  /// `selecting` opens it behind the tab selected. The page it lands on is kept.
+  private func open(_ url: URL, reloads: Bool, selecting: Bool = true) {
     switch ViewerItem.Kind(pageAddress: url.absoluteString) {
     case .applet:
       guard let address = MountAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
@@ -596,15 +604,15 @@ final class Viewer: NSObject {
       let runtime = services.applets
       let title = item(id)?.title ?? (address.mount.isEmpty ? runtime.folder(for: address).map(runtime.name(of:)) : nil) ?? address.mount
 
-      session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)
-      return present(id)
+      keep(ViewerEntry(id: id, address: url.absoluteString, title: title))
+      return present(id, selecting: selecting)
     case .mod:
       guard let address = ModAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
 
-      session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: item(id)?.title ?? address.pane), in: currentTranscript, folder: folder)
-      return present(id)
+      keep(ViewerEntry(id: id, address: url.absoluteString, title: item(id)?.title ?? address.pane))
+      return present(id, selecting: selecting)
     case .web, .webArtifact, .file:
-      livePages.show(url, reloads: reloads)
+      livePages.show(url, reloads: reloads, selecting: selecting)
     }
   }
 
@@ -612,20 +620,20 @@ final class Viewer: NSObject {
   /// transcript showed stays under the old path. A pinned file's pin follows it, in every Viewer of the project.
   private func showRenamed(_ url: URL, from source: URL) {
     let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
-    let pins = session.pins
+    let pins = record.pins
 
     // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
     let old = kept.first { $0.kind == .file && item($0.id)?.address == source.path }?.id ?? pins.first { $0.address == source.path }?.id
 
     if let old, drafts.unsaved(at: source) == nil {
       drafts.close(source)
-      session.history.rename(old, to: entry)
+      record.history.rename(old, to: entry)
 
       tabs.rename(old, to: entry.id, pinned: pinIds)
 
       // Every Viewer of the project swaps the old pin's tab for the new one.
       if pins.contains(where: { $0.id == old }) {
-        session.replacePin(old, with: entry)
+        record.replacePin(old, with: entry)
         pinsChanged()
       }
     }
@@ -635,17 +643,16 @@ final class Viewer: NSObject {
 
   // MARK: Live pages
 
-  /// A turn's end frees the pages its tools used.
-  func finishDriving() { pages.finishDriving() }
-
-  /// Opens an applet's tab, titled with the tab's title, and brings the Viewer on screen.
-  func show(_ address: MountAddress, title: String) {
+  /// Opens an applet's tab, titled with the tab's title, and brings the Viewer on screen. Without `selecting`, for a conversation off
+  /// screen, the tab opens behind the one selected.
+  func show(_ address: MountAddress, title: String, selecting: Bool = true) {
     let url = address.url
     guard let id = ViewerItems.pageId(url) else { return }
 
-    session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)
-    present(id)
-    show()
+    keep(ViewerEntry(id: id, address: url.absoluteString, title: title))
+    present(id, selecting: selecting)
+
+    if selecting { show() }
   }
 
   /// Opens a mod pane's tab, titled with the pane's title. Selecting it brings the Viewer on screen.
@@ -653,7 +660,7 @@ final class Viewer: NSObject {
     let url = ModAddress(plugin: pane.plugin, pane: pane.id).url
     guard let id = ViewerItems.pageId(url) else { return }
 
-    session.history.keep(ViewerEntry(id: id, address: url.absoluteString, title: pane.title), in: currentTranscript, folder: folder)
+    keep(ViewerEntry(id: id, address: url.absoluteString, title: pane.title))
     guard selecting else {
       if !hasTab(id) { tabs.open(id, selecting: false, pinned: pinIds) }
 
@@ -672,26 +679,37 @@ final class Viewer: NSObject {
     place()
   }
 
-  /// A new blank page in a selected tab. `configuration` comes from WebKit when a page opens a window.
+  /// A new blank page in a selected tab, or without `selecting` in a tab behind the one selected. `configuration` comes from WebKit
+  /// when a page opens a window.
   @discardableResult
-  func openPage(isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
+  func openPage(isUsers: Bool, configuration: WKWebViewConfiguration? = nil, selecting: Bool = true) -> LivePage {
     let page = livePages.open(itemId: nil, isUsers: isUsers, configuration: configuration)
 
-    bring(page)
+    bring(page, selecting: selecting)
     return page
   }
 
-  /// Selects a live page's tab, opening one for it, and shows the page.
-  func bring(_ page: LivePage) {
+  /// Selects a live page's tab, opening one for it, and shows the page. Without `selecting` the tab opens behind the one selected.
+  func bring(_ page: LivePage, selecting: Bool = true) {
     pages.use(page)
 
-    if item(page.itemId) == nil { session.history.setPlace(ViewerEntry(id: page.itemId, address: page.isBlank ? "" : page.url?.absoluteString ?? "", title: page.title)) }
+    if item(page.itemId) == nil { record.history.setPlace(ViewerEntry(id: page.itemId, address: page.isBlank ? "" : page.url?.absoluteString ?? "", title: page.title)) }
 
-    present(page.itemId)
+    present(page.itemId, selecting: selecting)
   }
 
-  /// A tool is using the page, which keeps it live until the turn ends. A page in the background marks its tab.
-  func drive(_ page: any ViewerTabPage) {
+  /// The page the tools of `conversation` act on when they name no tab: the one in front while the conversation is on screen, else the
+  /// live page its tools last used.
+  func frontPage(for conversation: ConversationController) -> LivePage? {
+    if conversation.isShown { return shownPage }
+
+    return conversation.viewerFollower.page.flatMap { pages.contains($0) ? $0 : nil }
+  }
+
+  /// The tools of `conversation` are using the page, which keeps it live until the turn ends. A page in the background marks its tab.
+  func drive(_ page: any ViewerTabPage, for conversation: ConversationController) {
+    if let page = page as? LivePage { conversation.viewerFollower.page = page }
+
     pages.drive(page)
 
     guard page !== shown, !tabs.activity.contains(page.itemId), hasTab(page.itemId) else { return }
@@ -700,8 +718,12 @@ final class Viewer: NSObject {
     refresh()
   }
 
-  /// The applet tab a tool names by its tab id, or the one in front when the tool names no tab.
-  func appletTab(_ id: String?) -> AppletPage? { id.map(appletPages.page(withId:)) ?? shownAppletPage }
+  /// The applet tab a tool names by its tab id, or the one in front when the tool names no tab and its conversation is on screen.
+  func appletTab(_ id: String?, for conversation: ConversationController) -> AppletPage? {
+    guard let id else { return conversation.isShown ? shownAppletPage : nil }
+
+    return appletPages.page(withId: id)
+  }
 
   func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }
 
@@ -715,13 +737,11 @@ final class Viewer: NSObject {
     if wasShown, let next = livePages.mostRecent(for: page.itemId) { bring(next) } else { refresh() }
   }
 
-  /// The conversation is closing. A blank one's saved tabs go when the workspace forgets its session.
+  /// The window is closing.
   func close() {
     isClosed = true
     homeObservation = nil
-    cooling?.cancel()
-    cooling = nil
-    // Something can keep the Viewer alive past its unowned conversation, so a later file removal post must not reach it.
+    // Something can keep the Viewer alive past its unowned window, so a later file removal post must not reach it.
     NotificationCenter.default.removeObserver(self)
 
     pages.close()

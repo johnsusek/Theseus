@@ -23,9 +23,8 @@ final class ViewerAppletPages: ViewerPageFactory {
 
     guard let folder = runtime.folder(for: address) else { return log.error("No applet has the id in \(address.url.absoluteString, privacy: .public)") }
 
-    let conversation = viewer.conversation
     // Web tabs count from 1 too, and a tool names a tab of either kind by its id. An empty mount is the applet's first tab.
-    let page = AppletPage(id: "applet-\(viewer.pages.nextId(for: self))", itemId: item.id, loaded: runtime.load(folder), item: address.mount, url: address.url, runtime: runtime) { [weak conversation] in conversation?.projectWindow }
+    let page = AppletPage(id: "applet-\(viewer.pages.nextId(for: self))", itemId: item.id, loaded: runtime.load(folder), item: address.mount, url: address.url, runtime: runtime) { [weak viewer] in viewer?.projectWindow }
     let itemId = item.id
 
     page.label = { [weak viewer] in viewer?.item(itemId)?.label }

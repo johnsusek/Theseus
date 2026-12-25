@@ -6,7 +6,7 @@ import TheseusCore
 /// Viewer that has nothing else open, and an item opened while it is selected takes its place.
 @MainActor
 package struct ViewerTabs {
-  package static let homeId = ViewerSession.homeId
+  package static let homeId = ViewerRecord.homeId
   package static let homeItem = TabItem(id: homeId, title: String(localized: .Components.viewerHome), icon: .symbol("square.grid.2x2"))
 
   /// The open tabs that are not pins, in order, the start page among them while it is open.

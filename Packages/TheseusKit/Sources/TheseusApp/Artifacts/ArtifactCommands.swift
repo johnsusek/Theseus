@@ -39,7 +39,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     if let folder = represented as? URL { return folder }
     if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
 
-    if let sidebar = viewer.conversation.projectWindow.split.container, sidebar.visibleKind == .artifacts, let folder = sidebar.artifacts.selectedFolder { return folder }
+    if let sidebar = viewer.projectWindow.split.container, sidebar.visibleKind == .artifacts, let folder = sidebar.artifacts.selectedFolder { return folder }
 
     return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
   }
@@ -55,7 +55,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
   }
 
   private func canAddToDock(_ folder: URL) -> Bool {
-    AddToDock.isOffered(folder, project: viewer.conversation.projectWindow.project, isVouched: services.applets.trust.isVouched(folder))
+    AddToDock.isOffered(folder, project: viewer.projectWindow.project, isVouched: services.applets.trust.isVouched(folder))
   }
 
   @objc func addToDock(_ sender: Any?) {
@@ -108,7 +108,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     guard let source = folder(sender).flatMap(linkedApplet), let link = URL(string: source.address).flatMap(AppletLink.init) else { return }
 
     let tree = link.path.isEmpty ? "" : "/" + link.path
-    viewer.conversation.showInViewer(.page("https://github.com/\(link.owner)/\(link.repo)/tree/\(source.commit)\(tree)"))
+    viewer.show(.page("https://github.com/\(link.owner)/\(link.repo)/tree/\(source.commit)\(tree)"))
   }
 
   @objc func removeApplet(_ sender: Any?) {
@@ -119,7 +119,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
 
       let applet = LocalArtifact.id(for: folder)
 
-      for conversation in services.windows.conversations { conversation.viewer.closeApplet(applet) }
+      for viewer in services.windows.viewers { viewer.closeApplet(applet) }
     } catch {
       showError(error, as: String(localized: .appletLinkFailed), on: viewer.window)
     }

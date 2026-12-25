@@ -85,9 +85,9 @@ public struct ViewerItem: Equatable, Identifiable {
   }
 
   /// What showed it: a `preview_start`, `show_file` or SendUserFile call, a link in a reply, Claude's other browser tools, the user,
-  /// another conversation's tab, or a launch.json server.
+  /// or a launch.json server.
   public enum Origin {
-    case preview, showFile, sendFile, linked, browser, opened, elsewhere, server
+    case preview, showFile, sendFile, linked, browser, opened, server
 
     /// What the transcript showed, which outranks a link or the user's opening.
     public var isFromClaude: Bool { [.preview, .showFile, .sendFile].contains(self) }
@@ -101,7 +101,8 @@ public struct ViewerItem: Equatable, Identifiable {
   public var address: String
   /// A page's title. A file goes by its name.
   public var title = ""
-  /// The turn that first showed it.
+  /// The session of the conversation that first showed it, and the turn there.
+  public var session: String?
   public var turn: Int?
   /// The picture of the page its `preview_start` call returned.
   public var picture: Thumbnail?
@@ -132,11 +133,12 @@ public struct ViewerItem: Equatable, Identifiable {
     return title.isEmpty ? site : title
   }
 
-  public init(id: String, origin: Origin, address: String, title: String = "", turn: Int? = nil, picture: Thumbnail? = nil) {
+  public init(id: String, origin: Origin, address: String, title: String = "", session: String? = nil, turn: Int? = nil, picture: Thumbnail? = nil) {
     self.id = id
     self.origin = origin
     self.address = address
     self.title = title
+    self.session = session
     self.turn = turn
     self.picture = picture
   }
@@ -176,8 +178,7 @@ public struct ViewerPin: Equatable {
   }
 }
 
-/// What the start page lists: the conversation's mod panes, the project's pins, the project's other servers, and the tabs open in
-/// its other conversations.
+/// What the start page lists: the conversation's mod panes, the project's pins and the project's other servers.
 public struct ViewerHomeContent: Equatable {
   /// The conversation's mod panes.
   public var mods: [ViewerItem] = []
@@ -185,14 +186,24 @@ public struct ViewerHomeContent: Equatable {
   public var pinned: [ViewerPin] = []
   /// The project's servers that are not pinned.
   public var servers: [ViewerServer] = []
-  /// Tabs open in the project's other conversations.
-  public var elsewhere: [ViewerItem] = []
 
-  public init(mods: [ViewerItem] = [], pinned: [ViewerPin] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = []) {
+  public init(mods: [ViewerItem] = [], pinned: [ViewerPin] = [], servers: [ViewerServer] = []) {
     self.mods = mods
     self.pinned = pinned
     self.servers = servers
-    self.elsewhere = elsewhere
+  }
+}
+
+/// A conversation's transcript, with its session's id and the folder its relative paths resolve in.
+public struct ViewerTranscript {
+  public var session: String
+  public var transcript: Transcript
+  public var folder: URL
+
+  public init(session: String, transcript: Transcript, folder: URL) {
+    self.session = session
+    self.transcript = transcript
+    self.folder = folder
   }
 }
 
@@ -204,7 +215,7 @@ public enum ViewerTarget: Equatable {
   case file(URL, place: FilePlace? = nil)
 }
 
-/// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
+/// Which items a Viewer keeps from its conversations, and how their ids are made.
 public enum ViewerItems {
   /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of an applet's
   /// tab or a mod's pane. A blank page has none.
@@ -231,13 +242,26 @@ public enum ViewerItems {
     return url.isFileURL ? "page:" + url.path : pageId(url)
   }
 
-  /// The items a conversation keeps: the pages and files the user opened, then the pages its `preview_start` calls loaded and the
-  /// files `show_file` and SendUserFile showed, in the order they first appeared, then the files and folders its replies link to that
-  /// `exists` finds. A page or file shown again keeps its place and its first turn, takes the transcript's origin over the user's and
-  /// a call's over a link's, and a page takes the later address, title and picture. Relative paths resolve in `folder`.
-  public static func kept(in transcript: Transcript, opened: [ViewerEntry], folder: URL, exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> [ViewerItem] {
-    var items: [ViewerItem] = []
-    var places: [String: Int] = [:]
+  /// The items a Viewer keeps: the pages and files the user opened, then what each conversation's transcript showed, in `shown`'s
+  /// order. A page or file shown again keeps its place and the conversation and turn that first showed it, takes the transcript's
+  /// origin over the user's and a call's over a link's, and a page takes the later address, title and picture.
+  public static func kept(opened: [ViewerEntry], shown: [[ViewerItem]]) -> [ViewerItem] {
+    var merged = Merged()
+
+    for entry in opened { merged.add(ViewerItem(id: entry.id, origin: .opened, address: entry.address, title: entry.title)) }
+
+    for item in shown.joined() { merged.add(item) }
+
+    return merged.items
+  }
+
+  /// What one conversation's transcript showed, merged as ``kept(opened:shown:)`` merges: the pages its `preview_start` calls loaded
+  /// and the files `show_file` and SendUserFile showed, in the order they first appeared, then the files and folders its replies link
+  /// to that `exists` finds. Relative paths resolve in the transcript's folder.
+  public static func shown(in source: ViewerTranscript, exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> [ViewerItem] {
+    let transcript = source.transcript
+    let folder = source.folder
+    var merged = Merged()
     var turns: [String: Int] = [:]
 
     for turn in transcript.turns {
@@ -245,19 +269,9 @@ public enum ViewerItems {
     }
 
     func add(_ item: ViewerItem) {
-      guard let place = places[item.id] else {
-        places[item.id] = items.count
-        items.append(item)
-        return
-      }
-
-      items[place].turn = items[place].turn ?? item.turn
-      items[place].address = item.address
-      items[place].picture = item.picture ?? items[place].picture
-
-      if !item.title.isEmpty { items[place].title = item.title }
-
-      if items[place].origin == .opened || item.isFromClaude && !items[place].isFromClaude { items[place].origin = item.origin }
+      var item = item
+      item.session = source.session
+      merged.add(item)
     }
 
     /// A subagent's call belongs to the turn of the Agent call that started it.
@@ -268,8 +282,6 @@ public enum ViewerItems {
 
       return turns[call.id]
     }
-
-    for entry in opened { add(ViewerItem(id: entry.id, origin: .opened, address: entry.address, title: entry.title)) }
 
     for call in transcript.toolCalls where call.status == .completed && [.page, .shownFile, .sentFile].contains(call.kind) {
       let turn = turn(of: call)
@@ -296,7 +308,33 @@ public enum ViewerItems {
       }
     }
 
-    return items
+    return merged.items
+  }
+
+  /// Items in the order they first appeared, each id once.
+  private struct Merged {
+    var items: [ViewerItem] = []
+    private var places: [String: Int] = [:]
+
+    mutating func add(_ item: ViewerItem) {
+      guard let place = places[item.id] else {
+        places[item.id] = items.count
+        items.append(item)
+        return
+      }
+
+      if items[place].turn == nil {
+        items[place].session = item.session
+        items[place].turn = item.turn
+      }
+
+      items[place].address = item.address
+      items[place].picture = item.picture ?? items[place].picture
+
+      if !item.title.isEmpty { items[place].title = item.title }
+
+      if items[place].origin == .opened || item.isFromClaude && !items[place].isFromClaude { items[place].origin = item.origin }
+    }
   }
 
   /// The files and folders a reply points at, in order: markdown links to paths, and code spans that are absolute or `~` paths.

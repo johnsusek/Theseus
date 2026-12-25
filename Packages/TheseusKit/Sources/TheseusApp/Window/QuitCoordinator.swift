@@ -45,8 +45,8 @@ public final class QuitCoordinator {
     }
 
     Task {
-      for conversation in services.windows.conversations {
-        guard await conversation.viewer.drafts.confirmClosing(in: nil) else {
+      for viewer in services.windows.viewers {
+        guard await viewer.drafts.confirmClosing(in: nil) else {
           sender.reply(toApplicationShouldTerminate: false)
           return
         }
@@ -67,6 +67,7 @@ public final class QuitCoordinator {
 
       await servers
       await services.sessionStores.flush()
+      await services.viewers.flush()
       await services.projectStates.flush()
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)

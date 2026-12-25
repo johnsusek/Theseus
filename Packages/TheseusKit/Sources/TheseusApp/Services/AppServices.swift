@@ -22,8 +22,10 @@ public final class AppServices {
   /// The sessions the project windows' sidebars list, archived ones left out, for the attention symbol they share.
   private(set) lazy var attention = AttentionSummary { [unowned self] in windows.all.flatMap(\.listedSessions).filter { !$0.isArchived } }
   public private(set) lazy var previewServers = PreviewServers(records: AppPaths.support.appending(path: "servers"))
-  /// Made with the services, so the workspace forgets a session's tabs, draft and attached paths from its first reload.
+  /// Made with the services, so the workspace forgets a session's draft and attached paths from its first reload.
   public let sessionStores: SessionStores
+  /// Each window's Viewer tabs.
+  public private(set) lazy var viewers = ViewerStore(directory: AppPaths.support)
   private(set) lazy var bookmarkStore = BookmarkStore(directory: AppPaths.support)
   public private(set) lazy var projectStates = ProjectStates(directory: AppPaths.support)
   /// The prompts starred in any window, which every project's start screen offers.

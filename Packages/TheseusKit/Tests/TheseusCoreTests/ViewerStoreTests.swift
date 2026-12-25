@@ -33,7 +33,7 @@ struct ViewerStoreTests {
     store["first"] = state
     await store.flush()
 
-    let file = folder.appending(path: "viewer-tabs.json")
+    let file = folder.appending(path: "viewers.json")
     let valid = try Data(contentsOf: file)
     let damaged = valid + Data([0xFF])
     try damaged.write(to: file)

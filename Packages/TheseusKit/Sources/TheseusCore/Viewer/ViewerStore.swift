@@ -1,13 +1,13 @@
 import Foundation
 import TheseusStorage
 
-/// What a conversation's Viewer keeps across launches: what the user opened, and its tabs.
+/// What a window's Viewer keeps across launches: what the user opened, and its tabs.
 public struct ViewerState: Codable, Equatable, Sendable {
   /// The pages and files the user opened.
   public var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
   public var tabs: [ViewerEntry] = []
-  /// Local addresses and titles for project tabs that differ from where they were pinned.
+  /// Local addresses and titles for pinned tabs that differ from where they were pinned.
   public var places: [ViewerEntry]?
   /// The selected tab's id.
   public var selection: String?
@@ -20,50 +20,33 @@ public struct ViewerState: Codable, Equatable, Sendable {
   }
 }
 
-/// Each conversation's Viewer state, by session id, in `viewer-tabs.json` beside the workspace's records. Reading `tabsRevision`
-/// follows any conversation's tabs.
-@MainActor @Observable
+/// Each window's Viewer state, by the key ``ViewerRecord`` makes from its project, in `viewers.json` beside the workspace's records.
+@MainActor
 public final class ViewerStore {
-  /// Not followed: a Viewer reads its own state often, and the start pages follow `tabsRevision` instead.
-  @ObservationIgnored private let states: DebouncedValue<[String: ViewerState]>
-  /// Bumped whenever a conversation's state changes, for the start pages that list other conversations' tabs.
-  public private(set) var tabsRevision = 0
+  private let states: DebouncedValue<[String: ViewerState]>
 
   /// The file's read error, which blocks its writes.
   public var readError: (any Error)? { states.readError }
-  /// The location of `viewer-tabs.json`.
+  /// The location of `viewers.json`.
   public var url: URL { states.url }
 
-  /// Reads `viewer-tabs.json` in `directory`.
-  public init(directory: URL) { states = DebouncedValue(StoreFile(directory.appending(path: "viewer-tabs.json")), default: [:], delay: .milliseconds(350)) }
+  /// Reads `viewers.json` in `directory`.
+  public init(directory: URL) { states = DebouncedValue(StoreFile(directory.appending(path: "viewers.json")), default: [:], delay: .milliseconds(350)) }
 
   /// Retries the file when its writes are blocked. A healthy one can have newer state waiting to be saved.
   public func reloadIfUnreadable() {
-    guard states.readError != nil else { return }
-
-    states.reloadIfUnreadable()
-    if states.readError == nil { tabsRevision += 1 }
+    if states.readError != nil { states.reloadIfUnreadable() }
   }
 
-  /// The Viewer state of `session`. Setting it saves after a short delay, and does nothing while the file's read error blocks writes.
-  public subscript(session: String) -> ViewerState? {
-    get { states.value[session] }
+  /// The Viewer state saved under `key`. Setting it saves after a short delay, and does nothing while the file's read error blocks
+  /// writes.
+  public subscript(key: String) -> ViewerState? {
+    get { states.value[key] }
     set {
-      guard states.readError == nil, newValue != states.value[session] else { return }
+      guard states.readError == nil, newValue != states.value[key] else { return }
 
-      states.change { $0[session] = newValue }
-      tabsRevision += 1
+      states.change { $0[key] = newValue }
     }
-  }
-
-  /// The sessions that have saved state.
-  var sessionIds: Set<String> { Set(states.value.keys) }
-
-  func forget(_ sessions: Set<String>) {
-    guard states.readError == nil, !sessionIds.isDisjoint(with: sessions) else { return }
-
-    states.change { states in states = states.filter { !sessions.contains($0.key) } }
-    tabsRevision += 1
   }
 
   /// Writes the latest state and waits for any earlier write before quitting.

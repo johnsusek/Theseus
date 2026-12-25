@@ -4,8 +4,8 @@ import ConversationKit
 import TheseusCore
 import TheseusUI
 
-/// A project window: the session list, one conversation beside it, and that conversation's Viewer at the right.
-/// Picking a session in the list swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers,
+/// A project window: the session list, one conversation beside it, and the window's Viewer at the right, which its conversations share.
+/// Picking a session in the list swaps the conversation in place; the ones swapped out keep running, with their drafts,
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 public final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
@@ -37,10 +37,12 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       if isProject, showsViewer != oldValue { services.windows.saveWindows() }
     }
   }
+  /// The tabs and pages every conversation of the window shows and opens.
+  private(set) lazy var viewer = Viewer(projectWindow: self, services: services)
   /// Viewer > Wrap Lines, for the source of every file the window shows. New windows copy it.
   var wrapsLines: Bool {
     didSet {
-      current?.viewer.viewController.fileView.wrapsLines = wrapsLines
+      viewer.viewController.fileView.wrapsLines = wrapsLines
       services.windows.saveWindows()
     }
   }
@@ -249,7 +251,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     } ?? false
 
     conversation.host = self
-    conversation.viewer.viewController.fileView.wrapsLines = wrapsLines
+    viewer.viewController.fileView.wrapsLines = wrapsLines
     shown = conversation
 
     guard conversation !== previous else { return }
@@ -265,8 +267,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     split.slot.show(conversation.content)
     observeChrome(for: conversation)
     conversation.setShown(true)
-    previous?.viewer.place()
-    conversation.viewer.place()
+
+    if previous == nil { viewer.place() }
+
     services.windows.saveWindows()
     conversation.markReadIfShown()
 
@@ -513,14 +516,14 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// View > Lens > Show Transcript, or Show the lens last shown.
   @objc func toggleLens(_ sender: Any?) { current?.toggleLens() }
 
-  /// The panes show_pane and close_pane name. The Viewer is the conversation's own; the others belong to the window.
+  /// The panes show_pane and close_pane name, which belong to the window.
   enum Pane: String, CaseIterable {
     case viewer, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
   }
 
   func isShown(_ pane: Pane, for conversation: ConversationController) -> Bool {
     switch pane {
-    case .viewer: conversation.viewer.isVisible
+    case .viewer: viewer.isVisible
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
     case .changedFiles: split.shows(.files) && split.state.projectState.changedFilesOnly
@@ -533,7 +536,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard isShown(pane, for: conversation) != shown else { return }
 
     switch pane {
-    case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
+    case .viewer: shown ? viewer.show() : viewer.hide()
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
     case .files: shown ? split.showSidebar(.files, takesKeyboard: false) : split.toggleSidebar(nil)
     case .changedFiles:
@@ -545,11 +548,11 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
   }
 
-  /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing. While the
-  /// Viewer window is in use the panel stays empty, and the Viewer window takes the Viewer when it follows this window.
+  /// Brings the right panel in line with the Viewer: its view while that is shown attached, or nothing. While the Viewer window is in
+  /// use the panel stays empty, and the Viewer window takes the Viewer when it follows this window.
   func placeViewer() {
     let viewerWindow = services.windows.viewerWindow
-    guard isProject, viewerWindow.isEnabled else { return split.slot.viewerSplit.showViewer(current?.viewer) }
+    guard isProject, viewerWindow.isEnabled else { return split.slot.viewerSplit.showViewer(viewer) }
 
     split.slot.viewerSplit.showViewer(nil)
 
@@ -591,7 +594,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard window?.occlusionState.contains(.visible) == true else { return }
 
     refreshSidebar()
-    current?.viewer.refreshHome()
+    viewer.refreshHome()
 
     if let picker = sessionPopover.list as? SessionPicker { refresh(picker) }
 
@@ -684,7 +687,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
       let runtime = services.applets
 
       // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
-      guard runtime.trust.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(runtime.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
+      guard runtime.trust.approval(of: artifact.folder) != .unapproved else { return viewer.show(runtime.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
 
       Task {
         do {
@@ -796,15 +799,12 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
 
     guard !isConfirmingClose else { return false }
-    guard conversations.contains(where: { $0.viewer.drafts.hasUnsaved }) else { return true }
+    guard viewer.drafts.hasUnsaved else { return true }
 
     isConfirmingClose = true
     Task {
       defer { isConfirmingClose = false }
-
-      for conversation in conversations {
-        guard await conversation.viewer.drafts.confirmClosing(in: sender) else { return }
-      }
+      guard await viewer.drafts.confirmClosing(in: sender) else { return }
 
       sender.close()
     }
@@ -824,6 +824,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     closeTerminals()
 
     for conversation in conversations { conversation.close() }
+
+    viewer.close()
 
     services.windows.followFront(leaving: self)
 

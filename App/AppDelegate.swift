@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     }
 
     _ = firstScan
-    services.sessionStores.viewer.reloadIfUnreadable()
+    services.viewers.reloadIfUnreadable()
     let restored = services.windows.restoreWindows(after: firstScan)
     // A launch to open a folder, a link or a notification is not the default one.
     let isDefaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? false
@@ -213,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
     let drafts = services.sessionStores.drafts.files.map { ($0.url, $0.readError) }
 
-    for (file, error) in [(services.sessionStores.viewer.url, services.sessionStores.viewer.readError), (services.projectStates.url, services.projectStates.readError), (services.favoritePrompts.url, services.favoritePrompts.readError)] + drafts {
+    for (file, error) in [(services.viewers.url, services.viewers.readError), (services.projectStates.url, services.projectStates.readError), (services.favoritePrompts.url, services.favoritePrompts.readError)] + drafts {
       guard let error else { continue }
 
       let alert = NSAlert()

@@ -2,8 +2,8 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// The Viewer's menu commands, its toolbar buttons and the context menus of an item and of a page. They reach the Viewer of the conversation on screen
-/// through its window.
+/// The Viewer's menu commands, its toolbar buttons and the context menus of an item and of a page. They reach the Viewer of the window
+/// in front through the conversation on screen.
 extension Viewer: NSMenuItemValidation {
   @objc func toggleViewer(_ sender: Any?) {
     guard !isVisible else { return hide() }
@@ -133,7 +133,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func toggleLineWrap(_ sender: Any?) {
     guard isVisible, viewController.fileView.showsSourceText else { return }
 
-    conversation.projectWindow.wrapsLines.toggle()
+    projectWindow.wrapsLines.toggle()
   }
 
   @objc func viewerBack(_ sender: Any?) {
@@ -143,7 +143,7 @@ extension Viewer: NSMenuItemValidation {
 
     guard let selectedId, tabs.fromHome.contains(selectedId) else { return }
 
-    if session.isPinned(selectedId) {
+    if record.isPinned(selectedId) {
       tabs.openHome()
       return refresh()
     }
@@ -221,8 +221,12 @@ extension Viewer: NSMenuItemValidation {
     if let url = target(sender).flatMap({ URL(string: $0.address) }) { NSWorkspace.shared.open(url) }
   }
 
+  /// Shows the turn that first showed the item, in the conversation it was in.
   @objc func showItemInConversation(_ sender: Any?) {
-    if let turn = target(sender)?.turn { conversation.showTurn(turn) }
+    guard let item = target(sender), let id = item.session, let turn = item.turn, let session = services.workspace.session(id) else { return }
+
+    services.windows.showConversation(session, in: projectWindow)
+    services.windows.conversation(for: session)?.showFound(turn: turn, query: nil)
   }
 
   /// A pin's menu on the start page: a file's or server's own menu, then Unpin and Add Bookmark.
@@ -230,10 +234,10 @@ extension Viewer: NSMenuItemValidation {
     switch link.kind {
     case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
     case .server:
-      let items = conversation.projectWindow.servers.items(for: .server(link.key))
-      let links = linkMenuItems([link], target: conversation.projectWindow.sessionCommands)
+      let items = projectWindow.servers.items(for: .server(link.key))
+      let links = linkMenuItems([link], target: projectWindow.sessionCommands)
       return items.isEmpty ? links : items + [.separator()] + links
-    default: return linkMenuItems([link], target: conversation.projectWindow.sessionCommands)
+    default: return linkMenuItems([link], target: projectWindow.sessionCommands)
     }
   }
 
@@ -254,7 +258,7 @@ extension Viewer: NSMenuItemValidation {
       menuItem.state = viewController.showsMarkdownSource ? .on : .off
       return isVisible && selected?.kind == .file && viewController.canShowMarkdownSource
     case #selector(toggleLineWrap(_:)):
-      menuItem.state = conversation.projectWindow.wrapsLines ? .on : .off
+      menuItem.state = projectWindow.wrapsLines ? .on : .off
       return isVisible && selected?.kind == .file && viewController.fileView.showsSourceText
     case #selector(viewerBack(_:)):
       return canGoBack
@@ -275,7 +279,7 @@ extension Viewer: NSMenuItemValidation {
     case #selector(openItemInBrowser(_:)):
       return target(menuItem)?.kind.canOpenInBrowser == true && (isVisible || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
-      return target(menuItem)?.turn != nil
+      return target(menuItem).map { $0.session != nil && $0.turn != nil } == true
     default:
       return true
     }

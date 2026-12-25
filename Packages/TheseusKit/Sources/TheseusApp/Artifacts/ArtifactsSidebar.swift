@@ -104,7 +104,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     trash.target = self
     trash.representedObject = artifact
     trash.showMenuBarShortcut()
-    let commands = host?.current?.viewer.artifactCommands.menuItems(folder: artifact.folder) ?? []
+    let commands = host?.viewer.artifactCommands.menuItems(folder: artifact.folder) ?? []
     return [open, .separator()] + linkItems(for: artifact) + [.separator(), show] + commands + [.separator(), trash]
   }
 

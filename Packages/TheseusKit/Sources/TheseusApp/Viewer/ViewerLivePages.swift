@@ -1,3 +1,4 @@
+import ConversationKit
 import TheseusCore
 import WebKit
 
@@ -41,13 +42,13 @@ final class ViewerLivePages: ViewerPageFactory {
   func cooled(_ page: any ViewerTabPage) {
     guard let page = page as? LivePage, page.isBlank, viewer.pages.mostRecent(for: page.itemId) == nil else { return }
 
-    if !viewer.session.isPinned(page.itemId) { viewer.tabs.discard(page.itemId, pinned: viewer.pinIds) }
+    if !viewer.record.isPinned(page.itemId) { viewer.tabs.discard(page.itemId, pinned: viewer.pinIds) }
   }
 
-  /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
-  /// lands on is kept.
-  func show(_ url: URL, reloads: Bool) {
-    let page = page(showing: url, isUsers: true)
+  /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it, or without
+  /// `selecting` opens it behind the tab selected. The page it lands on is kept.
+  func show(_ url: URL, reloads: Bool, selecting: Bool = true) {
+    let page = page(showing: url, isUsers: true, selecting: selecting)
 
     if reloads || page.url != url {
       page.opensForUser = true
@@ -56,27 +57,27 @@ final class ViewerLivePages: ViewerPageFactory {
       keep(page)
     }
 
-    viewer.bring(page)
+    viewer.bring(page, selecting: selecting)
   }
 
   @discardableResult
   private func keep(_ page: LivePage) -> Bool {
-    guard let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || viewer.session.isPinned(page.itemId) else { return false }
+    guard let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || viewer.record.isPinned(page.itemId) else { return false }
 
-    return viewer.session.history.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: viewer.currentTranscript, folder: viewer.folder)
+    return viewer.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
   }
 
   /// Keeps where a page is under its item, for when the page has gone cold, and with what the user opened.
   private func remember(_ page: LivePage) -> Bool {
-    guard !page.showsFailure, let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || viewer.session.isPinned(page.itemId) else { return false }
+    guard !page.showsFailure, let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || viewer.record.isPinned(page.itemId) else { return false }
 
-    return viewer.session.history.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
+    return viewer.record.history.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
   }
 
-  /// The page a tool names by its tab id, or the one showing.
-  func page(_ id: String?) throws -> LivePage {
+  /// The page a tool of `conversation` names by its tab id, or with no id the one its tools act on, as ``Viewer/frontPage(for:)`` finds it.
+  func page(_ id: String?, for conversation: ConversationController) throws -> LivePage {
     guard let id else {
-      guard let page = viewer.shownPage else { throw ToolFailure("No tab is in front; navigate or tabs_create opens one, and tabs_context lists the others.") }
+      guard let page = viewer.frontPage(for: conversation) else { throw ToolFailure("No tab is in front; navigate or tabs_create opens one, and tabs_context lists the others.") }
 
       return page
     }
@@ -85,15 +86,15 @@ final class ViewerLivePages: ViewerPageFactory {
     return page
   }
 
-  /// Reuses a site's live page, or loads its item, the blank page showing, or a new page.
-  func page(showing url: URL, isUsers: Bool) -> LivePage {
+  /// Reuses a site's live page, or loads its item, the blank page showing unless the page is to open behind it, or a new page.
+  func page(showing url: URL, isUsers: Bool, selecting: Bool = true) -> LivePage {
     if let id = ViewerItems.pageId(url) {
       if let page = mostRecent(for: id) { return page }
 
       if viewer.item(id) != nil { return open(itemId: id, isUsers: isUsers) }
     }
 
-    return viewer.shownPage.flatMap { $0.isBlank ? $0 : nil } ?? open(itemId: nil, isUsers: isUsers)
+    return viewer.shownPage.flatMap { $0.isBlank && selecting ? $0 : nil } ?? open(itemId: nil, isUsers: isUsers)
   }
 
   func load(_ address: String, in page: LivePage) throws {
@@ -112,12 +113,12 @@ final class ViewerLivePages: ViewerPageFactory {
 
   /// Moves a page's tab after it navigates to another site's item.
   private func move(_ page: LivePage, to id: String, address: String) -> Bool {
-    guard id != page.itemId, !viewer.session.isPinned(page.itemId) else { return false }
+    guard id != page.itemId, !viewer.record.isPinned(page.itemId) else { return false }
 
     let previous = page.itemId
     page.itemId = id
 
-    if viewer.item(id) == nil { viewer.session.history.setPlace(ViewerEntry(id: id, address: address, title: page.title)) }
+    if viewer.item(id) == nil { viewer.record.history.setPlace(ViewerEntry(id: id, address: address, title: page.title)) }
 
     viewer.tabs.rename(previous, to: id, pinned: viewer.pinIds)
 
@@ -133,7 +134,7 @@ final class ViewerLivePages: ViewerPageFactory {
   func pageLoaded(_ page: LivePage, isFailure: Bool) {
     guard viewer.pages.contains(page) else { return }
 
-    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, viewer.hasTab(page.itemId), !viewer.session.isPinned(page.itemId) {
+    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, viewer.hasTab(page.itemId), !viewer.record.isPinned(page.itemId) {
       return viewer.closeTab(page.itemId)
     }
 

@@ -1,11 +1,13 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import ConversationKit
 import TheseusCore
 import ToolPages
 import UniformTypeIdentifiers
 
-/// Runs the browser tools for one session, against the Viewer of the conversation that session is open in.
+/// Runs the browser tools for one session, against the Viewer of the window that session is open in. A conversation off screen opens
+/// its tabs behind the one selected, and its tools act on the tab they last used when they name none.
 @MainActor
 final class BrowserToolbox {
   private weak var session: Session?
@@ -20,12 +22,13 @@ final class BrowserToolbox {
     guard let session, let services, let conversation = services.windows.conversation(for: session) else { throw ToolFailure("This conversation's window is closed, and its Viewer with it.") }
 
     let viewer = conversation.viewer
+    let isFront = conversation.isShown
     let tabId = input["tabId"]?.string ?? input["tabId"]?.int.map(String.init)
 
     func drivenPage() throws -> LivePage {
-      let tab = try viewer.livePages.page(tabId)
+      let tab = try viewer.livePages.page(tabId, for: conversation)
 
-      viewer.drive(tab)
+      viewer.drive(tab, for: conversation)
       return tab
     }
 
@@ -36,12 +39,12 @@ final class BrowserToolbox {
     guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 
     // An applet's tab takes the tools that act on a tab itself.
-    if BrowserTools.tabTools.contains(tool), let page = viewer.appletTab(tabId) {
-      viewer.drive(page)
+    if BrowserTools.tabTools.contains(tool), let page = viewer.appletTab(tabId, for: conversation) {
+      viewer.drive(page, for: conversation)
       return try await page.run(tool, input)
     }
 
-    if BrowserTools.tabTools.contains(tool), tool != .navigate, tabId == nil, viewer.shownMod != nil {
+    if BrowserTools.tabTools.contains(tool), tool != .navigate, tabId == nil, isFront, viewer.shownMod != nil {
       throw ToolFailure("The tab in front is a mod's pane, which the browser tools can't reach in this version.")
     }
 
@@ -49,34 +52,47 @@ final class BrowserToolbox {
     case .browserBatch:
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
-      let appletTabs = viewer.appletPages.loaded.map { "\($0.id)\($0 === viewer.shownAppletPage ? " (in front)" : "")  \($0.toolLabel) (applet tab)" }
-      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + appletTabs
+      let frontApplet = viewer.appletTab(nil, for: conversation)
+      let front = viewer.frontPage(for: conversation)
+      let appletTabs = viewer.appletPages.loaded.map { "\($0.id)\($0 === frontApplet ? " (in front)" : "")  \($0.toolLabel) (applet tab)" }
+      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === front ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + appletTabs
       return HostToolResult("The Viewer is \(viewer.isVisible ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:
-      let tab = viewer.openPage(isUsers: false)
+      let tab = viewer.openPage(isUsers: false, selecting: isFront)
 
-      viewer.drive(tab)
-      viewer.show()
+      viewer.drive(tab, for: conversation)
+
+      if isFront { viewer.show() }
+
       guard let address = input["url"]?.string else { return "Opened tab \(tab.id)." }
 
-      return HostToolResult("Opened tab \(tab.id). " + (try await Self.load(address, in: tab, viewer: viewer)))
+      return HostToolResult("Opened tab \(tab.id). " + (try await Self.load(address, in: tab, viewer: viewer, for: conversation)))
     case .tabsSelect:
-      if let page = tabId.flatMap(viewer.appletPages.page(withId:)) { viewer.present(page.itemId) } else { viewer.bring(try viewer.livePages.page(tabId)) }
+      if let page = tabId.flatMap(viewer.appletPages.page(withId:)) {
+        viewer.present(page.itemId, selecting: isFront)
+      } else {
+        let page = try viewer.livePages.page(tabId, for: conversation)
 
-      viewer.show()
+        conversation.viewerFollower.page = page
+        viewer.bring(page, selecting: isFront)
+      }
+
+      if isFront { viewer.show() }
+
       return "Tab \(tabId ?? "") is in front."
     case .tabsClose:
-      if let page = tabId.flatMap(viewer.appletPages.page(withId:)) { viewer.closeTab(page.itemId) } else { viewer.close(try viewer.livePages.page(tabId)) }
+      if let page = tabId.flatMap(viewer.appletPages.page(withId:)) { viewer.closeTab(page.itemId) } else { viewer.close(try viewer.livePages.page(tabId, for: conversation)) }
 
       return "Closed tab \(tabId ?? "")."
     case .navigate:
-      // The Viewer comes on screen with its first tab; after that the user decides whether it shows.
-      let isFirst = viewer.livePages.loaded.isEmpty
-      let tab = isFirst ? viewer.openPage(isUsers: false) : try viewer.livePages.page(tabId)
+      // The Viewer comes on screen with its first tab; after that the user decides whether it shows. A conversation off screen with no
+      // tab of its own gets one.
+      let isFirst = isFront ? viewer.livePages.loaded.isEmpty : tabId == nil && viewer.frontPage(for: conversation) == nil
+      let tab = isFirst ? viewer.openPage(isUsers: false, selecting: isFront) : try viewer.livePages.page(tabId, for: conversation)
 
-      if isFirst { viewer.show() }
+      if isFirst, isFront { viewer.show() }
 
-      return HostToolResult(try await Self.load(try input.string("url"), in: tab, viewer: viewer))
+      return HostToolResult(try await Self.load(try input.string("url"), in: tab, viewer: viewer, for: conversation))
     case .javascriptTool:
       let tab = try drivenPage()
       tab.driving += 1
@@ -108,8 +124,8 @@ final class BrowserToolbox {
   }
 
   /// Loads an address, or moves through the tab's history, and waits for the page.
-  static func load(_ address: String, in tab: LivePage, viewer: Viewer) async throws -> String {
-    viewer.drive(tab)
+  static func load(_ address: String, in tab: LivePage, viewer: Viewer, for conversation: ConversationController) async throws -> String {
+    viewer.drive(tab, for: conversation)
     tab.driving += 1
     defer { tab.driving -= 1 }
 

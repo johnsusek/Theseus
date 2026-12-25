@@ -76,6 +76,8 @@ public final class WindowRegistry {
 
   /// Every conversation open in a project window or the quick conversation.
   var conversations: [ConversationController] { (all + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
+  /// The Viewers of the project windows and the quick conversation's window.
+  var viewers: [Viewer] { (all + (quick.map { [$0] } ?? [])).map(\.viewer) }
   /// The projects shown in a window.
   var openProjects: [URL] { all.map(\.project) }
 

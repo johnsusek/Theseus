@@ -78,15 +78,12 @@ package extension ConversationHost {
 /// What a conversation tells the Viewer its host made for it.
 @MainActor
 package protocol ConversationViewer: AnyObject {
-  /// The conversation came on screen.
-  func resume()
   /// The conversation left the screen.
   func suspend()
   /// The session went idle while the conversation was off screen.
   func finishDriving()
   /// Takes in the session as each refresh finds it.
   func follow(_ session: Session, isBusy: Bool)
-  func close()
   /// What takes a menu command or a targetless button's action in the Viewer while the conversation is on screen.
   var responders: [AnyObject] { get }
 }

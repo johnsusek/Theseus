@@ -101,16 +101,18 @@ enum PreviewTools {
     guard let target = BrowserAddress.url(from: address, in: project) else { throw ToolFailure("\(address) is not an address.") }
 
     let viewer = conversation.viewer
-    let tab = viewer.livePages.page(showing: target, isUsers: false)
+    let isFront = conversation.isShown
+    let tab = viewer.livePages.page(showing: target, isUsers: false, selecting: isFront)
 
-    viewer.bring(tab)
-    viewer.show()
+    viewer.bring(tab, selecting: isFront)
 
-    let loaded = try await BrowserToolbox.load(address, in: tab, viewer: viewer)
+    if isFront { viewer.show() }
+
+    let loaded = try await BrowserToolbox.load(address, in: tab, viewer: viewer, for: conversation)
     // Sharp at the width the transcript's card draws it.
     let thumbnail = try await tab.picture(scale: min(2, 840 / max(tab.webView.bounds.width, 1)))
 
-    return HostToolResult("\(started)\(loaded)\nThe user sees it in the Viewer.", images: [thumbnail.image], meta: [pageAddressKey: .string(tab.url?.absoluteString ?? address)])
+    return HostToolResult("\(started)\(loaded)\n" + (isFront ? "The user sees it in the Viewer." : "It opened in a Viewer tab behind the one the user sees."), images: [thumbnail.image], meta: [pageAddressKey: .string(tab.url?.absoluteString ?? address)])
   }
 
   private static func approve(_ name: String, command: [String], directory: URL, environment: [String: String], in conversation: ConversationController) async throws {

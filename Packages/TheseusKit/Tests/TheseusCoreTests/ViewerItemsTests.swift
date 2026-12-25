@@ -18,7 +18,7 @@ import TheseusCore
   }
 
   private func kept(_ frames: [JSONValue], opened: [ViewerEntry] = []) throws -> [ViewerItem] {
-    ViewerItems.kept(in: try transcript(frames), opened: opened, folder: folder)
+    ViewerItems.kept(opened: opened, shown: [ViewerItems.shown(in: ViewerTranscript(session: "s1", transcript: try transcript(frames), folder: folder))])
   }
 
   private func file(_ path: String) -> ViewerEntry { ViewerEntry(id: "file:" + path, address: path) }
@@ -168,12 +168,25 @@ import TheseusCore
       said("See [Plan](notes/plan.md:12), [the site](https://example.com), [Shown](shown.md), `~/Code/Lab/` and `/gone/file.txt` and `not/absolute.md`."), finished()
     ]
     let turn = try transcript(frames).turns[0].id
-    let items = ViewerItems.kept(in: try transcript(frames), opened: [file("/work/app/notes/plan.md")], folder: folder) { $0.path != "/gone/file.txt" }
+    let shown = ViewerItems.shown(in: ViewerTranscript(session: "s1", transcript: try transcript(frames), folder: folder)) { $0.path != "/gone/file.txt" }
+    let items = ViewerItems.kept(opened: [file("/work/app/notes/plan.md")], shown: [shown])
     let home = FileManager.default.homeDirectoryForCurrentUser.path
 
     #expect(items.map(\.id) == ["file:/work/app/notes/plan.md", "file:/work/app/shown.md", "file:\(home)/Code/Lab"])
     #expect(items.map(\.origin) == [.linked, .showFile, .linked])
     #expect(items[0].turn == turn)
+  }
+
+  @Test func anItemTwoConversationsShowedKeepsTheFirstConversationsTurn() throws {
+    let first = try transcript([prompt("go"), call("f1", showFile, ["path": "a.md"]), returned("f1", "Shown.")])
+    let second = try transcript([prompt("again"), call("f2", showFile, ["path": "a.md"]), returned("f2", "Shown."), call("f3", showFile, ["path": "b.md"]), returned("f3", "Shown.")])
+    let shown = [ViewerItems.shown(in: ViewerTranscript(session: "one", transcript: first, folder: folder)), ViewerItems.shown(in: ViewerTranscript(session: "two", transcript: second, folder: folder))]
+    let items = ViewerItems.kept(opened: [file("/work/app/a.md")], shown: shown)
+
+    #expect(items.map(\.id) == ["file:/work/app/a.md", "file:/work/app/b.md"])
+    #expect(items.map(\.session) == ["one", "two"])
+    #expect(items[0].turn == first.turns[0].id)
+    #expect(items[0].origin == .showFile)
   }
 
   @Test func aRenamedFileTakesWhatTheUserOpenedToItsNewPathInPlace() throws {

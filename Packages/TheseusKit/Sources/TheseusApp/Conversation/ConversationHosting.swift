@@ -29,13 +29,20 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
 
   package func markRead(_ session: Session) throws { try services.markRead(session) }
 
-  package func makeViewer(for conversation: ConversationController) -> (any ConversationViewer)? { Viewer(conversation: conversation, services: services) }
+  package func makeViewer(for conversation: ConversationController) -> (any ConversationViewer)? { ViewerFollower(conversation: conversation) }
 
   package func fileItems(for transcript: TranscriptView, of conversation: ConversationController) -> ((URL) -> [NSMenuItem])? {
     let actions = FileActions(transcript: transcript)
     actions.window = { [unowned conversation] in conversation.window }
-    conversation.connectSidebar(to: actions)
+    connectSidebar(to: actions)
     return actions.transcriptItems
+  }
+
+  func connectSidebar(to actions: FileActions) {
+    actions.revealInSidebar = { [unowned self] url in revealInSidebar(url) }
+    actions.sidebarHolds = { [unowned self] url in files?.holds(url) == true }
+    actions.pinProject = project
+    actions.pinTarget = sessionCommands
   }
 
   package var runCommand: ((_ command: String, _ folder: URL, _ finished: @escaping (_ output: String, _ status: Int32?) -> Void) -> Void)? {
@@ -51,12 +58,14 @@ extension ConversationController {
   /// Every conversation in Theseus shows in a project window or the quick conversation.
   var projectWindow: ProjectWindowController { host as! ProjectWindowController }
   var services: AppServices { projectWindow.services }
-  /// A project window makes a Viewer for each of its conversations.
-  var viewer: Viewer { viewerPane as! Viewer }
+  /// The Viewer of the conversation's window, which its conversations share.
+  var viewer: Viewer { projectWindow.viewer }
+  /// A project window makes a follower of its Viewer for each of its conversations.
+  var viewerFollower: ViewerFollower { viewerPane as! ViewerFollower }
 
-  /// Shows a page or a file in the conversation's Viewer. The transcript's cards, `show_file`, the file browser and the Servers menu
-  /// all come through here. A `preview` file takes the Viewer's preview tab.
-  func showInViewer(_ target: ViewerTarget, preview: Bool = false) { viewer.show(target, preview: preview) }
+  /// Shows a page or a file in the window's Viewer. The transcript's cards, `show_file`, the file browser and the Servers menu all come
+  /// through here. A `preview` file takes the Viewer's preview tab. A conversation off screen opens a file's tab behind the one selected.
+  func showInViewer(_ target: ViewerTarget, preview: Bool = false) { viewer.show(target, preview: preview, selecting: isShown) }
 
   /// Loads an applet and shows its first Viewer tab, returning the newest build's errors.
   @discardableResult
@@ -69,7 +78,7 @@ extension ConversationController {
     let loaded = runtime.load(folder)
 
     // The first tab shows the build's progress; an artifact with no tab closes it once it loads.
-    if loaded.contents?.tabs.isEmpty != true { viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name) }
+    if loaded.contents?.tabs.isEmpty != true { viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name, selecting: isShown) }
 
     return try await runtime.withSettled(loaded) { errors in
       guard loaded.contents != nil else { throw ToolFailure("The applet did not load.") }
@@ -77,17 +86,4 @@ extension ConversationController {
       return (loaded, errors)
     }
   }
-
-  func connectSidebar(to actions: FileActions) {
-    actions.revealInSidebar = { [unowned self] url in projectWindow.revealInSidebar(url) }
-    actions.sidebarHolds = { [unowned self] url in projectWindow.files?.holds(url) == true }
-    actions.pinProject = projectWindow.project
-    actions.pinTarget = projectWindow.sessionCommands
-  }
-}
-
-extension Viewer: ConversationViewer {
-  func follow(_ session: Session, isBusy: Bool) { follower.follow(session, isBusy: isBusy) }
-
-  var responders: [AnyObject] { [self, artifactCommands] }
 }

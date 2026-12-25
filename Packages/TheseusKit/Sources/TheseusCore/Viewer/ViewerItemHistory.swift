@@ -1,11 +1,13 @@
-import ClaudeWorkspace
 import Foundation
 
-/// Entries a conversation keeps even after their pages unload.
+/// Entries a Viewer keeps even after their pages unload: what the user opened, where each tab last was, and what each of the
+/// project's conversations showed.
 public struct ViewerItemHistory {
   /// The pages and files the user opened, in order.
   public private(set) var opened: [ViewerEntry] = []
   private var places: [String: ViewerEntry] = [:]
+  /// What each conversation's transcript showed, by session id, in the order the conversations first reported.
+  private var shown: [(session: String, items: [ViewerItem])] = []
   private var keptItems: [ViewerItem] = []
   private var keptNeedsUpdate = true
 
@@ -14,11 +16,15 @@ public struct ViewerItemHistory {
   /// Where the item `id` last was, with its title.
   public func place(for id: String) -> ViewerEntry? { places[id] }
 
-  /// Records where the item `entry.id` is now.
+  /// Records where the item `id` is now.
   public mutating func setPlace(_ entry: ViewerEntry) { places[entry.id] = entry }
 
-  /// Makes the next read build the kept items from the transcript again.
-  public mutating func invalidateTranscript() { keptNeedsUpdate = true }
+  /// Takes what the conversation of `session` showed now, as ``ViewerItems/shown(in:exists:)`` lists it.
+  public mutating func setShown(_ items: [ViewerItem], for session: String) {
+    if let index = shown.firstIndex(where: { $0.session == session }) { shown[index].items = items } else { shown.append((session, items)) }
+
+    keptNeedsUpdate = true
+  }
 
   /// Puts `saved` before the entries opened since launch, dropping those `saved` repeats.
   public mutating func restoreOpened(_ saved: [ViewerEntry]) {
@@ -27,11 +33,10 @@ public struct ViewerItemHistory {
     keptNeedsUpdate = true
   }
 
-  /// The items the conversation keeps, as ``ViewerItems/kept(in:opened:folder:exists:)`` lists them, built again only after the
-  /// transcript changed. A nil transcript keeps the last list.
-  public mutating func kept(in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> [ViewerItem] {
-    if keptNeedsUpdate, let transcript = transcript() {
-      keptItems = ViewerItems.kept(in: transcript, opened: opened, folder: folder())
+  /// The items the Viewer keeps, as ``ViewerItems/kept(opened:shown:)`` lists them, built again only after something changed.
+  public mutating func kept() -> [ViewerItem] {
+    if keptNeedsUpdate {
+      keptItems = ViewerItems.kept(opened: opened, shown: shown.map(\.items))
       keptNeedsUpdate = false
     }
 
@@ -39,10 +44,10 @@ public struct ViewerItemHistory {
   }
 
   /// The item `id`, at its place, or else at `pin`, where its tab was pinned.
-  public mutating func item(_ id: String, pin: ViewerEntry? = nil, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> ViewerItem? {
+  public mutating func item(_ id: String, pin: ViewerEntry? = nil) -> ViewerItem? {
     let place = places[id] ?? pin
 
-    guard var item = kept(in: transcript(), folder: folder()).first(where: { $0.id == id }) else {
+    guard var item = kept().first(where: { $0.id == id }) else {
       return place.map { ViewerItem(id: id, origin: .browser, address: $0.address, title: $0.title) }
     }
 
@@ -56,8 +61,8 @@ public struct ViewerItemHistory {
 
   /// Adds `entry` to what the user opened. False when the item is kept already.
   @discardableResult
-  public mutating func keep(_ entry: ViewerEntry, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> Bool {
-    guard !kept(in: transcript(), folder: folder()).contains(where: { $0.id == entry.id }) else { return false }
+  public mutating func keep(_ entry: ViewerEntry) -> Bool {
+    guard !kept().contains(where: { $0.id == entry.id }) else { return false }
 
     opened.append(entry)
     keptItems.append(ViewerItem(id: entry.id, origin: .opened, address: entry.address, title: entry.title))

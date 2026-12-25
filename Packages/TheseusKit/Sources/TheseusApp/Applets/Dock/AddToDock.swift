@@ -27,7 +27,7 @@ extension AppServices {
 
     sessionStores.shownApplets.forget(folder)
 
-    for conversation in windows.conversations { conversation.viewer.closeApplet(applet) }
+    for viewer in windows.viewers { viewer.closeApplet(applet) }
 
     let transcript: URL? = if let source { await workspace.transcriptFile(of: source) } else { nil }
 

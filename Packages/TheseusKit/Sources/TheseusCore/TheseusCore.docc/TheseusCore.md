@@ -152,7 +152,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 
 ### Viewer Tabs and Pages
 
-- ``ViewerSession``
+- ``ViewerRecord``
 - ``ViewerStore``
 - ``ViewerState``
 - ``ViewerPage``

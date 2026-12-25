@@ -29,7 +29,7 @@ final class ViewerDrafts {
   func close(_ url: URL) { files.closeDraft(at: url) }
 
   /// Asks to save or discard the unsaved edits in `urls`, or in every file, and does what the user picks. Saving or discarding updates
-  /// the drafts, which other conversations' Viewers share, so none of them asks about the same edits again.
+  /// the drafts, which other windows' Viewers share, so none of them asks about the same edits again.
   func confirmClosing(_ urls: [URL]? = nil, in window: NSWindow?) async -> Bool {
     let urls = urls ?? files.dirtyDraftURLs
     guard let first = urls.first else { return true }
@@ -41,7 +41,7 @@ final class ViewerDrafts {
     alert.addButton(withTitle: String(localized: .commonCancel))
     alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
 
-    // The draft can sit in a conversation or tab that is not on screen, where the alert alone does not say which edit it means.
+    // The draft can sit in a window or tab that is not on screen, where the alert alone does not say which edit it means.
     let isShown = viewer.map { $0.isVisible && $0.selected?.fileURL == first && NSApp.isActive && $0.window?.isVisible == true } ?? false
 
     if !isShown { alert.addButton(withTitle: String(localized: .viewerReviewChanges)) }
@@ -109,13 +109,11 @@ final class ViewerDrafts {
     return await response(to: alert, in: window) == .alertSecondButtonReturn
   }
 
-  /// Brings the Viewer's conversation forward with the file's tab selected.
+  /// Brings the Viewer's window forward with the file's tab selected.
   private func reveal(_ url: URL) {
     guard let viewer else { return }
 
-    let conversation = viewer.conversation
-    conversation.projectWindow.navigator.show(conversation)
-    conversation.projectWindow.window?.makeKeyAndOrderFront(nil)
+    viewer.projectWindow.window?.makeKeyAndOrderFront(nil)
     NSApp.activate()
     viewer.show(.file(url))
   }

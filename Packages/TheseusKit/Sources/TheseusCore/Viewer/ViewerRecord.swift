@@ -1,50 +1,39 @@
 import Foundation
 
-/// What a conversation's Viewer keeps across launches: its session's tabs and what it opened, saved under the session's id, and the
-/// project's pinned tabs it shares with every Viewer of the project. It reads and writes the tabs in the app's `ViewerStore` and the
-/// pinned tabs in the project's `ProjectState`.
+/// What a window's Viewer keeps across launches: its tabs and what it opened, saved under a key for the window's project, and the
+/// project's pinned tabs. It reads and writes the tabs in the app's `ViewerStore` and the pins in the project's `ProjectState`.
 @MainActor
-public final class ViewerSession {
+public final class ViewerRecord {
   /// The start page's tab, saved by its id alone.
   public static let homeId = "home"
 
-  /// What the conversation showed and opened, with where each tab last was, saved with its tabs.
+  /// What the project's conversations showed and what the user opened, with where each tab last was, saved with the tabs.
   public var history = ViewerItemHistory()
-  /// The session whose tabs it saves, nil until the conversation has one.
-  public private(set) var id: String?
+  private let key: String
   private let store: ViewerStore
   private let project: ProjectState
 
-  /// Saves tabs in `store` and pins in `project`.
-  public init(store: ViewerStore, project: ProjectState) {
+  /// Saves tabs in `store` under `key`, and pins in `project`.
+  public init(store: ViewerStore, key: String, project: ProjectState) {
     self.store = store
+    self.key = key
     self.project = project
   }
 
-  // MARK: Saved tabs
+  /// Restores what was opened and where each saved tab was, and returns the saved state to bring the tabs back from.
+  public func restore() -> ViewerState? {
+    guard let state = store[key] else { return nil }
 
-  /// Takes the session `id` in place of the one before, whose saved state goes, and restores what it opened. It returns the saved
-  /// tabs to bring back, with their places restored, while `unpinned`, the Viewer's unpinned tabs, holds nothing or only the start
-  /// page. What was opened before the session had an id, or under a session that started over, comes along.
-  public func adopt(_ id: String, unpinned: [String]) -> ViewerState? {
-    let state = store[id]
-
-    if let current = self.id { store[current] = nil }
-
-    self.id = id
-    history.restoreOpened(state?.opened ?? [])
-    guard let state, !state.tabs.isEmpty || state.places != nil || state.selection != nil, [[], [Self.homeId]].contains(unpinned) else { return nil }
+    history.restoreOpened(state.opened)
 
     for entry in state.tabs + (state.places ?? []) where entry.id != Self.homeId { history.setPlace(entry) }
 
     return state
   }
 
-  /// Saves the tabs in order with their selection, and the places of the project's pins that moved here. Pinned tabs save with the
-  /// project, and `entry` gives each other tab's item.
+  /// Saves the tabs in order with their selection, and the places of the pins that moved here. Pinned tabs save with the project, and
+  /// `entry` gives each other tab's item.
   public func save(tabs: [String], selection: String?, entry: (String) -> ViewerEntry?) {
-    guard let id else { return }
-
     let pins = self.pins
     let entries = tabs.compactMap { tab -> ViewerEntry? in
       if tab == Self.homeId { return ViewerEntry(id: tab, address: "") }
@@ -59,19 +48,8 @@ public final class ViewerSession {
       return place
     }
 
-    store[id] = ViewerState(opened: history.opened, tabs: entries, places: places.isEmpty ? nil : places, selection: selection)
+    store[key] = ViewerState(opened: history.opened, tabs: entries, places: places.isEmpty ? nil : places, selection: selection)
   }
-
-  /// The tabs saved for `sessions`, in their order, leaving out start pages, blank pages and the ids in `open`. Reading
-  /// `tabsRevision` follows their changes.
-  public func tabs(of sessions: [String], except open: Set<String>) -> [ViewerEntry] {
-    var seen = open
-
-    return sessions.flatMap { store[$0]?.tabs ?? [] }.filter { $0.id != Self.homeId && !$0.address.isEmpty && seen.insert($0.id).inserted }
-  }
-
-  /// The store's ``ViewerStore/tabsRevision``, bumped whenever any conversation's tabs change.
-  public var tabsRevision: Int { store.tabsRevision }
 
   // MARK: Pins
 

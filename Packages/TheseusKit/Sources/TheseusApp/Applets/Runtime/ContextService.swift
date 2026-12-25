@@ -78,11 +78,11 @@ final class ContextService {
       guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
       guard try await mayOpen(url, for: loaded, in: window) else { throw ToolFailure("The user did not open \(url.absoluteString).") }
 
-      window.current?.showInViewer(.page(url.absoluteString))
+      window.viewer.show(.page(url.absoluteString))
     case .openTab(let id):
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The applet has no tab with the id \(id).") }
 
-      window.current?.viewer.show(runtime.address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
+      window.viewer.show(runtime.address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
     case .openWindow:
       throw ToolFailure("An applet shown in Theseus has no windows.")
     case .thumbnail, .trashAttachment:

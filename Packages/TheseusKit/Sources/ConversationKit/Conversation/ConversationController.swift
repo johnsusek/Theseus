@@ -291,7 +291,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     if isShown {
       historyRelease?.cancel()
       historyRelease = nil
-      viewerPane?.resume()
       guard let session else { return content.hidePicture() }
 
       host.workspace.retainHistory(session)
@@ -776,7 +775,5 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     conversation.close()
     setShown(false)
     if let session { releaseHistory(session) }
-
-    viewerPane?.close()
   }
 }

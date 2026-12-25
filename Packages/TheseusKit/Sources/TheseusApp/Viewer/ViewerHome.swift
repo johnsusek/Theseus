@@ -5,10 +5,9 @@ import Quartz
 import TheseusCore
 import TheseusUI
 
-/// The start page: the project's pins and servers and the tabs open in the project's other conversations, as icons with one line
-/// under them in a section each, sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double
-/// click opens the item in a tab, Return opens every selected one, and Space shows the selected files in Quick Look, which follows the
-/// selection.
+/// The start page: the conversation's mod panes and the project's pins and servers, as icons with one line under them in a section
+/// each, sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item in a
+/// tab, Return opens every selected one, and Space shows the selected files in Quick Look, which follows the selection.
 final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private enum Entry {
     case pin(ViewerPin)
@@ -123,8 +122,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     sections = [
       (String(localized: .viewerHomeMods), content.mods.map(Entry.item)),
       (String(localized: SidebarSection.pinnedTitle), content.pinned.map(Entry.pin)),
-      (String(localized: .viewerHomeServers), content.servers.map(Entry.server)),
-      (String(localized: .viewerHomeElsewhere), content.elsewhere.map(Entry.item))
+      (String(localized: .viewerHomeServers), content.servers.map(Entry.server))
     ].filter { !$0.entries.isEmpty }
     collection.reloadData()
     placeholder.isHidden = !sections.isEmpty
@@ -171,7 +169,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
       return (key(of: .pin(pin)), folder)
     }
-    let items = (content.mods + content.elsewhere).filter { $0.kind == .applet }.compactMap { item in appletFolder(item).map { (key(of: .item(item)), $0) } }
+    let items = content.mods.filter { $0.kind == .applet }.compactMap { item in appletFolder(item).map { (key(of: .item(item)), $0) } }
 
     return Dictionary(pins + items) { first, _ in first }.mapValues(AppletIcon.look(of:))
   }
