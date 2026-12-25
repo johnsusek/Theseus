@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeWorkspace
 import TheseusCore
 
 /// The Doctor row's pane: the problems in Claude's setup for the user and every project, or for the user and the picked project,
@@ -12,6 +13,7 @@ final class DoctorPane: NSSplitViewController, SectionPane {
   private let table = PaneTable.problems()
   private let detail = DoctorDetail()
   private let checkupButton = NSButton(title: String(localized: .projectsDoctorCheckup), target: nil, action: nil)
+  private let memoriesButton = NSButton(title: String(localized: .projectsDoctorReviewMemories), target: nil, action: nil)
   /// All, Errors or Warnings.
   let filterBar: PaneFilterBar? = PaneFilterBar([
     PaneFilter(id: "severity", label: String(localized: .projectsDoctorProblems), options: [
@@ -24,11 +26,17 @@ final class DoctorPane: NSSplitViewController, SectionPane {
   init(services: AppServices) {
     self.services = services
     super.init(nibName: nil, bundle: nil)
-    checkupButton.controlSize = .small
-    checkupButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-    checkupButton.target = self
-    checkupButton.action = #selector(runCheckup(_:))
-    filterBar?.trailingViews = [checkupButton]
+
+    for (button, action) in [(memoriesButton, #selector(reviewMemories(_:))), (checkupButton, #selector(runCheckup(_:)))] {
+      button.controlSize = .small
+      button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+      button.target = self
+      button.action = action
+    }
+
+    // Memories belong to one project, so the review waits for one to be picked.
+    memoriesButton.isEnabled = false
+    filterBar?.trailingViews = [memoriesButton, checkupButton]
     table.bar = filterBar
     filterBar?.onChange = { [unowned self] in showRows() }
     stack(table, over: detail, autosaveName: "ProjectsDoctor")
@@ -50,6 +58,8 @@ final class DoctorPane: NSSplitViewController, SectionPane {
 
   var scope: String? {
     didSet {
+      memoriesButton.isEnabled = scope != nil
+
       if scope != oldValue { showRows() }
     }
   }
@@ -132,10 +142,22 @@ final class DoctorPane: NSSplitViewController, SectionPane {
   /// Sends /doctor, the CLI's own checkup, in a new conversation in the picked project's window, or in Scratch with every project
   /// listed. Claude looks at what these checks can't (usage, instructions, hooks, permissions) and asks before changing anything.
   @objc private func runCheckup(_ sender: Any?) {
-    let folder = scope.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? services.workspace.scratchDirectory
+    send("/doctor", in: scope.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? services.workspace.scratchDirectory)
+  }
+
+  /// Asks Claude, in a new conversation in the picked project's window, which of the project's memories are out of date.
+  @objc private func reviewMemories(_ sender: Any?) {
+    guard let scope else { return NSSound.beep() }
+
+    let project = URL(filePath: scope, directoryHint: .isDirectory)
+    let folder = ClaudeConfig.memoryFolder(of: project, in: ClaudePaths.configDirectory.appending(path: "projects"))
+    send(String(localized: .projectsDoctorReviewMemoriesPrompt(folder: (folder.path as NSString).abbreviatingWithTildeInPath)), in: project)
+  }
+
+  private func send(_ text: String, in folder: URL) {
     services.windows.openConversation(in: folder)
     guard let conversation = services.windows.window(for: folder)?.current, conversation.isBlank else { return NSSound.beep() }
 
-    conversation.send("/doctor")
+    conversation.send(text)
   }
 }

@@ -1031,6 +1031,14 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Run Checkup" } } }
     },
+    "projects.doctor.reviewMemories": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review Memories" } } }
+    },
+    "projects.doctor.reviewMemories.prompt": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review the memories in %(folder)@ for anything out of date. Check each memory's concrete claims (file paths, types, commits, branches, plan files, and features it says are built, planned or removed) against this project's files, its git history if it has one, and the folders added to it. Also check that each memory's description, and its line in MEMORY.md, agree with its body. A memory that records something removed on purpose, so it isn't proposed again, is history rather than out of date, as long as the removal happened. List only the out-of-date memories you verified, each with the claim and your evidence, then ask before changing anything." } } }
+    },
     "projects.doctor.skillUnused.title": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skill unused in 90 days" } } }
