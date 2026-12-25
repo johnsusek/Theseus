@@ -1,6 +1,6 @@
 import AppKit
 
-/// The Coach pane's tables under its filter bar. Each fills the space under the bar, and the pane shows one at a time.
+/// The Coach pane's tables and Skills report under its filter bar. Each fills the space under the bar, and the pane shows one at a time.
 final class CoachLists: NSViewController {
   private let bar: PaneFilterBar
   private let tables: [NSViewController]

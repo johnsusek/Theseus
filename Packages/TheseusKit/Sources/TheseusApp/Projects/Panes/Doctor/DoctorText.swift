@@ -25,7 +25,6 @@ extension DoctorProblem {
     case .importMissing: String(localized: .projectsDoctorImportMissingTitle)
     case .memoryLinkMissing: String(localized: .projectsDoctorMemoryLinkMissingTitle)
     case .serverNeedsSignIn: String(localized: .projectsDoctorServerNeedsSignInTitle)
-    case .skillUnused: String(localized: .projectsDoctorSkillUnusedTitle)
     }
   }
 
@@ -51,7 +50,6 @@ extension DoctorProblem {
     case .importMissing: String(localized: .projectsDoctorImportMissingExplanation)
     case .memoryLinkMissing: String(localized: .projectsDoctorMemoryLinkMissingExplanation)
     case .serverNeedsSignIn: String(localized: .projectsDoctorServerNeedsSignInExplanation)
-    case .skillUnused: String(localized: .projectsDoctorSkillUnusedExplanation)
     }
   }
 

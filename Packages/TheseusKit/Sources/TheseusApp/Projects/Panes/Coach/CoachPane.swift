@@ -4,23 +4,27 @@ import TheseusCore
 /// The Coach row's pane: what Claude Code's /insights command last made of the user's conversations. One table lists the report's
 /// advice and another the conversations the report counted for the picked project, one showing at a time over the selected row's
 /// text and actions. Run Insights sends the command in a new conversation, and the report is read again when the window comes
-/// forward and when the row is picked.
+/// forward and when the row is picked. The Skills view shows what /skill-doctor prints for the picked project in place of both.
 final class CoachPane: NSSplitViewController, SectionPane {
   private let services: AppServices
   private let findings = CoachFindings()
   private let advice = PaneTable.advice()
   private let conversations = PaneTable.conversations()
   private let detail = CoachDetail()
+  private let usage = SkillUsage()
+  private let skills = CoachSkills()
   private let runButton = NSButton(title: String(localized: .projectsCoachRun), target: nil, action: nil)
-  /// Advice or Conversations.
+  /// Advice, Conversations or Skills.
   private let bar = PaneFilterBar([
     PaneFilter(id: "view", label: String(localized: .projectsCoachView), options: [
       PaneFilter.Option(value: "", title: String(localized: .projectsCoachViewAdvice)),
-      PaneFilter.Option(value: "conversations", title: String(localized: .projectsCoachViewConversations))
+      PaneFilter.Option(value: "conversations", title: String(localized: .projectsCoachViewConversations)),
+      PaneFilter.Option(value: "skills", title: String(localized: .projectsCoachViewSkills))
     ])
   ])
-  /// The table the filter bar picks.
+  /// The table the filter bar picks, or Advice under Skills, which has no table.
   private var table: PaneTable<CoachRow> { bar.value("view") == "conversations" ? conversations : advice }
+  private var showsSkills: Bool { bar.value("view") == "skills" }
 
   init(services: AppServices) {
     self.services = services
@@ -31,12 +35,12 @@ final class CoachPane: NSSplitViewController, SectionPane {
     runButton.action = #selector(runInsights(_:))
     bar.trailingViews = [runButton]
     bar.onChange = { [unowned self] in showPick() }
-    stack(CoachLists(bar: bar, tables: [advice, conversations]), over: detail, autosaveName: "ProjectsCoach")
+    stack(CoachLists(bar: bar, tables: [advice, conversations, skills]), over: detail, autosaveName: "ProjectsCoach")
 
     for list in [advice, conversations] {
       // The table out of sight selects nothing the detail should follow.
       list.onSelect = { [unowned self, unowned list] in
-        if list === table { detail.show(list.selected) }
+        if list === table, !showsSkills { detail.show(list.selected) }
       }
       list.menuItems = { [unowned self] in menuItems($0) }
       list.symbol = ProjectsSection.coach.symbol
@@ -57,11 +61,19 @@ final class CoachPane: NSSplitViewController, SectionPane {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("CoachPane is built in code") }
 
-  func didShow() { findings.refresh() }
+  func didShow() {
+    findings.refresh()
+
+    if showsSkills { usage.refresh(in: folder) }
+  }
 
   var scope: String? {
     didSet {
-      if scope != oldValue { showRows() }
+      guard scope != oldValue else { return }
+
+      showRows()
+
+      if showsSkills { usage.refresh(in: folder) }
     }
   }
 
@@ -82,15 +94,24 @@ final class CoachPane: NSSplitViewController, SectionPane {
   }
 
   /// Shows the table the filter bar picks in place of the other, as icons where the other showed so, over its selected row. It
-  /// takes the keyboard when the other had it.
+  /// takes the keyboard when the other had it. Skills shows the /skill-doctor report in place of both, run again each time it is
+  /// picked on screen; the window restores the pick before the pane shows, and didShow runs it then.
   private func showPick() {
     let shown = table
     let other = shown === advice ? conversations : advice
     let hadFocus = (viewIfLoaded?.window?.firstResponder as? NSView)?.isDescendant(of: other.view) == true
     shown.showsIcons = other.showsIcons
     other.view.isHidden = true
-    shown.view.isHidden = false
-    detail.show(shown.selected)
+    shown.view.isHidden = showsSkills
+    skills.view.isHidden = !showsSkills
+    runButton.isHidden = showsSkills
+    detail.show(showsSkills ? nil : shown.selected)
+
+    if showsSkills {
+      if viewIfLoaded?.window != nil { usage.refresh(in: folder) }
+
+      return
+    }
 
     if hadFocus { shown.takeFocus() }
   }
@@ -103,9 +124,10 @@ final class CoachPane: NSSplitViewController, SectionPane {
     advice.show(report.advice.map(CoachRow.advice))
     conversations.emptyText = String(localized: report.sessionsReading == .unreadable ? .projectsCoachConversationsUnreadable : .projectsCoachConversationsNone)
     conversations.show(sessionRows(report.sessions))
+    skills.show(usage.state)
 
     // A table reports only a change of selection, and a row that stays selected can read differently in a newer report.
-    if table.selected != detail.row { detail.show(table.selected) }
+    if !showsSkills, table.selected != detail.row { detail.show(table.selected) }
   }
 
   /// The picked project's conversations in the header's order, which starts newest first as the report lists them.

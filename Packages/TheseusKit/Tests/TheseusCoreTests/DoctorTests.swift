@@ -68,7 +68,6 @@ struct DoctorTests {
 
     let oldSkill = config.appending(path: "skills/old/SKILL.md")
     try write("---\nname: old\ndescription: Old\n---\n", to: oldSkill)
-    try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-200 * 86400)], ofItemAtPath: oldSkill.path)
     try FileManager.default.createDirectory(at: config.appending(path: "skills/empty"), withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(at: config.appending(path: "skills/dangling"), withDestinationURL: home.appending(path: "nowhere"))
     try write("---\nname: helper\n---\nHelps.", to: config.appending(path: "agents/helper.md"))
@@ -102,7 +101,6 @@ struct DoctorTests {
       "sharedName app old",
       "importMissing ~ ~/.claude/CLAUDE.md",
       "serverNeedsSignIn ~ github",
-      "skillUnused ~ old",
       "memoryLinkMissing app gone.md"
     ])
     #expect(problems.first { $0.item == "bad" }?.text?.contains("secret") == false)

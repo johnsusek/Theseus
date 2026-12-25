@@ -112,7 +112,6 @@ private struct Examination {
     personal = invocables(in: config)
     checkFolder(config, invocables: personal, project: nil)
     checkSharedNames(personal, project: nil)
-    checkUnused()
     checkImports(config.appending(path: "CLAUDE.md"), project: nil)
   }
 
@@ -164,19 +163,6 @@ private struct Examination {
       guard let stamp = (entry as? [String: Any])?["timestamp"] as? Double, stamp >= since else { continue }
 
       add(.serverNeedsSignIn, .mcpServers, item: name, project: nil)
-    }
-  }
-
-  /// Personal skills that have not run in 90 days and have not changed in that time either, so a new skill is not one.
-  mutating func checkUnused() {
-    let usage = state["skillUsage"] as? [String: Any] ?? [:]
-    let stale = now.addingTimeInterval(-90 * 86400)
-
-    for skill in personal where !skill.isCommand {
-      let used = ((usage[skill.name] as? [String: Any])?["lastUsedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
-      guard max(used ?? .distantPast, DoctorChecks.modified(skill.file) ?? .distantPast) < stale else { continue }
-
-      add(.skillUnused, .skills, item: skill.name, project: nil, file: skill.file, text: skill.text)
     }
   }
 
