@@ -190,13 +190,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.files.onOpen = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.files.actions.linkProject = project
     container.files.actions.linkTarget = sessionCommands
-    container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
-    container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.library.onSelect = { [unowned self] item in showLibraryItem(item.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
     container.library.appletLibrary = { [weak self] in self?.services.applets.libraryApplets ?? [] }
-    container.memories.session = { [unowned self] id in services.workspace.session(id) }
-    container.memories.onOpenSession = { [unowned self] session in services.windows.showConversation(session, in: self) }
   }
 
   /// Puts the window on screen in `saved`, the frame its state holds, or at its default size when that is empty or on no screen. A
@@ -598,8 +594,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let kinds = projectState.sidebarKinds
 
     if kinds.contains(.sessions) { container.sessions.show(layout, style: style, query: query) }
-
-    if kinds.contains(.memories) { container.memories.refreshCells() }
   }
 
   private var conversationRoots: [Session] {

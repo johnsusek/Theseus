@@ -110,9 +110,6 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``SidebarLayout``
 - ``SidebarStatus``
 - ``ConversationFilter``
-- ``MemoryOrder``
-- ``MemoryGrouping``
-- ``SkillGrouping``
 
 ### Session Status
 

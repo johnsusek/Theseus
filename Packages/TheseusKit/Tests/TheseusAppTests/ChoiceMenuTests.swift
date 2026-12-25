@@ -19,24 +19,24 @@ struct ChoiceMenuTests {
   }
 
   @Test func itemsWithNoTargetGoAlongTheResponderChain() {
-    let items = choiceItems(MemoryGrouping.self, action: #selector(Target.pick(_:)))
+    let items = choiceItems(SidebarStyle.Grouping.self, action: #selector(Target.pick(_:)))
 
-    #expect(items.map(\.tag) == MemoryGrouping.allCases.map(\.rawValue))
+    #expect(items.map(\.tag) == SidebarStyle.Grouping.allCases.map(\.rawValue))
     #expect(items.allSatisfy { $0.target == nil })
   }
 
   @Test func theMenuHasASortSectionOnlyWithOrderItems() {
-    let order = choiceItems(MemoryOrder.self, action: #selector(Target.pick(_:)))
-    let grouping = choiceItems(MemoryGrouping.self, action: #selector(Target.pick(_:)))
+    let order = Array(choiceItems(SidebarStyle.Order.self, action: #selector(Target.pick(_:))).prefix(2))
+    let grouping = choiceItems(SidebarStyle.Grouping.self, action: #selector(Target.pick(_:)))
     let both = sortAndGroupMenu(title: "Sort", order: order, grouping: grouping)
-    let groupOnly = sortAndGroupMenu(title: "Group", order: [], grouping: choiceItems(SkillGrouping.self, action: #selector(Target.pick(_:))))
+    let groupOnly = sortAndGroupMenu(title: "Group", order: [], grouping: choiceItems(SidebarStyle.Grouping.self, action: #selector(Target.pick(_:))))
 
     #expect(both.title == "Sort")
     #expect(both.items.map(\.isSectionHeader) == [true, false, false, false, true, false, false, false])
     #expect(both.items[3].isSeparatorItem)
     #expect(Array(both.items[1...2]) == order)
     #expect(Array(both.items[5...]) == grouping)
-    #expect(groupOnly.items.map(\.isSectionHeader) == [true, false, false])
-    #expect(groupOnly.items.map(\.tag).suffix(2) == [SkillGrouping.none.rawValue, SkillGrouping.source.rawValue])
+    #expect(groupOnly.items.map(\.isSectionHeader) == [true, false, false, false])
+    #expect(groupOnly.items.map(\.tag).suffix(3) == SidebarStyle.Grouping.allCases.map(\.rawValue))
   }
 }

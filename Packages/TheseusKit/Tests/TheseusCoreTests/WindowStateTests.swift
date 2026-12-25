@@ -88,16 +88,14 @@ struct WindowStateTests {
     picked.showsSidebar = false
     picked.showsViewer = true
     picked.showsHistoryBar = true
-    picked.sidebar.lists = ["sessions", "memories"]
-    picked.sidebar.listHeights = ["sessions": 0.6, "memories": 0.4]
+    picked.sidebar.lists = ["sessions", "library"]
+    picked.sidebar.listHeights = ["sessions": 0.6, "library": 0.4]
     picked.sidebar.sessions.order = .title
     picked.sidebar.sessions.grouping = .status
     picked.sidebar.sessions.showsPrompt = false
     picked.sidebar.sessions.responseLines = 0
     picked.sidebar.showsFilterBar = false
-    picked.sidebar.memoryOrder = .modified
-    picked.sidebar.memoryGrouping = .date
-    picked.sidebar.skillGrouping = .none
+    picked.sidebar.libraryStyle = .list
     let saved = SavedWindows(open: [picked], closed: [window("/b", x: 5)])
     let decoded = try JSONDecoder().decode(SavedWindows.self, from: JSONEncoder().encode(saved))
 
@@ -106,14 +104,14 @@ struct WindowStateTests {
   }
 
   @Test func aWindowSavedWithoutANewerFieldKeepsTheRest() throws {
-    let json = #"{"open": [{"project": "/a", "session": "s", "frame": [[1, 2], [800, 600]], "showsJumpBar": true, "sidebar": {"memoryOrder": 1, "sessions": {"order": 3}}}], "closed": []}"#
+    let json = #"{"open": [{"project": "/a", "session": "s", "frame": [[1, 2], [800, 600]], "showsJumpBar": true, "sidebar": {"libraryStyle": 1, "sessions": {"order": 3}}}], "closed": []}"#
     let state = try #require(try JSONDecoder().decode(SavedWindows.self, from: Data(json.utf8)).open.first)
 
     #expect(state.session == "s")
     #expect(state.frame == CGRect(x: 1, y: 2, width: 800, height: 600))
     #expect(state.showsJumpBar)
     #expect(state.showsSidebar)
-    #expect(state.sidebar.memoryOrder == .modified)
+    #expect(state.sidebar.libraryStyle == .list)
     #expect(state.sidebar.showsFilterBar)
     #expect(state.sidebar.sessions.order == .title)
     #expect(state.sidebar.sessions.responseLines == 2)
@@ -122,7 +120,7 @@ struct WindowStateTests {
   @Test func aCopyKeepsTheSidebarChoices() {
     var front = window("/c")
     front.sidebar.sessions.grouping = .date
-    front.sidebar.memoryOrder = .modified
+    front.sidebar.libraryStyle = .list
 
     #expect(SavedWindows().start(for: "/new", front: [front]).sidebar == front.sidebar)
   }

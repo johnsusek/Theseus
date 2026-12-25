@@ -1,25 +1,10 @@
-/// How the Memories list sorts memories.
-public enum MemoryOrder: Int, CaseIterable, Codable, Sendable {
-  case name, modified
-}
-
-/// How the Memories list splits memories into sections.
-public enum MemoryGrouping: Int, CaseIterable, Codable, Sendable {
-  case none, type, date
-}
-
-/// How the Skills list splits skills into sections.
-public enum SkillGrouping: Int, CaseIterable, Codable, Sendable {
-  case none, source
-}
-
 /// How the Library list draws: an icon grid or rows.
 public enum LibraryStyle: Int, CaseIterable, Codable, Sendable {
   case icons, list
 }
 
 /// A window's sidebar as the View menu and the lists' sort menus set it: the lists stacked in it, the conversations' sort, grouping and
-/// rows, the filter bar, and the memories' and skills' sort and grouping.
+/// rows, the filter bar, and the library's style.
 public struct SidebarChoices: Codable, Equatable, Sendable {
   /// The keys of the lists the sidebar stacks; empty for the conversations alone.
   public var lists: [String] = []
@@ -31,20 +16,14 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
   public var picker = SidebarStyle()
   /// Whether the filter bar shows under the list.
   public var showsFilterBar = true
-  public var memoryOrder = MemoryOrder.name
-  public var memoryGrouping = MemoryGrouping.none
-  public var skillGrouping = SkillGrouping.source
   public var libraryStyle = LibraryStyle.icons
 
-  public init(lists: [String] = [], listHeights: [String: Double] = [:], sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source, libraryStyle: LibraryStyle = .icons) {
+  public init(lists: [String] = [], listHeights: [String: Double] = [:], sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, libraryStyle: LibraryStyle = .icons) {
     self.lists = lists
     self.listHeights = listHeights
     self.sessions = sessions
     self.picker = picker
     self.showsFilterBar = showsFilterBar
-    self.memoryOrder = memoryOrder
-    self.memoryGrouping = memoryGrouping
-    self.skillGrouping = skillGrouping
     self.libraryStyle = libraryStyle
   }
 
@@ -57,9 +36,6 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
     sessions = try container.decode(.sessions, else: sessions)
     picker = try container.decode(.picker, else: picker)
     showsFilterBar = try container.decode(.showsFilterBar, else: showsFilterBar)
-    memoryOrder = try container.decode(.memoryOrder, else: memoryOrder)
-    memoryGrouping = try container.decode(.memoryGrouping, else: memoryGrouping)
-    skillGrouping = try container.decode(.skillGrouping, else: skillGrouping)
     libraryStyle = try container.decode(.libraryStyle, else: libraryStyle)
   }
 }

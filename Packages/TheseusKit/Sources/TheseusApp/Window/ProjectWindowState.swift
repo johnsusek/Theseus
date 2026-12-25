@@ -18,12 +18,9 @@ final class ProjectWindowState {
   /// The conversations pull-down's sort, grouping and filter; it draws rows as the sidebar does.
   var pickerStyle: SidebarStyle
   var showsFilterBar: Bool
-  var memoryOrder: MemoryOrder
-  var memoryGrouping: MemoryGrouping
-  var skillGrouping: SkillGrouping
   var libraryStyle: LibraryStyle
   /// The sidebar's choices together, as the window saves them.
-  var sidebar: SidebarChoices { SidebarChoices(lists: sidebarLists, listHeights: sidebarHeights, sessions: sessionStyle, picker: pickerStyle, showsFilterBar: showsFilterBar, memoryOrder: memoryOrder, memoryGrouping: memoryGrouping, skillGrouping: skillGrouping, libraryStyle: libraryStyle) }
+  var sidebar: SidebarChoices { SidebarChoices(lists: sidebarLists, listHeights: sidebarHeights, sessions: sessionStyle, picker: pickerStyle, showsFilterBar: showsFilterBar, libraryStyle: libraryStyle) }
   @ObservationIgnored private(set) lazy var commands = SessionListCommands(window: self, style: \.sessionStyle)
   @ObservationIgnored private(set) lazy var pickerCommands = SessionListCommands(window: self, style: \.pickerStyle)
 
@@ -49,14 +46,11 @@ final class ProjectWindowState {
     sessionStyle = sidebar.sessions
     pickerStyle = sidebar.picker
     showsFilterBar = sidebar.showsFilterBar
-    memoryOrder = sidebar.memoryOrder
-    memoryGrouping = sidebar.memoryGrouping
-    skillGrouping = sidebar.skillGrouping
     libraryStyle = sidebar.libraryStyle
     guard let discovery else { return }
 
     let git = UncommittedFiles(root: project)
     let files = FileSidebar(root: project, discovery: discovery, projectState: projectState, git: git, bookmarks: bookmarks)
-    container = SidebarContainer(window: self, sessions: SessionSidebar(bookmarks: bookmarks, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, bookmarks: bookmarks), memories: MemorySidebar(project: project, projects: ClaudePaths.configDirectory.appending(path: "projects"), window: self), library: LibrarySidebar(discovery: discovery, window: self, bookmarks: bookmarks), servers: ServerSidebar(servers: servers, bookmarks: bookmarks))
+    container = SidebarContainer(window: self, sessions: SessionSidebar(bookmarks: bookmarks, commands: commands), files: files, triggers: TriggerSidebar(files: discovery, triggers: triggers, bookmarks: bookmarks), library: LibrarySidebar(discovery: discovery, window: self, bookmarks: bookmarks), servers: ServerSidebar(servers: servers, bookmarks: bookmarks))
   }
 }

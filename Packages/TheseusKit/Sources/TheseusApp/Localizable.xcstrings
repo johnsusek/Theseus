@@ -5064,17 +5064,6 @@
         }
       }
     },
-    "sidebar.memories": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Memories"
-          }
-        }
-      }
-    },
     "memories.empty": {
       "extractionState": "manual",
       "localizations": {
