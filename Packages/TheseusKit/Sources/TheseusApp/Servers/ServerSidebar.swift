@@ -12,7 +12,7 @@ final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarLi
 
   init(servers: WindowServers, bookmarks: BookmarkStore) {
     self.servers = servers
-    super.init(label: String(localized: .sidebarRun), empty: String(localized: .sidebarRunNone), headers: .open, opensOn: [.doubleClick, .returnKey], rowSize: .custom, bookmarks: bookmarks, id: \.id)
+    super.init(label: String(localized: .sidebarRun), empty: String(localized: .sidebarRunNone), opensOn: [.doubleClick, .returnKey], rowSize: .custom, bookmarks: bookmarks, id: \.id)
   }
 
   @available(*, unavailable)

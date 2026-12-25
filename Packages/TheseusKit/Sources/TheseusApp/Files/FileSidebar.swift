@@ -57,6 +57,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   private var bookmarkedRows: [BookmarkedFileRow] = []
   private let bookmarksHeader = SidebarHeader(String(localized: .menuBookmarks))
   private let filesHeader = SidebarHeader(String(localized: .sidebarFiles))
+  /// The headers the user closed, by title.
+  private var closedHeaders: Set<String> = []
   let outline = FileOutlineView()
   let panelControl = QuickLook()
   let actions = FileActions()
@@ -217,7 +219,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   private func expandHeaders() {
-    for header in [bookmarksHeader, filesHeader] where outline.row(forItem: header) >= 0 { outline.expandItem(header) }
+    for header in [bookmarksHeader, filesHeader] where outline.row(forItem: header) >= 0 && !closedHeaders.contains(header.title) { outline.expandItem(header) }
   }
 
   // MARK: Added folders
@@ -359,7 +361,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     let before = children(of: item)
     isReloading = true
 
-    if !isFirst, path == rootPath || (item as? FileNode).map(outline.isItemExpanded) == true {
+    // The Files header the user closed reloads its rows as a closed folder does.
+    if !isFirst, item.map(outline.isItemExpanded) ?? (path == rootPath) {
       let children = { [unowned self] (folder: AnyObject?) -> [AnyObject] in children(of: folder) }
       outline.animateChildren(of: item, oldChildren: { $0 === item ? before : children($0) }, newChildren: children) { listings[path] = fresh }
       refreshCells()
@@ -426,6 +429,9 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// tree lacks or hides behind a filter is given up.
   private func continueReveal() {
     guard let path = revealing, var folder = top(of: path) else { return }
+
+    // A reveal opens the Files header the user closed.
+    if folder == rootPath, let rootItem, outline.row(forItem: rootItem) >= 0 { outline.expandItem(rootItem) }
 
     if let added = folderNodes.first(where: { $0.path == folder }) {
       guard outline.row(forItem: added) >= 0 else {
@@ -650,8 +656,6 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
 
-  func outlineView(_ outlineView: NSOutlineView, shouldShowOutlineCellForItem item: Any) -> Bool { !(item is SidebarHeader) }
-
   func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
     IndexSet(indexes.filter { !(outlineView.item(atRow: $0) is SidebarHeader) && !isGap(outlineView.item(atRow: $0)) })
   }
@@ -690,6 +694,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
+    if let header = notification.userInfo?["NSObject"] as? SidebarHeader, !isReloading { closedHeaders.remove(header.title) }
+
     guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
 
     // A folder whose watch failed tries again each time it opens.
@@ -702,6 +708,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
+    if let header = notification.userInfo?["NSObject"] as? SidebarHeader, !isReloading { closedHeaders.insert(header.title) }
+
     guard let node = notification.userInfo?["NSObject"] as? FileNode, !isReloading else { return }
 
     unwatchClosed()

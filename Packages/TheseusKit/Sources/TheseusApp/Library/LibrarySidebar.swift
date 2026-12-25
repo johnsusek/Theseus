@@ -34,7 +34,7 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
   init(discovery: ProjectFiles, window: ProjectWindowState, bookmarks: BookmarkStore) {
     self.discovery = discovery
     self.window = window
-    super.init(label: String(localized: .sidebarLibrary), empty: String(localized: .libraryEmpty), headers: .flat, opensOn: [.doubleClick, .returnKey], bookmarks: bookmarks, id: \.folder.path)
+    super.init(label: String(localized: .sidebarLibrary), empty: String(localized: .libraryEmpty), opensOn: [.doubleClick, .returnKey], bookmarks: bookmarks, id: \.folder.path)
     grid.onOpen = { [unowned self] in onSelect($0) }
     grid.onSelect = { [unowned self] item in
       guard let item else { return outline.deselectAll(nil) }
@@ -42,6 +42,8 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
       select(item.folder.path, waits: false)
     }
     grid.menuItems = { [unowned self] in menuItems(for: $0) }
+    grid.isOpen = { [unowned self] in isHeaderOpen($0) }
+    grid.onToggle = { [unowned self] in setHeader($0, open: $1) }
   }
 
   @available(*, unavailable)
@@ -73,7 +75,8 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
     grid.scroll.isHidden = !icons
     outline.enclosingScrollView?.isHidden = icons
 
-    if icons { grid.select(selectedFolder) }
+    // A header closed or opened in the rows shows so in the icons.
+    if icons { grid.reload(selected: selectedFolder) }
   }
 
   @objc private func pickStyle(_ sender: NSSegmentedControl) {

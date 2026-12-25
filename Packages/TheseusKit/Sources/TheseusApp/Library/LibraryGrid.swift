@@ -16,6 +16,9 @@ final class LibraryGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewD
   /// The selected library item, nil once nothing is selected.
   var onSelect: (Library.Item?) -> Void = { _ in }
   var menuItems: (Library.Item) -> [NSMenuItem] = { _ in [] }
+  /// Whether the section titled so is open; a closed one shows its header alone.
+  var isOpen: (String) -> Bool = { _ in true }
+  var onToggle: (String, Bool) -> Void = { _, _ in }
   private let flow = NSCollectionViewFlowLayout()
   private var sections: [(title: String?, libraryItems: [Library.Item])] = []
 
@@ -27,7 +30,7 @@ final class LibraryGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewD
     flow.itemSize = NSSize(width: Self.settings.itemWidth, height: Self.settings.itemHeight)
     collection.collectionViewLayout = flow
     collection.register(IconGridItem.self, forItemWithIdentifier: IconGridItem.identifier)
-    collection.register(IconGridHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: IconGridHeader.identifier)
+    collection.register(LibraryGridHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: LibraryGridHeader.identifier)
     collection.dataSource = self
     collection.delegate = self
     collection.isSelectable = true
@@ -54,13 +57,18 @@ final class LibraryGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewD
   /// Shows the sections that have library items, with the one in `selected` selected.
   func show(_ shown: [LibrarySidebar.Section], selected: URL?) {
     sections = shown.filter { !$0.rows.isEmpty }.map { ($0.header, $0.rows) }
+    reload(selected: selected)
+  }
+
+  /// Shows each section open or closed as `isOpen` says now, with the one in `selected` selected.
+  func reload(selected: URL?) {
     collection.reloadData()
     select(selected)
   }
 
   /// Selects the library item in `folder` without reporting it, or nothing for nil.
   func select(_ folder: URL?) {
-    for (section, listed) in sections.enumerated() {
+    for (section, listed) in sections.enumerated() where listed.title.map(isOpen) != false {
       guard let item = listed.libraryItems.firstIndex(where: { $0.folder == folder }) else { continue }
 
       let index = IndexPath(item: item, section: section)
@@ -74,7 +82,11 @@ final class LibraryGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewD
 
   private func libraryItem(at index: IndexPath) -> Library.Item { sections[index.section].libraryItems[index.item] }
 
-  func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { sections[section].libraryItems.count }
+  func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
+    guard let title = sections[section].title, !isOpen(title) else { return sections[section].libraryItems.count }
+
+    return 0
+  }
 
   func numberOfSections(in collectionView: NSCollectionView) -> Int { sections.count }
 
@@ -92,19 +104,55 @@ final class LibraryGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewD
   }
 
   func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind, at indexPath: IndexPath) -> NSView {
-    let header = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: IconGridHeader.identifier, for: indexPath)
-    (header as? IconGridHeader)?.title.stringValue = sections[indexPath.section].title ?? ""
-    return header
+    let view = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: LibraryGridHeader.identifier, for: indexPath)
+    guard let header = (view as? LibraryGridHeader)?.header, let title = sections[indexPath.section].title else { return view }
+
+    header.show(title: title)
+    header.isOpen = isOpen(title)
+    header.onToggle = { [unowned self] open in
+      let selected = collection.selectionIndexPaths.first.map { libraryItem(at: $0).folder }
+      onToggle(title, open)
+      collection.reloadSections([indexPath.section])
+      // A closed section's item leaves the selection.
+      select(selected)
+    }
+    return view
   }
 
   func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, referenceSizeForHeaderInSection section: Int) -> NSSize {
     guard sections[section].title != nil else { return NSSize(width: 0, height: Self.inset) }
 
-    return NSSize(width: collectionView.bounds.width, height: IconGridHeader.height)
+    return NSSize(width: collectionView.bounds.width, height: CollapsibleHeader.height)
   }
 
   func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, insetForSectionAt section: Int) -> NSEdgeInsets {
     NSEdgeInsets(top: 0, left: Self.inset, bottom: Self.inset, right: Self.inset)
+  }
+}
+
+/// A Library grid section's header, which closes and opens the section as the list's headers do.
+final class LibraryGridHeader: NSView, NSCollectionViewElement {
+  static let identifier = NSUserInterfaceItemIdentifier("LibraryGridHeader")
+  let header = CollapsibleHeader(leading: 16)
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    header.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(header)
+    NSLayoutConstraint.activate([
+      header.topAnchor.constraint(equalTo: topAnchor),
+      header.leadingAnchor.constraint(equalTo: leadingAnchor),
+      header.trailingAnchor.constraint(equalTo: trailingAnchor)
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("LibraryGridHeader is built in code") }
+
+  /// Clicks off the chevron land on the empty space around the items.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let hit = super.hitTest(point)
+    return hit is NSButton ? hit : nil
   }
 }
 

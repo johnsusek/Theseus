@@ -20,7 +20,7 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
   init(files: ProjectFiles, triggers: Triggers, bookmarks: BookmarkStore) {
     self.files = files
     self.triggers = triggers
-    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), headers: .flat, opensOn: .selection, bookmarks: bookmarks, id: \.id)
+    super.init(label: String(localized: .sidebarTriggers), empty: String(localized: .triggersEmpty), opensOn: .selection, bookmarks: bookmarks, id: \.id)
   }
 
   @available(*, unavailable)

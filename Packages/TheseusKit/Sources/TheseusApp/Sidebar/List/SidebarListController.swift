@@ -8,8 +8,6 @@ enum SidebarHeaderStyle {
   case collapsible
   /// Rows nest under the header, which stays open and shows no disclosure control.
   case open
-  /// The header is a row of its own above its rows.
-  case flat
 }
 
 /// What opens a sidebar list's row.
@@ -270,6 +268,30 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
     return true
   }
 
+  /// Whether the header titled `title` is open, as the user left it.
+  func isHeaderOpen(_ title: String) -> Bool { !collapsed.contains(title) }
+
+  /// Opens or closes the header titled `title` as the user's choice, for a view that draws the same sections outside the outline.
+  func setHeader(_ title: String, open: Bool) {
+    if open {
+      collapsed.remove(title)
+    } else {
+      collapsed.insert(title)
+    }
+
+    guard let header = headers[title] else { return }
+
+    let wasReloading = isReloading
+    isReloading = true
+    defer { isReloading = wasReloading }
+
+    if open {
+      outline.expandItem(header)
+    } else {
+      outline.collapseItem(header)
+    }
+  }
+
   /// Opens or closes every listed row that `matches` and has children, and remembers that as the user's choice.
   func setOpen(_ open: Bool, where matches: (Row) -> Bool) {
     let wasReloading = isReloading
@@ -337,12 +359,7 @@ class SidebarListController<Row>: NSViewController, NSOutlineViewDataSource, NSO
       }
 
       newTop.append(header)
-
-      if headerStyle == .flat {
-        newTop += rows as [AnyObject]
-      } else {
-        newNested[ObjectIdentifier(header)] = rows
-      }
+      newNested[ObjectIdentifier(header)] = rows
     }
 
     items = kept

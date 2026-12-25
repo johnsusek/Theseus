@@ -13,6 +13,8 @@ extension NSOutlineView {
     outlineTableColumn = column
     headerView = nil
     style = .sourceList
+    // A floating group row draws over the first header's top padding, so the gap under that header looks larger than the rest.
+    floatsGroupRows = false
     dataSource = owner
     delegate = owner
     setAccessibilityLabel(label)
