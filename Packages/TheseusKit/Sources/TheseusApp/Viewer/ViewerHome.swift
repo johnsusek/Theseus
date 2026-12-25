@@ -28,12 +28,16 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   var menuForServer: (String) -> NSMenu? = { _ in nil }
   var onPin: (ItemLink) -> Void = { _ in }
   var menuForPin: (ItemLink) -> NSMenu? = { _ in nil }
+  /// The folder of the applet an item shows.
+  var appletFolder: (ViewerItem) -> URL? = { _ in nil }
   let collection = ViewerCollectionView()
   private let scroll = NSScrollView()
   private let placeholder = ViewerPlaceholder()
   private let sizeSlider = NSSlider()
   private let flow = NSCollectionViewFlowLayout()
   private var content = ViewerHomeContent()
+  /// Each listed applet's look by entry key. Its manifest picks it, and `content` does not hold that, so a changed look reloads too.
+  private var appletLooks: [String: AppletIcon.Look] = [:]
   private var sections: [(title: String, entries: [Entry])] = []
   let panelControl = QuickLook()
   private var version = -1
@@ -108,11 +112,13 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   func show(_ content: ViewerHomeContent, thumbnails: ViewerThumbnails) {
     self.thumbnails = thumbnails
-    guard version < 0 || content != self.content else { return refreshThumbnails() }
+    let looks = appletLooks(in: content)
+    guard version < 0 || content != self.content || looks != appletLooks else { return refreshThumbnails() }
 
     // A reload drops the selection, so the icons selected go by what they show and are selected again where they land.
     let selected = Set(collection.selectionIndexPaths.filter { sections.indices.contains($0.section) && sections[$0.section].entries.indices.contains($0.item) }.map { key(of: entry(at: $0)) })
     self.content = content
+    appletLooks = looks
     version = thumbnails.version
     sections = [
       (String(localized: .viewerHomeMods), content.mods.map(Entry.item)),
@@ -155,6 +161,19 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     case .item(let item): "item/" + item.id
     case .server(let server): "server/" + server.name
     }
+  }
+
+  /// The look of each applet the content lists, by entry key.
+  private func appletLooks(in content: ViewerHomeContent) -> [String: AppletIcon.Look] {
+    let pins = content.pinned.compactMap { pin -> (String, URL)? in
+      let folder = URL(filePath: pin.link.key)
+      guard pin.link.kind == .artifact, LocalArtifact.isApplet(folder) else { return nil }
+
+      return (key(of: .pin(pin)), folder)
+    }
+    let items = (content.mods + content.elsewhere).filter { $0.kind == .applet }.compactMap { item in appletFolder(item).map { (key(of: .item(item)), $0) } }
+
+    return Dictionary(pins + items) { first, _ in first }.mapValues(AppletIcon.look(of:))
   }
 
   @objc private func sliderMoved(_ sender: NSSlider) {
@@ -240,7 +259,10 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   }
 
   private func configure(_ cell: ViewerIconItem, at index: IndexPath) {
-    switch entry(at: index) {
+    let listed = entry(at: index)
+    let look = appletLooks[key(of: listed)]
+
+    switch listed {
     case .pin(let pin):
       guard let thumbnails else { return }
 
@@ -253,6 +275,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
         return cell.show(name: file.label, icon: thumbnails.icon(for: file, width: settings.iconSize), toolTip: link.key, settings: settings)
       }
 
+      if let look { return cell.show(name: link.title, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: link.key, settings: settings) }
+
       let symbol = switch link.kind {
       case .artifact: SidebarKind.artifacts.symbol
       case .trigger: SidebarKind.triggers.symbol
@@ -261,6 +285,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       let card = ViewerItem(id: "pin:" + link.id, origin: .opened, address: link.key)
       cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: link.key, settings: settings)
     case .item(let item):
+      if let look { return cell.show(name: item.label, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: item.address, settings: settings) }
+
       guard let thumbnails else { return }
 
       let placeholder = item.kind == .mod ? item.kind.symbolName : nil

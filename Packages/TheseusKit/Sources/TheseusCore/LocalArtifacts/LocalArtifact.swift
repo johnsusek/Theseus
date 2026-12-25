@@ -6,7 +6,7 @@ import TheseusStorage
 /// A folder on disk that Theseus shows: a web artifact at `artifact://<id>/`, named by its `artifact.json`, or an applet, named by its
 /// `applet.json`.
 public struct LocalArtifact: Equatable, Sendable {
-  /// What `artifact.json` or `applet.json` declares: a name, capabilities and a Dock icon.
+  /// What `artifact.json` or `applet.json` declares: a name, capabilities and an applet's icon.
   public struct Manifest: Codable, Equatable, Sendable {
     /// A capability's settings, such as `fetch`'s hosts, which later capabilities read.
     public struct Options: Codable, Equatable, Sendable {
@@ -21,7 +21,7 @@ public struct LocalArtifact: Equatable, Sendable {
     public var name: String
     /// Each declared capability's settings, by capability name; nil when the manifest declares none.
     public var capabilities: [String: Options]?
-    /// An SF Symbol name for a Dock applet's icon, drawn in white on a tile in `tint`.
+    /// An SF Symbol name for the applet's icon, drawn in white on a tile in `tint`.
     public var symbol: String?
     /// One of `AppletTint`'s names.
     public var tint: String?
@@ -33,9 +33,6 @@ public struct LocalArtifact: Equatable, Sendable {
       self.symbol = symbol
       self.tint = tint
     }
-
-    /// Whether the manifest asks for an icon of its own rather than the template's.
-    public var hasIcon: Bool { symbol != nil || tint != nil }
 
     private enum CodingKeys: String, CodingKey { case name, capabilities, symbol, tint }
 

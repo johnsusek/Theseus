@@ -75,7 +75,7 @@ let package = Package(
       dependencies: [
         "AppletHost", "ClaudeWorkspace", "ConversationKit", "TheseusCore", "TheseusStorage", "TheseusUI", "ToolPages", "Triggers", "Usage", .product(name: "ClaudeEngine", package: "ClaudeEngine")
       ],
-      resources: [.process("Localizable.xcstrings"), .process("Resources/AppletGuide.md"), .process("Resources/AppletTemplate.icns")]
+      resources: [.process("Localizable.xcstrings"), .process("Resources/AppletGuide.md")]
     ),
     // The views of the desktop widgets, which the widget extension links.
     .target(name: "WidgetViews", dependencies: ["StatsSnapshot"], resources: [.process("Widgets.xcstrings")]),

@@ -100,6 +100,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       return menu
     }
     content.home.onPin = { [unowned self] link in viewer?.conversation.projectWindow.open(link) }
+    content.home.appletFolder = { [unowned self] item in viewer?.appletFolder(item) }
     content.home.menuForPin = { [unowned self] link in
       let menu = NSMenu()
 

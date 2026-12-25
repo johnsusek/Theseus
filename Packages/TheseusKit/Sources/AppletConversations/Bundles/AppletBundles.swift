@@ -1,6 +1,7 @@
 import AppKit
 import AppletHost
 import TheseusCore
+import TheseusUI
 
 /// The applets' bundles in ~/Applications/Theseus Applets, which the agent writes from Theseus.app's stub and the manifest's icon. At
 /// launch it writes again every bundle that this Theseus would write differently; one the person deleted is made again only when they
@@ -30,7 +31,7 @@ final class AppletBundles {
       do {
         guard let record = try AppletBundle.record(of: folder), FileManager.default.fileExists(atPath: record.bundle) else { continue }
 
-        let source = try source(for: folder, drawn: drawIcon(of: folder))
+        let source = try source(for: folder, icns: drawIcon(of: folder).icns)
 
         if try AppletBundle.isStale(record, for: source) {
           _ = try await AppletBundle.write(source, at: record.bundleURL, folder: folder)
@@ -47,7 +48,7 @@ final class AppletBundles {
     var record = try AppletBundle.record(of: folder)
 
     if record.map({ !FileManager.default.fileExists(atPath: $0.bundle) }) ?? true {
-      let source = try source(for: folder, drawn: drawIcon(of: folder))
+      let source = try source(for: folder, icns: drawIcon(of: folder).icns)
 
       try FileManager.default.createDirectory(at: AppletBundle.folder, withIntermediateDirectories: true)
       record = try await AppletBundle.write(source, at: record?.bundleURL ?? AppletBundle.bundleURL(name: source.name, id: source.id), folder: folder)
@@ -68,10 +69,10 @@ final class AppletBundles {
   /// hash for the host's next listener, and sets the running applet's Dock tile. Does nothing when the icon is the one the bundle has.
   /// Returns what is wrong with the symbol or tint, whose icon is then the template's.
   func updateIcon(of folder: URL) async throws -> [String] {
-    let drawn = drawIcon(of: folder)
+    let drawn = try drawIcon(of: folder)
     guard let record = try AppletBundle.record(of: folder), FileManager.default.fileExists(atPath: record.bundle) else { return drawn.problems }
 
-    let source = try source(for: folder, drawn: drawn)
+    let source = try source(for: folder, icns: drawn.icns)
     guard try AppletBundle.isStale(record, for: source) else { return drawn.problems }
 
     _ = try await AppletBundle.write(source, at: record.bundleURL, folder: folder)
@@ -83,8 +84,8 @@ final class AppletBundles {
     return drawn.problems
   }
 
-  /// The icon the applet's manifest asks for. A symbol or tint that does not exist is logged and gives the template look.
-  private func drawIcon(of folder: URL) -> AppletIcon.Drawn {
+  /// The icon the applet's manifest asks for, as icns, and what is wrong with its symbol or tint, which is logged and gives the template.
+  private func drawIcon(of folder: URL) throws -> (icns: Data, problems: [String]) {
     var manifest = LocalArtifact.Manifest(name: "")
 
     do {
@@ -93,25 +94,21 @@ final class AppletBundles {
       log.error("Applet manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
     }
 
-    let drawn = AppletIcon.draw(for: manifest)
+    let (look, problems) = AppletIcon.look(for: manifest)
 
-    for problem in drawn.problems { log.error("Applet \(AppletBundle.id(of: folder), privacy: .public) icon: \(problem, privacy: .public)") }
+    for problem in problems { log.error("Applet \(AppletBundle.id(of: folder), privacy: .public) icon: \(problem, privacy: .public)") }
 
-    return drawn
+    return (try AppletIcon.icns(look), problems)
   }
 
   /// What the applet's bundle is written from now: Theseus.app's stub, and the manifest's icon or the template's.
-  private func source(for folder: URL, drawn: AppletIcon.Drawn) throws -> AppletBundle.Source {
+  private func source(for folder: URL, icns: Data) throws -> AppletBundle.Source {
     let stub = theseus.appending(path: "Contents/Resources/AppletStub")
     guard FileManager.default.fileExists(atPath: stub.path) else { throw ToolFailure("Theseus has no AppletStub in its Resources.") }
-    guard let template = Bundle.module.url(forResource: "AppletTemplate", withExtension: "icns") else { throw ToolFailure("The agent has no AppletTemplate.icns in its Resources.") }
 
-    var icon = template
+    let icon = FileManager.default.temporaryDirectory.appending(path: "\(AppletBundle.id(of: folder))-AppIcon.icns")
 
-    if let icns = drawn.icns {
-      icon = FileManager.default.temporaryDirectory.appending(path: "\(AppletBundle.id(of: folder))-AppIcon.icns")
-      try icns.write(to: icon)
-    }
+    try icns.write(to: icon)
 
     let info = Bundle(url: theseus)?.infoDictionary
 

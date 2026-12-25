@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// Fills the Bookmarks menu below its commands when it opens: a section per project with bookmarks, the front window's project first.
 @MainActor
@@ -44,6 +45,8 @@ public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
 
   private static func image(_ link: ItemLink, path: String?) -> NSImage? {
     if link.kind == .file, let path { return NSWorkspace.shared.icon(forFile: path).copy() as? NSImage }
+
+    if link.kind == .artifact, let path, LocalArtifact.isApplet(URL(filePath: path)) { return AppletIcon.image(of: URL(filePath: path), points: 16).copy() as? NSImage }
 
     return NSImage(systemSymbolName: link.symbol, accessibilityDescription: nil)
   }

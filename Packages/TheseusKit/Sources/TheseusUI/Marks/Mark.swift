@@ -20,6 +20,8 @@ package struct Mark: Equatable {
   package var motion: Motion
   package var size: Double
   package var label: String?
+  /// A picture shown in place of the symbol, such as an applet's icon.
+  package var picture: NSImage?
 
   package init(symbol: String, tint: NSColor = .secondaryLabelColor, value: Double? = nil, draws: Bool = false, motion: Motion = .still, size: Double = 13.0, label: String? = nil) {
     self.symbol = symbol
@@ -34,7 +36,15 @@ package struct Mark: Equatable {
   /// A dot, such as an unread session's or a changed file's.
   package static func dot(_ tint: NSColor, label: String?) -> Mark { Mark(symbol: "circle.fill", tint: tint, size: dotSize, label: label) }
 
+  /// A picture in place of a symbol, drawn at its own size.
+  package init(picture: NSImage, label: String?) {
+    self.init(symbol: "", label: label)
+    self.picture = picture
+  }
+
   package var image: NSImage? {
+    if let picture { return picture }
+
     let configuration = NSImage.SymbolConfiguration(pointSize: size, weight: .regular).applying(NSImage.SymbolConfiguration(hierarchicalColor: tint)).applying(NSImage.SymbolConfiguration(variableValueMode: draws ? .draw : .color))
     let image = value.map { NSImage(systemSymbolName: symbol, variableValue: $0, accessibilityDescription: label) } ?? NSImage(systemSymbolName: symbol, accessibilityDescription: label)
     return image?.withSymbolConfiguration(configuration)

@@ -4,6 +4,13 @@ import TheseusUI
 
 extension ListedArtifact {
   var kindTitle: String { artifact.isApplet ? String(localized: .projectsArtifactsKindApplet) : String(localized: .projectsArtifactsKindPage) }
+
+  /// An applet's icon, or a page's symbol.
+  @MainActor var mark: Mark {
+    guard artifact.isApplet else { return Mark(symbol: "doc.richtext", label: kindTitle) }
+
+    return Mark(picture: AppletIcon.image(for: artifact.manifest, points: 16), label: kindTitle)
+  }
 }
 
 extension PaneTable where Row == ListedArtifact {
@@ -15,7 +22,7 @@ extension PaneTable where Row == ListedArtifact {
     let columns: [PaneColumn<ListedArtifact>] = [
       .check("on", on, label: on) { applet($0).map { entry in (entry.isOn ? .on : .off, entry.state != .unapproved) } },
       .name(ArtifactColumn.name.rawValue, String(localized: .projectsArtifactsColumnName), width: 220, minimum: 140, fills: false, sortsAscending: ArtifactColumn.name.startsAscending) { listed in
-        (listed.name, Mark(symbol: listed.artifact.isApplet ? "app.dashed" : "doc.richtext", label: listed.kindTitle))
+        (listed.name, listed.mark)
       },
       .text(ArtifactColumn.project.rawValue, String(localized: .projectsColumnProject), width: 220, minimum: 100, fills: true, sortsAscending: ArtifactColumn.project.startsAscending, tip: { (($0.projectPath ?? $0.folder).path as NSString).abbreviatingWithTildeInPath }) { $0.projectName ?? String(localized: .projectsArtifactsLibrary) },
       .text(ArtifactColumn.kind.rawValue, String(localized: .projectsArtifactsColumnKind), width: 60, sortsAscending: ArtifactColumn.kind.startsAscending) { $0.kindTitle },

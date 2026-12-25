@@ -34,9 +34,13 @@ Claude's page tools and `show_applet` read and open only an applet you let Claud
 
 ```json
 {
-  "name": "Tip Calculator"
+  "name": "Tip Calculator",
+  "symbol": "percent",
+  "tint": "green"
 }
 ```
+
+`symbol` is an SF Symbol name and `tint` is one of red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown or gray. Together they draw the applet's icon, which shows in its Viewer tab, the Artifacts list, search, bookmarks, the start page and the Dock. Without them the icon is a gray tile with a dashed outline.
 
 3. Add Swift files. One of them declares `struct Main: Applet`, whose body lists the applet's tabs:
 
@@ -162,7 +166,7 @@ Xcode or the Command Line Tools must be installed, because applets are compiled 
 
 Show Claude (Option-Command-K, or the Claude button in the toolbar) brings the panel back.
 
-Claude picks an SF Symbol and a color for the applet, and the Dock icon updates to match.
+Claude picks an SF Symbol and a color for the applet, and its icon updates to match.
 
 ### Two kinds of request
 

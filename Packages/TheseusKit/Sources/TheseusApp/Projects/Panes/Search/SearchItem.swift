@@ -116,7 +116,7 @@ enum SearchItem {
     case .conversation(let session): SessionMark(session)?.mark
     case .message: Mark(symbol: "text.bubble")
     case .bookmark(let bookmark): Mark(symbol: bookmark.isMissing ? "exclamationmark.triangle" : bookmark.link.symbol, label: bookmark.isMissing ? String(localized: .bookmarkMissing(name: bookmark.title)) : nil)
-    case .artifact(let listed, _): Mark(symbol: listed.artifact.isApplet ? "app.dashed" : "doc.richtext", label: listed.kindTitle)
+    case .artifact(let listed, _): listed.mark
     case .server(let server): server.mark
     case .trigger(let trigger): trigger.item.mark(agentOn: trigger.agentOn)
     case .config(let section, _): Mark(symbol: section.symbol, label: section.title)

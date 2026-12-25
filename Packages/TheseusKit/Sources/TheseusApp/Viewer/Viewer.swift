@@ -16,8 +16,9 @@ final class Viewer: NSObject {
   var tabs = ViewerTabs()
   /// The pins the strip showed when they last changed, only to tell which ones left.
   private var shownPins: [ViewerEntry] = []
-  /// The icons of the open and pinned files' tabs by tab id, since a file's icon is a new image each time it is read.
-  private var fileIcons: [String: NSImage] = [:]
+  /// The icons of the open and pinned file and applet tabs by tab id, since a file's icon is a new image each time it is read and an
+  /// applet's needs its manifest read. An applet's is read again when the runtime's revision changes.
+  private var tabIcons: [String: NSImage] = [:]
   /// Whether each open or pinned tab offers a reload button, as of the artifact runtime's `reloadRevision`, since telling it for a
   /// applet reads its manifest.
   private var reloadable: [String: Bool] = [:]
@@ -206,7 +207,7 @@ final class Viewer: NSObject {
   /// Brings the saved state and the view in line.
   func refresh() {
     let open = Set(tabIds)
-    fileIcons = fileIcons.filter { open.contains($0.key) }
+    tabIcons = tabIcons.filter { open.contains($0.key) }
     reloadable = reloadable.filter { open.contains($0.key) }
     viewController.strip.editsSelectedTab = selected?.kind.isInternal != true
 
@@ -249,6 +250,7 @@ final class Viewer: NSObject {
 
     if runtime.revision != reloadRevision {
       reloadable = [:]
+      tabIcons = tabIcons.filter { $0.key.hasPrefix("file:") }
       reloadRevision = runtime.revision
     }
 
@@ -258,8 +260,13 @@ final class Viewer: NSObject {
     var icon = TabItem.Icon.symbol(item.kind.symbolName)
 
     if item.kind == .file {
-      let image = fileIcons[id] ?? NSWorkspace.shared.icon(forFile: item.address)
-      fileIcons[id] = image
+      let image = tabIcons[id] ?? NSWorkspace.shared.icon(forFile: item.address)
+      tabIcons[id] = image
+      icon = .image(image)
+    }
+
+    if item.kind == .applet, let image = tabIcons[id] ?? appletFolder(item).map({ AppletIcon.image(of: $0, points: 16) }) {
+      tabIcons[id] = image
       icon = .image(image)
     }
 

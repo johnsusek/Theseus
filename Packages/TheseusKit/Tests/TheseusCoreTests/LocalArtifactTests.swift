@@ -34,8 +34,7 @@ import Testing
     let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(LocalArtifact.Manifest(name: "Pantry"))) as? [String: String])
 
     #expect(decoded == manifest)
-    #expect(decoded.hasIcon)
-    #expect(plain.symbol == nil && plain.tint == nil && !plain.hasIcon)
+    #expect(plain.symbol == nil && plain.tint == nil)
     #expect(json == ["name": "Pantry"])
   }
 
