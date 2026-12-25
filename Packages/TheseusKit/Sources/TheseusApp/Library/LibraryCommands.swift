@@ -4,9 +4,9 @@ import TheseusUI
 
 /// Add to Dock, Undo Send, Allow Claude, Show Source and Remove for an applet: the one a menu item names by its tab id or
 /// folder, or for the menu bar, the one the sidebar shows or the Viewer has selected. Menu bar items reach a conversation's commands
-/// through its window, beside its Viewer; the menus of a tab, a page and the Artifacts list target them.
+/// through its window, beside its Viewer; the menus of a tab, a page and the Library list target them.
 @MainActor
-final class ArtifactCommands: NSObject, NSMenuItemValidation {
+final class LibraryCommands: NSObject, NSMenuItemValidation {
   private unowned let viewer: Viewer
   private let services: AppServices
 
@@ -15,7 +15,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     self.services = services
   }
 
-  /// The commands that apply to the artifact in `folder`, shown on the tab `tabId` when they come from one.
+  /// The commands that apply to the library item in `folder`, shown on the tab `tabId` when they come from one.
   func menuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
     let actions: [(LocalizedStringResource, Selector)] = [
       (.appletDockMenu, #selector(addToDock(_:))),
@@ -39,7 +39,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     if let folder = represented as? URL { return folder }
     if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
 
-    if let sidebar = viewer.projectWindow.split.container, sidebar.holdsKeyboard(.artifacts), let folder = sidebar.artifacts.selectedFolder { return folder }
+    if let sidebar = viewer.projectWindow.split.container, sidebar.holdsKeyboard(.library), let folder = sidebar.library.selectedFolder { return folder }
 
     return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
   }
@@ -87,7 +87,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     }
   }
 
-  /// Vouches again for an artifact whose sources changed outside Claude, so Claude can read and control it.
+  /// Vouches again for a library item whose sources changed outside Claude, so Claude can read and control it.
   @objc func vouchForApplet(_ sender: Any?) {
     guard let folder = folder(sender) else { return }
 
@@ -117,7 +117,7 @@ final class ArtifactCommands: NSObject, NSMenuItemValidation {
     do {
       try services.appletInstaller.removeLinkedApplet(folder)
 
-      let applet = LocalArtifact.id(for: folder)
+      let applet = Library.Item.id(for: folder)
 
       for viewer in services.windows.viewers { viewer.closeApplet(applet) }
     } catch {

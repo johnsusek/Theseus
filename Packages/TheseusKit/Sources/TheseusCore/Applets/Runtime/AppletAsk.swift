@@ -1,7 +1,7 @@
 import ClaudeEngine
 import Foundation
 
-/// Answers an applet's `theseus.ask` with one confined turn. Each applet gets `ArtifactRegistry.dailyAsks` calls a day, counted in the
+/// Answers an applet's `theseus.ask` with one confined turn. Each applet gets `LibraryRegistry.dailyAsks` calls a day, counted in the
 /// registry.
 @MainActor
 package final class AppletAsk {
@@ -11,7 +11,7 @@ package final class AppletAsk {
   package init() {}
 
   /// Asks for the applet in `folder`, once `spend` has counted the call against the applet's day in the registry.
-  package func ask(_ prompt: String, for folder: URL, spend: () throws -> ArtifactRegistry.AskOutcome) async throws -> String {
+  package func ask(_ prompt: String, for folder: URL, spend: () throws -> LibraryRegistry.AskOutcome) async throws -> String {
     guard prompt.utf8.count <= 64 << 10 else { throw ToolFailure("ask(_:) takes at most 64 KB of text.") }
     let path = folder.standardizedFileURL.path
     guard inFlight.insert(path).inserted else { throw ToolFailure("This applet already has a question in progress.") }
@@ -19,7 +19,7 @@ package final class AppletAsk {
 
     switch try spend() {
     case .counted: break
-    case .spent: throw ToolFailure("This applet has asked \(ArtifactRegistry.dailyAsks) questions today, its daily limit.")
+    case .spent: throw ToolFailure("This applet has asked \(LibraryRegistry.dailyAsks) questions today, its daily limit.")
     case .unrecorded: throw ToolFailure("The applet is not running.")
     }
 

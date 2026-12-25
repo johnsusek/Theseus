@@ -8,14 +8,14 @@ extension AppServices {
   /// in the Dock. The agent forks the conversation that last showed the applet into the applet's panel and asks the fork to write
   /// CLAUDE.md; an applet no conversation showed gets no conversation.
   func addToDock(_ folder: URL) async throws {
-    let folder = LocalArtifact.canonicalFolder(folder)
+    let folder = Library.Item.canonicalFolder(folder)
     let source = sessionStores.shownApplets.session(for: folder).flatMap { workspace.session($0) }
-    let applet = LocalArtifact.id(for: folder)
+    let applet = Library.Item.id(for: folder)
     var kept = folder
 
     // A library entry stays where it is and keeps its approval; only its process in Theseus ends.
-    if LocalArtifacts.isInLibrary(folder) {
-      applets.stop(ArtifactRegistry.key(for: folder))
+    if Library.isInAppletLibrary(folder) {
+      applets.stop(LibraryRegistry.key(for: folder))
     } else {
       let sources = applets.trust.vouchedSources(of: folder)
 

@@ -8,7 +8,7 @@ import ToolPages
 
 /// The host tools that show a web artifact or an applet and change an applet's data or code.
 @MainActor
-enum ArtifactTools {
+enum LibraryTools {
   /// How to write an applet, which show_applet shows, as the theseus server's instructions.
   static let guide = """
     - An applet is a folder with an applet.json and Swift files, anywhere in the project, or in ~/Library/Application Support/Theseus/Applets/<name>/applet/ for every project. Theseus compiles it, subfolders included, and runs it in a sandboxed process with no access to the user's files, and no network unless it has the internet capability. applet.json names it and draws its icon: `{"name": "Pantry", "icon": {"symbol": "basket.fill", "background": "green"}}`; give every applet an icon with at least those two. `icon` also takes `rendering` (monochrome, hierarchical, palette or multicolor), `colors` (the symbol's, up to three for palette; white by default, near-black on light tiles), `gradient` (true), `variable` (0 to 1) with `variableMode` (color or draw), and `scale` (0.5 to 1.5); `background` takes one color or two for a top-to-bottom gradient. A color is red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black or #RRGGBB. One file declares `struct Main: Applet` with a `body` of mounts: `ViewerTab(systemImage: "symbol") { SomeView() }`, a Viewer tab titled with the applet's name unless given a title first. Files `import SwiftUI` and `import TheseusAppletKit`; a view reads `@Environment(\\.theseus) var theseus` and logs with `theseus.log("text")`. It keeps state in JSON files in its folder's `data` subfolder with `@AppletFile("notes") var notes: [Note] = []` (Codable values), which writes `data/notes.json` when set and updates when the file changes on disk, so you can read and edit those files to change what it shows; `@AppletText("notes.md") var text: String` does the same with `data/notes.md`. A folder the user has not approved opens on its approval page, where the user clicks Open and decides whether you may read and control it; once you may, show_applet builds the folder and opens its first tab, and every save builds it again and swaps the running views, which resets their @State. An edit to applet.json stops the applet on an approval page until the user clicks Open, and a change to its sources made other than with your Write or Edit takes it out of your reach until the user allows you again. The tab tools work on its tab as on a page: read_page, find and get_page_text read its accessibility elements, computer clicks, types, scrolls and takes screenshots in the tab's points, and form_input sets a switch, slider, stepper, field or pop-up button by ref. A menu, popover or sheet that a click opens follows the tab's elements in read_page, a menu's items as MenuItem; reach what is in it with a left_click by ref, form_input or keys, since coordinates point only into the tab. read_console_messages returns what the applet logged; navigate, javascript_tool, read_network_requests, file_upload and resize_window work only on web pages. A tool called right after an edit waits for the build, and its reply starts with the compiler's errors when the build failed, which show_applet also reports.
@@ -21,10 +21,10 @@ enum ArtifactTools {
       hostTool("show_artifact", "Shows a web artifact, a folder with an index.html, in the Viewer, giving it an artifact.json naming it when it has none.", HostTools.path, for: session) { [weak services] call, session in
         let folder = try HostTools.existingFile(call, session)
         let conversation = try HostTools.conversation(for: session, services: services)
-        guard !LocalArtifact.isApplet(folder) else { throw ToolFailure("\(folder.path) holds an applet; show_applet shows it.") }
+        guard !Library.Item.isApplet(folder) else { throw ToolFailure("\(folder.path) holds an applet; show_applet shows it.") }
         guard FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) else { throw ToolFailure("\(folder.path) has no index.html; show_applet shows an applet folder.") }
 
-        let artifact = try conversation.services.localArtifacts.open(folder, applet: false)
+        let artifact = try conversation.services.library.open(folder, applet: false)
 
         conversation.showInViewer(.page(artifact.url.absoluteString))
         return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
@@ -34,14 +34,14 @@ enum ArtifactTools {
         let conversation = try HostTools.conversation(for: session, services: services)
         let services = conversation.services
         let runtime = services.applets
-        let isPage = FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path)
-        guard LocalArtifact.isApplet(folder) || !isPage else { throw ToolFailure("\(folder.path) holds a web artifact; show_artifact shows it.") }
+        let isArtifact = FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path)
+        guard Library.Item.isApplet(folder) || !isArtifact else { throw ToolFailure("\(folder.path) holds a web artifact; show_artifact shows it.") }
 
         if AppletBundle.isDocked(folder) {
           // As with any applet, nothing of one the user has not vouched for reaches the reply.
-          guard runtime.trust.isVouched(folder) else { throw ToolFailure("Applet \(LocalArtifact.id(for: folder)) is opened by the user.") }
+          guard runtime.trust.isVouched(folder) else { throw ToolFailure("Applet \(Library.Item.id(for: folder)) is opened by the user.") }
           guard let shown = try await services.appletProcesses.show(folder) else { return HostToolResult("Opened the applet at \(folder.path). It has no Swift files yet, so it shows no window.") }
-          guard runtime.trust.isVouched(folder) else { throw ToolFailure("Applet \(LocalArtifact.id(for: folder)) is opened by the user.") }
+          guard runtime.trust.isVouched(folder) else { throw ToolFailure("Applet \(Library.Item.id(for: folder)) is opened by the user.") }
 
           let windows = shown.contents.windows
           let lines = windows.isEmpty
@@ -52,7 +52,7 @@ enum ArtifactTools {
           return HostToolResult("\(failed)Opened the applet \(shown.name) from \(folder.path) in its own process.\n" + (lines.isEmpty ? "It declares no window." : "It declares:\n" + lines.joined(separator: "\n")))
         }
 
-        let applet = try services.localArtifacts.open(folder, applet: true)
+        let applet = try services.library.open(folder, applet: true)
 
         services.sessionStores.shownApplets.record(applet.folder, session: session.id)
 
@@ -93,7 +93,7 @@ enum ArtifactTools {
           return HostToolResult(try await runtime.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.projectWindow))
         } catch where !runtime.trust.isVouched(folder) {
           log.error("Send to applet failed: \(error.localizedDescription, privacy: .private)")
-          throw ToolFailure("Could not send data to applet \(LocalArtifact.id(for: folder)).")
+          throw ToolFailure("Could not send data to applet \(Library.Item.id(for: folder)).")
         }
       },
       hostTool("edit_applet", "Changes an applet's code as the instruction says, through a separate Claude run that can read and write only the applet's folder, and replies once the applet has rebuilt.", ["applet": ["type": "string", "description": "The applet's folder, absolute or relative to the working directory; the applet selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["applet"], asksPermission: true, for: session) { [weak services] call, session in
@@ -107,7 +107,7 @@ enum ArtifactTools {
           return HostToolResult(try await runtime.changes.edit(folder, instruction: instruction, in: conversation.projectWindow))
         } catch where !runtime.trust.isVouched(folder) {
           log.error("Editing applet failed: \(error.localizedDescription, privacy: .private)")
-          throw ToolFailure("Could not edit applet \(LocalArtifact.id(for: folder)).")
+          throw ToolFailure("Could not edit applet \(Library.Item.id(for: folder)).")
         }
       }
     ]

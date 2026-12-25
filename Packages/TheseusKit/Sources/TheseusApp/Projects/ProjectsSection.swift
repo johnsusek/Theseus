@@ -3,7 +3,7 @@ import AppKit
 /// The sidebar rows under Conversations, each showing its own pane in their place: what the projects hold and run, then what Claude
 /// is configured with.
 public enum ProjectsSection: String, CaseIterable, Sendable {
-  case bookmarks, artifacts, run, triggers, search
+  case bookmarks, library, run, triggers, search
   case skills, agents, memories, instructions, plugins, mcpServers, hooks, permissions, doctor, coach
 
   /// The rows under the Configuration header.
@@ -16,7 +16,7 @@ public enum ProjectsSection: String, CaseIterable, Sendable {
     switch self {
     case .bookmarks: String(localized: .projectsSectionBookmarks)
     case .search: String(localized: .projectsSectionSearch)
-    case .artifacts: String(localized: .projectsSectionArtifacts)
+    case .library: String(localized: .projectsSectionLibrary)
     case .run: String(localized: .projectsSectionRun)
     case .triggers: String(localized: .projectsSectionTriggers)
     case .skills: String(localized: .projectsSectionSkills)
@@ -36,7 +36,7 @@ public enum ProjectsSection: String, CaseIterable, Sendable {
     switch self {
     case .bookmarks: "bookmark"
     case .search: "magnifyingglass"
-    case .artifacts: "fossil.shell"
+    case .library: "fossil.shell"
     case .run: "play"
     case .triggers: "bolt"
     case .skills: "graduationcap"
@@ -60,8 +60,8 @@ extension ProjectsWindowController {
       return ProjectsBookmarksPane(services: services)
     case .search:
       return ProjectsSearchPane(services: services)
-    case .artifacts:
-      return ProjectsArtifactsPane(services: services)
+    case .library:
+      return ProjectsLibraryPane(services: services)
     case .run:
       return ProjectsServersPane(services: services)
     case .triggers:

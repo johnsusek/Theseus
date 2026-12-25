@@ -1,6 +1,6 @@
 import Foundation
 
-extension LocalArtifact.Manifest {
+extension Library.Item.Manifest {
   /// What `applet.json`'s `icon` asks for, as written; `AppletIcon` checks the values and reports what is wrong with them.
   public struct Icon: Codable, Equatable, Hashable, Sendable {
     /// An SF Symbol name.

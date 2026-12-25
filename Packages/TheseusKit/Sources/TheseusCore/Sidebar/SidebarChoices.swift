@@ -13,8 +13,8 @@ public enum SkillGrouping: Int, CaseIterable, Codable, Sendable {
   case none, source
 }
 
-/// How the artifacts list draws: an icon grid or rows.
-public enum ArtifactStyle: Int, CaseIterable, Codable, Sendable {
+/// How the Library list draws: an icon grid or rows.
+public enum LibraryStyle: Int, CaseIterable, Codable, Sendable {
   case icons, list
 }
 
@@ -34,9 +34,9 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
   public var memoryOrder = MemoryOrder.name
   public var memoryGrouping = MemoryGrouping.none
   public var skillGrouping = SkillGrouping.source
-  public var artifactStyle = ArtifactStyle.icons
+  public var libraryStyle = LibraryStyle.icons
 
-  public init(lists: [String] = [], listHeights: [String: Double] = [:], sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source, artifactStyle: ArtifactStyle = .icons) {
+  public init(lists: [String] = [], listHeights: [String: Double] = [:], sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source, libraryStyle: LibraryStyle = .icons) {
     self.lists = lists
     self.listHeights = listHeights
     self.sessions = sessions
@@ -45,7 +45,7 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
     self.memoryOrder = memoryOrder
     self.memoryGrouping = memoryGrouping
     self.skillGrouping = skillGrouping
-    self.artifactStyle = artifactStyle
+    self.libraryStyle = libraryStyle
   }
 
   /// Every field reads its default here, so choices saved before a field existed keep the rest.
@@ -60,6 +60,6 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
     memoryOrder = try container.decode(.memoryOrder, else: memoryOrder)
     memoryGrouping = try container.decode(.memoryGrouping, else: memoryGrouping)
     skillGrouping = try container.decode(.skillGrouping, else: skillGrouping)
-    artifactStyle = try container.decode(.artifactStyle, else: artifactStyle)
+    libraryStyle = try container.decode(.libraryStyle, else: libraryStyle)
   }
 }

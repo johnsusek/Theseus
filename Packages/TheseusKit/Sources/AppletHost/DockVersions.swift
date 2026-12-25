@@ -47,15 +47,15 @@ extension DockHost {
 
   private func restore(_ applet: DockApplet, to id: String) async throws {
     let folder = applet.folder
-    let key = ArtifactRegistry.key(for: folder)
+    let key = LibraryRegistry.key(for: folder)
     let wasVouched = decisions.readable?.isVouched(folder) ?? false
 
     try await queued(applet) { try await AppletVersions(folder: folder).restore(id) }
 
     // The person chose the version, so an applet they vouched for keeps the vouch with the sources it brings back.
     if wasVouched {
-      let sources = try LocalArtifact.sourceHashes(in: folder)
-      guard decisions.edit({ $0.artifacts[key, default: .init()].vouch = sources }) else { throw ToolFailure(decisions.notice ?? "The applet's record could not be saved.") }
+      let sources = try Library.Item.sourceHashes(in: folder)
+      guard decisions.edit({ $0.entries[key, default: .init()].vouch = sources }) else { throw ToolFailure(decisions.notice ?? "The applet's record could not be saved.") }
     }
 
     // A restore during a turn rebuilds too, since the person asked for it.

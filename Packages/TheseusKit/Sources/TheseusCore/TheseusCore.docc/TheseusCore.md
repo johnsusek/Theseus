@@ -260,18 +260,21 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``AppletDownload``
 - ``AppletImport``
 
-### Local Artifacts
+### Library
 
-- ``LocalArtifact``
-- ``LocalArtifacts``
+- ``Library``
+- ``Library/Item``
+- ``LibraryRegistry``
+- ``ManifestCheck``
+- ``LibraryDiscovery``
+- ``libraryChanges(in:)``
+- ``libraryItems(_:matching:)``
+
+### Artifacts
+
 - ``ArtifactRoutes``
 - ``ArtifactReply``
 - ``ArtifactDataLimits``
-- ``ArtifactRegistry``
-- ``ManifestCheck``
-- ``ArtifactDiscovery``
-- ``artifactChanges(in:)``
-- ``artifacts(_:matching:)``
 
 ### Servers and Tasks
 

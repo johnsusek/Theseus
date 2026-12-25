@@ -1,12 +1,12 @@
 import Foundation
 
 /// A Viewer tab of an applet: `mount://<applet id>/<mount id>`. An empty mount id names the applet's first
-/// Viewer tab, which is what the Artifacts list and `show_applet` open.
+/// Viewer tab, which is what the Library list and `show_applet` open.
 public struct MountAddress: Hashable, Sendable {
   /// The URL scheme of applet mounts.
   public static let scheme = "mount"
 
-  /// The applet's id, as `LocalArtifact.id(for:)` makes it.
+  /// The applet's id, as `Library.Item.id(for:)` makes it.
   public let applet: String
   /// The mount's id, empty for the applet's first Viewer tab.
   public let mount: String

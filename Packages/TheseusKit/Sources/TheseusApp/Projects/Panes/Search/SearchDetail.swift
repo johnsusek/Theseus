@@ -4,21 +4,21 @@ import TheseusCore
 import TheseusUI
 
 /// What shows under the Search results for the selected thing, as its own section shows it: a conversation's transcript, at the turn
-/// for a message and the latest run's for a trigger, an artifact's page, a server's or task's output or a configuration item's file.
+/// for a message and the latest run's for a trigger, a library item's page, a server's or task's output or a configuration item's file.
 /// A bookmark shows nothing.
 final class SearchDetail: NSViewController {
   private let services: AppServices
   private let conversation: ConversationPreview
-  private let artifact: ArtifactPage
+  private let preview: LibraryPreview
   private let server = ServerOutput()
   private let config = ConfigDetail()
 
   init(services: AppServices) {
     self.services = services
     conversation = ConversationPreview(services: services, placeholder: String(localized: .projectsSearchNone))
-    artifact = ArtifactPage(services: services)
+    preview = LibraryPreview(services: services)
     super.init(nibName: nil, bundle: nil)
-    artifact.onOpen = { [services] in services.open($0) }
+    preview.onOpen = { [services] in services.open($0) }
   }
 
   @available(*, unavailable)
@@ -27,7 +27,7 @@ final class SearchDetail: NSViewController {
   override func loadView() {
     view = NSView()
 
-    for child in [conversation, artifact, server, config] as [NSViewController] { embed(child) }
+    for child in [conversation, preview, server, config] as [NSViewController] { embed(child) }
 
     show(nil)
   }
@@ -37,7 +37,7 @@ final class SearchDetail: NSViewController {
     loadViewIfNeeded()
     var sessions: [Session] = []
     var turn: Int?
-    var listed: ListedArtifact?
+    var listed: ListedLibraryItem?
     var shown: ProjectsServer?
     var row: ConfigRow?
 
@@ -51,7 +51,7 @@ final class SearchDetail: NSViewController {
       }
     case .trigger(let trigger):
       sessions = trigger.latestSession.flatMap(services.workspace.session).map { [$0] } ?? []
-    case .artifact(let found, _):
+    case .libraryItem(let found, _):
       listed = found
     case .server(let found):
       shown = found
@@ -63,10 +63,10 @@ final class SearchDetail: NSViewController {
 
     // A selected thing with no conversation leaves the pane blank rather than saying nothing is selected.
     conversation.show(sessions, rows: item == nil ? 0 : 1, turn: turn)
-    artifact.show(listed)
+    preview.show(listed)
     server.show(shown)
     config.show(row)
-    artifact.view.isHidden = listed == nil
+    preview.view.isHidden = listed == nil
     server.view.isHidden = shown == nil
     config.view.isHidden = row == nil
     conversation.view.isHidden = listed != nil || shown != nil || row != nil

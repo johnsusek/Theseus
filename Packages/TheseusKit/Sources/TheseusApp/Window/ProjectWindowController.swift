@@ -195,9 +195,9 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.skills.linkTarget = sessionCommands
     keepCurrent(self) { controller in controller.split.container?.skills.follow(controller.workspaceProject?.sessions.compactMap(\.live) ?? []) }
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
-    container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
+    container.library.onSelect = { [unowned self] item in showLibraryItem(item.folder) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
-    container.artifacts.library = { [weak self] in self?.services.applets.libraryApplets ?? [] }
+    container.library.appletLibrary = { [weak self] in self?.services.applets.libraryApplets ?? [] }
     container.memories.session = { [unowned self] id in services.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in services.windows.showConversation(session, in: self) }
   }
@@ -646,15 +646,15 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     current?.showInViewer(.file(URL(filePath: path)))
   }
 
-  /// Lists the artifacts and shows the one in `folder` in the Viewer.
-  func revealArtifact(_ folder: URL) {
-    split.showSidebar(.artifacts)
-    split.container?.artifacts.select(folder.path)
-    showArtifact(folder)
+  /// Shows the Library list and the item in `folder` in the Viewer.
+  func revealLibraryItem(_ folder: URL) {
+    split.showSidebar(.library)
+    split.container?.library.select(folder.path)
+    showLibraryItem(folder)
   }
 
-  /// Registers the artifact so its address resolves, then shows its page, or an applet's first tab.
-  func showArtifact(_ folder: URL) {
+  /// Registers the item so its address resolves, then shows its page, or an applet's first tab.
+  func showLibraryItem(_ folder: URL) {
     // A Dock applet runs only in its own process, so it opens there.
     if AppletBundle.isDocked(folder) {
       Task {
@@ -670,17 +670,17 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard let current else { return }
 
     do {
-      let artifact = try services.localArtifacts.open(folder, applet: LocalArtifact.isApplet(folder))
-      guard artifact.isApplet else { return current.showInViewer(.page(artifact.url.absoluteString)) }
+      let item = try services.library.open(folder, applet: Library.Item.isApplet(folder))
+      guard item.isApplet else { return current.showInViewer(.page(item.url.absoluteString)) }
 
       let runtime = services.applets
 
-      // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
-      guard runtime.trust.approval(of: artifact.folder) != .unapproved else { return viewer.show(runtime.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
+      // An item whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
+      guard runtime.trust.approval(of: item.folder) != .unapproved else { return viewer.show(runtime.address(of: item.folder, mount: ""), title: item.manifest.name) }
 
       Task {
         do {
-          try await current.showApplet(artifact.folder)
+          try await current.showApplet(item.folder)
         } catch {
           log.error("Showing \(folder.path, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
         }

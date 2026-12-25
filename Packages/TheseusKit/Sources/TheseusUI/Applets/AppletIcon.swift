@@ -56,7 +56,7 @@ package enum AppletIcon {
   }
 
   /// The look the manifest asks for, and what is wrong with its icon, which then gives the template.
-  package static func look(for manifest: LocalArtifact.Manifest) -> (look: Look, problems: [String]) {
+  package static func look(for manifest: Library.Item.Manifest) -> (look: Look, problems: [String]) {
     guard let icon = manifest.icon else { return (.template, []) }
 
     var problems: [String] = []
@@ -121,7 +121,7 @@ package enum AppletIcon {
   /// The look of the applet in `folder`. A manifest that does not read gives the template and is logged.
   package static func look(of folder: URL) -> Look {
     do {
-      return look(for: try LocalArtifact.read(folder).manifest).look
+      return look(for: try Library.Item.read(folder).manifest).look
     } catch {
       log.error("Applet manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return .template
@@ -131,7 +131,7 @@ package enum AppletIcon {
   /// The icon of the applet in `folder`, `points` square.
   @MainActor package static func image(of folder: URL, points: Double) -> NSImage { image(look(of: folder), points: points) }
 
-  @MainActor package static func image(for manifest: LocalArtifact.Manifest, points: Double) -> NSImage { image(look(for: manifest).look, points: points) }
+  @MainActor package static func image(for manifest: Library.Item.Manifest, points: Double) -> NSImage { image(look(for: manifest).look, points: points) }
 
   /// The icon `points` square, drawn at whatever scale it is shown, one image per look and size.
   @MainActor package static func image(_ look: Look, points: Double) -> NSImage {

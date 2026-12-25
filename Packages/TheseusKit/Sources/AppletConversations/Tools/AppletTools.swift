@@ -27,7 +27,7 @@ enum AppletTools {
   }()
 
   static func server(for session: Session, agent: AppletAgent) -> HostServer {
-    let folder = LocalArtifact.canonicalFolder(session.workingDirectory)
+    let folder = Library.Item.canonicalFolder(session.workingDirectory)
     let id = AppletBundle.id(of: folder)
 
     let build = hostTool("build", "Builds the applet's Swift files now and loads them into its windows, taking in applet.json, and replies with the compiler's errors or the applet's windows and what its collections hold.", for: session) { [weak agent] _, _ in
@@ -72,14 +72,14 @@ enum AppletTools {
     let items = contents.windows.isEmpty ? Array(contents.tabs.prefix(1)) : contents.windows
 
     return items.enumerated().map { index, item in
-      Window(id: "window-\(index + 1)", title: item.title.isEmpty ? settled.name : item.title, scene: RunnerScene(applet: LocalArtifact.id(for: folder), surface: surface, item: item.id, window: "applet", page: ""))
+      Window(id: "window-\(index + 1)", title: item.title.isEmpty ? settled.name : item.title, scene: RunnerScene(applet: Library.Item.id(for: folder), surface: surface, item: item.id, window: "applet", page: ""))
     }
   }
 
   private static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, in folder: URL, host: DockHost) async throws -> HostToolResult {
     let id = AppletBundle.id(of: folder)
     // Only an applet the person vouched for reaches Claude as page text or pictures; any other may be written by someone else.
-    guard host.decisions.readable?.isVouched(folder) == true else { throw ToolFailure("Claude's page tools are unavailable for applet \(LocalArtifact.id(for: folder)).") }
+    guard host.decisions.readable?.isVouched(folder) == true else { throw ToolFailure("Claude's page tools are unavailable for applet \(Library.Item.id(for: folder)).") }
     guard host.isConnected(id) else { throw ToolFailure("The applet is not running; call build to open it.") }
 
     let settled = try await host.settle(id, evenIfHeld: false)

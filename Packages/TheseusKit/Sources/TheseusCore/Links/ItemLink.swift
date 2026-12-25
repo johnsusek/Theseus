@@ -1,27 +1,27 @@
 import Foundation
 
-/// A thing in a project that can be bookmarked: a conversation, a file or folder, an artifact, a trigger, a launch.json server, a
+/// A thing in a project that can be bookmarked: a conversation, a file or folder, a library item, a trigger, a launch.json server, a
 /// tasks.json task, a web page or a slash command; or a Viewer tab, which is only pinned in the Viewer's strip.
 public struct ItemLink: Codable, Equatable, Sendable {
   /// The sort of thing a link points to.
-  public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page, tab, command }
+  public enum Kind: String, Codable, Sendable { case conversation, file, libraryItem = "artifact", trigger, server, task, page, tab, command }
 
   /// The sort of thing this link points to.
   public var kind: Kind
   /// The project folder's path.
   public var project: String
-  /// A conversation's session id; the absolute path of a file, an artifact's folder or a trigger file; the name of a server or task;
+  /// A conversation's session id; the absolute path of a file, a library item's folder or a trigger file; the name of a server or task;
   /// a page's address; a tab's address or file path; a command's full name, such as `typesafe:typesafe-ai`.
   public var key: String
   /// The thing's name when the link was made, shown where the thing itself can't be read.
   public var title: String
-  /// For a file, artifact or trigger: URL bookmark data, so the link follows a move or rename.
+  /// For a file, library item or trigger: URL bookmark data, so the link follows a move or rename.
   public var fileBookmark: Data?
 
   /// Two links are the same link when their ids match.
   public var id: String { "\(kind.rawValue)|\(project)|\(key)" }
-  /// Whether the link points to something on disk (a file, artifact or trigger) and carries bookmark data.
-  public var isFileBacked: Bool { kind == .file || kind == .artifact || kind == .trigger }
+  /// Whether the link points to something on disk (a file, library item or trigger) and carries bookmark data.
+  public var isFileBacked: Bool { kind == .file || kind == .libraryItem || kind == .trigger }
 
   /// Makes a link with standardized paths. A file-backed link also records bookmark data for `key`, which reads the file system.
   public init(_ kind: Kind, project: URL, key: String, title: String) {
@@ -38,8 +38,8 @@ public struct ItemLink: Codable, Equatable, Sendable {
   /// A file's link, titled with its name.
   public static func file(_ url: URL, project: URL) -> ItemLink { ItemLink(.file, project: project, key: url.path, title: url.lastPathComponent) }
 
-  /// An artifact folder's link with the given title.
-  public static func artifact(_ folder: URL, project: URL, title: String) -> ItemLink { ItemLink(.artifact, project: project, key: folder.path, title: title) }
+  /// A library item folder's link with the given title.
+  public static func libraryItem(_ folder: URL, project: URL, title: String) -> ItemLink { ItemLink(.libraryItem, project: project, key: folder.path, title: title) }
 
   /// A slash command's link, keyed by its full name and titled with the name after its last colon.
   public static func command(_ skill: Skill, project: URL) -> ItemLink { ItemLink(.command, project: project, key: skill.name, title: skill.title) }

@@ -23,9 +23,9 @@ public enum HostTools {
   static let serverName = "theseus"
 
   public static func servers(for session: Session, services: AppServices) -> [HostServer] {
-    let tools = ViewerTools.tools(for: session, services: services) + ArtifactTools.tools(for: session, services: services) + SessionTools.tools(for: session, services: services)
+    let tools = ViewerTools.tools(for: session, services: services) + LibraryTools.tools(for: session, services: services) + SessionTools.tools(for: session, services: services)
 
-    return [HostServer(name: serverName, instructions: ArtifactTools.guide, tools: tools), BrowserTools.server(for: session, services: services), WidgetTools.server(for: session)]
+    return [HostServer(name: serverName, instructions: LibraryTools.guide, tools: tools), BrowserTools.server(for: session, services: services), WidgetTools.server(for: session)]
   }
 
   /// The conversation `session` is open in.

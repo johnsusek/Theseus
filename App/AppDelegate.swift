@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     services.previewServers.stopLeftovers()
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned quit] session in quit.resumeCutOffTurn(session) }
-    // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
+    // Claude's own saves keep the vouch of the library items the user lets Claude read and control.
     workspace.onFileWritten = { [unowned services] file in services.applets.trust.sessionWrote(file) }
     services.triggers.start()
     services.appletProcesses.start(triggers: services.triggers)
@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     }
   }
 
-  /// A conversation turn, artifact or trigger picked in system Spotlight.
+  /// A conversation turn, library item or trigger picked in system Spotlight.
   func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
     Task {
       await firstScan.value

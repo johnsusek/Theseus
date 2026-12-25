@@ -160,7 +160,7 @@ public final class Triggers {
   /// opens the approval sheet. Files deleted from the project leave the announced list. An app's triggers show a card in its panel
   /// instead.
   func announceNew(in files: ProjectFiles) {
-    guard registryError == nil, !LocalArtifacts.isInLibrary(files.project), let triggers = files.triggers else { return }
+    guard registryError == nil, !Library.isInAppletLibrary(files.project), let triggers = files.triggers else { return }
 
     let folder = TriggerFile.folder(in: files.project).path + "/"
     let present = Set(triggers.map(\.path))

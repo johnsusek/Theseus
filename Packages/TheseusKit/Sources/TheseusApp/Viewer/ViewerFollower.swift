@@ -22,7 +22,7 @@ final class ViewerFollower: ConversationViewer {
 
   private var viewer: Viewer { conversation.viewer }
 
-  var responders: [AnyObject] { [viewer, viewer.artifactCommands] }
+  var responders: [AnyObject] { [viewer, viewer.libraryCommands] }
 
   /// The window's Viewer stays as it is for the conversation that comes on screen next, and this one is taken in whole when it returns.
   func suspend() {

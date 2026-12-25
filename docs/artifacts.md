@@ -4,7 +4,7 @@ An artifact is a folder with an `artifact.json` that names it and an `index.html
 
 ### Features
 
-- The Artifacts sidebar lists every artifact and applet in the project, then the Library, which holds the applets you use in every project.
+- The Library sidebar lists every artifact and applet in the project, and the applets you use in every project.
 - An artifact's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
 
 ### With Claude

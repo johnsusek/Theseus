@@ -76,7 +76,7 @@ public enum ArtifactRoutes {
 
     let suffix = [".json", ".md"].first { name.hasSuffix($0) } ?? ""
     let stem = name.dropLast(suffix.count)
-    guard ![LocalArtifact.pageManifest, LocalArtifact.appletManifest].contains(where: { name.caseInsensitiveCompare($0) == .orderedSame }),
+    guard ![Library.Item.artifactManifest, Library.Item.appletManifest].contains(where: { name.caseInsensitiveCompare($0) == .orderedSame }),
           !suffix.isEmpty, !stem.isEmpty, stem.allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
 
     return dataFolder(of: folder).appending(path: name)

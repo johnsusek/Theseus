@@ -10,12 +10,12 @@ public final class AppletTrust {
   struct ManifestChanged: Error {}
 
   private unowned let runtime: AppletRuntime
-  private let localArtifacts: LocalArtifacts
-  private let decisions = AppletDecisions(library: LocalArtifacts.library)
+  private let library: Library
+  private let decisions = AppletDecisions(library: Library.appletLibrary)
 
-  init(runtime: AppletRuntime, localArtifacts: LocalArtifacts) {
+  init(runtime: AppletRuntime, library: Library) {
     self.runtime = runtime
-    self.localArtifacts = localArtifacts
+    self.library = library
 
     if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
   }
@@ -37,7 +37,7 @@ public final class AppletTrust {
   /// The folder an `artifact://` address names with the registry as saved now, for `WebArtifactAccess.mayServe()` to check off the
   /// main actor. Nil while the registry does not read or a decision is not saved, so no page is served on a guess.
   func webArtifactAccess(id: String) -> WebArtifactAccess? {
-    guard decisions.failure == nil, let registry = decisions.readable, let folder = localArtifacts.folder(id: id) else { return nil }
+    guard decisions.failure == nil, let registry = decisions.readable, let folder = library.folder(id: id) else { return nil }
     return WebArtifactAccess(folder: folder, registry: registry)
   }
 
@@ -78,18 +78,18 @@ public final class AppletTrust {
 
   /// The sources the user vouched for, while they still match the folder; nil otherwise.
   func vouchedSources(of folder: URL) -> [String: String]? {
-    isVouched(folder) ? decisions.readable?.artifacts[ArtifactRegistry.key(for: folder)]?.vouch : nil
+    isVouched(folder) ? decisions.readable?.entries[LibraryRegistry.key(for: folder)]?.vouch : nil
   }
 
   /// The recorded applets a project window shows whose folders are still there, sorted by path.
   func recorded(in project: URL) -> [URL] {
-    (decisions.readable?.artifacts.keys.sorted() ?? []).map { URL(filePath: $0, directoryHint: .isDirectory) }.filter { folder in
-      AppletRuntime.isInScope(folder, project: project) && LocalArtifact.isApplet(folder)
+    (decisions.readable?.entries.keys.sorted() ?? []).map { URL(filePath: $0, directoryHint: .isDirectory) }.filter { folder in
+      AppletRuntime.isInScope(folder, project: project) && Library.Item.isApplet(folder)
     }
   }
 
   /// What the folder's last approved manifest declared, nil before any approval.
-  func approved(_ folder: URL) -> ArtifactRegistry.Approved? { decisions.readable?.artifacts[ArtifactRegistry.key(for: folder)]?.approved }
+  func approved(_ folder: URL) -> LibraryRegistry.Approved? { decisions.readable?.entries[LibraryRegistry.key(for: folder)]?.approved }
 
   /// A line per capability of `grants` for the approval page, each one the folder's last approval did not cover marked as new.
   func approvalLines(for folder: URL, grants: AppletGrants) -> [String] { grants.approvalLines(marking: approved(folder)?.added(in: grants) ?? []) }
@@ -100,11 +100,11 @@ public final class AppletTrust {
   /// say it is off. A registry that can't be saved puts up an error on `window`; nil only logs it, for a caller that shows the
   /// registry's notice itself.
   func setEnabled(_ enabled: Bool, _ folder: URL, window: NSWindow?) {
-    let path = ArtifactRegistry.key(for: folder)
+    let path = LibraryRegistry.key(for: folder)
     let saved = editRegistry(stopping: enabled ? nil : path) { registry in
       guard enabled else { return }
 
-      registry.artifacts[path]?.enabled = true
+      registry.entries[path]?.enabled = true
       decisions.clearCrash(at: path)
     }
 
@@ -124,7 +124,7 @@ public final class AppletTrust {
   /// Records the user's approval of the manifest of `expectedHash`, so the applet runs with what it declares until the manifest
   /// changes, and with `vouch` the user's vouch for its sources as they are now. A capability this Theseus does not know refuses it.
   func approve(_ folder: URL, expectedHash: String, vouch: Bool) throws {
-    let folder = LocalArtifact.canonicalFolder(folder)
+    let folder = Library.Item.canonicalFolder(folder)
     let check = try ManifestCheck(folder: folder)
     guard expectedHash == check.hash else { throw ManifestChanged() }
 
@@ -132,7 +132,7 @@ public final class AppletTrust {
       throw ToolFailure("\(runtime.name(of: folder)) declares \(check.grants.unknown.joined(separator: ", ")), which this Theseus does not know.")
     }
 
-    let sources = vouch ? try LocalArtifact.sourceHashes(in: folder) : nil
+    let sources = vouch ? try Library.Item.sourceHashes(in: folder) : nil
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows. Gaining or losing the internet
     // capability needs a runner of the other kind, so the applet stops and starts again in one.
@@ -140,7 +140,7 @@ public final class AppletTrust {
       if RunnerPool.isOnline(runner.slot) == check.grants.allows(.internet) {
         runner.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
       } else {
-        runtime.stop(ArtifactRegistry.key(for: folder))
+        runtime.stop(LibraryRegistry.key(for: folder))
       }
     }
 
@@ -155,11 +155,11 @@ public final class AppletTrust {
   func vouch(for folder: URL, window: NSWindow?) {
     guard mayServe(folder), vouchIsStale(folder) else { return }
 
-    let key = ArtifactRegistry.key(for: folder)
+    let key = LibraryRegistry.key(for: folder)
 
     do {
-      let sources = try LocalArtifact.sourceHashes(in: folder)
-      guard editRegistry({ $0.artifacts[key]?.vouch = sources }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
+      let sources = try Library.Item.sourceHashes(in: folder)
+      guard editRegistry({ $0.entries[key]?.vouch = sources }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
     } catch {
       showError(error, as: String(localized: .appletVouchFailed), on: window)
     }
@@ -169,15 +169,15 @@ public final class AppletTrust {
 
   /// Carries the user's vouch for an applet to the library folder Add to Dock moved it to.
   func vouchForApplet(_ folder: URL, sources: [String: String]) throws {
-    let key = ArtifactRegistry.key(for: folder)
-    guard editRegistry({ $0.artifacts[key, default: .init()].vouch = sources }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
+    let key = LibraryRegistry.key(for: folder)
+    guard editRegistry({ $0.entries[key, default: .init()].vouch = sources }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
   }
 
   /// A Theseus session's Write, Edit, MultiEdit or NotebookEdit saved `file`, so a source of an applet the user vouched for keeps
   /// its vouch. Changes made any other way are outside edits.
   public func sessionWrote(_ file: URL) {
-    let path = LocalArtifact.canonicalFolder(file).path
-    guard decisions.readable?.artifacts.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true else { return }
+    let path = Library.Item.canonicalFolder(file).path
+    guard decisions.readable?.entries.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true else { return }
 
     var changed: [String] = []
     editRegistry { changed = $0.vouchForWrite(of: file) }
@@ -188,14 +188,14 @@ public final class AppletTrust {
   /// Every applet that loads gets a record, which lists it in the Projects window's Artifacts.
   func record(_ loaded: LoadedApplet) {
     let path = loaded.folder.path
-    guard let registry = decisions.readable, registry.artifacts[path] == nil else { return }
+    guard let registry = decisions.readable, registry.entries[path] == nil else { return }
 
-    editRegistry { $0.artifacts[path] = $0.artifacts[path] ?? .init() }
+    editRegistry { $0.entries[path] = $0.entries[path] ?? .init() }
   }
 
-  /// Counts one `ask` call of the running applet against its `ArtifactRegistry.dailyAsks` for today, saved so a relaunch does not
+  /// Counts one `ask` call of the running applet against its `LibraryRegistry.dailyAsks` for today, saved so a relaunch does not
   /// reset it. A refused call edits nothing; throws when the registry does not read or save.
-  func spendAsk(by loaded: LoadedApplet) throws -> ArtifactRegistry.AskOutcome {
+  func spendAsk(by loaded: LoadedApplet) throws -> LibraryRegistry.AskOutcome {
     let now = Date.now
     var outcome = try decisions.askOutcome(by: loaded.folder, on: now)
     guard outcome == .counted else { return outcome }
@@ -214,12 +214,12 @@ public final class AppletTrust {
   }
 
   /// Turns off a library entry moved to the Trash and forgets its record.
-  func forgetEntry(at path: String) { editRegistry(stopping: path) { $0.artifacts[path] = nil } }
+  func forgetEntry(at path: String) { editRegistry(stopping: path) { $0.entries[path] = nil } }
 
   /// Saves an edit of the registry, with `stop` turning one applet off even when the save fails. The agent then reads the registry
   /// again for the applets in the Dock, which it runs.
   @discardableResult
-  private func editRegistry(stopping stop: String? = nil, _ edit: (inout ArtifactRegistry) -> Void) -> Bool {
+  private func editRegistry(stopping stop: String? = nil, _ edit: (inout LibraryRegistry) -> Void) -> Bool {
     let saved = runtime.followApprovals {
       let saved = decisions.edit(stopping: stop, edit)
 

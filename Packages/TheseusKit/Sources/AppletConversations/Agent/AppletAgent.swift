@@ -127,11 +127,11 @@ public final class AppletAgent: DockConversations {
 
   package func make(named name: String) async throws -> URL {
     let folder = try AppletBundle.createEntry(named: name)
-    let key = ArtifactRegistry.key(for: folder)
-    let sources = try LocalArtifact.sourceHashes(in: folder)
+    let key = LibraryRegistry.key(for: folder)
+    let sources = try Library.Item.sourceHashes(in: folder)
 
     // The person made the applet, so Claude may read and drive it while its sources change only through Claude's own saves.
-    guard host.decisions.edit({ $0.artifacts[key, default: .init()].vouch = sources }) else { throw ToolFailure(host.decisions.notice ?? String(localized: .appletApprovalNotSaved)) }
+    guard host.decisions.edit({ $0.entries[key, default: .init()].vouch = sources }) else { throw ToolFailure(host.decisions.notice ?? String(localized: .appletApprovalNotSaved)) }
 
     host.registryChanged()
     return try await bundles.bundle(of: folder)
@@ -161,8 +161,8 @@ public final class AppletAgent: DockConversations {
   /// A session's own Write or Edit saved `file`, so the applet the person vouched for keeps its vouch with the new sources. Changes made any
   /// other way are outside edits.
   private func vouchForWrite(of file: URL) {
-    let path = LocalArtifact.canonicalFolder(file).path
-    guard host.decisions.readable?.artifacts.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true else { return }
+    let path = Library.Item.canonicalFolder(file).path
+    guard host.decisions.readable?.entries.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true else { return }
 
     if !host.decisions.edit({ _ = $0.vouchForWrite(of: file) }) { log.error("The vouch for \(file.path, privacy: .public) was not saved: \(self.host.decisions.notice ?? "", privacy: .public)") }
   }

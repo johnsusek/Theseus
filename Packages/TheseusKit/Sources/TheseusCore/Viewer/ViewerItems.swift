@@ -61,7 +61,7 @@ public struct ViewerItem: Equatable, Identifiable {
     /// A page's kind, by its address's scheme.
     public init(pageAddress: String) {
       switch URLComponents(string: pageAddress)?.scheme {
-      case LocalArtifact.scheme: self = .webArtifact
+      case Library.Item.scheme: self = .webArtifact
       case MountAddress.scheme: self = .applet
       case ModAddress.scheme: self = .mod
       default: self = .web
@@ -165,7 +165,7 @@ public struct ViewerServer: Equatable {
   }
 }
 
-/// A bookmarked file, artifact, trigger, server or task the start page lists.
+/// A bookmarked file, library item, trigger, server or task the start page lists.
 public struct ViewerBookmark: Equatable {
   /// What the bookmark opens.
   public var link: ItemLink

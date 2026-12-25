@@ -12,7 +12,7 @@ public final class AppServices {
   /// The model servers, which the workspace launches custom-model conversations on.
   let modelServers: ModelServerCatalog
   public private(set) lazy var windows = WindowRegistry(services: self)
-  let localArtifacts = LocalArtifacts()
+  let library = Library()
   public let triggers = Triggers()
   public let accountUsage = AccountUsage()
   /// Every project's conversations, subagents and archived ones left out, for the status menu and the Dock badge.

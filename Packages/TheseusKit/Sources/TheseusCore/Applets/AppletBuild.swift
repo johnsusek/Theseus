@@ -392,7 +392,7 @@ public final class AppletBuilds {
 
     if let build = builds[folder.path] { return build }
 
-    let id = LocalArtifact.id(for: folder)
+    let id = Library.Item.id(for: folder)
     let build = AppletBuild(folder: folder, id: id, directory: directory.appending(path: id, directoryHint: .isDirectory), builds: self)
     builds[folder.path] = build
     return build

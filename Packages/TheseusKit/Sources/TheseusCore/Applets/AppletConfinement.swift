@@ -55,7 +55,7 @@ public enum AppletConfinement {
   /// as it is.
   public static func hook(guide: String, profile: @escaping @MainActor (URL) -> AppletLaunchProfile) -> @MainActor (URL) -> ((inout SessionOptions) -> Void)? {
     { folder in
-      guard LocalArtifacts.isInLibrary(folder) else { return nil }
+      guard Library.isInAppletLibrary(folder) else { return nil }
 
       let chosen = profile(folder)
 
@@ -97,7 +97,7 @@ extension SessionScope {
   /// The agent's sessions: those run in an applet in the Dock.
   public static let dockedApplets = SessionScope(includes: { AppletBundle.isDocked($0) }, searches: { $0.hasPrefix(libraryFolderName) })
   /// Theseus's: every session run outside the applet library. No Theseus session starts in the library.
-  public static let outsideLibrary = SessionScope(includes: { !LocalArtifacts.isInLibrary($0) }, searches: { !$0.hasPrefix(libraryFolderName) })
+  public static let outsideLibrary = SessionScope(includes: { !Library.isInAppletLibrary($0) }, searches: { !$0.hasPrefix(libraryFolderName) })
   /// How the name of every projects folder's folder for a session in the library starts.
-  static let libraryFolderName = ClaudePaths.projectFolderName(for: LocalArtifacts.library.standardizedFileURL.path + "/")
+  static let libraryFolderName = ClaudePaths.projectFolderName(for: Library.appletLibrary.standardizedFileURL.path + "/")
 }

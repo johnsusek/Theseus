@@ -5,7 +5,7 @@ import TheseusCore
 @testable import TheseusUI
 
 @Suite struct AppletIconTests {
-  typealias Icon = LocalArtifact.Manifest.Icon
+  typealias Icon = Library.Item.Manifest.Icon
 
   private func sizes(of icns: Data) throws -> [Int] {
     let source = try #require(CGImageSourceCreateWithData(icns as CFData, nil))
@@ -78,7 +78,7 @@ import TheseusCore
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     #expect(AppletIcon.look(of: folder) == .template)
 
-    try Data(#"{"name": "Pantry", "icon": {"symbol": "carrot.fill", "background": "orange"}}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+    try Data(#"{"name": "Pantry", "icon": {"symbol": "carrot.fill", "background": "orange"}}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
     #expect(AppletIcon.look(of: folder) == .tile(.init(symbol: "carrot.fill", background: [.system(.orange)])))
   }
 

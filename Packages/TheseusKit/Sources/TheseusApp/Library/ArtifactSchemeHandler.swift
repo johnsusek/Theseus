@@ -19,7 +19,7 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
 
     let path = url.path(percentEncoded: false).isEmpty ? "/" : url.path(percentEncoded: false)
 
-    if path.hasPrefix("/_data/"), task.request.mainDocumentURL.map({ $0.scheme != LocalArtifact.scheme || $0.host() != host }) ?? true { return send(.status(403), to: task) }
+    if path.hasPrefix("/_data/"), task.request.mainDocumentURL.map({ $0.scheme != Library.Item.scheme || $0.host() != host }) ?? true { return send(.status(403), to: task) }
 
     let method = task.request.httpMethod ?? "GET"
     let body = task.request.httpBody ?? Data()

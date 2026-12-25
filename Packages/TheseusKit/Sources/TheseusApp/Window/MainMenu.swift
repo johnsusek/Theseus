@@ -115,16 +115,16 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.filesDuplicate, #selector(FileActions.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileActions.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
-      item(.appletVouchAllow, #selector(ArtifactCommands.vouchForApplet(_:))),
-      item(.appletMenuShowSource, #selector(ArtifactCommands.showAppletSource(_:))),
-      item(.appletMenuRemove, #selector(ArtifactCommands.removeApplet(_:))),
+      item(.appletVouchAllow, #selector(LibraryCommands.vouchForApplet(_:))),
+      item(.appletMenuShowSource, #selector(LibraryCommands.showAppletSource(_:))),
+      item(.appletMenuRemove, #selector(LibraryCommands.removeApplet(_:))),
       .separator(),
       item(.menuFileClose, #selector(AppActions.closeTabOrWindow(_:)), "w")
     ]),
     menu(.menuEdit, [
       item(.menuEditUndo, #selector(UndoActions.undo(_:)), "z"),
       item(.menuEditRedo, #selector(UndoActions.redo(_:)), "z", [.command, .shift]),
-      item(.appletMenuUndoSend, #selector(ArtifactCommands.undoSend(_:))),
+      item(.appletMenuUndoSend, #selector(LibraryCommands.undoSend(_:))),
       .separator(),
       item(.menuEditCut, #selector(NSText.cut(_:)), "x"),
       item(.menuEditCopy, #selector(NSText.copy(_:)), "c"),
@@ -179,7 +179,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.tag),
       item(.sidebarRun, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.run.tag),
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "4", tag: SidebarKind.triggers.tag),
-      item(.sidebarLibrary, #selector(ProjectSplitController.showSidebarKind(_:)), "5", tag: SidebarKind.artifacts.tag),
+      item(.sidebarLibrary, #selector(ProjectSplitController.showSidebarKind(_:)), "5", tag: SidebarKind.library.tag),
       item(.sidebarSearch, #selector(ProjectSplitController.showSidebarKind(_:)), "6", tag: SidebarKind.search.tag),
       item(.sidebarMemories, #selector(ProjectSplitController.showSidebarKind(_:)), "7", tag: SidebarKind.memories.tag),
       item(.sidebarSkills, #selector(ProjectSplitController.showSidebarKind(_:)), "8", tag: SidebarKind.skills.tag),
@@ -266,7 +266,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
       item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:))),
       .separator(),
-      item(.appletDockMenu, #selector(ArtifactCommands.addToDock(_:)))
+      item(.appletDockMenu, #selector(LibraryCommands.addToDock(_:)))
     ]),
     menu(.menuProject, [
       item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),

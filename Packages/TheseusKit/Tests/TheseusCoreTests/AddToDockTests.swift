@@ -10,11 +10,11 @@ import Testing
   }
 
   /// An applet named `name` in a new folder inside `project`.
-  private func artifact(named name: String, in project: URL, web: Bool = false) throws -> URL {
+  private func libraryItem(named name: String, in project: URL, web: Bool = false) throws -> URL {
     let folder = project.appending(path: "\(UUID().uuidString)", directoryHint: .isDirectory)
 
     try FileManager.default.createDirectory(at: folder.appending(path: "items"), withIntermediateDirectories: true)
-    try JSONEncoder().encode(LocalArtifact.Manifest(name: name)).write(to: folder.appending(path: web ? LocalArtifact.pageManifest : LocalArtifact.appletManifest))
+    try JSONEncoder().encode(Library.Item.Manifest(name: name)).write(to: folder.appending(path: web ? Library.Item.artifactManifest : Library.Item.appletManifest))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
     try Data("[]".utf8).write(to: folder.appending(path: "pantry.json"))
     try Data("{}".utf8).write(to: folder.appending(path: "items/a1.json"))
@@ -26,7 +26,7 @@ import Testing
 
   @Test func offeredForAnAppletInsideTheProject() throws {
     let project = try temporaryFolder()
-    let folder = try artifact(named: "Pantry", in: project)
+    let folder = try libraryItem(named: "Pantry", in: project)
 
     #expect(AddToDock.isOffered(folder, project: project, isVouched: true))
   }
@@ -34,7 +34,7 @@ import Testing
   /// An applet named `name` in a new entry of `library`.
   private func libraryApplet(named name: String, in library: URL) throws -> URL {
     let entry = library.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    let made = try artifact(named: name, in: entry)
+    let made = try libraryItem(named: name, in: entry)
     let folder = entry.appending(path: "applet", directoryHint: .isDirectory)
 
     try FileManager.default.moveItem(at: made, to: folder)
@@ -51,16 +51,16 @@ import Testing
 
   @Test func notOfferedForUnvouchedWebDockedOrManifestlessFolders() throws {
     let project = try temporaryFolder()
-    let web = try artifact(named: "Page", in: project, web: true)
-    let unvouched = try artifact(named: "Unvouched", in: project)
-    let bare = try artifact(named: "Bare", in: project)
-    let outside = try artifact(named: "Outside", in: try temporaryFolder())
+    let web = try libraryItem(named: "Page", in: project, web: true)
+    let unvouched = try libraryItem(named: "Unvouched", in: project)
+    let bare = try libraryItem(named: "Bare", in: project)
+    let outside = try libraryItem(named: "Outside", in: try temporaryFolder())
     let library = try temporaryFolder()
     let docked = try libraryApplet(named: "Docked", in: library)
-    let nested = try artifact(named: "Nested", in: docked)
+    let nested = try libraryItem(named: "Nested", in: docked)
 
     try Data("{}".utf8).write(to: AppletBundle.recordFile(in: AppletBundle.entry(of: docked)))
-    try FileManager.default.removeItem(at: LocalArtifact.manifestFile(in: bare))
+    try FileManager.default.removeItem(at: Library.Item.manifestFile(in: bare))
 
     #expect(!AddToDock.isOffered(web, project: project, isVouched: true))
     #expect(!AddToDock.isOffered(unvouched, project: project, isVouched: false))
@@ -74,14 +74,14 @@ import Testing
   @Test func moveLeavesOneCopyInTheLibraryEntry() throws {
     let project = try temporaryFolder()
     let library = try temporaryFolder()
-    let folder = try artifact(named: "Pantry Stock!", in: project)
+    let folder = try libraryItem(named: "Pantry Stock!", in: project)
     let kept = try AddToDock.move(folder, into: library)
 
     #expect(kept == library.appending(path: "pantry-stock/applet", directoryHint: .isDirectory).standardizedFileURL)
     #expect(FileManager.default.fileExists(atPath: kept.appending(path: "Main.swift").path))
     #expect(FileManager.default.fileExists(atPath: kept.appending(path: "pantry.json").path))
     #expect(FileManager.default.fileExists(atPath: kept.appending(path: "items/a1.json").path))
-    #expect(try LocalArtifact.read(kept).manifest.name == "Pantry Stock!")
+    #expect(try Library.Item.read(kept).manifest.name == "Pantry Stock!")
     #expect(!FileManager.default.fileExists(atPath: folder.path))
     #expect(try FileManager.default.contentsOfDirectory(atPath: library.path) == ["pantry-stock"])
     #expect(try FileManager.default.contentsOfDirectory(atPath: library.appending(path: "pantry-stock").path) == ["applet"])
@@ -90,8 +90,8 @@ import Testing
   @Test func moveNumbersTheIdOnAClash() throws {
     let project = try temporaryFolder()
     let library = try temporaryFolder()
-    let first = try AddToDock.move(try artifact(named: "Pantry", in: project), into: library)
-    let second = try AddToDock.move(try artifact(named: "Pantry", in: project), into: library)
+    let first = try AddToDock.move(try libraryItem(named: "Pantry", in: project), into: library)
+    let second = try AddToDock.move(try libraryItem(named: "Pantry", in: project), into: library)
 
     #expect(AppletBundle.id(of: first) == "pantry")
     #expect(AppletBundle.id(of: second) == "pantry-2")

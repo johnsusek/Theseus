@@ -39,12 +39,12 @@ final class PoolRunner {
 
   /// Nothing is sent while the runner is not running; the next load carries the capabilities.
   func setCapabilities(folder: URL, capabilities: Set<AppletCapability>) {
-    connection?.post(.setCapabilities(applet: LocalArtifact.id(for: folder), capabilities: capabilities.forRunner))
+    connection?.post(.setCapabilities(applet: Library.Item.id(for: folder), capabilities: capabilities.forRunner))
   }
 
   /// Hands the applet the data files that changed. Nothing is sent while the runner is not running; the runtime sends every file
   /// before a build loads in the next one.
-  func setFileChanges(folder: URL, changes: Data) { connection?.post(.setFileChanges(applet: LocalArtifact.id(for: folder), changes: changes)) }
+  func setFileChanges(folder: URL, changes: Data) { connection?.post(.setFileChanges(applet: Library.Item.id(for: folder), changes: changes)) }
 
   /// Loads a build into the runner, starting the runner first when it is not running. The applet's data files go first, so its
   /// first view reads them.
@@ -80,7 +80,7 @@ final class PoolRunner {
     }
 
     try FileManager.default.copyItem(at: dylib, to: staged)
-    let applet = LocalArtifact.id(for: folder)
+    let applet = Library.Item.id(for: folder)
     let wipe = containerApplet != applet
     // A failed or interrupted load can have already written into the container.
     if wipe { containerApplet = nil }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Turns what was typed into the address field, or handed to a browser tool, into a URL.
 public enum BrowserAddress {
-  private static let schemes: Set = ["http", "https", "file", "about", "data", "blob", LocalArtifact.scheme, MountAddress.scheme, ModAddress.scheme]
+  private static let schemes: Set = ["http", "https", "file", "about", "data", "blob", Library.Item.scheme, MountAddress.scheme, ModAddress.scheme]
   private static let localSuffixes = [".localhost", ".local", ".test"]
 
   /// A URL as written, a file path (absolute, or one that exists in `folder`), a host, or else a web search.

@@ -148,10 +148,10 @@ final class AppletSessions {
   /// The person's click on the card: the applet is granted every capability its manifest declares now that this agent knows, and the
   /// running applet gets them at once. A bundle that could not be written for them shows its error on `window`.
   private func grant(_ folder: URL, in window: NSWindow) throws {
-    let key = ArtifactRegistry.key(for: folder)
+    let key = LibraryRegistry.key(for: folder)
     let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { AppletCapability(rawValue: $0.key) != nil }
 
-    guard host.decisions.edit({ $0.artifacts[key, default: .init()].granted = known }) else { throw ToolFailure(host.decisions.notice ?? String(localized: .appletApprovalNotSaved)) }
+    guard host.decisions.edit({ $0.entries[key, default: .init()].granted = known }) else { throw ToolFailure(host.decisions.notice ?? String(localized: .appletApprovalNotSaved)) }
 
     host.registryChanged()
     Task {

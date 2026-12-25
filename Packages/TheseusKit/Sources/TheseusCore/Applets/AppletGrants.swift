@@ -6,7 +6,7 @@ public struct AppletGrants: Equatable, Sendable {
   public var unknown: [String]
 
   /// Sorts a manifest's `capabilities` into known capabilities and unknown names.
-  public init(declared: [String: LocalArtifact.Manifest.Options]) {
+  public init(declared: [String: Library.Item.Manifest.Options]) {
     capabilities = Set(declared.keys.compactMap(AppletCapability.init(rawValue:)))
     unknown = declared.keys.filter { AppletCapability(rawValue: $0) == nil }.sorted()
   }

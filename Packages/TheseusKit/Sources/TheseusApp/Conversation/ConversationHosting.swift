@@ -71,12 +71,12 @@ extension ConversationController {
   func showApplet(_ folder: URL) async throws -> (loaded: LoadedApplet, errors: [CompilerDiagnostic]) {
     let runtime = services.applets
 
-    // Showing an artifact again after an edit restarts one that crashed.
+    // Showing an applet again after an edit restarts one that crashed.
     if runtime.trust.approval(of: folder) == .crashed { runtime.trust.setEnabled(true, folder, window: projectWindow.window) }
 
     let loaded = runtime.load(folder)
 
-    // The first tab shows the build's progress; an artifact with no tab closes it once it loads.
+    // The first tab shows the build's progress; an applet with no tab closes it once it loads.
     if loaded.contents?.tabs.isEmpty != true { viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name, selecting: isShown) }
 
     return try await runtime.withSettled(loaded) { errors in

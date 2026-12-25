@@ -393,7 +393,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   }
 }
 
-/// Add Bookmark acts on the selected tab's file, artifact or web page. The start page gives it nothing.
+/// Add Bookmark acts on the selected tab's file, library item or web page. The start page gives it nothing.
 extension ViewerViewController: LinkSource {
   var selectedLinks: [ItemLink] {
     guard let viewer, let item = viewer.selected else { return [] }
@@ -415,10 +415,10 @@ extension ViewerViewController: LinkSource {
     case .applet:
       folder = MountAddress(item.address).flatMap(runtime.folder(for:))
     case .webArtifact:
-      folder = URL(string: item.address)?.host().flatMap(services.localArtifacts.folder(id:))
+      folder = URL(string: item.address)?.host().flatMap(services.library.folder(id:))
     }
 
-    return folder.map { [.artifact($0, project: host.project, title: runtime.name(of: $0))] } ?? []
+    return folder.map { [.libraryItem($0, project: host.project, title: runtime.name(of: $0))] } ?? []
   }
 }
 

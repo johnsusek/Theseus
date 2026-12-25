@@ -32,20 +32,20 @@ private final class PresenceView: NSView {
   @objc private func windowChanged(_ notification: Notification) { onChange() }
 }
 
-/// Under the Artifacts table: the selected web artifact's page, in a web view set up as the Viewer's and served by its `artifact://`
+/// Under the Library table: the selected web artifact's page, in a web view set up as the Viewer's and served by its `artifact://`
 /// handler, so the same approval and folder checks decide what loads. An applet runs only in a project window, which Open
 /// brings forward. A page loads only while the pane is on screen, so a hidden pane or a closed window runs no artifact's scripts.
-final class ArtifactPage: NSViewController, WKNavigationDelegate {
+final class LibraryPreview: NSViewController, WKNavigationDelegate {
   private let services: AppServices
-  private let note = NSTextField(labelWithString: String(localized: .projectsArtifactsNone))
-  private let open = NSButton(title: String(localized: .projectsArtifactsOpen), target: nil, action: nil)
+  private let note = NSTextField(labelWithString: String(localized: .projectsLibraryNone))
+  private let open = NSButton(title: String(localized: .projectsLibraryOpen), target: nil, action: nil)
   private let placeholder = NSStackView()
   private var webView: WKWebView?
   /// The address the web view was given, nil while it has none.
   private var loaded: URL?
   private var wasPresent = false
-  private(set) var shown: ListedArtifact?
-  var onOpen: (ListedArtifact) -> Void = { _ in }
+  private(set) var shown: ListedLibraryItem?
+  var onOpen: (ListedLibraryItem) -> Void = { _ in }
   /// The page came on screen.
   var onAppear: () -> Void = {}
 
@@ -55,7 +55,7 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ArtifactPage is built in code") }
+  required init?(coder: NSCoder) { fatalError("LibraryPreview is built in code") }
 
   var isPresent: Bool { (viewIfLoaded as? PresenceView)?.isPresent == true }
 
@@ -83,7 +83,7 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
     refresh()
   }
 
-  func show(_ listed: ListedArtifact?) {
+  func show(_ listed: ListedLibraryItem?) {
     guard listed != shown else { return }
 
     shown = listed
@@ -105,21 +105,21 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
     if present, !wasPresent { onAppear() }
 
     wasPresent = present
-    note.stringValue = shown == nil ? String(localized: .projectsArtifactsNone) : String(localized: .projectsArtifactsAppletNote)
+    note.stringValue = shown == nil ? String(localized: .projectsLibraryNone) : String(localized: .projectsLibraryAppletNote)
     open.isHidden = shown == nil
 
-    guard present, let page = shown, !page.artifact.isApplet else { return close() }
+    guard present, let page = shown, !page.item.isApplet else { return close() }
 
     load(page)
   }
 
-  private func load(_ page: ListedArtifact) {
-    let url = page.artifact.url
+  private func load(_ page: ListedLibraryItem) {
+    let url = page.item.url
     guard loaded != url else { return }
 
     // The handler serves only registered folders.
     do {
-      try services.localArtifacts.register(page.folder)
+      try services.library.register(page.folder)
     } catch {
       log.error("Artifact \(page.folder.path, privacy: .public) not registered: \(error.localizedDescription, privacy: .public)")
       close()
@@ -163,6 +163,6 @@ final class ArtifactPage: NSViewController, WKNavigationDelegate {
     guard let url = action.request.url, !action.opensInBrowser() else { return .cancel }
     guard action.targetFrame?.isMainFrame == true else { return .allow }
 
-    return url.scheme == LocalArtifact.scheme && url.host() == loaded?.host() ? .allow : .cancel
+    return url.scheme == Library.Item.scheme && url.host() == loaded?.host() ? .allow : .cancel
   }
 }

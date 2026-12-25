@@ -9,10 +9,10 @@ import TheseusCore
 @MainActor @Observable
 public final class AppletRuntime {
   @ObservationIgnored private let builds: AppletBuilds
-  @ObservationIgnored private let localArtifacts: LocalArtifacts
+  @ObservationIgnored private let library: Library
   /// Owns the runtime, so it is held unowned.
   @ObservationIgnored private unowned let services: AppServices
-  @ObservationIgnored public private(set) lazy var trust = AppletTrust(runtime: self, localArtifacts: localArtifacts)
+  @ObservationIgnored public private(set) lazy var trust = AppletTrust(runtime: self, library: library)
   @ObservationIgnored private(set) lazy var context = ContextService(runtime: self)
   @ObservationIgnored private(set) lazy var changes = AppletChanges(runtime: self)
   /// What runners send, filed by their slot.
@@ -51,7 +51,7 @@ public final class AppletRuntime {
     let sdk = AppletSDK(modules: bundle.appending(path: "Resources/AppletSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
 
     self.services = services
-    localArtifacts = services.localArtifacts
+    library = services.library
     builds = AppletBuilds(sdk: sdk, directory: PoolRunner.buildCache, moduleCache: AppletBuilds.moduleCache)
   }
 
@@ -65,22 +65,22 @@ public final class AppletRuntime {
     return runner
   }
 
-  /// The address of an applet's Viewer tab. The first tab is named by an empty mount, which is how the Artifacts list opens it, so
+  /// The address of an applet's Viewer tab. The first tab is named by an empty mount, which is how the Library list opens it, so
   /// the applet opening it by id lands in the same tab.
   func address(of folder: URL, mount: String) -> MountAddress {
-    let first = loadedApplets[ArtifactRegistry.key(for: folder)]?.contents?.tabs.first?.id
-    return MountAddress(applet: LocalArtifact.id(for: folder), mount: mount == first ? "" : mount)
+    let first = loadedApplets[LibraryRegistry.key(for: folder)]?.contents?.tabs.first?.id
+    return MountAddress(applet: Library.Item.id(for: folder), mount: mount == first ? "" : mount)
   }
 
   /// The folder an address names, nil when no applet Theseus knows has its id.
-  func folder(for address: MountAddress) -> URL? { loadedApplets.values.first { $0.id == address.applet }?.folder ?? localArtifacts.folder(id: address.applet) }
+  func folder(for address: MountAddress) -> URL? { loadedApplets.values.first { $0.id == address.applet }?.folder ?? library.folder(id: address.applet) }
 
   /// Whether a project window shows the applet in `folder`: one inside the project, or one in the library.
   static func isInScope(_ folder: URL, project: URL) -> Bool {
-    let folderPath = LocalArtifact.canonicalFolder(folder).path
-    let projectPath = LocalArtifact.canonicalFolder(project).path
+    let folderPath = Library.Item.canonicalFolder(folder).path
+    let projectPath = Library.Item.canonicalFolder(project).path
     let descendantPrefix = projectPath.hasSuffix("/") ? projectPath : projectPath + "/"
-    return LocalArtifacts.isInLibrary(folder) || folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
+    return Library.isInAppletLibrary(folder) || folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
   }
 
   func loadedApplet(at path: String) -> LoadedApplet? { loadedApplets[path] }
@@ -88,7 +88,7 @@ public final class AppletRuntime {
   /// The manifest's name, or the folder's when the manifest does not read.
   func name(of folder: URL) -> String {
     do {
-      return try LocalArtifact.read(folder).manifest.name
+      return try Library.Item.read(folder).manifest.name
     } catch {
       log.error("Applet manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return folder.lastPathComponent
@@ -99,12 +99,12 @@ public final class AppletRuntime {
 
   /// The applet in `folder`, registered so its addresses find it again.
   func load(_ folder: URL) -> LoadedApplet {
-    let folder = LocalArtifact.canonicalFolder(folder)
+    let folder = Library.Item.canonicalFolder(folder)
 
     if let loaded = loadedApplets[folder.path] { return loaded }
 
     do {
-      _ = try localArtifacts.register(folder)
+      _ = try library.register(folder)
     } catch {
       log.error("Applet \(folder.path, privacy: .public) not registered: \(error.localizedDescription, privacy: .public)")
     }
@@ -489,12 +489,12 @@ public final class AppletRuntime {
   }
 
   /// The applets in the library, read again whenever an applet changes state or loads.
-  var libraryApplets: [LocalArtifact] {
+  var libraryApplets: [Library.Item] {
     _ = revision
 
-    return LocalArtifacts.libraryFolders().compactMap { folder in
+    return Library.appletLibraryFolders().compactMap { folder in
       do {
-        return try LocalArtifact.read(folder)
+        return try Library.Item.read(folder)
       } catch {
         log.error("Library applet \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
         return nil
@@ -502,16 +502,16 @@ public final class AppletRuntime {
     }
   }
 
-  /// The library's applets, then those each project has loaded, as the Projects window's Artifacts list shows them.
+  /// The library's applets, then those each project has loaded, as the Projects window's Library list shows them.
   func entries(in projects: [URL]) -> [AppletEntry] {
     _ = revision
     var seen = Set<String>()
-    let projectFolders = projects.flatMap { trust.recorded(in: $0).filter { !LocalArtifacts.isInLibrary($0) } }
+    let projectFolders = projects.flatMap { trust.recorded(in: $0).filter { !Library.isInAppletLibrary($0) } }
 
-    return (LocalArtifacts.libraryFolders() + projectFolders).compactMap { folder in
-      let folder = LocalArtifact.canonicalFolder(folder)
+    return (Library.appletLibraryFolders() + projectFolders).compactMap { folder in
+      let folder = Library.Item.canonicalFolder(folder)
       // An applet is listed before it has any Swift files.
-      guard seen.insert(folder.path).inserted, LocalArtifact.isApplet(folder) || AppletBundle.isDocked(folder) else { return nil }
+      guard seen.insert(folder.path).inserted, Library.Item.isApplet(folder) || AppletBundle.isDocked(folder) else { return nil }
 
       return AppletEntry(folder: folder, name: name(of: folder), state: state(of: folder), isDocked: AppletBundle.isDocked(folder))
     }
@@ -568,13 +568,13 @@ public final class AppletRuntime {
 
   /// Stops a library entry that was moved to the Trash and forgets its approval, data and drafts.
   func forgetApplet(_ folder: URL) {
-    let path = ArtifactRegistry.key(for: folder)
+    let path = LibraryRegistry.key(for: folder)
 
     stop(path)
     loadedApplets[path] = nil
     changes.forget(path)
     drafts[path] = nil
-    localArtifacts.forget(folder)
+    library.forget(folder)
     trust.forgetEntry(at: path)
     revision += 1
   }
@@ -695,7 +695,7 @@ public final class AppletRuntime {
   func quit() { quitting = true }
 }
 
-/// An applet as the Projects window's Artifacts list shows it.
+/// An applet as the Projects window's Library list shows it.
 struct AppletEntry: Identifiable {
   enum State {
     case unapproved, off, crashed, building, buildFailed, running, idle

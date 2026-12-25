@@ -11,7 +11,7 @@ public final class Search {
   private let indexer: SearchIndexer
   private unowned let services: AppServices
   private var scheduled: Task<Void, Never>?
-  private var artifacts: [SearchNamed]?
+  private var libraryItems: [SearchNamed]?
   private var triggers: [SearchNamed]?
 
   init(services: AppServices) {
@@ -45,17 +45,17 @@ public final class Search {
     let projects = services.workspace.listedProjects.map { services.files(in: $0.path) }.sorted {
       ($0.project.path.count, $0.project.path) > ($1.project.path.count, $1.project.path)
     }
-    let artifacts = projects.compactMap { project in project.artifacts.map { (project.project, $0) } }
+    let libraryItems = projects.compactMap { project in project.libraryItems.map { (project.project, $0) } }
     let triggers = projects.compactMap { project in project.triggers.map { (project.project, $0) } }
 
-    if artifacts.count == projects.count {
+    if libraryItems.count == projects.count {
       var seen: Set<String> = []
-      self.artifacts = artifacts.flatMap { project, found in
-        found.compactMap { artifact in
-          let folder = artifact.folder.path
+      self.libraryItems = libraryItems.flatMap { project, found in
+        found.compactMap { libraryItem in
+          let folder = libraryItem.folder.path
           guard seen.insert(folder).inserted else { return nil }
 
-          return SearchNamed(target: .artifact(folder: folder), project: project, title: artifact.manifest.name, text: folder)
+          return SearchNamed(target: .libraryItem(folder: folder), project: project, title: libraryItem.manifest.name, text: folder)
         }
       }
     }
@@ -87,7 +87,7 @@ public final class Search {
 
       for project in services.workspace.listedProjects { services.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
 
-      await indexer.update(sources(), artifacts: artifacts, triggers: triggers)
+      await indexer.update(sources(), libraryItems: libraryItems, triggers: triggers)
     }
   }
 
@@ -110,8 +110,8 @@ public final class Search {
 
   // MARK: Opening
 
-  /// Opens a result: a turn in its conversation, with `query` in the Find bar; a conversation; an artifact in its
-  /// project's Artifacts list; a trigger in its project's Triggers list. `window` is where the search ran, which a result of its project opens in.
+  /// Opens a result: a turn in its conversation, with `query` in the Find bar; a conversation; a library item in its
+  /// project's Library list; a trigger in its project's Triggers list. `window` is where the search ran, which a result of its project opens in.
   func open(_ target: SearchTarget, query: String?, from window: ProjectWindowController?) {
     switch target {
     case .turn(let id, let turn, _):
@@ -123,13 +123,13 @@ public final class Search {
       guard let session = services.workspace.session(id) else { return NSSound.beep() }
 
       services.windows.showConversation(session, in: window)
-    case .artifact(let folder):
+    case .libraryItem(let folder):
       let folder = URL(filePath: folder)
       let project = services.workspace.projects.map(\.path.standardizedFileURL).filter { folder.path == $0.path || folder.path.hasPrefix($0.path == "/" ? "/" : $0.path + "/") }.max { $0.path.count < $1.path.count }
 
       guard let project else { return NSSound.beep() }
 
-      services.windows.showProject(at: project, preferring: window).revealArtifact(folder)
+      services.windows.showProject(at: project, preferring: window).revealLibraryItem(folder)
     case .trigger(let file):
       let project = URL(filePath: file).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
       services.windows.showProject(at: project, preferring: window).revealTrigger(file)

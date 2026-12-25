@@ -22,8 +22,8 @@ public struct AppSettings {
     case viewerHomeIconSize
     /// The Projects window's `ProjectsStyle`, as JSON.
     case projectsStyle
-    /// The Projects window Artifacts pane's `ArtifactOrder`, as JSON.
-    case projectsArtifactsOrder
+    /// The Projects window Library pane's `LibraryOrder`, as JSON.
+    case projectsLibraryOrder
     /// The project windows' `SavedWindows`, as JSON.
     case windows
 
@@ -38,12 +38,12 @@ public struct AppSettings {
       case .lensImageSize: "LensImageSize"
       case .viewerHomeIconSize: "ViewerHomeIconSize"
       case .projectsStyle: "ProjectsStyle"
-      case .projectsArtifactsOrder: "ProjectsArtifactsOrder"
+      case .projectsLibraryOrder: "ProjectsLibraryOrder"
       case .windows: "Windows"
       }
     }
 
-    var isJSON: Bool { [.projectsStyle, .projectsArtifactsOrder, .windows].contains(self) }
+    var isJSON: Bool { [.projectsStyle, .projectsLibraryOrder, .windows].contains(self) }
   }
 
   /// The settings in the standard UserDefaults.

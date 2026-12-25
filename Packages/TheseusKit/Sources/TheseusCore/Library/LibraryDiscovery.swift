@@ -1,7 +1,7 @@
 import CoreServices
 import Foundation
 
-/// Folders no walk of an artifact or project tree enters: dependencies and build output.
+/// Folders no walk of a library item or project tree enters: dependencies and build output.
 let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
 
 /// Calls `visit` with each item under `root`, leaving out hidden items, the insides of packages and the folders named in `skipped` with
@@ -27,26 +27,26 @@ func walkTree(_ root: URL, skipping skipped: Set<String> = skippedFolders, _ vis
 }
 
 /// Session activity can prompt a rescan when no window watches the project. Reuse its directory listing until the tree changes.
-public actor ArtifactDiscovery {
+public actor LibraryDiscovery {
   private let project: URL
-  private var snapshot: ArtifactFolders?
+  private var snapshot: LibraryFolders?
 
   /// Makes a discovery for the project folder at `project`.
   public init(project: URL) { self.project = project }
 
-  /// The artifacts in the project and in `folders`, the folders added to it.
-  public func scan(folders: [URL] = []) -> [LocalArtifact] {
+  /// The library items in the project and in `folders`, the folders added to it.
+  public func scan(folders: [URL] = []) -> [Library.Item] {
     let roots = [project] + folders
 
-    if let snapshot, snapshot.roots == roots, snapshot.isCurrent { return readArtifacts(in: snapshot.folders.lazy.map(\.url)) }
+    if let snapshot, snapshot.roots == roots, snapshot.isCurrent { return readLibraryItems(in: snapshot.folders.lazy.map(\.url)) }
 
-    let found = ArtifactFolders(in: roots)
+    let found = LibraryFolders(in: roots)
     snapshot = found
-    return readArtifacts(in: found.folders.lazy.map(\.url))
+    return readLibraryItems(in: found.folders.lazy.map(\.url))
   }
 }
 
-private struct ArtifactFolders {
+private struct LibraryFolders {
   struct Folder {
     let url: URL
     let modified: Date?
@@ -107,13 +107,13 @@ private struct ArtifactFolders {
   }
 }
 
-private func readArtifacts(in folders: some Sequence<URL>) -> [LocalArtifact] {
+private func readLibraryItems(in folders: some Sequence<URL>) -> [Library.Item] {
   var seen: Set<String> = []
-  let found = folders.compactMap { folder -> LocalArtifact? in
-    guard seen.insert(folder.path).inserted, FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: folder).path) else { return nil }
+  let found = folders.compactMap { folder -> Library.Item? in
+    guard seen.insert(folder.path).inserted, FileManager.default.fileExists(atPath: Library.Item.manifestFile(in: folder).path) else { return nil }
 
     do {
-      return try LocalArtifact.read(folder)
+      return try Library.Item.read(folder)
     } catch {
       log.error("Unreadable manifest in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return nil
@@ -127,15 +127,15 @@ private func readArtifacts(in folders: some Sequence<URL>) -> [LocalArtifact] {
 }
 
 /// Yields when a manifest changes or a directory that could contain one moves in or out.
-public func artifactChanges(in project: URL) -> AsyncStream<Void> {
+public func libraryChanges(in project: URL) -> AsyncStream<Void> {
   treeChanges(in: project, matching: project) { path, flags in
-    affectsArtifactDiscovery(path, flags: flags)
+    affectsLibraryDiscovery(path, flags: flags)
   }
 }
 
-func affectsArtifactDiscovery(_ path: Substring, flags: FSEventStreamEventFlags) -> Bool {
+func affectsLibraryDiscovery(_ path: Substring, flags: FSEventStreamEventFlags) -> Bool {
   let components = path.split(separator: "/")
-  let isManifest = components.last.map { last in [LocalArtifact.pageManifest, LocalArtifact.appletManifest].contains { last.caseInsensitiveCompare($0) == .orderedSame } } ?? false
+  let isManifest = components.last.map { last in [Library.Item.artifactManifest, Library.Item.appletManifest].contains { last.caseInsensitiveCompare($0) == .orderedSame } } ?? false
   let folders = isManifest ? components.dropLast() : components[...]
   guard folders.allSatisfy({ !$0.hasPrefix(".") && !skippedFolders.contains(String($0)) }) else { return false }
 
@@ -145,8 +145,8 @@ func affectsArtifactDiscovery(_ path: Substring, flags: FSEventStreamEventFlags)
   return flags & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir) != 0 && flags & FSEventStreamEventFlags(changes) != 0
 }
 
-/// The artifacts whose name or folder contains `query`.
-public func artifacts(_ all: [LocalArtifact], matching query: String) -> [LocalArtifact] {
+/// The library items whose name or folder contains `query`.
+public func libraryItems(_ all: [Library.Item], matching query: String) -> [Library.Item] {
   let query = query.trimmingCharacters(in: .whitespaces)
 
   guard !query.isEmpty else { return all }

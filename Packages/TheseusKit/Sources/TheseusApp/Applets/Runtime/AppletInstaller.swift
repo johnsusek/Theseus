@@ -63,7 +63,7 @@ public final class AppletInstaller {
       }
 
       let conversation = try currentConversation(in: origin)
-      let path = ArtifactRegistry.key(for: link.folder)
+      let path = LibraryRegistry.key(for: link.folder)
 
       // Stopped first, so no save lands in the old folder between copying its data files and swapping the entry.
       do {
@@ -122,7 +122,7 @@ public final class AppletInstaller {
 
   /// Stops an applet that came from a link, forgets its approval and moves its library entry, source record included, to the Trash.
   func removeLinkedApplet(_ folder: URL) throws {
-    let folder = LocalArtifact.canonicalFolder(folder)
+    let folder = Library.Item.canonicalFolder(folder)
 
     guard try AppletSource.read(appletFolder: folder) != nil else { throw ToolFailure("This applet did not come from a link.") }
 

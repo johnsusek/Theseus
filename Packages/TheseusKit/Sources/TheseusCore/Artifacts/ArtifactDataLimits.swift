@@ -1,6 +1,6 @@
 import Foundation
 
-/// What an artifact's data files may grow to. An applet in the library keeps records smaller but has no cap on its data as a whole, so its
+/// What an artifact's data files may grow to. An applet in the applet library keeps records smaller but has no cap on its data as a whole, so its
 /// collections can hold far more than the 10 MB other artifacts may keep.
 public struct ArtifactDataLimits: Equatable, Sendable {
   /// The largest data file outside a collection.
@@ -14,11 +14,11 @@ public struct ArtifactDataLimits: Equatable, Sendable {
 
   /// The limits for an artifact in a project: records as large as a data file, and a cap on the folder.
   public static let artifact = ArtifactDataLimits(record: ArtifactRoutes.fileLimit, folder: ArtifactRoutes.folderLimit)
-  /// The limits for an applet in the library: records up to 256 KB and no cap on the folder.
-  public static let library = ArtifactDataLimits(record: 256 << 10, folder: nil)
+  /// The limits for an applet in the applet library: records up to 256 KB and no cap on the folder.
+  public static let appletLibrary = ArtifactDataLimits(record: 256 << 10, folder: nil)
 
-  /// The limits for the artifact in `folder`, by whether it is in the library.
-  public static func of(_ folder: URL) -> ArtifactDataLimits { LocalArtifacts.isInLibrary(folder) ? .library : .artifact }
+  /// The limits for the artifact in `folder`, by whether it is in the applet library.
+  public static func of(_ folder: URL) -> ArtifactDataLimits { Library.isInAppletLibrary(folder) ? .appletLibrary : .artifact }
 
   /// The largest the data file `name` may be: a record's limit or a data file's.
   public func limit(for name: String) -> Int { ArtifactRoutes.record(name) == nil ? file : record }

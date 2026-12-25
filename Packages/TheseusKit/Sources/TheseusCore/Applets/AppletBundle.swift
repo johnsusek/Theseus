@@ -85,7 +85,7 @@ public enum AppletBundle {
 
   /// A library entry with `bundle.json` is in the Dock, so it runs only in its own process.
   public static func isDocked(_ folder: URL) -> Bool {
-    LocalArtifacts.isInLibrary(folder) && FileManager.default.fileExists(atPath: recordFile(in: entry(of: folder)).path)
+    Library.isInAppletLibrary(folder) && FileManager.default.fileExists(atPath: recordFile(in: entry(of: folder)).path)
   }
 
   /// The applet's record, nil for a library entry that has no bundle.
@@ -99,12 +99,12 @@ public enum AppletBundle {
 
   /// Makes a library entry for a new applet named `name`: a folder whose `applet.json` holds the name, less what a manifest's name may
   /// not hold, and nothing else. Its id is a slug of the name, with a number on a clash.
-  public static func createEntry(named name: String, in library: URL = LocalArtifacts.library) throws -> URL {
+  public static func createEntry(named name: String, in library: URL = Library.appletLibrary) throws -> URL {
     let id = slug(name) { FileManager.default.fileExists(atPath: library.appending(path: $0).path) }
     let folder = library.appending(path: "\(id)/applet", directoryHint: .isDirectory)
 
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try StoreFile(folder.appending(path: LocalArtifact.appletManifest)).write(LocalArtifact.Manifest(name: LocalArtifact.manifestName(name)))
+    try StoreFile(folder.appending(path: Library.Item.appletManifest)).write(Library.Item.Manifest(name: Library.Item.manifestName(name)))
     return folder.standardizedFileURL
   }
 

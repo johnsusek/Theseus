@@ -78,7 +78,7 @@ public enum AppletDataTools {
 
   /// The files `update` writes in `collection`: each changed record encoded as the kit writes records, and a removal for each deleted
   /// one. A record over the limit refuses the whole batch.
-  public static func batch(_ update: DataScript.Update, in collection: Collection, named name: String, limits: ArtifactDataLimits = .library) throws -> Batch {
+  public static func batch(_ update: DataScript.Update, in collection: Collection, named name: String, limits: ArtifactDataLimits = .appletLibrary) throws -> Batch {
     let encoder = JSONEncoder()
     var batch = Batch()
 

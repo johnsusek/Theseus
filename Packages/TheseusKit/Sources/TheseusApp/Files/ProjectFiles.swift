@@ -36,10 +36,10 @@ struct ProjectTrigger: Equatable, Sendable {
 @MainActor @Observable
 final class ProjectFiles {
   let project: URL
-  private let discovery: ArtifactDiscovery
-  /// The folders added to the project, which the Files sidebar lists above it and artifacts can live in as they do in the project.
+  private let discovery: LibraryDiscovery
+  /// The folders added to the project, which the Files sidebar lists above it and library items can live in as they do in the project.
   private(set) var folders: [URL]
-  private(set) var artifacts: [LocalArtifact]?
+  private(set) var libraryItems: [Library.Item]?
   private(set) var triggers: [ProjectTrigger]?
   @ObservationIgnored private var watches: [Task<Void, Never>] = []
   @ObservationIgnored private var folderWatches: [Task<Void, Never>] = []
@@ -47,7 +47,7 @@ final class ProjectFiles {
 
   init(project: URL) {
     self.project = project
-    discovery = ArtifactDiscovery(project: project)
+    discovery = LibraryDiscovery(project: project)
     folders = ProjectFolders.folders(of: project)
   }
 
@@ -66,7 +66,7 @@ final class ProjectFiles {
     let project = project
     watches = [
       Task(priority: .utility) { [weak self] in
-        for await _ in artifactChanges(in: project) { await self?.scanArtifacts() }
+        for await _ in libraryChanges(in: project) { await self?.scanLibrary() }
       },
       Task(priority: .utility) { [weak self] in
         for await _ in treeChanges(in: project, matching: TriggerFile.folder(in: project)) { await self?.scanTriggers() }
@@ -74,7 +74,7 @@ final class ProjectFiles {
       // `claude` in a terminal adds folders too, with /add-dir.
       Task(priority: .utility) { [weak self] in
         for await _ in treeChanges(in: project, matching: ProjectFolders.settings(of: project).deletingLastPathComponent()) {
-          if self?.readFolders() == true { await self?.scanArtifacts() }
+          if self?.readFolders() == true { await self?.scanLibrary() }
         }
       }
     ]
@@ -84,14 +84,14 @@ final class ProjectFiles {
   func add(_ folder: URL) async throws {
     try await ProjectFolders.add(folder, to: project)
 
-    if readFolders() { await scanArtifacts() }
+    if readFolders() { await scanLibrary() }
   }
 
   /// Takes the folder out of the project; its files stay where they are.
   func remove(_ folder: URL) async throws {
     try await ProjectFolders.remove(folder, from: project)
 
-    if readFolders() { await scanArtifacts() }
+    if readFolders() { await scanLibrary() }
   }
 
   /// Reads the added folders again, following each one while the project is watched. True when they changed.
@@ -110,7 +110,7 @@ final class ProjectFiles {
     folderWatches.forEach { $0.cancel() }
     folderWatches = folders.map { folder in
       Task(priority: .utility) { [weak self] in
-        for await _ in artifactChanges(in: folder) { await self?.scanArtifacts() }
+        for await _ in libraryChanges(in: folder) { await self?.scanLibrary() }
       }
     }
   }
@@ -122,15 +122,15 @@ final class ProjectFiles {
     scannedFor = stamp
     _ = readFolders()
     Task(priority: .utility) {
-      await scanArtifacts()
+      await scanLibrary()
       await scanTriggers()
     }
   }
 
-  private func scanArtifacts() async {
+  private func scanLibrary() async {
     let found = await discovery.scan(folders: folders)
 
-    if artifacts != found { artifacts = found }
+    if libraryItems != found { libraryItems = found }
   }
 
   private func scanTriggers() async {

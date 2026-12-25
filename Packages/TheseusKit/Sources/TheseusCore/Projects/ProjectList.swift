@@ -49,7 +49,7 @@ public struct ProjectEntry: Equatable {
 
 extension Workspace {
   /// The projects that lists show: every one but the app folders in the library, which are not projects.
-  public var listedProjects: [Project] { projects.filter { !LocalArtifacts.isInLibrary($0.path) } }
+  public var listedProjects: [Project] { projects.filter { !Library.isInAppletLibrary($0.path) } }
 }
 
 /// The name of the project `session` lists under.
@@ -87,8 +87,8 @@ public func listsProjectFolder(_ folder: URL) -> Bool {
 /// lists), narrowed to names containing `query`. Projects order by their first mark, needs input first, then the newest.
 @MainActor
 public func projectEntries(_ projects: [Project], open: [URL], query: String, exists: (URL) -> Bool) -> [ProjectEntry] {
-  let byPath = Dictionary(projects.filter { !LocalArtifacts.isInLibrary($0.path) }.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
-  let openPaths = Set(open.filter { !LocalArtifacts.isInLibrary($0) }.map(\.standardizedFileURL.path))
+  let byPath = Dictionary(projects.filter { !Library.isInAppletLibrary($0.path) }.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
+  let openPaths = Set(open.filter { !Library.isInAppletLibrary($0) }.map(\.standardizedFileURL.path))
   let paths = Set(byPath.keys).union(openPaths)
   let entries = paths.map { projectEntry($0, project: byPath[$0], isOpen: openPaths.contains($0)) }.filter { entry in
     guard entry.isOpen || exists(entry.path) else { return false }
@@ -105,7 +105,7 @@ public func projectEntries(_ projects: [Project], open: [URL], query: String, ex
 @MainActor
 public func recentProjects(_ projects: [Project], open: [URL], opened: [String: Date], exists: (URL) -> Bool) -> [ProjectEntry] {
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let entries = projects.filter { $0.path.standardizedFileURL.path != "/" && !LocalArtifacts.isInLibrary($0.path) }.map { project in
+  let entries = projects.filter { $0.path.standardizedFileURL.path != "/" && !Library.isInAppletLibrary($0.path) }.map { project in
     let path = project.path.standardizedFileURL.path
     return projectEntry(path, project: project, isOpen: openPaths.contains(path))
   }

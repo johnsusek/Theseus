@@ -40,7 +40,7 @@ public enum AppletImport {
       guard bytes <= byteLimit else { throw byteLimitRefusal }
     }
 
-    guard found.contains(LocalArtifact.appletManifest) else { throw Refusal(String(localized: .appletImportManifestMissing(name: LocalArtifact.appletManifest))) }
+    guard found.contains(Library.Item.appletManifest) else { throw Refusal(String(localized: .appletImportManifestMissing(name: Library.Item.appletManifest))) }
 
     return found.sorted()
   }
@@ -59,10 +59,10 @@ public enum AppletImport {
       try Data(contentsOf: base.appending(path: relative)).write(to: target, options: .withoutOverwriting)
     }
 
-    let artifact = try LocalArtifact.read(destination)
+    let item = try Library.Item.read(destination)
     let retainedPaths = Set(retained.map { destination.appending(path: $0).standardizedFileURL.path })
 
-    guard artifact.isApplet, AppletSources.files(in: destination).contains(where: { retainedPaths.contains($0.path) }) else {
+    guard item.isApplet, AppletSources.files(in: destination).contains(where: { retainedPaths.contains($0.path) }) else {
       throw Refusal(String(localized: .appletImportNoSwiftSources))
     }
   }

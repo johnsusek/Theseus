@@ -4,22 +4,22 @@ import Foundation
 public enum AddToDock {
   /// Whether the command is offered for `folder`: an applet the user vouched for, with a manifest, that is a library entry with no
   /// bundle yet or strictly inside `project`.
-  public static func isOffered(_ folder: URL, project: URL, isVouched: Bool, library: URL = LocalArtifacts.library) -> Bool {
+  public static func isOffered(_ folder: URL, project: URL, isVouched: Bool, library: URL = Library.appletLibrary) -> Bool {
     let folder = folder.standardizedFileURL
 
-    guard isVouched, LocalArtifact.isApplet(folder) else { return false }
+    guard isVouched, Library.Item.isApplet(folder) else { return false }
 
     if folder.deletingLastPathComponent().deletingLastPathComponent() == library.standardizedFileURL {
       return !FileManager.default.fileExists(atPath: AppletBundle.recordFile(in: AppletBundle.entry(of: folder)).path)
     }
 
-    return !LocalArtifacts.isInLibrary(folder) && folder.path.hasPrefix(project.standardizedFileURL.path + "/")
+    return !Library.isInAppletLibrary(folder) && folder.path.hasPrefix(project.standardizedFileURL.path + "/")
   }
 
   /// Moves `folder` to `<library>/<id>/applet`, where the id is a slug of the applet's name with a number on a clash, and returns the new
   /// folder. Nothing is left at the old path, and a failed move leaves no empty entry behind.
-  public static func move(_ folder: URL, into library: URL = LocalArtifacts.library) throws -> URL {
-    let name = try LocalArtifact.read(folder.standardizedFileURL).manifest.name
+  public static func move(_ folder: URL, into library: URL = Library.appletLibrary) throws -> URL {
+    let name = try Library.Item.read(folder.standardizedFileURL).manifest.name
     let id = AppletBundle.slug(name) { FileManager.default.fileExists(atPath: library.appending(path: $0).path) }
     let entry = library.appending(path: id, directoryHint: .isDirectory)
     let kept = entry.appending(path: "applet", directoryHint: .isDirectory)

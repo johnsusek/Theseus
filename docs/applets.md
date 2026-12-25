@@ -8,7 +8,7 @@ A folder with an `index.html` is a web artifact instead; see [Artifacts](artifac
 
 ### Features
 
-- The Artifacts sidebar lists every applet and web artifact in the project, then the Library, which holds the applets you use in every project.
+- The Library sidebar lists every applet and web artifact in the project, and the applets you use in every project.
 - An applet adds Viewer tabs, each showing a SwiftUI view. Buttons, menus, popovers and sheets behave as they do in any Mac app.
 - Saving a file recompiles an applet in about two seconds and swaps the running views, which resets their `@State`.
 - An applet's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
@@ -39,7 +39,7 @@ Claude's page tools and `show_applet` read and open only an applet you let Claud
 }
 ```
 
-`icon` draws the applet's icon, which shows in its Viewer tab, the Artifacts list, search, bookmarks, the start page and the Dock. Without it the icon is a gray tile with a dashed outline. Every key is optional:
+`icon` draws the applet's icon, which shows in its Viewer tab, the Library list, search, bookmarks, the start page and the Dock. Without it the icon is a gray tile with a dashed outline. Every key is optional:
 
 | Key | Value |
 | --- | --- |
@@ -93,7 +93,7 @@ struct TipView: View {
 }
 ```
 
-4. Open it from Artifacts in the sidebar.
+4. Open it from Library in the sidebar.
 
 A `ViewerTab` with no title takes the name from `applet.json`.
 
@@ -160,13 +160,13 @@ Applet code runs in a sandbox that can't read your files, read the clipboard, op
 
 An address such as `applet://github.com/owner/repo/path?ref=main` names an applet folder in a public GitHub repository. Set `ref` to a branch or tag, or leave it out to use the repository's default branch. The folder holds `applet.json` and the Swift files, as any applet folder does.
 
-Opening the link downloads the applet into your Library at the commit the ref names and opens it on the approval page, which also shows the GitHub address and that commit. From there it follows the same rules as an applet in a cloned repository: the same capabilities, the same approval and the same checkbox for letting Claude read and control it. Nothing compiles until you click Open, and Remove Theseus Applet discards the download.
+Opening the link downloads the applet into your applet library at the commit the ref names and opens it on the approval page, which also shows the GitHub address and that commit. From there it follows the same rules as an applet in a cloned repository: the same capabilities, the same approval and the same checkbox for letting Claude read and control it. Nothing compiles until you click Open, and Remove Theseus Applet discards the download.
 
 Opening the link again after a new commit offers an update, which keeps your data files. An update that changes `applet.json` waits on the approval page again, and one that changes a Swift file ends Claude's access until you click Allow Claude, as a `git pull` would. Updates stop once `edit_applet` has changed the applet.
 
 Theseus imports `.swift`, `.json` and `.md` files and skips hidden files and folders, up to 200 files and 5 MiB. The compressed archive and the unpacked applet folder each have a 50 MiB limit, the archive listing 8 MiB, and the applet folder 800 entries, folders included. Symbolic links, hard links and special files in the applet folder refuse the download.
 
-The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove Theseus Applet, which moves the Library copy to the Trash.
+The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove Theseus Applet, which moves the applet library copy to the Trash.
 
 ### Crashes
 
@@ -233,7 +233,7 @@ Applets in the Dock open like any app: from the Dock, Finder or Spotlight, or fr
 
 - Closing an applet's last window quits it.
 - Applets keep running after you quit Theseus. A background agent that Theseus installs compiles each one, saves its data and versions, and runs its Claude panel and triggers.
-- Window > Projects lists applets under Artifacts. Move to Trash in an applet's context menu puts its bundle and folder in the Trash together.
+- Window > Projects lists applets under Library. Move to Trash in an applet's context menu puts its bundle and folder in the Trash together.
 
 ### Safety in the Dock
 
@@ -345,7 +345,7 @@ The source for each layer:
 - Runner entitlements: the `Runner` template in [project.yml](../project.yml)
 - Compile profile: `compileProfile` in [AppletSources.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletSources.swift)
 - Link download and import: [AppletDownload.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Links/AppletDownload.swift) and [AppletImport.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Links/AppletImport.swift)
-- Approval: [ArtifactRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Artifacts/ArtifactRegistry.swift)
+- Approval: [LibraryRegistry.swift](../Packages/TheseusKit/Sources/TheseusCore/Library/LibraryRegistry.swift)
 - Process pool: [RunnerPool.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/RunnerPool.swift) and [PoolRunner.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/PoolRunner.swift)
 - Message caps: [RunnerConnection.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Runtime/RunnerConnection.swift)
 - Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/ContextService.swift) in Theseus, and [DockRequests.swift](../Packages/TheseusKit/Sources/AppletHost/DockRequests.swift) in the agent

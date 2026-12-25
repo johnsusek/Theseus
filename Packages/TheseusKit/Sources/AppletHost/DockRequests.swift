@@ -85,9 +85,9 @@ extension DockHost {
     NSWorkspace.shared.open(url)
   }
 
-  /// Counts one `ask` call against the applet's `ArtifactRegistry.dailyAsks` for today, saved so a restart does not reset it. A refused
+  /// Counts one `ask` call against the applet's `LibraryRegistry.dailyAsks` for today, saved so a restart does not reset it. A refused
   /// call edits nothing.
-  private func spendAsk(by applet: DockApplet) throws -> ArtifactRegistry.AskOutcome {
+  private func spendAsk(by applet: DockApplet) throws -> LibraryRegistry.AskOutcome {
     let now = Date.now
     var outcome = try decisions.askOutcome(by: applet.folder, on: now)
     guard outcome == .counted else { return outcome }

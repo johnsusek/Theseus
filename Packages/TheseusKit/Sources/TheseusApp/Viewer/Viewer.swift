@@ -19,7 +19,7 @@ final class Viewer: NSObject {
   /// The icons of the open and pinned file and applet tabs by tab id, since a file's icon is a new image each time it is read and an
   /// applet's needs its manifest read. An applet's is read again when the runtime's revision changes.
   private var tabIcons: [String: NSImage] = [:]
-  /// Whether each open or pinned tab offers a reload button, as of the artifact runtime's `reloadRevision`, since telling it for a
+  /// Whether each open or pinned tab offers a reload button, as of the applet runtime's `reloadRevision`, since telling it for a
   /// applet reads its manifest.
   private var reloadable: [String: Bool] = [:]
   private var reloadRevision = -1
@@ -39,7 +39,7 @@ final class Viewer: NSObject {
   /// The unsaved edits of the files in the tabs, and the alerts that ask about them.
   private(set) lazy var drafts = ViewerDrafts(files: viewController.fileView, viewer: self)
   /// The commands for the applet a tab or the sidebar shows.
-  private(set) lazy var artifactCommands = ArtifactCommands(viewer: self, services: services)
+  private(set) lazy var libraryCommands = LibraryCommands(viewer: self, services: services)
   /// The off-screen window that holds the view while its window does not.
   var shelf: NSWindow?
   unowned let projectWindow: ProjectWindowController
@@ -103,7 +103,7 @@ final class Viewer: NSObject {
       switch link.kind {
       case .server: servers.first { $0.name == link.key }.map { ViewerBookmark(link: link, server: $0) }
       case .task: tasks.contains(link.key) ? ViewerBookmark(link: link) : nil
-      case .file, .artifact, .trigger: ViewerBookmark(link: link)
+      case .file, .libraryItem, .trigger: ViewerBookmark(link: link)
       case .conversation, .page, .tab, .command: nil
       }
     }

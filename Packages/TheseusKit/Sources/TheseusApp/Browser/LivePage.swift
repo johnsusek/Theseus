@@ -148,7 +148,7 @@ final class LivePage: NSObject, ViewerTabPage, WKNavigationDelegate, WKUIDelegat
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = safariName
-    configuration.setURLSchemeHandler(artifacts, forURLScheme: LocalArtifact.scheme)
+    configuration.setURLSchemeHandler(artifacts, forURLScheme: Library.Item.scheme)
     configuration.userContentController.addUserScript(WKUserScript(source: captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
     configuration.userContentController.addUserScript(WKUserScript(source: "performance.setResourceTimingBufferSize(2000)", injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
     return configuration

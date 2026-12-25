@@ -32,7 +32,7 @@ public struct TriggerFile: Equatable, Sendable {
     case attachmentsOutsideApplet
   }
 
-  /// The folder of the applets' library, which Theseus's `LocalArtifacts.library` names too.
+  /// The folder of the applets' library, which Theseus's `Library.appletLibrary` names too.
   public static let library = AppPaths.support.appending(path: "Applets", directoryHint: .isDirectory)
   /// The keys an applet trigger may not carry, since each widens what a run may do.
   static let appletForbiddenKeys = ["gate", "allow", "permission-mode", "path"]

@@ -5,14 +5,14 @@ import TheseusUI
 
 /// The kinds of thing the Search row finds, in the order their groups list.
 enum SearchKind: String, CaseIterable {
-  case conversations, messages, bookmarks, artifacts, run, triggers, configuration
+  case conversations, messages, bookmarks, library, run, triggers, configuration
 
   var title: String {
     switch self {
     case .conversations: String(localized: .projectsConversations)
     case .messages: String(localized: .projectsSearchMessages)
     case .bookmarks: String(localized: .projectsSectionBookmarks)
-    case .artifacts: String(localized: .projectsSectionArtifacts)
+    case .library: String(localized: .projectsSectionLibrary)
     case .run: String(localized: .projectsSectionRun)
     case .triggers: String(localized: .projectsSectionTriggers)
     case .configuration: String(localized: .projectsConfiguration)
@@ -24,7 +24,7 @@ enum SearchKind: String, CaseIterable {
     case .conversations: "tray.full"
     case .messages: "text.bubble"
     case .bookmarks: ProjectsSection.bookmarks.symbol
-    case .artifacts: ProjectsSection.artifacts.symbol
+    case .library: ProjectsSection.library.symbol
     case .run: ProjectsSection.run.symbol
     case .triggers: ProjectsSection.triggers.symbol
     case .configuration: "gearshape"
@@ -44,7 +44,7 @@ enum SearchItem {
   case conversation(Session)
   case message(SearchHit)
   case bookmark(ProjectsBookmark)
-  case artifact(ListedArtifact, updated: Date?)
+  case libraryItem(ListedLibraryItem, updated: Date?)
   case server(ProjectsServer)
   case trigger(ProjectsTrigger)
   /// A skill, agent, memory, instructions file, plugin, MCP server, hook or permission rule, with the section that lists it.
@@ -60,7 +60,7 @@ enum SearchItem {
     case .conversation: .conversations
     case .message: .messages
     case .bookmark: .bookmarks
-    case .artifact: .artifacts
+    case .libraryItem: .library
     case .server: .run
     case .trigger: .triggers
     case .config: .configuration
@@ -72,7 +72,7 @@ enum SearchItem {
     switch self {
     case .conversation, .message: nil
     case .bookmark: .bookmarks
-    case .artifact: .artifacts
+    case .libraryItem: .library
     case .server: .run
     case .trigger: .triggers
     case .config(let section, _): section
@@ -85,7 +85,7 @@ enum SearchItem {
     case .conversation(let session): session.id
     case .message(let hit): hit.target
     case .bookmark(let bookmark): bookmark.link.id
-    case .artifact(let listed, _): listed.key
+    case .libraryItem(let listed, _): listed.key
     case .server(let server): server.id
     case .trigger(let trigger): trigger.id
     case .config(_, let row): row.id
@@ -104,7 +104,7 @@ enum SearchItem {
     case .conversation(let session): session.rowTitle
     case .message(let hit): hit.title
     case .bookmark(let bookmark): bookmark.title
-    case .artifact(let listed, _): listed.name
+    case .libraryItem(let listed, _): listed.name
     case .server(let server): server.name
     case .trigger(let trigger): trigger.item.name
     case .config(_, let row): row.name
@@ -116,21 +116,21 @@ enum SearchItem {
     case .conversation(let session): SessionMark(session)?.mark
     case .message: Mark(symbol: "text.bubble")
     case .bookmark(let bookmark): Mark(symbol: bookmark.isMissing ? "exclamationmark.triangle" : bookmark.link.symbol, label: bookmark.isMissing ? String(localized: .bookmarkMissing(name: bookmark.title)) : nil)
-    case .artifact(let listed, _): listed.mark
+    case .libraryItem(let listed, _): listed.mark
     case .server(let server): server.mark
     case .trigger(let trigger): trigger.item.mark(agentOn: trigger.agentOn)
     case .config(let section, _): Mark(symbol: section.symbol, label: section.title)
     }
   }
 
-  /// What sets the row apart, other than a message's snippet: a conversation's status, a bookmark's place, an artifact's kind, a
+  /// What sets the row apart, other than a message's snippet: a conversation's status, a bookmark's place, a library item's kind, a
   /// server's command, a trigger's state and a configuration item's description, path or command.
   var detail: String {
     switch self {
     case .conversation(let session): SidebarStatus(session).title
     case .message: ""
     case .bookmark(let bookmark): bookmark.location
-    case .artifact(let listed, _): listed.kindTitle
+    case .libraryItem(let listed, _): listed.kindTitle
     case .server(let server): server.problem ?? server.entry.command
     case .trigger(let trigger): triggerStateText(trigger.item, agentOn: trigger.agentOn)
     case .config(_, let row): row.detail
@@ -143,7 +143,7 @@ enum SearchItem {
     case .conversation(let session): session.project?.path.path ?? ""
     case .message(let hit): hit.project
     case .bookmark(let bookmark): bookmark.link.project
-    case .artifact(let listed, _): (listed.projectPath ?? listed.folder).path
+    case .libraryItem(let listed, _): (listed.projectPath ?? listed.folder).path
     case .server(let server): server.project.path
     case .trigger(let trigger): trigger.project.path
     case .config(_, let row): row.project?.path ?? ""
@@ -155,7 +155,7 @@ enum SearchItem {
     case .conversation(let session): session.project?.name ?? ""
     case .message(let hit): URL(filePath: hit.project).lastPathComponent
     case .bookmark(let bookmark): bookmark.projectName
-    case .artifact(let listed, _): listed.projectName ?? String(localized: .projectsArtifactsLibrary)
+    case .libraryItem(let listed, _): listed.projectName ?? String(localized: .projectsLibraryAllProjects)
     case .server(let server): server.projectName
     case .trigger(let trigger): trigger.projectName
     case .config(_, let row): row.projectName
@@ -167,7 +167,7 @@ enum SearchItem {
     case .conversation(let session): session.lastActive
     case .message(let hit): hit.date
     case .bookmark, .server: nil
-    case .artifact(_, let updated): updated
+    case .libraryItem(_, let updated): updated
     case .trigger(let trigger): trigger.item.runs.first?.started
     case .config(_, let row): row.date
     }
@@ -179,7 +179,7 @@ enum SearchItem {
     case .conversation(let session): session.transcriptFile
     case .message, .server: nil
     case .bookmark(let bookmark): bookmark.link.isFileBacked ? bookmark.path.map { URL(filePath: $0) } : nil
-    case .artifact(let listed, _): listed.folder
+    case .libraryItem(let listed, _): listed.folder
     case .trigger(let trigger): URL(filePath: trigger.item.path)
     case .config(let section, let row): section.rowsAreFiles ? row.file : nil
     }

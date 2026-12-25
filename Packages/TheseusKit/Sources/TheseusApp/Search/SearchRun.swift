@@ -39,7 +39,7 @@ final class SearchRun {
     project = context.project.path
   }
 
-  /// Runs `typed` a moment after the last keystroke through Spotlight, for transcripts, artifacts and triggers.
+  /// Runs `typed` a moment after the last keystroke through Spotlight, for transcripts, library items and triggers.
   func search(_ typed: String) {
     guard typed != self.typed else { return }
 
@@ -118,7 +118,7 @@ final class SearchRun {
     switch target {
     case .turn: NSImage(systemSymbolName: "bubble.left", accessibilityDescription: nil)
     case .conversation: NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: nil)
-    case .artifact: NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
+    case .libraryItem: NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
     case .trigger: NSImage(systemSymbolName: "bolt", accessibilityDescription: nil)
     }
   }

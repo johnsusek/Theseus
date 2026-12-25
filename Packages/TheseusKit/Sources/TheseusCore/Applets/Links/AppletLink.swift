@@ -59,10 +59,10 @@ public struct AppletLink: Equatable, Sendable {
 
   /// 16 hex characters of the SHA-256 of host, owner, repo and path, so one applet keeps one folder across updates. Owner and repo are
   /// lowercased, as GitHub ignores their case.
-  public var id: String { LocalArtifact.folderId([Self.host, owner.lowercased(), repo.lowercased(), path].joined(separator: "/")) }
+  public var id: String { Library.Item.folderId([Self.host, owner.lowercased(), repo.lowercased(), path].joined(separator: "/")) }
 
   /// The library entry that holds the applet's folder beside `source.json`, and the applet's folder.
-  public var entry: URL { LocalArtifacts.library.appending(path: id, directoryHint: .isDirectory) }
+  public var entry: URL { Library.appletLibrary.appending(path: id, directoryHint: .isDirectory) }
   /// The applet's folder, `applet/` inside ``entry``.
   public var folder: URL { entry.appending(path: "applet", directoryHint: .isDirectory) }
 }
@@ -96,7 +96,7 @@ public struct AppletSource: Codable, Equatable, Sendable {
   public static func file(in entry: URL) -> URL { entry.appending(path: "source.json") }
 
   /// The source of the applet in `folder`, nil for one that did not come from a link.
-  public static func read(appletFolder folder: URL, library: URL = LocalArtifacts.library) throws -> AppletSource? {
+  public static func read(appletFolder folder: URL, library: URL = Library.appletLibrary) throws -> AppletSource? {
     let folder = folder.resolvingSymlinksInPath().standardizedFileURL
     let entry = folder.deletingLastPathComponent()
     let library = library.resolvingSymlinksInPath().standardizedFileURL

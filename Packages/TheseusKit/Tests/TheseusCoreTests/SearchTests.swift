@@ -240,7 +240,7 @@ struct SearchResultsTests {
   }
 
   @Test func targetsRoundTrip() {
-    for target in [SearchTarget.turn(session: "agent-a1", turn: 3, part: 1), .conversation(session: "s1"), .artifact(folder: "/work/app/site"), .trigger(file: "/work/app/.claude/triggers/nightly.md")] {
+    for target in [SearchTarget.turn(session: "agent-a1", turn: 3, part: 1), .conversation(session: "s1"), .libraryItem(folder: "/work/app/site"), .trigger(file: "/work/app/.claude/triggers/nightly.md")] {
       #expect(SearchTarget(identifier: target.identifier) == target)
     }
 

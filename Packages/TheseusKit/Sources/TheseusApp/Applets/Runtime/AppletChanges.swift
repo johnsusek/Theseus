@@ -29,8 +29,8 @@ final class AppletChanges {
 
   /// Sends `files` and `text` into the applet in `folder` as `instruction` says, and returns the fixed line the agent gets.
   func send(files: [URL], text: String, instruction: String, to folder: URL, in window: ProjectWindowController) async throws -> String {
-    let folder = LocalArtifact.canonicalFolder(folder)
-    guard try LocalArtifact.read(folder).isApplet else { throw ToolFailure("The folder does not contain an applet.") }
+    let folder = Library.Item.canonicalFolder(folder)
+    guard try Library.Item.read(folder).isApplet else { throw ToolFailure("The folder does not contain an applet.") }
 
     let loaded = runtime.load(folder)
 
@@ -103,12 +103,12 @@ final class AppletChanges {
   }
 
   /// Whether the last send into the applet can still be undone.
-  func canUndoSend(_ folder: URL) -> Bool { sends[ArtifactRegistry.key(for: folder)] != nil }
+  func canUndoSend(_ folder: URL) -> Bool { sends[LibraryRegistry.key(for: folder)] != nil }
 
   /// Puts back the data files the last send replaced, unless one changed since. A file already put back counts as unchanged, so an
   /// undo that failed partway can run again.
   func undoSend(_ folder: URL) async throws {
-    let folder = LocalArtifact.canonicalFolder(folder)
+    let folder = Library.Item.canonicalFolder(folder)
     guard let sent = sends[folder.path] else { return }
 
     let current = await Task.detached { ArtifactRoutes.dataFiles(in: folder).files }.value
@@ -124,8 +124,8 @@ final class AppletChanges {
 
   /// Runs the edit and returns the fixed line the agent gets.
   func edit(_ folder: URL, instruction: String, in window: ProjectWindowController) async throws -> String {
-    let folder = LocalArtifact.canonicalFolder(folder)
-    guard try LocalArtifact.read(folder).isApplet else { throw ToolFailure("The folder does not contain an applet.") }
+    let folder = Library.Item.canonicalFolder(folder)
+    guard try Library.Item.read(folder).isApplet else { throw ToolFailure("The folder does not contain an applet.") }
 
     let loaded = runtime.load(folder)
 

@@ -9,7 +9,7 @@ import Triggers
 /// stands through `DockControl`.
 @MainActor
 package final class DockHost {
-  package let decisions = AppletDecisions(library: LocalArtifacts.library)
+  package let decisions = AppletDecisions(library: Library.appletLibrary)
   package let triggerStore = TriggerStore.standard
   let asks = AppletAsk()
   /// Theseus's side, which holds the host.
@@ -71,7 +71,7 @@ package final class DockHost {
   private static func folder(for id: String) -> URL? {
     guard isLibraryId(id) else { return nil }
 
-    let folder = LocalArtifact.canonicalFolder(LocalArtifacts.library.appending(path: "\(id)/applet", directoryHint: .isDirectory))
+    let folder = Library.Item.canonicalFolder(Library.appletLibrary.appending(path: "\(id)/applet", directoryHint: .isDirectory))
 
     return AppletBundle.isDocked(folder) ? folder : nil
   }
@@ -80,8 +80,8 @@ package final class DockHost {
   static func libraryFolder(of id: String) throws -> URL {
     guard isLibraryId(id) else { throw ToolFailure("\(id) is not the id of a library entry.") }
 
-    let folder = LocalArtifact.canonicalFolder(LocalArtifacts.library.appending(path: "\(id)/applet", directoryHint: .isDirectory))
-    guard LocalArtifact.isApplet(folder) else { throw ToolFailure("The library has no applet with the id \(id).") }
+    let folder = Library.Item.canonicalFolder(Library.appletLibrary.appending(path: "\(id)/applet", directoryHint: .isDirectory))
+    guard Library.Item.isApplet(folder) else { throw ToolFailure("The library has no applet with the id \(id).") }
 
     return folder
   }
@@ -107,7 +107,7 @@ package final class DockHost {
   /// The manifest's name, or the library id when the manifest does not read.
   func name(of applet: DockApplet) -> String {
     do {
-      return try LocalArtifact.read(applet.folder).manifest.name
+      return try Library.Item.read(applet.folder).manifest.name
     } catch {
       log.error("Applet manifest in \(applet.folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return applet.id
@@ -246,11 +246,11 @@ package final class DockHost {
   /// An applet in the Dock runs from the start with no grants, and keeps running through every later change to its manifest; what a
   /// change asks for waits for the person's click on its panel's card. Only a process whose code hash is the bundle's reaches here.
   private func trust(_ applet: DockApplet) {
-    let key = ArtifactRegistry.key(for: applet.folder)
-    guard decisions.readable?.artifacts[key]?.granted == nil else { return }
+    let key = LibraryRegistry.key(for: applet.folder)
+    guard decisions.readable?.entries[key]?.granted == nil else { return }
 
     let saved = decisions.edit { registry in
-      if registry.artifacts[key]?.granted == nil { registry.artifacts[key, default: .init()].granted = [:] }
+      if registry.entries[key]?.granted == nil { registry.entries[key, default: .init()].granted = [:] }
     }
 
     if !saved { applet.print(decisions.notice ?? "The applet's record could not be saved, so it does not run.") }
@@ -594,7 +594,7 @@ package final class DockHost {
   package func act(_ id: String, scene: String, action: RunnerAction) async throws -> Data {
     let applet = try applet(id)
     guard let runner = applet.runner else { throw ToolFailure("The applet is not running.") }
-    guard RunnerScene(id: scene)?.applet == applet.artifactId else { throw ToolFailure("The applet has no such window.") }
+    guard RunnerScene(id: scene)?.applet == applet.itemId else { throw ToolFailure("The applet has no such window.") }
 
     return try await runner.act(action, on: scene)
   }

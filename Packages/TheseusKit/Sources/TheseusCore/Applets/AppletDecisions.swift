@@ -7,7 +7,7 @@ import TheseusStorage
 /// when it changed on disk, and an edit holds a lock beside it from its read to its save.
 @MainActor
 public final class AppletDecisions {
-  private var stored: StoredValue<ArtifactRegistry>
+  private var stored: StoredValue<LibraryRegistry>
   private var pendingStops: Set<String> = []
   /// The applets that crashed their runner in this launch and were not restarted, by registry key.
   private var crashes: Set<String> = []
@@ -18,7 +18,7 @@ public final class AppletDecisions {
 
   /// Reads the registry file in `library`.
   public init(library: URL) {
-    stored = StoredValue(ArtifactRegistry.file(in: library), default: ArtifactRegistry())
+    stored = StoredValue(LibraryRegistry.file(in: library), default: LibraryRegistry())
     stamp = Self.stamp(of: stored.file.url)
     noteRead(wasUnreadable: false)
   }
@@ -31,21 +31,21 @@ public final class AppletDecisions {
   }
 
   /// The registry as it is on disk now, nil while its file does not read, so nothing is granted from a registry that may be out of date.
-  public var readable: ArtifactRegistry? {
+  public var readable: LibraryRegistry? {
     if Self.stamp(of: stored.file.url) != stamp { refresh() }
 
     return stored.readError == nil ? stored.value : nil
   }
 
   /// The registry to judge `folder` by: nil while the applet is stopped in this launch or the registry does not read.
-  private func registry(for folder: URL) -> ArtifactRegistry? {
-    let key = ArtifactRegistry.key(for: folder)
+  private func registry(for folder: URL) -> LibraryRegistry? {
+    let key = LibraryRegistry.key(for: folder)
     return pendingStops.contains(key) || crashes.contains(key) ? nil : readable
   }
 
   /// Reads the manifest on every call, so one changed outside Theseus takes effect at once.
   public func approval(of folder: URL) -> AppletApproval {
-    let key = ArtifactRegistry.key(for: folder)
+    let key = LibraryRegistry.key(for: folder)
     if crashes.contains(key) { return .crashed }
     if pendingStops.contains(key) { return .off }
 
@@ -58,7 +58,7 @@ public final class AppletDecisions {
   /// Lets the applet with registry key `path` run again after a crash.
   public func clearCrash(at path: String) { crashes.remove(path) }
 
-  /// Whether an applet may run now: not stopped in this launch, a registry that reads, and `ArtifactRegistry.mayServe`.
+  /// Whether an applet may run now: not stopped in this launch, a registry that reads, and `LibraryRegistry.mayServe`.
   public func mayServe(_ folder: URL) -> Bool { registry(for: folder)?.mayServe(folder, as: .applet) != nil }
 
   /// The same, judged on a manifest the caller read and goes on to use, so the decision and the use see the same bytes.
@@ -66,7 +66,7 @@ public final class AppletDecisions {
 
   /// What an `ask` from `folder` on `date` would come to, judged on the registry as last read without saving anything, so only a call
   /// that will count goes on to an edit. Throws the registry's notice while it does not read.
-  public func askOutcome(by folder: URL, on date: Date) throws -> ArtifactRegistry.AskOutcome {
+  public func askOutcome(by folder: URL, on date: Date) throws -> LibraryRegistry.AskOutcome {
     guard var registry = readable else { throw ToolFailure(notice ?? stored.readError?.localizedDescription ?? "") }
 
     return registry.spendAsk(by: folder, on: date)
@@ -100,7 +100,7 @@ public final class AppletDecisions {
   ///
   /// `stop` names a registry key to turn off. It stays off for this launch even when the save fails, and later edits save it.
   @discardableResult
-  public func edit(stopping stop: String? = nil, _ change: (inout ArtifactRegistry) -> Void) -> Bool {
+  public func edit(stopping stop: String? = nil, _ change: (inout LibraryRegistry) -> Void) -> Bool {
     if let stop { pendingStops.insert(stop) }
 
     let file = stored.file.url
@@ -123,7 +123,7 @@ public final class AppletDecisions {
     var next = stored.value
 
     for path in pendingStops {
-      next.artifacts[path, default: .init()].enabled = false
+      next.entries[path, default: .init()].enabled = false
     }
 
     change(&next)

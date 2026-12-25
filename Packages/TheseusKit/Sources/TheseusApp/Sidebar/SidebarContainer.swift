@@ -2,7 +2,7 @@ import AppKit
 import ConversationKit
 import TheseusCore
 
-/// A project window's sidebar: a segmented control picking among sessions, files, triggers, memories, skills, artifacts, servers and
+/// A project window's sidebar: a segmented control picking among sessions, files, triggers, memories, skills, library, servers and
 /// tasks and search results, over a stack of the picked lists, each over its own filter bar. Any number of lists stack, parted by
 /// dividers that drag, in the picker's order; one always stays. The stack, its lists' heights and the filter bars are the window's
 /// own, saved with it.
@@ -15,7 +15,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let triggers: TriggerSidebar
   let memories: MemorySidebar
   let skills: SkillsSidebar
-  let artifacts: ArtifactsSidebar
+  let library: LibrarySidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
   /// The lists in the stack.
@@ -33,14 +33,14 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private let stack = SidebarStack()
   private var panes: [SidebarKind: SidebarPane] = [:]
 
-  init(window: ProjectWindowState, sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar) {
+  init(window: ProjectWindowState, sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, library: LibrarySidebar, servers: ServerSidebar) {
     self.window = window
     self.sessions = sessions
     self.files = files
     self.triggers = triggers
     self.memories = memories
     self.skills = skills
-    self.artifacts = artifacts
+    self.library = library
     self.servers = servers
     super.init(nibName: nil, bundle: nil)
 
@@ -158,7 +158,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     case .files: files
     case .run: servers
     case .triggers: triggers
-    case .artifacts: artifacts
+    case .library: library
     case .search: search
     case .memories: memories
     case .skills: skills

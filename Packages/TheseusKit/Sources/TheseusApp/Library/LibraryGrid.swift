@@ -4,20 +4,20 @@ import TheseusCore
 import TheseusUI
 import UniformTypeIdentifiers
 
-/// The Artifacts sidebar's icon view: each artifact's icon over its name, in the list's sections, drawn as Finder's icon view draws
+/// The Library sidebar's icon view: each library item's icon over its name, in the list's sections, drawn as Finder's icon view draws
 /// them. A double click or Return opens an item, and a right click offers its menu.
 @MainActor
-final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
+final class LibraryGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private static let settings = FolderIconViewSettings(iconSize: 48, iconSpacing: 25, textSize: 11)
   private static let inset = 8.0
   let scroll = NSScrollView()
   let collection = IconCollectionView()
-  var onOpen: (LocalArtifact) -> Void = { _ in }
-  /// The selected artifact, nil once nothing is selected.
-  var onSelect: (LocalArtifact?) -> Void = { _ in }
-  var menuItems: (LocalArtifact) -> [NSMenuItem] = { _ in [] }
+  var onOpen: (Library.Item) -> Void = { _ in }
+  /// The selected library item, nil once nothing is selected.
+  var onSelect: (Library.Item?) -> Void = { _ in }
+  var menuItems: (Library.Item) -> [NSMenuItem] = { _ in [] }
   private let flow = NSCollectionViewFlowLayout()
-  private var sections: [(title: String?, artifacts: [LocalArtifact])] = []
+  private var sections: [(title: String?, libraryItems: [Library.Item])] = []
 
   override init() {
     super.init()
@@ -33,15 +33,15 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
     collection.isSelectable = true
     collection.backgroundColors = [.clear]
     collection.setAccessibilityLabel(String(localized: .sidebarLibrary))
-    collection.onDoubleClick = { [unowned self] index in onOpen(artifact(at: index)) }
+    collection.onDoubleClick = { [unowned self] index in onOpen(libraryItem(at: index)) }
     collection.onOpen = { [unowned self] in
       guard let index = collection.selectionIndexPaths.first else { return }
 
-      onOpen(artifact(at: index))
+      onOpen(libraryItem(at: index))
     }
     collection.menuForItem = { [unowned self] index in
       let menu = NSMenu()
-      menu.items = menuItems(artifact(at: index))
+      menu.items = menuItems(libraryItem(at: index))
       return menu
     }
     scroll.documentView = collection
@@ -51,17 +51,17 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
     scroll.horizontalScrollElasticity = .none
   }
 
-  /// Shows the sections that have artifacts, with the one in `selected` selected.
-  func show(_ shown: [ArtifactsSidebar.Section], selected: URL?) {
+  /// Shows the sections that have library items, with the one in `selected` selected.
+  func show(_ shown: [LibrarySidebar.Section], selected: URL?) {
     sections = shown.filter { !$0.rows.isEmpty }.map { ($0.header, $0.rows) }
     collection.reloadData()
     select(selected)
   }
 
-  /// Selects the artifact in `folder` without reporting it, or nothing for nil.
+  /// Selects the library item in `folder` without reporting it, or nothing for nil.
   func select(_ folder: URL?) {
     for (section, listed) in sections.enumerated() {
-      guard let item = listed.artifacts.firstIndex(where: { $0.folder == folder }) else { continue }
+      guard let item = listed.libraryItems.firstIndex(where: { $0.folder == folder }) else { continue }
 
       let index = IndexPath(item: item, section: section)
       collection.selectionIndexPaths = [index]
@@ -72,20 +72,20 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
     collection.selectionIndexPaths = []
   }
 
-  private func artifact(at index: IndexPath) -> LocalArtifact { sections[index.section].artifacts[index.item] }
+  private func libraryItem(at index: IndexPath) -> Library.Item { sections[index.section].libraryItems[index.item] }
 
-  func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { sections[section].artifacts.count }
+  func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { sections[section].libraryItems.count }
 
   func numberOfSections(in collectionView: NSCollectionView) -> Int { sections.count }
 
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
     let item = collectionView.makeItem(withIdentifier: IconGridItem.identifier, for: indexPath)
-    let artifact = artifact(at: indexPath)
-    (item as? IconGridItem)?.show(name: artifact.manifest.name, icon: artifact.icon(points: Self.settings.iconSize), toolTip: artifact.folder.path, settings: Self.settings)
+    let libraryItem = libraryItem(at: indexPath)
+    (item as? IconGridItem)?.show(name: libraryItem.manifest.name, icon: libraryItem.icon(points: Self.settings.iconSize), toolTip: libraryItem.folder.path, settings: Self.settings)
     return item
   }
 
-  func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) { onSelect(indexPaths.first.map(artifact(at:))) }
+  func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) { onSelect(indexPaths.first.map(libraryItem(at:))) }
 
   func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) {
     if collection.selectionIndexPaths.isEmpty { onSelect(nil) }
@@ -108,7 +108,7 @@ final class ArtifactsGrid: NSObject, NSCollectionViewDataSource, NSCollectionVie
   }
 }
 
-extension LocalArtifact {
+extension Library.Item {
   /// An applet's icon, or a web page's document icon, `points` square.
   @MainActor func icon(points: Double) -> NSImage {
     guard !isApplet else { return AppletIcon.image(for: manifest, points: points) }

@@ -104,13 +104,13 @@ import Testing
   @Test func theHookAnswersForLibraryFoldersOnly() {
     let hook = AppletConfinement.hook(guide: "G") { _ in .confined }
 
-    #expect(hook(LocalArtifacts.library.appending(path: "notes/applet", directoryHint: .isDirectory)) != nil)
-    #expect(hook(LocalArtifacts.library) == nil)
+    #expect(hook(Library.appletLibrary.appending(path: "notes/applet", directoryHint: .isDirectory)) != nil)
+    #expect(hook(Library.appletLibrary) == nil)
     #expect(hook(URL(filePath: "/tmp/project")) == nil)
   }
 
   @Test func theHookAppliesTheProfileItIsGiven() throws {
-    let applet = LocalArtifacts.library.appending(path: "notes/applet", directoryHint: .isDirectory)
+    let applet = Library.appletLibrary.appending(path: "notes/applet", directoryHint: .isDirectory)
     let open = AppletLaunchProfile(tools: ["Read", "Bash"], permissionMode: nil, settingSources: ["user"], loadsServers: true, loadsMemory: true)
     var asked: [URL] = []
     let hook = AppletConfinement.hook(guide: "G") { folder in
@@ -137,7 +137,7 @@ import Testing
   }
 
   @Test func eachScopeListsWhatTheOtherLeaves() {
-    let docked = LocalArtifacts.library.appending(path: "scope-test-\(UUID().uuidString)/applet", directoryHint: .isDirectory)
+    let docked = Library.appletLibrary.appending(path: "scope-test-\(UUID().uuidString)/applet", directoryHint: .isDirectory)
     let project = URL(filePath: "/Users/someone/Code/Project", directoryHint: .isDirectory)
     let libraryName = ClaudePaths.projectFolderName(for: docked.path)
 
@@ -159,7 +159,7 @@ import Testing
   }
 
   @Test func projectListsLeaveLibraryFoldersOut() {
-    let applet = LocalArtifacts.library.appending(path: "house/applet", directoryHint: .isDirectory)
+    let applet = Library.appletLibrary.appending(path: "house/applet", directoryHint: .isDirectory)
     let project = Project(path: URL(filePath: "/tmp/ordinary", directoryHint: .isDirectory))
     let inLibrary = Project(path: applet)
 

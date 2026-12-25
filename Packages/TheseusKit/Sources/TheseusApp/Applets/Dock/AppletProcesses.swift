@@ -20,7 +20,7 @@ public final class AppletProcesses {
   private var statuses: [String: ControlStatus] = [:]
 
   /// The library's applets, sorted by name.
-  static var applets: [URL] { LocalArtifacts.libraryFolders().filter(AppletBundle.isDocked) }
+  static var applets: [URL] { Library.appletLibraryFolders().filter(AppletBundle.isDocked) }
 
   private static let bundledAgent = Bundle.main.bundleURL.appending(path: "Contents/Library/LoginItems/TheseusAgent.app/Contents/MacOS/TheseusAgent")
 
@@ -44,7 +44,7 @@ public final class AppletProcesses {
     try await open(JSONDecoder().decode(String.self, from: call(.dock(applet: AppletBundle.id(of: folder), transcript: transcript?.path, settings: settings))))
   }
 
-  /// The Projects window Artifacts list's Move to Trash: the applet quits, and its bundle, library entry and builds go to the Trash.
+  /// The Projects window Library list's Move to Trash: the applet quits, and its bundle, library entry and builds go to the Trash.
   func trash(_ folder: URL) async throws { try await call(.trash(applet: AppletBundle.id(of: folder))) }
 
   /// Opens the applet and waits until its newest build loaded in its process, for `show_applet`. Nil for an applet with no Swift files,

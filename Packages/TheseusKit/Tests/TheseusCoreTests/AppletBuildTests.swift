@@ -62,7 +62,7 @@ import Testing
     let folder = try folder(["Main.swift": main, "applet.json": "{\"name\": \"Board\"}"])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let applet = try LocalArtifact.read(folder)
+    let applet = try Library.Item.read(folder)
     #expect(MountAddress(applet.url.absoluteString) == MountAddress(applet: applet.id))
   }
 
@@ -76,7 +76,7 @@ import Testing
     let folder = try folder(["registry.json": "{ broken"])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let file = ArtifactRegistry.file(in: folder)
+    let file = LibraryRegistry.file(in: folder)
     let decisions = AppletDecisions(library: folder)
     let existing = folder.appending(path: "first")
     let added = folder.appending(path: "added")
@@ -84,14 +84,14 @@ import Testing
 
     #expect(decisions.approval(of: added) == .off)
     #expect(decisions.readable == nil)
-    #expect(!decisions.edit { $0.artifacts[added.path] = .init() })
+    #expect(!decisions.edit { $0.entries[added.path] = .init() })
     #expect(decisions.notice != nil)
     #expect(try Data(contentsOf: file.url) == before)
 
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
 
-    try file.write(ArtifactRegistry(artifacts: [existing.path: .init(enabled: false, manifestHash: LocalArtifact.hash(manifest))]))
-    #expect(decisions.edit { $0.artifacts[added.path] = .init(manifestHash: LocalArtifact.hash(manifest)) })
+    try file.write(LibraryRegistry(entries: [existing.path: .init(enabled: false, manifestHash: Library.Item.hash(manifest))]))
+    #expect(decisions.edit { $0.entries[added.path] = .init(manifestHash: Library.Item.hash(manifest)) })
     #expect(decisions.notice == nil)
     #expect(try #require(try file.read()).approval(of: existing, manifest: manifest) == .off)
     #expect(try #require(try file.read()).approval(of: added, manifest: manifest) == .on)
@@ -104,48 +104,48 @@ import Testing
       #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) }
     }
 
-    let file = ArtifactRegistry.file(in: folder)
-    let artifactFolder = folder.appending(path: "first")
+    let file = LibraryRegistry.file(in: folder)
+    let itemFolder = folder.appending(path: "first")
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
-    try file.write(.init(artifacts: [artifactFolder.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
+    try file.write(.init(entries: [itemFolder.path: .init(manifestHash: Library.Item.hash(manifest))]))
     let decisions = AppletDecisions(library: folder)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
-    #expect(!decisions.edit(stopping: artifactFolder.path) { _ in })
-    #expect(decisions.approval(of: artifactFolder) == .off)
-    #expect(!decisions.mayServe(artifactFolder))
+    #expect(!decisions.edit(stopping: itemFolder.path) { _ in })
+    #expect(decisions.approval(of: itemFolder) == .off)
+    #expect(!decisions.mayServe(itemFolder))
     #expect(decisions.notice?.contains("has not been saved") == true)
-    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .on)
+    #expect(try #require(try file.read()).approval(of: itemFolder, manifest: manifest) == .on)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
     #expect(decisions.edit { _ in })
-    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .off)
+    #expect(try #require(try file.read()).approval(of: itemFolder, manifest: manifest) == .off)
     #expect(decisions.notice == nil)
   }
 
   @Test func aCrashLastsUntilRestartOrRelaunchAndIsNeverSaved() throws {
     let text = #"{"name": "Probe"}"#
-    let folder = try folder(["first/Main.swift": main, "first/\(LocalArtifact.appletManifest)": text])
+    let folder = try folder(["first/Main.swift": main, "first/\(Library.Item.appletManifest)": text])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let file = ArtifactRegistry.file(in: folder)
-    let artifactFolder = LocalArtifact.canonicalFolder(folder.appending(path: "first", directoryHint: .isDirectory))
+    let file = LibraryRegistry.file(in: folder)
+    let itemFolder = Library.Item.canonicalFolder(folder.appending(path: "first", directoryHint: .isDirectory))
     let manifest = Data(text.utf8)
-    try file.write(.init(artifacts: [ArtifactRegistry.key(for: artifactFolder): .init(manifestHash: LocalArtifact.hash(manifest))]))
+    try file.write(.init(entries: [LibraryRegistry.key(for: itemFolder): .init(manifestHash: Library.Item.hash(manifest))]))
     let decisions = AppletDecisions(library: folder)
 
-    let key = ArtifactRegistry.key(for: artifactFolder)
-    #expect(decisions.approval(of: artifactFolder) == .on)
+    let key = LibraryRegistry.key(for: itemFolder)
+    #expect(decisions.approval(of: itemFolder) == .on)
 
     decisions.recordCrash(at: key)
-    #expect(decisions.approval(of: artifactFolder) == .crashed)
-    #expect(!decisions.mayServe(artifactFolder))
+    #expect(decisions.approval(of: itemFolder) == .crashed)
+    #expect(!decisions.mayServe(itemFolder))
     #expect(decisions.edit { _ in })
-    #expect(try #require(try file.read()).approval(of: artifactFolder, manifest: manifest) == .on)
-    #expect(AppletDecisions(library: folder).approval(of: artifactFolder) == .on)
+    #expect(try #require(try file.read()).approval(of: itemFolder, manifest: manifest) == .on)
+    #expect(AppletDecisions(library: folder).approval(of: itemFolder) == .on)
 
     decisions.clearCrash(at: key)
-    #expect(decisions.approval(of: artifactFolder) == .on)
+    #expect(decisions.approval(of: itemFolder) == .on)
   }
 
   @Test(arguments: [false, true])
@@ -156,8 +156,8 @@ import Testing
     let folder = try folder(files)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    #expect(!LocalArtifact.isApplet(folder))
-    if !hasManifest { #expect(throws: ToolFailure.self) { try LocalArtifact.adopt(folder, applet: false) } }
+    #expect(!Library.Item.isApplet(folder))
+    if !hasManifest { #expect(throws: ToolFailure.self) { try Library.Item.adopt(folder, applet: false) } }
   }
 
   @Test func diagnosticsNameTheirFileAndLine() {
@@ -221,7 +221,7 @@ import Testing
     let two = builds.build(for: URL(filePath: "/b/board"))
 
     #expect(one.id != two.id)
-    #expect(one.id == LocalArtifact.id(for: URL(filePath: "/a/board")))
+    #expect(one.id == Library.Item.id(for: URL(filePath: "/a/board")))
   }
 
   /// A stand-in for the kit the applet embeds: its module where the compiler looks for it, and its binary as a framework to link.

@@ -184,7 +184,7 @@ import Testing
     let library = try temporaryFolder()
     let first = try AppletBundle.createEntry(named: "Probe", in: library)
     let second = try AppletBundle.createEntry(named: "Probe", in: library)
-    let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: LocalArtifact.manifestFile(in: first))) as? [String: String]
+    let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: Library.Item.manifestFile(in: first))) as? [String: String]
 
     #expect(first.path.hasSuffix("/probe/applet"))
     #expect(second.path.hasSuffix("/probe-2/applet"))

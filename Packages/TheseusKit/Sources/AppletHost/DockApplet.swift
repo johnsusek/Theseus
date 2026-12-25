@@ -42,7 +42,7 @@ final class DockApplet {
 
   var folder: URL { build.folder }
   /// The id the applet's process knows it by.
-  var artifactId: String { build.id }
+  var itemId: String { build.id }
 
   init(id: String, build: AppletBuild) {
     self.id = id

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TheseusCore
 
-extension ArtifactRegistry {
+extension LibraryRegistry {
   /// The approval of manifest bytes, which pass as no check when they do not decode, as `AppletDecisions` asks for it.
   func approval(of folder: URL, manifest: Data?) -> AppletApproval {
     guard let manifest else { return approval(of: folder, check: nil) }
@@ -15,20 +15,20 @@ extension ArtifactRegistry {
   }
 }
 
-@Suite struct ArtifactRegistryTests {
-  private func temporaryFolder() -> URL { FileManager.default.temporaryDirectory.appending(path: "ArtifactRegistryTests-\(UUID().uuidString)", directoryHint: .isDirectory) }
+@Suite struct LibraryRegistryTests {
+  private func temporaryFolder() -> URL { FileManager.default.temporaryDirectory.appending(path: "LibraryRegistryTests-\(UUID().uuidString)", directoryHint: .isDirectory) }
 
   @Test func approvalFollowsTheEntry() {
     let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
     let manifest = Data(#"{"name": "Tip Calc"}"#.utf8)
-    var registry = ArtifactRegistry()
+    var registry = LibraryRegistry()
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
 
-    registry.artifacts[folder.path] = ArtifactRegistry.Entry(manifestHash: LocalArtifact.hash(manifest))
+    registry.entries[folder.path] = LibraryRegistry.Entry(manifestHash: Library.Item.hash(manifest))
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
 
-    registry.artifacts[folder.path]?.enabled = false
+    registry.entries[folder.path]?.enabled = false
     #expect(registry.approval(of: folder, manifest: manifest) == .off)
   }
 
@@ -36,49 +36,49 @@ extension ArtifactRegistry {
     let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
     let approved = Data(#"{"name": "Tip Calc"}"#.utf8)
     let changed = Data(#"{"name": "Tip Calc", "capabilities": {"ask": {}}}"#.utf8)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init(enabled: false, manifestHash: LocalArtifact.hash(approved))])
+    let registry = LibraryRegistry(entries: [folder.path: .init(enabled: false, manifestHash: Library.Item.hash(approved))])
 
     #expect(registry.approval(of: folder, manifest: changed) == .unapproved)
     #expect(registry.approval(of: folder, manifest: nil) == .unapproved)
-    #expect(ArtifactRegistry(artifacts: [folder.path: .init()]).approval(of: folder, manifest: approved) == .unapproved)
+    #expect(LibraryRegistry(entries: [folder.path: .init()]).approval(of: folder, manifest: approved) == .unapproved)
   }
 
   @Test func anUnknownCapabilityIsNeverApproved() {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
     let manifest = Data(#"{"name": "Pantry", "capabilities": {"teleport": {}}}"#.utf8)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
+    let registry = LibraryRegistry(entries: [folder.path: .init(manifestHash: Library.Item.hash(manifest))])
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
   }
 
   /// An applet folder with a manifest and one Swift file, under a new temporary parent.
-  private func artifactFolder(manifest: String = #"{"name": "Pantry"}"#) throws -> (parent: URL, folder: URL) {
+  private func itemFolder(manifest: String = #"{"name": "Pantry"}"#) throws -> (parent: URL, folder: URL) {
     let parent = temporaryFolder()
     let folder = parent.appending(path: "Pantry", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder.appending(path: "Views"), withIntermediateDirectories: true)
-    try Data(manifest.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+    try Data(manifest.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
     return (parent, folder)
   }
 
   @Test func onlyTheUsersVouchLetsClaudeIn() throws {
-    let (parent, folder) = try artifactFolder()
+    let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    let manifest = try LocalArtifact.manifestData(in: folder)
+    let manifest = try Library.Item.manifestData(in: folder)
     let grants = AppletGrants(declared: [:])
-    var registry = ArtifactRegistry()
+    var registry = LibraryRegistry()
 
     #expect(!registry.isVouched(folder))
 
-    registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), grants: grants, vouch: nil)
+    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(manifest), grants: grants, vouch: nil)
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
     #expect(!registry.isVouched(folder))
     #expect(!registry.vouchIsStale(folder))
 
-    registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), grants: grants, vouch: try LocalArtifact.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(manifest), grants: grants, vouch: try Library.Item.sourceHashes(in: folder))
     #expect(registry.isVouched(folder))
-    #expect(registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
+    #expect(registry.entries[LibraryRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
   }
 
   @Test func anAppletFromALinkIsApprovedAndVouchedForLikeAnyFolder() throws {
@@ -88,31 +88,31 @@ extension ArtifactRegistry {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
-    try Data(#"{"name": "Pantry", "capabilities": {"ask": {}}}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+    try Data(#"{"name": "Pantry", "capabilities": {"ask": {}}}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
     try AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
     #expect(try AppletSource.read(appletFolder: folder, library: library) != nil)
 
     let check = try ManifestCheck(folder: folder)
-    var registry = ArtifactRegistry()
+    var registry = LibraryRegistry()
 
-    registry.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: try LocalArtifact.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: try Library.Item.sourceHashes(in: folder))
     #expect(registry.approval(of: folder, check: check) == .on)
     #expect(registry.isVouched(folder))
   }
 
   @Test func anOutsideEditEndsTheVouchUntilTheUserGivesItAgain() throws {
-    let (parent, folder) = try artifactFolder()
+    let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    var registry = ArtifactRegistry()
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
+    var registry = LibraryRegistry()
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
 
     try Data("struct Main { var changed = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
     #expect(!registry.isVouched(folder))
     #expect(registry.vouchIsStale(folder))
 
-    registry.artifacts[ArtifactRegistry.key(for: folder)]?.vouch = try LocalArtifact.sourceHashes(in: folder)
+    registry.entries[LibraryRegistry.key(for: folder)]?.vouch = try Library.Item.sourceHashes(in: folder)
     #expect(registry.isVouched(folder))
 
     try Data("struct Added {}".utf8).write(to: folder.appending(path: "Views/Added.swift"))
@@ -120,15 +120,15 @@ extension ArtifactRegistry {
   }
 
   @Test func aWriteByClaudeKeepsTheVouchCurrent() throws {
-    let (parent, folder) = try artifactFolder()
+    let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    var registry = ArtifactRegistry()
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
+    var registry = LibraryRegistry()
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
 
     let added = folder.appending(path: "Views/Added.swift")
     try Data("struct Added {}".utf8).write(to: added)
-    #expect(registry.vouchForWrite(of: added) == [ArtifactRegistry.key(for: folder)])
+    #expect(registry.vouchForWrite(of: added) == [LibraryRegistry.key(for: folder)])
     #expect(registry.isVouched(folder))
 
     // A data file and an outside edit to another source are not Claude's write of a source.
@@ -139,48 +139,48 @@ extension ArtifactRegistry {
     registry.vouchForWrite(of: added)
     #expect(!registry.isVouched(folder))
 
-    var unvouched = ArtifactRegistry()
+    var unvouched = LibraryRegistry()
     unvouched.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: nil)
     #expect(unvouched.vouchForWrite(of: added).isEmpty)
-    #expect(unvouched.artifacts[ArtifactRegistry.key(for: folder)]?.vouch == nil)
+    #expect(unvouched.entries[LibraryRegistry.key(for: folder)]?.vouch == nil)
   }
 
   @Test func everySpellingOfAFolderIsOneEntry() throws {
-    let (parent, folder) = try artifactFolder()
+    let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
     let link = parent.appending(path: "link", directoryHint: .isDirectory)
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
-    let manifest = try LocalArtifact.manifestData(in: folder)
-    var registry = ArtifactRegistry()
-    registry.recordApproval(of: link, manifestHash: LocalArtifact.hash(manifest), grants: AppletGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: link))
+    let manifest = try Library.Item.manifestData(in: folder)
+    var registry = LibraryRegistry()
+    registry.recordApproval(of: link, manifestHash: Library.Item.hash(manifest), grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: link))
 
     let caseSensitive = try folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true
     let spellings = [folder, link, folder.appending(path: "Views/..", directoryHint: .isDirectory)] + (caseSensitive ? [] : [parent.appending(path: "pantry")])
 
-    #expect(registry.artifacts.count == 1)
-    #expect(registry.artifacts.values.first?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
+    #expect(registry.entries.count == 1)
+    #expect(registry.entries.values.first?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
 
     for spelling in spellings {
-      #expect(ArtifactRegistry.key(for: spelling) == LocalArtifact.canonicalFolder(folder).path)
+      #expect(LibraryRegistry.key(for: spelling) == Library.Item.canonicalFolder(folder).path)
       #expect(registry.approval(of: spelling, manifest: manifest) == .on)
       #expect(registry.isVouched(spelling))
-      #expect(LocalArtifact.id(for: spelling) == LocalArtifact.id(for: folder))
+      #expect(Library.Item.id(for: spelling) == Library.Item.id(for: folder))
     }
   }
 
   @Test func anApprovalRecordsWhatItCovered() throws {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
-    var registry = ArtifactRegistry(artifacts: [folder.path: .init()])
-    #expect(registry.artifacts[folder.path]?.approved == nil)
+    var registry = LibraryRegistry(entries: [folder.path: .init()])
+    #expect(registry.entries[folder.path]?.approved == nil)
 
     let grants = AppletGrants(declared: ["internet": .init(), "open": .init()])
     registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: nil)
-    #expect(registry.artifacts[folder.path]?.approved == ArtifactRegistry.Approved(grants))
-    #expect(registry.artifacts[folder.path]?.approved?.capabilities == [.internet, .open])
+    #expect(registry.entries[folder.path]?.approved == LibraryRegistry.Approved(grants))
+    #expect(registry.entries[folder.path]?.approved?.capabilities == [.internet, .open])
 
     let library = temporaryFolder()
-    let file = ArtifactRegistry.file(in: library)
+    let file = LibraryRegistry.file(in: library)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
     try file.write(registry)
@@ -188,16 +188,16 @@ extension ArtifactRegistry {
   }
 
   @Test func whatAChangedManifestAdds() {
-    let approved = ArtifactRegistry.Approved(AppletGrants(declared: ["internet": .init(), "open": .init()]))
+    let approved = LibraryRegistry.Approved(AppletGrants(declared: ["internet": .init(), "open": .init()]))
 
     #expect(approved.added(in: AppletGrants(declared: [:])).isEmpty)
     #expect(approved.added(in: AppletGrants(declared: ["open": .init()])).isEmpty)
     #expect(approved.added(in: AppletGrants(declared: ["open": .init(), "ask": .init()])) == [.ask])
-    #expect(ArtifactRegistry.Approved(AppletGrants(declared: [:])).added(in: AppletGrants(declared: ["internet": .init()])) == [.internet])
+    #expect(LibraryRegistry.Approved(AppletGrants(declared: [:])).added(in: AppletGrants(declared: ["internet": .init()])) == [.internet])
   }
 
   @Test func aRetiredCapabilityKeepsAnAppletFromOpening() throws {
-    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)).grants
+    let grants = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)).grants
 
     #expect(grants.capabilities.isEmpty)
     #expect(grants.unknown == ["fetch"])
@@ -208,8 +208,8 @@ extension ArtifactRegistry {
   }
 
   @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
-    let declared = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Snippets", "capabilities": {"ask": {}, "teleport": {}}}"#.utf8)).grants
-    let bare = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Tip Calc"}"#.utf8)).grants
+    let declared = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name": "Snippets", "capabilities": {"ask": {}, "teleport": {}}}"#.utf8)).grants
+    let bare = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name": "Tip Calc"}"#.utf8)).grants
 
     #expect(declared.capabilities == [.ask])
     #expect(declared.unknown == ["teleport"])
@@ -229,27 +229,27 @@ extension ArtifactRegistry {
 
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
 
-    try manifest.write(to: folder.appending(path: LocalArtifact.appletManifest))
-    try ArtifactRegistry.file(in: library).write(ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: folder): .init(manifestHash: LocalArtifact.hash(manifest))]))
+    try manifest.write(to: folder.appending(path: Library.Item.appletManifest))
+    try LibraryRegistry.file(in: library).write(LibraryRegistry(entries: [LibraryRegistry.key(for: folder): .init(manifestHash: Library.Item.hash(manifest))]))
 
     let decisions = AppletDecisions(library: library)
 
     #expect(decisions.approval(of: folder) == .on)
     #expect(decisions.mayServe(folder))
 
-    try Data(#"{"name": "Probe", "capabilities": {"ask": {}}}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
+    try Data(#"{"name": "Probe", "capabilities": {"ask": {}}}"#.utf8).write(to: Library.Item.manifestFile(in: folder))
     #expect(decisions.approval(of: folder) == .unapproved)
     #expect(!decisions.mayServe(folder))
   }
 
   @Test func theFileKeepsTheRegistry() throws {
     let library = temporaryFolder()
-    let file = ArtifactRegistry.file(in: library)
+    let file = LibraryRegistry.file(in: library)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
     #expect(try file.read() == nil)
 
-    let registry = ArtifactRegistry(artifacts: ["/a/b": ArtifactRegistry.Entry(asked: .init(day: "2026-12-21", count: 3))])
+    let registry = LibraryRegistry(entries: ["/a/b": LibraryRegistry.Entry(asked: .init(day: "2026-12-21", count: 3))])
 
     try file.write(registry)
     #expect(try file.read() == registry)
@@ -262,18 +262,18 @@ extension ArtifactRegistry {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data(#"{"name": "Probe"}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+    try Data(#"{"name": "Probe"}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
 
     let missing = AppletDecisions(library: library)
-    #expect(missing.readable == ArtifactRegistry())
+    #expect(missing.readable == LibraryRegistry())
     #expect(missing.approval(of: folder) == .unapproved)
     #expect(!missing.mayServe(folder))
     #expect(missing.notice == nil)
 
-    let file = ArtifactRegistry.file(in: library)
-    var registry = ArtifactRegistry()
-    registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(try LocalArtifact.manifestData(in: folder)), grants: AppletGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
+    let file = LibraryRegistry.file(in: library)
+    var registry = LibraryRegistry()
+    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(try Library.Item.manifestData(in: folder)), grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
     try file.write(registry)
 
     let decisions = AppletDecisions(library: library)
@@ -301,21 +301,21 @@ extension ArtifactRegistry {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data(#"{"name": "Home"}"#.utf8).write(to: folder.appending(path: LocalArtifact.appletManifest))
+    try Data(#"{"name": "Home"}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
 
     let theseus = AppletDecisions(library: library)
     let agent = AppletDecisions(library: library)
-    let key = ArtifactRegistry.key(for: folder)
+    let key = LibraryRegistry.key(for: folder)
 
     #expect(!theseus.mayServe(folder))
-    #expect(agent.edit { $0.artifacts[key, default: .init()].granted = [:] })
+    #expect(agent.edit { $0.entries[key, default: .init()].granted = [:] })
     #expect(theseus.mayServe(folder))
 
-    #expect(theseus.edit { $0.artifacts[key]?.vouch = ["applet.json": "hash"] })
-    #expect(agent.edit { $0.artifacts[key]?.asked = .init(day: "2026-12-23", count: 1) })
-    #expect(theseus.readable?.artifacts[key] == ArtifactRegistry.Entry(vouch: ["applet.json": "hash"], granted: [:], asked: .init(day: "2026-12-23", count: 1)))
+    #expect(theseus.edit { $0.entries[key]?.vouch = ["applet.json": "hash"] })
+    #expect(agent.edit { $0.entries[key]?.asked = .init(day: "2026-12-23", count: 1) })
+    #expect(theseus.readable?.entries[key] == LibraryRegistry.Entry(vouch: ["applet.json": "hash"], granted: [:], asked: .init(day: "2026-12-23", count: 1)))
 
-    #expect(theseus.edit { $0.artifacts[key]?.enabled = false })
+    #expect(theseus.edit { $0.entries[key]?.enabled = false })
     #expect(!agent.mayServe(folder))
   }
 
@@ -324,7 +324,7 @@ extension ArtifactRegistry {
     let parent = temporaryFolder()
     let folder = parent.appending(path: "Board", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data(manifest.utf8).write(to: LocalArtifact.manifestFile(in: folder))
+    try Data(manifest.utf8).write(to: Library.Item.manifestFile(in: folder))
     try Data("<p>Board</p>".utf8).write(to: folder.appending(path: "index.html"))
     return (parent, folder)
   }
@@ -336,19 +336,19 @@ extension ArtifactRegistry {
     let link = parent.appending(path: "link", directoryHint: .isDirectory)
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
 
-    #expect(ArtifactRegistry().mayServe(folder, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
-    #expect(ArtifactRegistry().mayServe(link, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
+    #expect(LibraryRegistry().mayServe(folder, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
+    #expect(LibraryRegistry().mayServe(link, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
 
     let (asking, askingFolder) = try pageFolder(manifest: #"{"name": "Board", "capabilities": {"open": {}}}"#)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: asking) } }
-    #expect(ArtifactRegistry().mayServe(askingFolder, as: .page) == nil)
+    #expect(LibraryRegistry().mayServe(askingFolder, as: .page) == nil)
 
     // An index.html that points outside the folder is not the folder's page.
     let outside = parent.appending(path: "outside.html")
     try Data("<p>Outside</p>".utf8).write(to: outside)
     try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
     try FileManager.default.createSymbolicLink(at: folder.appending(path: "index.html"), withDestinationURL: outside)
-    #expect(ArtifactRegistry().mayServe(folder, as: .page) == nil)
+    #expect(LibraryRegistry().mayServe(folder, as: .page) == nil)
   }
 
   /// A folder recorded as an applet is the user's, so its page needs the user's vouch and an approval that is on.
@@ -356,15 +356,15 @@ extension ArtifactRegistry {
     let (parent, folder) = try pageFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    let hash = LocalArtifact.hash(try LocalArtifact.manifestData(in: folder))
-    var registry = ArtifactRegistry()
+    let hash = Library.Item.hash(try Library.Item.manifestData(in: folder))
+    var registry = LibraryRegistry()
     registry.recordApproval(of: folder, manifestHash: hash, grants: AppletGrants(declared: [:]), vouch: nil)
     #expect(registry.mayServe(folder, as: .page) == nil)
 
-    registry.recordApproval(of: folder, manifestHash: hash, grants: AppletGrants(declared: [:]), vouch: try LocalArtifact.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: hash, grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
     #expect(registry.mayServe(folder, as: .page) != nil)
 
-    registry.artifacts[ArtifactRegistry.key(for: folder)]?.enabled = false
+    registry.entries[LibraryRegistry.key(for: folder)]?.enabled = false
     #expect(registry.mayServe(folder, as: .page) == nil)
   }
 
@@ -373,9 +373,9 @@ extension ArtifactRegistry {
     let timers = URL(filePath: "/tmp/apps/timers", directoryHint: .isDirectory)
     let morning = Date(timeIntervalSince1970: 1_800_000_000)
     let tomorrow = morning.addingTimeInterval(86_400)
-    var registry = ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: pantry): .init(), ArtifactRegistry.key(for: timers): .init()])
+    var registry = LibraryRegistry(entries: [LibraryRegistry.key(for: pantry): .init(), LibraryRegistry.key(for: timers): .init()])
 
-    let spent = (0..<ArtifactRegistry.dailyAsks).map { _ in registry.spendAsk(by: pantry, on: morning) }
+    let spent = (0..<LibraryRegistry.dailyAsks).map { _ in registry.spendAsk(by: pantry, on: morning) }
     let fiftyFirst = registry.spendAsk(by: pantry, on: morning)
     let otherApplet = registry.spendAsk(by: timers, on: morning)
     let nextDay = registry.spendAsk(by: pantry, on: tomorrow)
@@ -386,7 +386,7 @@ extension ArtifactRegistry {
     #expect(otherApplet == .counted)
     #expect(nextDay == .counted)
     #expect(unknown == .unrecorded)
-    #expect(registry.artifacts[ArtifactRegistry.key(for: pantry)]?.asked?.count == 1)
+    #expect(registry.entries[LibraryRegistry.key(for: pantry)]?.asked?.count == 1)
   }
 
   /// A refused ask is decided on the registry as last read and writes nothing; an unreadable registry throws.
@@ -397,11 +397,11 @@ extension ArtifactRegistry {
     let morning = Date(timeIntervalSince1970: 1_800_000_000)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
 
-    var registry = ArtifactRegistry(artifacts: [ArtifactRegistry.key(for: pantry): .init(), ArtifactRegistry.key(for: timers): .init()])
+    var registry = LibraryRegistry(entries: [LibraryRegistry.key(for: pantry): .init(), LibraryRegistry.key(for: timers): .init()])
 
-    for _ in 0..<ArtifactRegistry.dailyAsks { _ = registry.spendAsk(by: pantry, on: morning) }
+    for _ in 0..<LibraryRegistry.dailyAsks { _ = registry.spendAsk(by: pantry, on: morning) }
 
-    let file = ArtifactRegistry.file(in: library)
+    let file = LibraryRegistry.file(in: library)
     try file.write(registry)
     let before = try Data(contentsOf: file.url)
     let decisions = AppletDecisions(library: library)
@@ -434,8 +434,8 @@ extension ArtifactRegistry {
     let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
     let before = Data(#"{"name": "Inventory", "capabilities": {"open": {}}}"#.utf8)
     let after = Data(#"{"name": "Stuff", "capabilities": {"open": {}, "internet": {}, "ask": {}}}"#.utf8)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(before), granted: ["open": .init()])])
-    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: after)
+    let registry = LibraryRegistry(entries: [folder.path: .init(manifestHash: Library.Item.hash(before), granted: ["open": .init()])])
+    let manifest = try JSONDecoder().decode(Library.Item.Manifest.self, from: after)
 
     #expect(registry.approval(of: folder, manifest: after) == .on)
     #expect(registry.approval(of: folder, manifest: Data("{".utf8)) == .unapproved)
@@ -447,8 +447,8 @@ extension ArtifactRegistry {
 
   @Test func aCapabilityAnAppletDropsIsNoLongerGranted() throws {
     let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init(granted: ["ask": .init(), "internet": .init()])])
-    let manifest = LocalArtifact.Manifest(name: "Inventory", capabilities: ["internet": .init()])
+    let registry = LibraryRegistry(entries: [folder.path: .init(granted: ["ask": .init(), "internet": .init()])])
+    let manifest = Library.Item.Manifest(name: "Inventory", capabilities: ["internet": .init()])
 
     #expect(registry.appletGrants(of: folder, manifest: manifest)?.capabilities == [.internet])
     #expect(registry.pendingGrants(of: folder, manifest: manifest).isEmpty)
@@ -456,8 +456,8 @@ extension ArtifactRegistry {
 
   @Test func anAppletNotInTheDockHasNoDockGrants() {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init()])
-    let manifest = LocalArtifact.Manifest(name: "Pantry", capabilities: ["ask": .init()])
+    let registry = LibraryRegistry(entries: [folder.path: .init()])
+    let manifest = Library.Item.Manifest(name: "Pantry", capabilities: ["ask": .init()])
 
     #expect(registry.appletGrants(of: folder, manifest: manifest) == nil)
     #expect(registry.pendingGrants(of: folder, manifest: manifest).isEmpty)

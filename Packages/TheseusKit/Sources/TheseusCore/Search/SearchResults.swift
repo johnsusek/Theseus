@@ -6,8 +6,8 @@ public enum SearchTarget: Hashable, Sendable {
   case turn(session: String, turn: Int, part: Int)
   /// A conversation, found by its title.
   case conversation(session: String)
-  /// A local artifact, by its folder path.
-  case artifact(folder: String)
+  /// A library item, by its folder path.
+  case libraryItem(folder: String)
   /// A trigger, by its file path.
   case trigger(file: String)
 
@@ -23,7 +23,7 @@ public enum SearchTarget: Hashable, Sendable {
 
       self = .turn(session: String(fields[0]), turn: turn, part: part)
     case "conversation": self = .conversation(session: pieces[1])
-    case "artifact": self = .artifact(folder: pieces[1])
+    case "artifact": self = .libraryItem(folder: pieces[1])
     case "trigger": self = .trigger(file: pieces[1])
     default: return nil
     }
@@ -34,7 +34,7 @@ public enum SearchTarget: Hashable, Sendable {
     switch self {
     case .turn(let session, let turn, let part): "turn/\(session)/\(turn)/\(part)"
     case .conversation(let session): "conversation/\(session)"
-    case .artifact(let folder): "artifact/\(folder)"
+    case .libraryItem(let folder): "artifact/\(folder)"
     case .trigger(let file): "trigger/\(file)"
     }
   }
@@ -112,7 +112,7 @@ public enum SearchResults {
     }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     let order: (SearchGroup) -> Int = { group in
       switch group.target {
-      case .artifact: 0
+      case .libraryItem: 0
       case .trigger: 1
       case .conversation: 2
       case .turn: 3

@@ -2,16 +2,16 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Every artifact the app knows: each project's, as its file discovery finds them, and the library's. Observable, so the Artifacts
+/// Every library item the app knows: each project's, as its file discovery finds them, and the applet library's. Observable, so the Library
 /// row's badge and the window's subtitle follow it.
 @MainActor @Observable
-final class ArtifactsListing {
+final class LibraryListing {
   @ObservationIgnored private let services: AppServices
   @ObservationIgnored private var dating: Task<Void, Never>?
-  private(set) var all: [ListedArtifact] = []
-  /// When each artifact's folder last changed, by its key.
+  private(set) var all: [ListedLibraryItem] = []
+  /// When each library item's folder last changed, by its key.
   private(set) var updated: [String: Date] = [:]
-  /// The applets the runtime lists, by key: the library's and those of open projects.
+  /// The applets the runtime lists, by key: the applet library's and those of open projects.
   private(set) var applets: [String: AppletEntry] = [:]
 
   init(services: AppServices) {
@@ -20,11 +20,11 @@ final class ArtifactsListing {
   }
 
   private func collect() {
-    let projects = services.workspace.projects.map { ProjectArtifacts(path: $0.path, name: $0.name, artifacts: services.files(in: $0.path).artifacts ?? []) }
-    let found = listedArtifacts(projects, library: services.applets.libraryApplets)
+    let projects = services.workspace.projects.map { ProjectLibrary(path: $0.path, name: $0.name, items: services.files(in: $0.path).libraryItems ?? []) }
+    let found = listedLibraryItems(projects, appletLibrary: services.applets.libraryApplets)
     let entries = Dictionary(services.applets.entries(in: services.applets.projects).map { ($0.folder.path, $0) }) { first, _ in first }
     // The runtime names a folder by its real path, which a project opened through a symlink doesn't list it under.
-    applets = Dictionary(found.compactMap { listed in entries[LocalArtifact.canonicalFolder(listed.folder).path].map { (listed.key, $0) } }) { first, _ in first }
+    applets = Dictionary(found.compactMap { listed in entries[Library.Item.canonicalFolder(listed.folder).path].map { (listed.key, $0) } }) { first, _ in first }
     guard found != all else { return }
 
     all = found

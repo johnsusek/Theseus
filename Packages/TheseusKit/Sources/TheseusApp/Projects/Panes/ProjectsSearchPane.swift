@@ -227,7 +227,7 @@ final class ProjectsSearchPane: NSSplitViewController, SectionPane {
       services.search.open(hit.target, query: holdsPhrase ? phrase : found.words.first, from: nil)
     case .bookmark(let bookmark):
       services.open(bookmark.link, path: bookmark.path)
-    case .artifact(let listed, _):
+    case .libraryItem(let listed, _):
       services.open(listed)
     case .server:
       onReveal(.run, item.key)

@@ -4,9 +4,9 @@ import Testing
 @testable import TheseusCore
 
 @MainActor
-@Suite struct LocalArtifactTests {
+@Suite struct LibraryItemTests {
   private func folder() throws -> URL {
-    let folder = FileManager.default.temporaryDirectory.appending(path: "LocalArtifactTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let folder = FileManager.default.temporaryDirectory.appending(path: "LibraryItemTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder.appending(path: ".hidden"), withIntermediateDirectories: true)
     try FileManager.default.createDirectory(at: ArtifactRoutes.dataFolder(of: folder), withIntermediateDirectories: true)
     try Data("<title>Page</title>".utf8).write(to: folder.appending(path: "index.html"))
@@ -28,11 +28,11 @@ import Testing
   }
 
   @Test func manifestIconRoundTrips() throws {
-    let icon = LocalArtifact.Manifest.Icon(symbol: "carrot.fill", rendering: "palette", colors: ["white", "#FF9500"], gradient: true, variable: 0.4, variableMode: "draw", background: ["orange", "red"], scale: 1.1)
-    let manifest = LocalArtifact.Manifest(name: "Pantry", icon: icon)
-    let decoded = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: JSONEncoder().encode(manifest))
-    let plain = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"Pantry"}"#.utf8))
-    let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(LocalArtifact.Manifest(name: "Pantry"))) as? [String: String])
+    let icon = Library.Item.Manifest.Icon(symbol: "carrot.fill", rendering: "palette", colors: ["white", "#FF9500"], gradient: true, variable: 0.4, variableMode: "draw", background: ["orange", "red"], scale: 1.1)
+    let manifest = Library.Item.Manifest(name: "Pantry", icon: icon)
+    let decoded = try JSONDecoder().decode(Library.Item.Manifest.self, from: JSONEncoder().encode(manifest))
+    let plain = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name":"Pantry"}"#.utf8))
+    let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Library.Item.Manifest(name: "Pantry"))) as? [String: String])
 
     #expect(decoded == manifest)
     #expect(plain.icon == nil)
@@ -40,8 +40,8 @@ import Testing
   }
 
   @Test func aBackgroundIsOneColorOrAList() throws {
-    let one = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","icon":{"background":"teal"}}"#.utf8))
-    let two = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","icon":{"background":["teal","blue"]}}"#.utf8))
+    let one = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name":"A","icon":{"background":"teal"}}"#.utf8))
+    let two = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name":"A","icon":{"background":["teal","blue"]}}"#.utf8))
     let written = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(one)) as? [String: Any])
 
     #expect(one.icon?.background == ["teal"])
@@ -50,7 +50,7 @@ import Testing
   }
 
   @Test func anUnknownColorStillDecodes() throws {
-    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","icon":{"symbol":"star","background":"chartreuse"}}"#.utf8))
+    let manifest = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name":"A","icon":{"symbol":"star","background":"chartreuse"}}"#.utf8))
 
     #expect(manifest.icon?.background == ["chartreuse"])
     #expect(AppletColor("chartreuse") == nil)
@@ -180,12 +180,12 @@ import Testing
     try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
     try Data(#"{"name":"Fixture"}"#.utf8).write(to: folder.appending(path: "artifact.json"))
-    #expect(!LocalArtifact.isApplet(folder))
-    #expect(try !LocalArtifact.read(folder).isApplet)
+    #expect(!Library.Item.isApplet(folder))
+    #expect(try !Library.Item.read(folder).isApplet)
 
-    let applet = try LocalArtifact.adopt(folder, applet: true)
+    let applet = try Library.Item.adopt(folder, applet: true)
     #expect(applet.isApplet)
-    #expect(LocalArtifact.manifestFile(in: folder).lastPathComponent == "applet.json")
+    #expect(Library.Item.manifestFile(in: folder).lastPathComponent == "applet.json")
   }
 
   @Test func appletDataFilesAreNamedJSON() throws {
@@ -204,7 +204,7 @@ import Testing
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let manifest = Data(#"{"name":"Fixture"}"#.utf8)
-    let file = LocalArtifact.manifestFile(in: folder)
+    let file = Library.Item.manifestFile(in: folder)
     try manifest.write(to: file)
 
     for name in ["artifact.json", "ARTIFACT.json", "applet.json"] {
@@ -316,14 +316,14 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let artifact = try LocalArtifact.adopt(folder, applet: false)
+    let artifact = try Library.Item.adopt(folder, applet: false)
     #expect(artifact.manifest.name == folder.lastPathComponent)
     #expect(FileManager.default.fileExists(atPath: folder.appending(path: "artifact.json").path))
-    #expect(try LocalArtifact.adopt(folder, applet: false) == artifact)
+    #expect(try Library.Item.adopt(folder, applet: false) == artifact)
   }
 
-  private func decode(name: String) throws -> LocalArtifact.Manifest {
-    try JSONDecoder().decode(LocalArtifact.Manifest.self, from: JSONEncoder().encode(LocalArtifact.Manifest(name: name)))
+  private func decode(name: String) throws -> Library.Item.Manifest {
+    try JSONDecoder().decode(Library.Item.Manifest.self, from: JSONEncoder().encode(Library.Item.Manifest(name: name)))
   }
 
   private func failure(name: String) -> String? {
@@ -355,8 +355,8 @@ import Testing
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       try Data("<title>Page</title>".utf8).write(to: folder.appending(path: "index.html"))
 
-      #expect(try LocalArtifact.adopt(folder, applet: false).manifest.name == expected)
-      #expect(try LocalArtifact.read(folder).manifest.name == expected)
+      #expect(try Library.Item.adopt(folder, applet: false).manifest.name == expected)
+      #expect(try Library.Item.read(folder).manifest.name == expected)
     }
   }
 
@@ -364,15 +364,15 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let file = LocalArtifact.manifestFile(in: folder)
+    let file = Library.Item.manifestFile(in: folder)
     let padding = String(repeating: " ", count: 64 << 10)
     try Data(#"{"name":"Fixture"}"#.utf8).write(to: file)
-    #expect(try LocalArtifact.manifestData(in: folder) == Data(#"{"name":"Fixture"}"#.utf8))
+    #expect(try Library.Item.manifestData(in: folder) == Data(#"{"name":"Fixture"}"#.utf8))
 
     try Data(#"{"name":"Fixture"}\#(padding)"#.utf8).write(to: file)
-    #expect(throws: ToolFailure.self) { try LocalArtifact.manifestData(in: folder) }
-    #expect(throws: ToolFailure.self) { try LocalArtifact.read(folder) }
-    #expect(throws: CocoaError.self) { try LocalArtifact.manifestData(in: folder.appending(path: "missing")) }
+    #expect(throws: ToolFailure.self) { try Library.Item.manifestData(in: folder) }
+    #expect(throws: ToolFailure.self) { try Library.Item.read(folder) }
+    #expect(throws: CocoaError.self) { try Library.Item.manifestData(in: folder.appending(path: "missing")) }
   }
 
   @Test func aDataFileOver1MBIsAFailureAndNotHeld() throws {
@@ -410,25 +410,25 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let artifact = try LocalArtifact.adopt(folder, applet: false)
+    let artifact = try Library.Item.adopt(folder, applet: false)
     #expect(artifact.url.absoluteString == "artifact://\(artifact.id)/")
-    #expect(artifact.id == LocalArtifact.id(for: URL(filePath: folder.path + "/")))
-    #expect(artifact.id != LocalArtifact.id(for: folder.appending(path: "other")))
+    #expect(artifact.id == Library.Item.id(for: URL(filePath: folder.path + "/")))
+    #expect(artifact.id != Library.Item.id(for: folder.appending(path: "other")))
   }
 
   @Test func discoveryIgnoresUnrelatedChanges() {
     let fileEdit = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsFile | kFSEventStreamEventFlagItemModified)
     let directoryMove = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir | kFSEventStreamEventFlagItemRenamed)
 
-    #expect(affectsArtifactDiscovery("artifact.json", flags: fileEdit))
-    #expect(affectsArtifactDiscovery("a/b/c/artifact.json", flags: fileEdit))
-    #expect(affectsArtifactDiscovery("a/b/c/applet.json", flags: fileEdit))
-    #expect(affectsArtifactDiscovery("a/b/c", flags: directoryMove))
-    #expect(affectsArtifactDiscovery("a/b/c/d/artifact.json", flags: fileEdit))
-    #expect(affectsArtifactDiscovery("a/b/c/d", flags: directoryMove))
-    #expect(!affectsArtifactDiscovery(".claude/triggers/report.md", flags: fileEdit))
-    #expect(!affectsArtifactDiscovery("node_modules/a", flags: directoryMove))
-    #expect(!affectsArtifactDiscovery("a/index.html", flags: fileEdit))
+    #expect(affectsLibraryDiscovery("artifact.json", flags: fileEdit))
+    #expect(affectsLibraryDiscovery("a/b/c/artifact.json", flags: fileEdit))
+    #expect(affectsLibraryDiscovery("a/b/c/applet.json", flags: fileEdit))
+    #expect(affectsLibraryDiscovery("a/b/c", flags: directoryMove))
+    #expect(affectsLibraryDiscovery("a/b/c/d/artifact.json", flags: fileEdit))
+    #expect(affectsLibraryDiscovery("a/b/c/d", flags: directoryMove))
+    #expect(!affectsLibraryDiscovery(".claude/triggers/report.md", flags: fileEdit))
+    #expect(!affectsLibraryDiscovery("node_modules/a", flags: directoryMove))
+    #expect(!affectsLibraryDiscovery("a/index.html", flags: fileEdit))
   }
 
   @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() async throws {
@@ -441,9 +441,9 @@ import Testing
       try Data("{\"name\":\"\(name)\"}".utf8).write(to: folder.appending(path: "artifact.json"))
     }
 
-    let found = await ArtifactDiscovery(project: root).scan()
+    let found = await LibraryDiscovery(project: root).scan()
     #expect(found.map(\.manifest.name) == ["Deep", "Nested", "Root"])
-    #expect(artifacts(found, matching: "nest").map(\.manifest.name) == ["Nested"])
+    #expect(libraryItems(found, matching: "nest").map(\.manifest.name) == ["Nested"])
   }
 
   @Test func repeatedDiscoveryFindsManifestEditsAndDirectoryChanges() async throws {
@@ -451,10 +451,10 @@ import Testing
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let folder = root.appending(path: "one", directoryHint: .isDirectory)
-    let manifest = LocalArtifact.manifestFile(in: folder)
+    let manifest = Library.Item.manifestFile(in: folder)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try Data(#"{"name":"Before"}"#.utf8).write(to: manifest)
-    let discovery = ArtifactDiscovery(project: root)
+    let discovery = LibraryDiscovery(project: root)
     #expect(await discovery.scan().map(\.manifest.name) == ["Before"])
 
     try Data(#"{"name":"Renamed"}"#.utf8).write(to: manifest)
@@ -462,7 +462,7 @@ import Testing
 
     let nested = folder.appending(path: "two", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
-    try Data(#"{"name":"Nested"}"#.utf8).write(to: LocalArtifact.manifestFile(in: nested))
+    try Data(#"{"name":"Nested"}"#.utf8).write(to: Library.Item.manifestFile(in: nested))
     #expect(await discovery.scan().map(\.manifest.name) == ["Nested", "Renamed"])
 
     try FileManager.default.removeItem(at: nested)

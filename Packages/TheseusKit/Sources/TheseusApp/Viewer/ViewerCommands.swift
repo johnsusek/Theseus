@@ -204,7 +204,7 @@ extension Viewer: NSMenuItemValidation {
       return entry
     }
 
-    let commands = own + (appletFolder(item).map { artifactCommands.menuItems(folder: $0, tabId: id) } ?? [])
+    let commands = own + (appletFolder(item).map { libraryCommands.menuItems(folder: $0, tabId: id) } ?? [])
     return item.kind == .file ? fileActions.menuItems(for: [URL(filePath: item.address)]) + [.separator()] + commands : commands
   }
 

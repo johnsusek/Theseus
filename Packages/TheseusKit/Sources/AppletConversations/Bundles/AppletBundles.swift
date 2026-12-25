@@ -21,7 +21,7 @@ final class AppletBundles {
   /// The manifest's name, or the library id when the manifest does not read.
   static func name(of folder: URL) -> String {
     do {
-      return try LocalArtifact.read(folder).manifest.name
+      return try Library.Item.read(folder).manifest.name
     } catch {
       log.error("Applet manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return AppletBundle.id(of: folder)
@@ -29,7 +29,7 @@ final class AppletBundles {
   }
 
   func rewriteStale() async {
-    for folder in LocalArtifacts.libraryFolders().filter(AppletBundle.isDocked) {
+    for folder in Library.appletLibraryFolders().filter(AppletBundle.isDocked) {
       do {
         if try await rewrite(folder, icns: drawIcon(of: folder).icns) { log.notice("Applet bundle of \(folder.path, privacy: .public) written again") }
       } catch {
@@ -76,7 +76,7 @@ final class AppletBundles {
 
   /// The icon the applet's manifest asks for, as icns, and what is wrong with its `icon`, which is logged and gives the template.
   private func drawIcon(of folder: URL) throws -> (icns: Data, problems: [String]) {
-    var manifest = LocalArtifact.Manifest(name: "")
+    var manifest = Library.Item.Manifest(name: "")
 
     do {
       manifest = try ManifestCheck(folder: folder).manifest

@@ -22,12 +22,12 @@ import TheseusUI
   private static let commandFiles = [".claude/settings.json", ".claude/settings.local.json", ".mcp.json", ".claude/launch.json"]
 
   public static func require(_ folder: URL) throws {
-    guard !LocalArtifacts.isInLibrary(folder) else { throw InLibrary() }
+    guard !Library.isInAppletLibrary(folder) else { throw InLibrary() }
     guard try WorkspaceTrust.isTrusted(folder) else { throw Required(folder: folder) }
   }
 
   static func confirm(_ folder: URL, in window: NSWindow?) async throws {
-    guard !LocalArtifacts.isInLibrary(folder) else { throw InLibrary() }
+    guard !Library.isInAppletLibrary(folder) else { throw InLibrary() }
     if try WorkspaceTrust.isTrusted(folder) { return }
 
     let key = WorkspaceTrust.trustRoot(of: folder).path

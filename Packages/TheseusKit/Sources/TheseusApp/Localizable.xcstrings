@@ -246,43 +246,43 @@
         }
       }
     },
-    "projects.artifacts.none": {
+    "projects.library.none": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Nothing Selected" } } }
     },
-    "projects.artifacts.appletNote": {
+    "projects.library.appletNote": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Applets Run in a Project Window" } } }
     },
-    "projects.artifacts.open": {
+    "projects.library.open": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open" } } }
     },
-    "projects.artifacts.library": {
+    "projects.library.allProjects": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Projects" } } }
     },
-    "projects.artifacts.column.name": {
+    "projects.library.column.name": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Name" } } }
     },
-    "projects.artifacts.column.kind": {
+    "projects.library.column.kind": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Kind" } } }
     },
-    "projects.artifacts.kind.applet": {
+    "projects.library.kind.applet": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Applet" } } }
     },
-    "projects.artifacts.kind.page": {
+    "projects.library.kind.artifact": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Page" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Artifact" } } }
     },
-    "projects.artifacts.count.one": {
+    "projects.library.count.one": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "1 item" } } }
     },
-    "projects.artifacts.count.many": {
+    "projects.library.count.many": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld items" } } }
     },
@@ -1300,7 +1300,7 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Search" } } }
     },
-    "projects.section.artifacts": {
+    "projects.section.library": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Library" } } }
     },
@@ -1459,7 +1459,7 @@
         }
       }
     },
-    "artifacts.empty": {
+    "library.empty": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3609,19 +3609,19 @@
         }
       }
     },
-    "artifact.menu.open": {
+    "library.menu.open": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open" } } }
     },
-    "artifacts.view.icons": {
+    "library.view.icons": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Icons" } } }
     },
-    "artifacts.view.list": {
+    "library.view.list": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "List" } } }
     },
-    "artifact.menu.showFolder": {
+    "library.menu.showFolder": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5241,9 +5241,9 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Applets" } } }
     },
-    "sidebar.pages": {
+    "sidebar.artifacts": {
       "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Pages" } } }
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Artifacts" } } }
     },
     "toolbar.statusSessions": {
       "extractionState": "manual",

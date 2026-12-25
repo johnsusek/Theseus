@@ -5,13 +5,13 @@ import TheseusCore
 /// main actor and the main actor can then confirm the decision still stands.
 struct WebArtifactAccess: Sendable {
   let folder: URL
-  let registry: ArtifactRegistry
+  let registry: LibraryRegistry
 
   /// The real folder to serve the page from, nil when the registry refuses it.
   func mayServe() -> URL? { registry.mayServe(folder, as: .page) }
 
   func hasSameApproval(as prior: WebArtifactAccess, for resolved: URL) -> Bool {
-    let key = ArtifactRegistry.key(for: resolved)
-    return folder == prior.folder && registry.artifacts[key] == prior.registry.artifacts[key]
+    let key = LibraryRegistry.key(for: resolved)
+    return folder == prior.folder && registry.entries[key] == prior.registry.entries[key]
   }
 }

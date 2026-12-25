@@ -7,7 +7,7 @@ import Testing
     let data = Data(#"{"name": "Pantry", "capabilities": {"open": {}}}"#.utf8)
     let check = try ManifestCheck(data: data)
 
-    #expect(check.hash == LocalArtifact.hash(data))
+    #expect(check.hash == Library.Item.hash(data))
     #expect(check.manifest.name == "Pantry")
     #expect(check.grants.capabilities == [.open])
     #expect(check.grants.unknown.isEmpty)

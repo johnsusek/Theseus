@@ -21,7 +21,7 @@ final class ProcessRunner {
   private var proxy: AppletShellProtocol? { connection?.remoteObjectProxy as? AppletShellProtocol }
 
   func setCapabilities(_ capabilities: Set<AppletCapability>) {
-    connection?.post(.setCapabilities(applet: LocalArtifact.id(for: folder), capabilities: capabilities.forRunner))
+    connection?.post(.setCapabilities(applet: Library.Item.id(for: folder), capabilities: capabilities.forRunner))
   }
 
   /// The applet's Dock tile shows `icns` from now on.
@@ -29,14 +29,14 @@ final class ProcessRunner {
 
   func setBuildProblem(_ text: String?) { proxy?.setBuildProblem(text: text) }
 
-  func setFileChanges(_ changes: Data) { connection?.post(.setFileChanges(applet: LocalArtifact.id(for: folder), changes: changes)) }
+  func setFileChanges(_ changes: Data) { connection?.post(.setFileChanges(applet: Library.Item.id(for: folder), changes: changes)) }
 
   /// Sends an encoded `[TheseusAttachment]` unless it is the list sent last.
   func setAttachments(_ attachments: Data) {
     guard attachments != sentAttachments else { return }
 
     sentAttachments = attachments
-    proxy?.setAttachments(applet: LocalArtifact.id(for: folder), attachments: attachments)
+    proxy?.setAttachments(applet: Library.Item.id(for: folder), attachments: attachments)
   }
 
   func setVersions(_ items: [ShellMenuItem]) { send(items) { $0.setVersions($1) } }
@@ -57,7 +57,7 @@ final class ProcessRunner {
     }
   }
 
-  func loadReport() async throws -> Data { try await call(.loadReport(applet: LocalArtifact.id(for: folder))) }
+  func loadReport() async throws -> Data { try await call(.loadReport(applet: Library.Item.id(for: folder))) }
 
   func load(dylib: URL, symbol: String, generation: Int, capabilities: Set<AppletCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
     guard connection != nil else { throw CancellationError() }
@@ -75,7 +75,7 @@ final class ProcessRunner {
     try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
     try FileManager.default.copyItem(at: dylib, to: staged)
 
-    let load = RunnerLoad(applet: LocalArtifact.id(for: folder), dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.forRunner, wipe: false, files: files, drafts: drafts)
+    let load = RunnerLoad(applet: Library.Item.id(for: folder), dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.forRunner, wipe: false, files: files, drafts: drafts)
     let contents = try JSONDecoder().decode(RunnerContents.self, from: await call(.load(load)))
     guard contents.isValid else { throw ToolFailure("The applet declared invalid tabs or windows.") }
 

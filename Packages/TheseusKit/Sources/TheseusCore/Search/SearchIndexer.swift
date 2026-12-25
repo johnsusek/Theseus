@@ -76,7 +76,7 @@ public final class SearchProgress {
   public init() {}
 }
 
-/// Keeps the Core Spotlight index in step with the transcripts on disk, artifacts and triggers. Each pass reads only the transcripts
+/// Keeps the Core Spotlight index in step with the transcripts on disk, library items and triggers. Each pass reads only the transcripts
 /// that changed since the last one, newest first, submits only the turns whose hash changed, and saves where it got to after every
 /// batch, so a quit mid-pass resumes there. Items are replaced in place by identifier and only the ones a build no longer has are removed, because removing by domain can take
 /// corespotlightd minutes.
@@ -88,7 +88,7 @@ public actor SearchIndexer {
     var checkpoint: UUID?
     /// Each indexed transcript's stamp and conversations, by its path.
     var entries: [String: Entry] = [:]
-    var artifacts = Built()
+    var libraryItems = Built()
     var triggers = Built()
   }
 
@@ -121,7 +121,7 @@ public actor SearchIndexer {
   /// A write holds at most this many items, or 20 transcripts, whichever comes first.
   private static let batchItems = 500
 
-  /// What the artifact or trigger items were last built from, and their identifiers.
+  /// What the library item or trigger items were last built from, and their identifiers.
   private struct Built: Codable {
     var signature = ""
     var ids: [String] = []
@@ -137,7 +137,7 @@ public actor SearchIndexer {
   private var fileMetadata: SearchFileMetadata
   private var watcher: Task<Void, Never>?
   private var revision = 0
-  private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?)?
+  private var pending: (sources: [SearchSource], libraryItems: [SearchNamed]?, triggers: [SearchNamed]?)?
   private var isRunning = false
   /// The last index batch written, which can outlast its call when Core Spotlight stalls.
   private var lastBatch: Task<Result<Void, any Error>, Never>?
@@ -179,8 +179,8 @@ public actor SearchIndexer {
   private func transcriptFilesChanged(_ change: TreeFileChange) { fileMetadata.update(change) }
 
   /// Brings the index up to date. Nil leaves a discovery result alone while its first scan is pending.
-  public func update(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?) async {
-    pending = (sources, artifacts, triggers)
+  public func update(_ sources: [SearchSource], libraryItems: [SearchNamed]?, triggers: [SearchNamed]?) async {
+    pending = (sources, libraryItems, triggers)
     guard !isRunning else { return }
 
     isRunning = true
@@ -190,7 +190,7 @@ public actor SearchIndexer {
       pending = nil
 
       do {
-        try await pass(next.sources, artifacts: next.artifacts, triggers: next.triggers)
+        try await pass(next.sources, libraryItems: next.libraryItems, triggers: next.triggers)
       } catch {
         log.error("Search stopped indexing: \(error.localizedDescription, privacy: .public)")
       }
@@ -253,7 +253,7 @@ public actor SearchIndexer {
       current.entries[path] = edited
     }
 
-    if current.artifacts.ids.contains(where: lost.contains) { current.artifacts.signature = "" }
+    if current.libraryItems.ids.contains(where: lost.contains) { current.libraryItems.signature = "" }
 
     if current.triggers.ids.contains(where: lost.contains) { current.triggers.signature = "" }
 
@@ -263,7 +263,7 @@ public actor SearchIndexer {
 
   /// Spotlight's reset and forget requests change the cursor while a pass waits on Spotlight, so the pass reads the cursor again after
   /// each wait and saves only its own changes to it.
-  private func pass(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?) async throws {
+  private func pass(_ sources: [SearchSource], libraryItems: [SearchNamed]?, triggers: [SearchNamed]?) async throws {
     let revision = self.revision
     // A state that cannot be read ends the pass. Only one that reads as another generation, as a new or emptied index's does, starts over.
     let state = String(decoding: try await spotlight("reading the index's state") { [index] in try await index.fetchLastClientState() }, as: UTF8.self)
@@ -293,8 +293,8 @@ public actor SearchIndexer {
       guard removed else { return }
     }
 
-    if let artifacts, let built = try await replace(artifacts, kind: "artifacts", built: loadCursor().artifacts, generation: generation) {
-      guard keep(generation, { $0.artifacts = built }) else { return }
+    if let libraryItems, let built = try await replace(libraryItems, kind: "libraryItems", built: loadCursor().libraryItems, generation: generation) {
+      guard keep(generation, { $0.libraryItems = built }) else { return }
     }
 
     if let triggers, let built = try await replace(triggers, kind: "triggers", built: loadCursor().triggers, generation: generation) {
@@ -417,7 +417,7 @@ public actor SearchIndexer {
     return true
   }
 
-  /// Replaces the artifact or trigger items when what they are built from is not `built`, and returns what they are built from now.
+  /// Replaces the library item or trigger items when what they are built from is not `built`, and returns what they are built from now.
   /// Nil when nothing changed or the items could not be indexed.
   private func replace(_ named: [SearchNamed], kind: String, built: Built, generation: String) async throws -> Built? {
     let signature = named.map { "\($0.target.identifier)\u{1}\($0.project.path)\u{1}\($0.title)\u{1}\($0.text)" }.joined(separator: "\u{2}")
@@ -605,7 +605,7 @@ private func spotlight<T: Sendable>(_ call: String, _ body: @escaping @Sendable 
   }
 }
 
-/// An artifact or trigger as an index item: found by its name and text, and opened by its target.
+/// A library item or trigger as an index item: found by its name and text, and opened by its target.
 public struct SearchNamed: Sendable {
   /// What opening the result shows.
   public var target: SearchTarget

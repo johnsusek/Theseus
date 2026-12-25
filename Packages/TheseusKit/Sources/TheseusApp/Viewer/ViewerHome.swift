@@ -165,7 +165,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private func appletLooks(in content: ViewerHomeContent) -> [String: AppletIcon.Look] {
     let bookmarks = content.bookmarked.compactMap { bookmark -> (String, URL)? in
       let folder = URL(filePath: bookmark.link.key)
-      guard bookmark.link.kind == .artifact, LocalArtifact.isApplet(folder) else { return nil }
+      guard bookmark.link.kind == .libraryItem, Library.Item.isApplet(folder) else { return nil }
 
       return (key(of: .bookmark(bookmark)), folder)
     }
@@ -276,7 +276,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       if let look { return cell.show(name: link.title, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: link.key, settings: settings) }
 
       let symbol = switch link.kind {
-      case .artifact: SidebarKind.artifacts.symbol
+      case .libraryItem: SidebarKind.library.symbol
       case .trigger: SidebarKind.triggers.symbol
       default: SidebarKind.run.symbol
       }
