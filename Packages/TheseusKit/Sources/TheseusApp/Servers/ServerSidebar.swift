@@ -81,7 +81,7 @@ final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarLi
 
   override func lines(of row: WindowServers.Entry) -> Int { 2 }
 
-  /// The status mark, the name, and under it how it ended, its address or its command, with the command as the tooltip.
+  /// The status mark, the name, and under it the entry's detail, with the command as the tooltip.
   override func cell(for row: WindowServers.Entry, shown: NSView?) -> NSView? {
     let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true)
     let mark = row.mark

@@ -98,6 +98,33 @@ public struct ServerLog: Sendable {
     return kept.isEmpty ? "(no matching output)" : kept.suffix(lines).joined(separator: "\n").trimmingCharacters(in: .newlines)
   }
 
+  /// The output's last non-blank line, without color codes; nil when only the header is there.
+  @concurrent
+  func lastLine() async -> String? {
+    let data: Data
+    var start: UInt64 = 0
+
+    do {
+      let handle = try FileHandle(forReadingFrom: file)
+      defer { do { try handle.close() } catch { log.error("Server log not closed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)") } }
+      let end = try handle.seekToEnd()
+      start = end > 4096 ? end - 4096 : 0
+      try handle.seek(toOffset: start)
+      data = try handle.read(upToCount: Int(end - start)) ?? Data()
+    } catch CocoaError.fileNoSuchFile {
+      return nil
+    } catch {
+      log.error("Server log not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+
+    let text = String(decoding: data, as: UTF8.self)
+    // From the file's start, skip the header, which ends in a blank line.
+    let output = start > 0 ? Substring(text) : text.range(of: "\n\n").map { text[$0.upperBound...] } ?? ""
+    let plain = output.replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "")
+    return plain.split(whereSeparator: \.isNewline).last { !$0.allSatisfy(\.isWhitespace) }.map { $0.trimmingCharacters(in: .whitespaces) }
+  }
+
   /// Deletes the logs of every Theseus that no longer runs.
   static func removeLeftovers(in folder: URL = ServerLog.folder) {
     let files: [URL]

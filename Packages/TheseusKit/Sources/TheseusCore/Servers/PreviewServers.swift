@@ -93,6 +93,8 @@ public final class PreviewServers {
     public fileprivate(set) var startFailure: String?
     /// The user has seen how it ended.
     public fileprivate(set) var isDismissed = false
+    /// The output's last line, read once a second while it runs; nil before it prints anything.
+    public fileprivate(set) var lastLine: String?
 
     /// The configuration's or task's name.
     public var name: String { job.name }
@@ -407,10 +409,30 @@ public final class PreviewServers {
 
     server.processId = processId
     ledger.add(processId)
+    followOutput(of: server)
 
     if server.isStopping || Task.isCancelled {
       server.isStopping = true
       Task { await stopProcessGroups([processId], grace: .seconds(3)) }
+    }
+  }
+
+  /// Keeps `lastLine` current once a second while the run lasts, then reads it once more after it ends.
+  private func followOutput(of server: Run) {
+    Task {
+      while true {
+        let line = await ServerLog(server.log).lastLine()
+
+        if server.lastLine != line { server.lastLine = line }
+
+        guard server.isRunning else { return }
+
+        do {
+          try await Task.sleep(for: .seconds(1))
+        } catch {
+          return
+        }
+      }
     }
   }
 
