@@ -53,7 +53,6 @@ enum AgentMenu {
   private static var conversation: NSMenu {
     menu(.menuConversation, [
       item(.Shared.conversationNew, #selector(AppletPanelController.newConversation(_:)), "n"),
-      item(.Shared.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
       .separator(),
       item(.Shared.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
       item(.Shared.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),

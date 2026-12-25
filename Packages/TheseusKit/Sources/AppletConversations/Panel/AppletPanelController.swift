@@ -25,7 +25,6 @@ final class AppletPanelController: NSWindowController, NSWindowDelegate, NSMenuI
   var attachedPaths: AttachedPaths { agent.stores.attachedPaths }
   var modelServers: ModelServerCatalog { agent.modelServers }
   var planMeter: PlanMeter { PlanMeter(agent.usage.planUsage, plan: agent.usage.planName, balance: agent.usage.creditBalance, model: current?.session?.live?.applied.model) }
-  var historySessions: [Session] { workspace.projects.first { $0.path.standardizedFileURL == project }?.sessions ?? [] }
   private var id: String { AppletBundle.id(of: project) }
 
   init(agent: AppletAgent, folder: URL) {

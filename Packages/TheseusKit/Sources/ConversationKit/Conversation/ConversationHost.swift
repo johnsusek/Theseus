@@ -17,8 +17,6 @@ package protocol ConversationHost: AnyObject {
   var modelServers: ModelServerCatalog { get }
   /// The plan limits the prompt's usage gauge draws.
   var planMeter: PlanMeter { get }
-  /// The sessions the history page lists.
-  var historySessions: [Session] { get }
   /// The transcript level of the conversations in `folder` that picked none of their own.
   func transcriptLevel(in folder: URL) -> TranscriptLevel
   /// Shows `session`'s conversation where it is open, else in a window of its project, this host's first when `here`.

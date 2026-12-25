@@ -5,7 +5,6 @@ import TheseusUI
 import UniformTypeIdentifiers
 
 /// A conversation window's content: the transcript and the prompt field floating over its bottom edge.
-/// The history covers it all on the window's own background.
 package final class ConversationView: NSView {
   private enum Picture {
     case bitmap(CGImage)
@@ -14,9 +13,7 @@ package final class ConversationView: NSView {
 
   package let transcript = TranscriptView()
   package let prompt = PromptField()
-  let historyPage = HistoryPage()
   let startScreen = StartScreen()
-  private let backdrop = NSBox()
   /// How far the prompt field sits above the bottom edge.
   package static let promptMargin = 8.0
   private let dropRing = DropRing()
@@ -25,22 +22,11 @@ package final class ConversationView: NSView {
   private var pictureEncoding: Task<Void, Never>?
   private let pictureBox = NSBox()
   private let pictureView = NSImageView()
-  var showsHistory: Bool {
-    get { !historyPage.isHidden }
-    set {
-      historyPage.isHidden = !newValue
-      backdrop.isHidden = !newValue
-    }
-  }
-
   init() {
     super.init(frame: .zero)
     prompt.editor.findTarget = transcript.textView
     prompt.onTabOut = { [unowned self] in transcript.cards.focusQuestion() }
     transcript.cards.onLeaveCard = { [unowned self] in window?.makeFirstResponder(prompt.textView) }
-    backdrop.boxType = .custom
-    backdrop.borderWidth = 0
-    backdrop.fillColor = .windowBackgroundColor
     dropRing.isHidden = true
     pictureBox.boxType = .custom
     pictureBox.borderWidth = 0
@@ -50,10 +36,9 @@ package final class ConversationView: NSView {
     pictureBox.isHidden = true
     pictureView.imageScaling = .scaleNone
     pictureView.imageAlignment = .alignTopLeft
-    showsHistory = false
     registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier)])
 
-    for view in [transcript, startScreen, prompt, backdrop, historyPage, dropRing, pictureBox] {
+    for view in [transcript, startScreen, prompt, dropRing, pictureBox] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -64,10 +49,6 @@ package final class ConversationView: NSView {
       transcript.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.promptMargin),
       transcript.leadingAnchor.constraint(equalTo: leadingAnchor),
       transcript.trailingAnchor.constraint(equalTo: trailingAnchor),
-      backdrop.topAnchor.constraint(equalTo: topAnchor),
-      backdrop.bottomAnchor.constraint(equalTo: bottomAnchor),
-      backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
-      backdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
       prompt.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
       prompt.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
       prompt.bottomAnchor.constraint(equalTo: transcript.bottomAnchor),
@@ -75,10 +56,6 @@ package final class ConversationView: NSView {
       startScreen.leadingAnchor.constraint(equalTo: leadingAnchor),
       startScreen.trailingAnchor.constraint(equalTo: trailingAnchor),
       startScreen.bottomAnchor.constraint(equalTo: prompt.topAnchor),
-      historyPage.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
-      historyPage.leadingAnchor.constraint(equalTo: leadingAnchor),
-      historyPage.trailingAnchor.constraint(equalTo: trailingAnchor),
-      historyPage.bottomAnchor.constraint(equalTo: bottomAnchor),
       dropRing.topAnchor.constraint(equalTo: prompt.topAnchor, constant: -DropRing.outset),
       dropRing.leadingAnchor.constraint(equalTo: prompt.leadingAnchor, constant: -DropRing.outset),
       dropRing.trailingAnchor.constraint(equalTo: prompt.trailingAnchor, constant: DropRing.outset),
@@ -149,7 +126,7 @@ package final class ConversationView: NSView {
     pictureView.image = nil
   }
 
-  private var takesDrops: Bool { !prompt.isHidden && !prompt.isLocked && !showsHistory }
+  private var takesDrops: Bool { !prompt.isHidden && !prompt.isLocked }
 
   /// Files and images dropped anywhere in the conversation attach to the draft.
   package override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {

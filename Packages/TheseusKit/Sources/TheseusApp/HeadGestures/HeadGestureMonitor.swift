@@ -34,7 +34,7 @@ public final class HeadGestureMonitor {
   /// cover its card, and a prompt being edited or rewound leaves the transcript no requests.
   private var target: Target? {
     guard NSApp.isActive, let controller = NSApp.target(forAction: #selector(ConversationController.allowRequest(_:))) as? ConversationController, controller.window?.isKeyWindow == true,
-          !controller.showsHistory, controller.lens == .transcript, let request = controller.content.transcript.cards.permissionRequestInView else { return nil }
+          controller.lens == .transcript, let request = controller.content.transcript.cards.permissionRequestInView else { return nil }
 
     return (controller.content.transcript.cards, request)
   }

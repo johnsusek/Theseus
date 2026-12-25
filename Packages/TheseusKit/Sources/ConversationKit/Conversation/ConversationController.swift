@@ -58,7 +58,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   }
 
   private let display = Display()
-  private lazy var history = HistoryPageController(page: content.historyPage, sessions: { [unowned self] in host.historySessions }, showPage: { [content] in content.showsHistory = $0 }, showConversation: { [unowned self] in host.showConversation($0, here: false) })
   private lazy var links = ConversationLinks(conversation: conversation, workspace: host.workspace, window: { [unowned self] in window }, show: { [unowned self] in host.open($0, for: self) }, showTurn: { [unowned self] in showTurn($0) }, switchBack: { [unowned self] in switchBackModel(nil) }, showConversation: { [unowned self] in host.showConversation($0, here: false) }, showShell: { [unowned self] in host.showShell?($0) })
   /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
   package private(set) var restorableSessionId: String? {
@@ -73,17 +72,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   package var focusView: NSView { session?.agent == nil ? content.prompt.textView : content.transcript.textView }
   private var isBusy: Bool { session?.isBusyInConversation == true }
 
-  /// What the breadcrumbs name: History while its page covers the conversation.
-  package var conversationTitle: String {
-    if showsHistory { return String(localized: .historyTitle) }
-
-    return session?.rowTitle ?? String(localized: .conversationNew)
-  }
-
-  package var showsHistory: Bool {
-    get { history.isShown }
-    set { history.isShown = newValue }
-  }
+  /// What the breadcrumbs name.
+  package var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
   /// A new conversation's placeholder, unless its host asks its own question there.
   private var newPlaceholder: String { host.blankPlaceholder ?? String(localized: .conversationPlaceholderNew) }
@@ -168,8 +158,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
       controller.content.prompt.bar.lens = lens
     }
-
-    content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
 
     if let existing {
       attach(existing)
@@ -649,15 +637,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     content.transcript.cards.answerOldestRequest(allow: false)
   }
 
-  // MARK: History
-
-  /// Conversation > Show All History and Hide History, and Esc in the history.
-  @objc package func toggleHistory(_ sender: Any?) {
-    showsHistory.toggle()
-    window?.makeFirstResponder(showsHistory ? content.historyPage.history.outline : focusView)
-    history.watch()
-  }
-
   // MARK: Agents
 
   /// An Agent call's row opens the subagent it started, which lists under this session.
@@ -680,7 +659,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
       // As for the prompt's Stop: only this app's own process, not another owner's run or a subagent.
       return isBusy && session?.live != nil && session?.owner == nil && session?.agent == nil
     case #selector(focusPrompt(_:)):
-      return session?.agent == nil && !showsHistory
+      return session?.agent == nil
     case #selector(compactConversation(_:)):
       return canCompact
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
@@ -688,9 +667,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
       let isAllow = menuItem.action == #selector(allowRequest(_:))
       menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuConversationAllow : .menuConversationDeny))
       return content.transcript.cards.oldestRequestKind != nil
-    case #selector(toggleHistory(_:)):
-      menuItem.title = String(localized: showsHistory ? .conversationMenuHideHistory : .menuConversationShowAllHistory)
-      return true
     default:
       return true
     }
@@ -742,8 +718,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   /// Scrolls the whole transcript to a turn and brings the conversation's window forward, for a lens heading or a Viewer item's Show
   /// in Conversation.
   package func showTurn(_ turn: Int) {
-    showsHistory = false
-
     if lens != .transcript { setLens(.transcript) }
 
     content.transcript.showTurn(turn)
@@ -753,7 +727,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   /// Shows a turn a search found in the whole transcript, with `query` in the Find bar, once the history is read.
   package func showFound(turn: Int, query: String?) {
     foundTurn = (turn, query)
-    showsHistory = false
 
     if lens != .transcript { setLens(.transcript) }
 
@@ -771,9 +744,9 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   }
 
   /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, its Viewer,
-  /// the commands for the artifact it shows, or its history page.
+  /// or the commands for the library item it shows.
   package func target(forAction action: Selector) -> AnyObject? {
-    ([self] + (viewerPane?.responders ?? []) + [history]).first { $0.responds(to: action) }
+    ([self] + (viewerPane?.responders ?? [])).first { $0.responds(to: action) }
   }
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.

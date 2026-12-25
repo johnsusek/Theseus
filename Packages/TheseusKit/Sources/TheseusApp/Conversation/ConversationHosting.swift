@@ -8,7 +8,6 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
   package var drafts: Drafts { services.sessionStores.drafts }
   package var attachedPaths: AttachedPaths { services.sessionStores.attachedPaths }
   package var modelServers: ModelServerCatalog { services.modelServers }
-  package var historySessions: [Session] { services.workspace.projects.flatMap(\.sessions) }
   package var folderMenuItems: [NSMenuItem]? { sessionCommands.folderMenuItems(nil) }
   package var showsStartScreen: Bool { true }
   package var favoritePrompts: FavoritePrompts? { services.favoritePrompts }

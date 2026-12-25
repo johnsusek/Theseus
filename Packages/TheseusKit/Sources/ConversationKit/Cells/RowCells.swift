@@ -4,7 +4,7 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A history row's answers, which its buttons send through the responder chain to the conversation.
+/// A row's answers, which its buttons send through the responder chain to the conversation.
 @MainActor @objc package protocol RowRequestActions {
   func allowRow(_ sender: NSControl)
   func denyRow(_ sender: NSControl)

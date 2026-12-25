@@ -301,7 +301,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     item(.menuConversationNextNeedingAttention, #selector(SessionCommands.showNextNeedingAttention(_:)), "e"),
     item(.menuConversationFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     .separator(),
-    item(.Shared.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
     item(.menuConversationBack, #selector(ConversationNavigator.goBack(_:)), "["),
     item(.menuConversationForward, #selector(ConversationNavigator.goForward(_:)), "]"),

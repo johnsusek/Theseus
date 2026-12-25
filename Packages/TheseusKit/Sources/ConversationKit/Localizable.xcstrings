@@ -349,17 +349,6 @@
         }
       }
     },
-    "conversation.menu.hideHistory": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide History"
-          }
-        }
-      }
-    },
     "conversation.menu.skipQuestion": {
       "extractionState": "manual",
       "localizations": {
@@ -598,61 +587,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permissions"
-          }
-        }
-      }
-    },
-    "history.search": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search History"
-          }
-        }
-      }
-    },
-    "history.sessions.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(count)lld conversations"
-          }
-        }
-      }
-    },
-    "history.sessions.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 conversation"
-          }
-        }
-      }
-    },
-    "history.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "History"
-          }
-        }
-      }
-    },
-    "menu.conversation.showAllHistory": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show All History"
           }
         }
       }

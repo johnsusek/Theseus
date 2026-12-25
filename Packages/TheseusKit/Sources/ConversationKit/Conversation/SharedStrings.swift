@@ -15,7 +15,6 @@ package extension LocalizedStringResource {
     package static var menuConversationEffort: LocalizedStringResource { .menuConversationEffort }
     package static var menuConversationFastMode: LocalizedStringResource { .menuConversationFastMode }
     package static var menuConversationModel: LocalizedStringResource { .menuConversationModel }
-    package static var menuConversationShowAllHistory: LocalizedStringResource { .menuConversationShowAllHistory }
     package static var menuViewTranscript: LocalizedStringResource { .menuViewTranscript }
     package static var menuViewTranscriptEverything: LocalizedStringResource { .menuViewTranscriptEverything }
     package static var menuViewTranscriptNormal: LocalizedStringResource { .menuViewTranscriptNormal }
