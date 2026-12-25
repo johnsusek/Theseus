@@ -240,7 +240,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
       filterBar.hideNew()
     }
 
-    filterBar.show(query: child.query, sortMenu: content.sortMenu, filterState: content.filterState)
+    filterBar.show(query: child.query, sortMenu: content.sortMenu, accessory: content.accessory, filterState: content.filterState)
   }
 
   /// Clears the conversations filter, which hides empty folders, so a folder just made has a row to edit.

@@ -13,6 +13,11 @@ public enum SkillGrouping: Int, CaseIterable, Codable, Sendable {
   case none, source
 }
 
+/// How the artifacts list draws: an icon grid or rows.
+public enum ArtifactStyle: Int, CaseIterable, Codable, Sendable {
+  case icons, list
+}
+
 /// A window's sidebar as the View menu and the lists' sort menus set it: the list picked, the conversations' sort, grouping and rows,
 /// the filter bar, and the memories' and skills' sort and grouping.
 public struct SidebarChoices: Codable, Equatable, Sendable {
@@ -27,8 +32,9 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
   public var memoryOrder = MemoryOrder.name
   public var memoryGrouping = MemoryGrouping.none
   public var skillGrouping = SkillGrouping.source
+  public var artifactStyle = ArtifactStyle.icons
 
-  public init(list: String? = nil, sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source) {
+  public init(list: String? = nil, sessions: SidebarStyle = .standard, picker: SidebarStyle = .standard, showsFilterBar: Bool = true, memoryOrder: MemoryOrder = .name, memoryGrouping: MemoryGrouping = .none, skillGrouping: SkillGrouping = .source, artifactStyle: ArtifactStyle = .icons) {
     self.list = list
     self.sessions = sessions
     self.picker = picker
@@ -36,6 +42,7 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
     self.memoryOrder = memoryOrder
     self.memoryGrouping = memoryGrouping
     self.skillGrouping = skillGrouping
+    self.artifactStyle = artifactStyle
   }
 
   /// Every field reads its default here, so choices saved before a field existed keep the rest.
@@ -48,5 +55,6 @@ public struct SidebarChoices: Codable, Equatable, Sendable {
     memoryOrder = try container.decode(.memoryOrder, else: memoryOrder)
     memoryGrouping = try container.decode(.memoryGrouping, else: memoryGrouping)
     skillGrouping = try container.decode(.skillGrouping, else: skillGrouping)
+    artifactStyle = try container.decode(.artifactStyle, else: artifactStyle)
   }
 }

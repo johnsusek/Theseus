@@ -12,6 +12,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   private let filterButton = NSPopUpButton(frame: .zero, pullsDown: true)
   private let sortButton = NSPopUpButton(frame: .zero, pullsDown: true)
   private var newButton: NSButton?
+  private let row = NSStackView()
+  private var accessory: NSView?
   /// The filter menu for the list on screen, and whether a filter is on; nil for a list with no filter.
   private var filterState: () -> (menu: NSMenu, isOn: Bool)? = { nil }
   private var followsFilters = false
@@ -35,7 +37,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
       button.imagePosition = .imageOnly
     }
 
-    let row = NSStackView(views: [field, filterButton, sortButton])
+    for view in [field, filterButton, sortButton] { row.addArrangedSubview(view) }
+
     row.spacing = 0
     row.setCustomSpacing(8, after: field)
     row.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 8)
@@ -73,12 +76,19 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   /// For a list that makes nothing new.
   func hideNew() { newButton?.isHidden = true }
 
-  /// Shows `query`, the sort menu (hidden for nil) and the filter `filterState` gives (hidden for nil). `filterState` is read inside `keepCurrent`,
-  /// so the symbol follows every filter it reads.
-  func show(query: String, sortMenu: NSMenu?, filterState: @escaping @MainActor () -> (menu: NSMenu, isOn: Bool)?) {
+  /// Shows `query`, the sort menu (hidden for nil), `accessory` at the end, and the filter `filterState` gives (hidden for nil).
+  /// `filterState` is read inside `keepCurrent`, so the symbol follows every filter it reads.
+  func show(query: String, sortMenu: NSMenu?, accessory shown: NSView? = nil, filterState: @escaping @MainActor () -> (menu: NSMenu, isOn: Bool)?) {
     field.stringValue = query
     sortButton.isHidden = sortMenu == nil
     self.filterState = filterState
+
+    if shown !== accessory {
+      accessory?.removeFromSuperview()
+      accessory = shown
+
+      if let shown { row.addArrangedSubview(shown) }
+    }
 
     if let sortMenu { fill(sortButton, sortMenu, symbol: "arrow.up.arrow.down", color: .secondaryLabelColor, label: String(localized: .sidebarSortAndGroup)) }
 

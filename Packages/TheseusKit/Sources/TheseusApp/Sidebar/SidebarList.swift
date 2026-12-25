@@ -21,6 +21,8 @@ struct FilterBarContent {
   /// The + button's title and action, sent to `target` or up the responder chain; nil hides the button.
   var new: (title: String, action: Selector, target: AnyObject?)?
   var sortMenu: NSMenu?
+  /// A control at the bar's end, such as a view switch; nil for none.
+  var accessory: NSView?
   /// The filter menu and whether a filter is on, read inside `keepCurrent`; nil hides the filter button.
   var filterState: @MainActor () -> (menu: NSMenu, isOn: Bool)? = { nil }
 }

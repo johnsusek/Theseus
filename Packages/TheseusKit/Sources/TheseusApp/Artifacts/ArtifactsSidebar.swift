@@ -3,7 +3,8 @@ import TheseusCore
 import TheseusUI
 
 /// A project window's artifacts list: the folders in the project with an `artifact.json` or `applet.json`, then the library's, narrowed by the filter
-/// text, the pinned artifacts first under Pinned. Picking a row shows it in the Viewer.
+/// text, the pinned artifacts first under Pinned. It draws as icons or rows, as the window's choice says, and a double click or Return
+/// shows an artifact in the Viewer. The rows' selection is the list's in both, so the grid's follows it.
 final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("artifact")
   var onSelect: (LocalArtifact) -> Void = { _ in }
@@ -14,10 +15,32 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
   /// Nil until the first search finishes.
   private var all: [LocalArtifact]?
   private var libraryArtifacts: [LocalArtifact] = []
+  /// The window's state, whose sidebar choices hold the list's style.
+  private unowned let window: ProjectWindowState
+  private let grid = ArtifactsGrid()
+  private lazy var stylePicker: NSSegmentedControl = {
+    let titles = [String(localized: .artifactsViewIcons), String(localized: .artifactsViewList)]
+    let images = zip(["square.grid.2x2", "list.bullet"], titles).map { NSImage(systemSymbolName: $0, accessibilityDescription: $1) ?? NSImage() }
+    let picker = NSSegmentedControl(images: images, trackingMode: .selectOne, target: self, action: #selector(pickStyle(_:)))
+    picker.controlSize = .large
 
-  init(discovery: ProjectFiles, links: SidebarLinks) {
+    for (index, title) in titles.enumerated() { picker.setToolTip(title, forSegment: index) }
+
+    picker.selectedSegment = window.artifactStyle.rawValue
+    return picker
+  }()
+
+  init(discovery: ProjectFiles, window: ProjectWindowState, links: SidebarLinks) {
     self.discovery = discovery
-    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: .selection, links: links, id: \.folder.path)
+    self.window = window
+    super.init(label: String(localized: .sidebarArtifacts), empty: String(localized: .artifactsEmpty), headers: .flat, opensOn: [.doubleClick, .returnKey], links: links, id: \.folder.path)
+    grid.onOpen = { [unowned self] in onSelect($0) }
+    grid.onSelect = { [unowned self] artifact in
+      guard let artifact else { return outline.deselectAll(nil) }
+
+      select(artifact.folder.path, waits: false)
+    }
+    grid.menuItems = { [unowned self] in menuItems(for: $0) }
   }
 
   @available(*, unavailable)
@@ -27,6 +50,41 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
   var selectedFolder: URL? { selectedRows.first?.folder }
 
+  /// The grid sits where the rows do, and one of the two shows.
+  override func loadView() {
+    super.loadView()
+    guard let rows = outline.enclosingScrollView else { return }
+
+    grid.scroll.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(grid.scroll, positioned: .below, relativeTo: rows)
+    NSLayoutConstraint.activate([
+      grid.scroll.topAnchor.constraint(equalTo: rows.topAnchor),
+      grid.scroll.bottomAnchor.constraint(equalTo: rows.bottomAnchor),
+      grid.scroll.leadingAnchor.constraint(equalTo: rows.leadingAnchor),
+      grid.scroll.trailingAnchor.constraint(equalTo: rows.trailingAnchor)
+    ])
+    keepCurrent(self) { $0.showStyle() }
+  }
+
+  private func showStyle() {
+    let icons = window.artifactStyle == .icons
+    stylePicker.selectedSegment = window.artifactStyle.rawValue
+    grid.scroll.isHidden = !icons
+    outline.enclosingScrollView?.isHidden = icons
+
+    if icons { grid.select(selectedFolder) }
+  }
+
+  @objc private func pickStyle(_ sender: NSSegmentedControl) {
+    guard let style = ArtifactStyle(rawValue: sender.selectedSegment) else { return }
+
+    window.artifactStyle = style
+    showStyle()
+    focus()
+  }
+
+  override func focus() { view.window?.makeFirstResponder(window.artifactStyle == .icons ? grid.collection : outline) }
+
   /// The project window the list belongs to, also while it shows in the sidebar window.
   private var host: ProjectWindowController? {
     let controller = view.window?.windowController
@@ -35,6 +93,9 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
   }
 
   override func menuItems(for artifact: LocalArtifact) -> [NSMenuItem] {
+    let open = NSMenuItem(title: String(localized: .artifactMenuOpen), action: #selector(openArtifact(_:)), keyEquivalent: "")
+    open.target = self
+    open.representedObject = artifact
     let title = host?.files?.holds(artifact.folder) == true ? String(localized: .artifactMenuShowFolder) : String(localized: .changesReveal)
     let show = NSMenuItem(title: title, action: #selector(showFolder(_:)), keyEquivalent: "")
     show.target = self
@@ -44,7 +105,13 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     trash.representedObject = artifact
     trash.showMenuBarShortcut()
     let commands = host?.current?.viewer.artifactCommands.menuItems(folder: artifact.folder) ?? []
-    return linkItems(for: artifact) + [.separator(), show] + commands + [.separator(), trash]
+    return [open, .separator()] + linkItems(for: artifact) + [.separator(), show] + commands + [.separator(), trash]
+  }
+
+  @objc private func openArtifact(_ sender: NSMenuItem) {
+    guard let artifact = sender.representedObject as? LocalArtifact else { return }
+
+    onSelect(artifact)
   }
 
   /// The clicked artifact from its context menu, else the selected one for the menu bar's Move to Trash.
@@ -71,7 +138,7 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
     }
   }
 
-  var barContent: FilterBarContent? { FilterBarContent() }
+  var barContent: FilterBarContent? { FilterBarContent(accessory: stylePicker) }
 
 
   func activate(_ activation: SidebarActivation) {
@@ -91,13 +158,18 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
   }
 
   /// Selects the artifact in `folder`, now or once the search finds it.
-  func select(_ folder: String) { select(folder, waits: true) }
+  func select(_ folder: String) {
+    select(folder, waits: true)
+    grid.select(selectedFolder)
+  }
 
-  /// Keeps the selected artifact in view.
+  /// Keeps the selected artifact in view, and the grid showing what the rows do.
   override func relist(animated: Bool = false) {
     super.relist(animated: animated)
 
     if outline.selectedRow >= 0 { outline.scrollRowToVisible(outline.selectedRow) }
+
+    grid.show(pinning(sections()), selected: selectedFolder)
   }
 
   /// The project's artifacts the filter text matches, under a header while the library has some, then the library's.
@@ -110,8 +182,8 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
 
   override func typeSelectTitle(of artifact: LocalArtifact) -> String? { artifact.manifest.name }
 
-  /// The applet's icon or a page's symbol, then the name over the folder as the Files sidebar shows it: from the project, or under an
-  /// added folder's name.
+  /// The applet's icon or a page's document icon, then the name over the folder as the Files sidebar shows it: from the project, or
+  /// under an added folder's name.
   override func cell(for artifact: LocalArtifact, shown: NSView?) -> NSView? {
     let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true, showsBookmark: true)
     let folder = artifact.folder.path
@@ -125,13 +197,8 @@ final class ArtifactsSidebar: SidebarListController<LocalArtifact>, SidebarList,
       place = added.lastPathComponent + folder.dropFirst(added.path.count)
     }
 
-    cell.iconWidth = 24
-
-    if artifact.isApplet {
-      cell.show(icon: AppletIcon.image(for: artifact.manifest, points: 24))
-    } else {
-      cell.show(icon: NSImage(systemSymbolName: "doc.richtext", accessibilityDescription: nil), tint: .secondaryLabelColor)
-    }
+    cell.iconWidth = 36
+    cell.show(icon: artifact.icon(points: 36))
 
     cell.show(title: artifact.manifest.name, subtitle: place)
     cell.subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
