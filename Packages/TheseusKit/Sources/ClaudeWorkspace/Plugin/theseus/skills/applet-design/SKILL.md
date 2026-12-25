@@ -43,6 +43,9 @@ Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI con
 - L10 (C) Icon-only table columns, such as a status or an On switch, go first and are as narrow as their header.
 - L11 Layout is declarative: stacks, `Grid`, `ViewThatFits`, `.frame(minWidth:idealWidth:maxWidth:)` and `.layoutPriority`, set once. No `GeometryReader` arithmetic, sizing in `onAppear` or per-frame layout code; when a layout seems to need it, say so before writing it.
 
+## Icon
+- A1 The icon's symbol looks centered on its tile, not only measures centered. Theseus centers a symbol by its bounding box, so a glyph whose bright or heavy parts sit to one side reads as off-center: a gauge with dots across the top and an empty bottom, a needle pointing up, an arrow leaning right. 
+
 ## Dialogs and settings
 - D1 Confirmations are `.confirmationDialog` or `.alert` with verb buttons (Delete, not OK) and `role: .destructive` where it applies. An action that can be undone needs no confirmation.
 - D2 Settings apply at once, with no OK or Apply button, and live in a data file (`@AppletFile("settings")`). A few options go in a popover or menu from one button; many go in a grouped `Form` (`.formStyle(.grouped)`) in their own `AppletWindow` or `ViewerTab`. Never in a sheet.
