@@ -30,9 +30,18 @@ public enum SkillCatalog {
     return skills.sorted { ($0.group, $0.title.lowercased()) < ($1.group, $1.title.lowercased()) }
   }
 
-  /// The skills the user can run with a slash, leaving out a built-in skill the prompt's `/` menu hides.
+  /// Built-in and claude.ai names John chose to leave out of Browse…, which the prompt's `/` menu and the Skills list still show.
+  static let unlisted: Set<String> = ["built-in-browser", "docs", "pdf", "dataviz", "init", "output-style", "reload-plugins", "reload-skills", "workflow-authoring"]
+
+  /// The skills the user can run with a slash, leaving out a built-in skill the prompt's `/` menu hides and the `unlisted` names.
   public static func commands(from snapshot: SkillSnapshot, project: URL, config: URL = ClaudePaths.configDirectory) -> [Skill] {
-    skills(from: snapshot, project: project, config: config).filter { $0.userInvocable && !($0.group == .builtIn && SlashCompletion.hidden.contains($0.name)) }
+    skills(from: snapshot, project: project, config: config).filter { skill in
+      guard skill.userInvocable else { return false }
+
+      if skill.group == .builtIn, SlashCompletion.hidden.contains(skill.name) { return false }
+
+      return !((skill.group == .builtIn || skill.group == .synced) && unlisted.contains(skill.name))
+    }
   }
 
   private static func skill(_ name: String, group: Skill.Group, file: URL?, command: SkillSnapshot.Command?, loadable: Bool) -> Skill {

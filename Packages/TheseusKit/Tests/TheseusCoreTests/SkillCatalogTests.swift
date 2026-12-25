@@ -59,15 +59,27 @@ import TheseusCore
   @Test func commandsJoinRunnableSkillsAndListedBuiltIns() throws {
     let snapshot = SkillSnapshot(
       loadable: [try loadable("code-review", "built-in"), try loadable("helper", "projectSettings")],
-      commands: [.init(name: "init", description: "Make CLAUDE.md\nmore", argumentHint: "[focus]", builtin: true), .init(name: "config", description: "Settings", builtin: true), .init(name: "code-review", description: "Review", builtin: true), .init(name: "remind", description: "Remind me. (project)")]
+      commands: [.init(name: "goal", description: "Set a goal\nmore", argumentHint: "[condition]", builtin: true), .init(name: "config", description: "Settings", builtin: true), .init(name: "code-review", description: "Review", builtin: true), .init(name: "remind", description: "Remind me. (project)")]
     )
     let commands = SkillCatalog.commands(from: snapshot, project: try temp(), config: try temp())
-    let initCommand = try #require(commands.first { $0.name == "init" })
+    let goal = try #require(commands.first { $0.name == "goal" })
 
-    #expect(Set(commands.map(\.name)) == ["code-review", "init", "remind"])
-    #expect(initCommand.group == .builtIn && initCommand.userInvocable && !initCommand.modelInvocable)
-    #expect(initCommand.description == "Make CLAUDE.md")
-    #expect(initCommand.arguments == ["focus"])
+    #expect(Set(commands.map(\.name)) == ["code-review", "goal", "remind"])
+    #expect(goal.group == .builtIn && goal.userInvocable && !goal.modelInvocable)
+    #expect(goal.description == "Set a goal")
+    #expect(goal.arguments == ["condition"])
+  }
+
+  @Test func commandsLeaveOutUnlistedBuiltInAndSyncedNames() throws {
+    let snapshot = SkillSnapshot(
+      loadable: [try loadable("dataviz", "built-in"), try loadable("pdf", "syncedSkills"), try loadable("docs", "projectSettings")],
+      commands: [.init(name: "dataviz", description: "Charts", builtin: true), .init(name: "pdf", description: "PDFs"), .init(name: "docs", description: "Ours"), .init(name: "reload-skills", description: "Reload", builtin: true)]
+    )
+    let commands = SkillCatalog.commands(from: snapshot, project: try temp(), config: try temp())
+    let skills = SkillCatalog.skills(from: snapshot, project: try temp(), config: try temp())
+
+    #expect(commands.map(\.name) == ["docs"])
+    #expect(Set(skills.map(\.name)) == ["dataviz", "pdf", "docs", "reload-skills"])
   }
 
   @Test func listsBuiltInCommandsTheSlashMenuLists() throws {
