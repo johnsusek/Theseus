@@ -8,13 +8,9 @@ import TheseusStorage
 public struct LocalArtifact: Equatable, Sendable {
   /// What `artifact.json` or `applet.json` declares: a name, capabilities and an applet's icon.
   public struct Manifest: Codable, Equatable, Sendable {
-    /// A capability's settings, such as `fetch`'s hosts, which later capabilities read.
+    /// A capability's settings, empty for every capability so far: each is declared as `{}`.
     public struct Options: Codable, Equatable, Sendable {
-      /// For `fetch`, the hosts the applet may reach; a leading `*.` matches subdomains.
-      public var hosts: [String]?
-
-      /// Makes options with the given `fetch` hosts.
-      public init(hosts: [String]? = nil) { self.hosts = hosts }
+      public init() {}
     }
 
     /// The name Theseus shows for the artifact.
@@ -55,7 +51,7 @@ public struct LocalArtifact: Equatable, Sendable {
       }
     }
 
-    /// The declared capabilities sorted into known capabilities, `fetch` hosts and unknown names.
+    /// The declared capabilities sorted into known capabilities and unknown names.
     public var grants: AppletGrants { AppletGrants(declared: capabilities ?? [:]) }
   }
 

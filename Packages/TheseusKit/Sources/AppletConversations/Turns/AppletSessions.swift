@@ -114,7 +114,7 @@ final class AppletSessions {
       guard let self else { return }
 
       do {
-        try grant(folder)
+        try grant(folder, in: window)
       } catch {
         window.presentError(error)
       }
@@ -133,7 +133,7 @@ final class AppletSessions {
       let lines = grants.capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
         switch capability {
         case .open: String(localized: .appletApprovalLinks)
-        case .fetch: String(localized: .appletApprovalFetch(hosts: grants.hosts.isEmpty ? "-" : grants.hosts.formatted(.list(type: .and))))
+        case .internet: String(localized: .appletApprovalInternet)
         case .ask: String(localized: .appletApprovalAsk)
         }
       }
@@ -146,13 +146,21 @@ final class AppletSessions {
   }
 
   /// The person's click on the card: the applet is granted every capability its manifest declares now that this agent knows, and the
-  /// running applet gets them at once.
-  private func grant(_ folder: URL) throws {
+  /// running applet gets them at once. A bundle that could not be written for them shows its error on `window`.
+  private func grant(_ folder: URL, in window: NSWindow) throws {
     let key = ArtifactRegistry.key(for: folder)
     let known = (try ManifestCheck(folder: folder).manifest.capabilities ?? [:]).filter { AppletCapability(rawValue: $0.key) != nil }
 
     guard host.decisions.edit({ $0.artifacts[key, default: .init()].granted = known }) else { throw ToolFailure(host.decisions.notice ?? String(localized: .appletApprovalNotSaved)) }
 
     host.registryChanged()
+    Task {
+      do {
+        try await agent.bundles.grantsChanged(of: folder)
+      } catch {
+        log.error("Applet bundle of \(folder.path, privacy: .public) not written for its grants: \(error.localizedDescription, privacy: .public)")
+        window.presentError(error)
+      }
+    }
   }
 }

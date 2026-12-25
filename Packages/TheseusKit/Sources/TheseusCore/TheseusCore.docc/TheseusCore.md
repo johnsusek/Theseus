@@ -242,14 +242,10 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``AttachmentRunQueue``
 - ``AppletLoadReport``
 
-### Applet Requests and Fetches
+### Applet Requests
 
 - ``ContextRequest``
-- ``TheseusRequest``
-- ``TheseusResponse``
 - ``TheseusAttachment``
-- ``FetchRules``
-- ``AppletFetcher``
 
 ### Dock Applets
 

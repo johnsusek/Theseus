@@ -8,7 +8,7 @@ enum Container {
   static func empty(in home: URL = URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)) throws {
     let bundleID = Bundle.main.bundleIdentifier
     let slot = bundleID?.split(separator: ".").last.flatMap { Int($0) }
-    guard let bundleID, let slot, (1...8).contains(slot), bundleID == "net.johnsolo.Theseus.runner.\(slot)" else {
+    guard let bundleID, let slot, (1...16).contains(slot), bundleID == "net.johnsolo.Theseus.runner.\(slot)" else {
       throw CocoaError(.fileWriteInvalidFileName)
     }
 

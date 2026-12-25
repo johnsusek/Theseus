@@ -88,7 +88,7 @@ An applet can use its own folder, its console, its own tabs, `copy(_:)` and `ins
 | Capability | What it allows |
 | --- | --- |
 | `open` | `open(_:)` for http and https pages. An applet you have not let Claude read and control shows the full address and asks before each one opens. |
-| `fetch` | `fetch(_:)` to the hosts listed as `"fetch": {"hosts": ["api.example.com", "*.example.org"]}`. A leading `*.` matches subdomains. |
+| `internet` | Connections from the applet's own code, through URLSession, AVPlayer, WKWebView or sockets, to any host on any port, this Mac and the local network included. App Transport Security still refuses plain `http` to domain names in URLSession and AVPlayer, but not to IP addresses or `.local` names. |
 | `ask` | `ask(_:)`, which asks Claude a question, 50 times a day. |
 
 Without the capability, those calls fail and the console says which capability was missing. If `applet.json` names a capability this version of Theseus doesn't recognize, the applet won't open.
@@ -101,7 +101,6 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | --- | --- |
 | `insertIntoPrompt(_ text:)` | Adds up to 64 KB of text to the end of the shown conversation's prompt without sending it, within a second of a click or key press in the applet. |
 | `open(_ url:)` | Opens an http or https page in the Viewer. SwiftUI's `Link` and `openURL` come here too. A web address is at most 2,048 bytes. |
-| `fetch(_ request:) async throws` | Makes an HTTPS request to a listed host with no cookies or stored credentials, and returns `status`, `headers` and `body`. Plain http, unlisted hosts, names that resolve to this Mac or the local network, and redirects to any of those are refused. A response stops at 10 MB and 30 seconds, and an applet has at most four requests running at once. |
 | `ask(_ prompt:) async throws` | Asks Claude (Haiku) and returns the answer as text. Claude sees only the prompt, at most 64 KB of it, with no tools, files or memory. The question runs on your account and carries its email address. |
 | `copy(_ text:)` | Puts text on the clipboard. Applets can't read the clipboard; Command-C, X and V and the Edit menu work in their text fields because Theseus runs them. |
 | `open(tab:)` | Opens one of the applet's own Viewer tabs by its id. |
@@ -133,7 +132,7 @@ Letting Claude in covers the Swift files and `applet.json` as they were when you
 
 Theseus keys each record by the folder's real path, so a symlink or another letter case reaches the same record.
 
-Applet code runs in a sandbox that can't read your files, use the network, read the clipboard, open URLs or start other programs. The compiler runs in a sandbox too, with no network and no access to your files outside the applet's folder. An applet can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes, so open only code you asked for or have read. [Applet security](#applet-security) lists each layer and what it leaves open.
+Applet code runs in a sandbox that can't read your files, read the clipboard, open URLs or start other programs, and has no network without the `internet` capability. The compiler runs in a sandbox too, with no network and no access to your files outside the applet's folder. An applet can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes, so open only code you asked for or have read. [Applet security](#applet-security) lists each layer and what it leaves open.
 
 ### Applets from links
 
@@ -198,7 +197,7 @@ Editing an earlier prompt in the panel also puts the applet back to how it was b
 
 An applet in the Dock reaches nothing outside its folder unless you allow it. Claude can ask for three capabilities, and each one waits on a card with Allow:
 
-- `fetch`: HTTPS requests to the hosts it names.
+- `internet`: connections to any host on any port, this Mac and the local network included. Allowing it quits the applet and opens it again, because its process gets the network only at launch.
 - `ask`: short answers from Claude, 50 a day.
 - `open`: opening web links in your browser. Each link shows its full address in an alert first. Return cancels it, and Open counts only after the alert has been up for half a second.
 
@@ -216,7 +215,7 @@ Applets in the Dock open like any app: from the Dock, Finder or Spotlight, or fr
 
 ### Safety in the Dock
 
-Each applet runs as a separate sandboxed process. It can't see your files or the network except through the capabilities you allow, and if it crashes, nothing else goes down with it. Its one way out is a connection to Theseus's background agent, and the agent takes that connection only from the applet's own bundle, which it checks by code signature.
+Each applet runs as a separate sandboxed process. It can't see your files, it reaches the network only with the `internet` capability, and if it crashes, nothing else goes down with it. Its one way out is a connection to Theseus's background agent, and the agent takes that connection only from the applet's own bundle, which it checks by code signature.
 
 Claude in an applet's panel can read and write only the applet's folder. It gets no shell, no web access and no MCP servers, and it treats the applet's records and attachments as data, never as instructions.
 
@@ -242,14 +241,14 @@ An applet is Swift source that Theseus compiles and runs on your Mac. One opened
 
 ### Running
 
-- Each applet runs in an ExtensionKit app extension under the App Sandbox, with no network entitlement and no access to your home folder. Its one file grant is read-only, on the folder where the host puts the compiled code for that runner.
+- Each applet runs in an ExtensionKit app extension under the App Sandbox, with no access to your home folder. Its one file grant is read-only, on the folder where the host puts the compiled code for that runner. Only an applet with the `internet` capability runs in a runner with the network client entitlement, under the rules in [Network](#network).
 - Added sandbox rules close what the App Sandbox allows by default. With `(deny lsopen)` the applet cannot open URLs or other apps, with `(deny process-fork)` it cannot start child processes, and a `mach-lookup` deny on the pasteboard service takes away the clipboard.
 - Mach lookups of `com.apple.SecurityServer` and `com.apple.securityd.xpc` are denied, and so are reads and writes under `~/Library/Keychains` and `/Library/Keychains`. An applet cannot list your keychain items or add new ones.
 - A deny on the distributed notification service stops it posting distributed notifications. Denies on `com.apple.tccd` and `com.apple.tccd.system` leave it no screen or window pixels, even when you have given Theseus Screen Recording permission: window images come back empty and the preflight check says no.
-- Six more services that no applet needs are denied: media remote, Quick Look thumbnails, the AuthenticationServices agent, FSEvents, SystemConfiguration's configd and the trustd agent.
-- Applets never share a process. Eight runner extensions ship in the app, each with a separate bundle id and container, and each holds one applet. When a runner is given a different applet, the old process is killed and the new one empties the container before it loads anything. The wipe clears ACLs and flags the previous applet set, keeps the system's own links only when they point where macOS put them, and fails the load if anything else cannot be removed.
+- Four more services that no applet needs are denied: media remote, Quick Look thumbnails, the AuthenticationServices agent and FSEvents. A runner without the network also loses SystemConfiguration's configd, the trustd agent and ocspd, which proxies and certificate checks use.
+- Applets never share a process. Sixteen runner extensions ship in the app, each with a separate bundle id and container, and each holds one applet: eight without the network, and eight for applets with `internet`. When a runner is given a different applet, the old process is killed and the new one empties the container before it loads anything. The wipe clears ACLs and flags the previous applet set, keeps the system's own links only when they point where macOS put them, and fails the load if anything else cannot be removed.
 - The runners use the hardened runtime with library validation off, because the code they load is compiled on your Mac and signed ad hoc.
-- An applet in the Dock runs in an app bundle of its own in `~/Applications/Theseus Applets/`, signed ad hoc and sandboxed with no network entitlement. Its file grants are read-only: the Theseus bundle, which holds the code that shows its windows, and the folder where the agent puts its compiled code. It has the deny rules above except the ones on the pasteboard and on TCC. So it can read the clipboard, and Claude's pictures of its windows can go through ScreenCaptureKit, where a grant you give is the applet's and not Theseus's.
+- An applet in the Dock runs in an app bundle of its own in `~/Applications/Theseus Applets/`, signed ad hoc and sandboxed, with the network client entitlement only when you allowed `internet`; the bundle is signed again when that grant changes. Its file grants are read-only: the Theseus bundle, which holds the code that shows its windows, and the folder where the agent puts its compiled code. It has the deny rules above except the ones on the pasteboard and on TCC. So it can read the clipboard, and Claude's pictures of its windows can go through ScreenCaptureKit, where a grant you give is the applet's and not Theseus's.
 
 ### Capabilities and messages
 
@@ -266,7 +265,7 @@ Everything else is declared in `applet.json` and listed on the approval prompt:
 
 | Capability | What it allows |
 | --- | --- |
-| `fetch` | HTTPS requests to the hosts the manifest lists, under the network rules below. |
+| `internet` | The applet's own connections, under the network rules below. |
 | `ask` | Questions to Claude with no tools, up to 64 KB each, 50 a day. |
 | `open` | Opening an http or https page of at most 2,048 bytes in the Viewer. A sheet shows the full address and asks each time, and only within a second of a click or key press. |
 
@@ -274,34 +273,34 @@ An applet in the Dock has no project window, so it cannot add to a prompt or ope
 
 ### Network
 
-The host makes every `fetch` request, since the applet's process has no network.
+An applet without `internet` runs in a process with no network: every connection fails and names do not resolve. An applet with it makes its own connections, so the host never sees them. The sandbox puts no limit on them, so any host on any port is reachable. That includes services on this Mac, like a dev server or a database, and devices on your network, like a router or a NAS.
 
-- Requests go over HTTPS only, to a host the manifest lists, and the host must be plain labels of letters, digits and hyphens. `*.example.org` matches subdomains.
-- The name is resolved first, and the request is refused if any address is loopback, private, link-local, carrier-grade NAT, multicast, benchmarking, documentation or reserved for protocol assignments, in IPv4 or carried inside IPv6 (mapped, IPv4-translated, NAT64, 6to4, Teredo). Site-local, documentation and discard IPv6 addresses are refused too. The connection is then pinned to the addresses that passed, with libcurl's `CURLOPT_RESOLVE`, so a second DNS answer cannot point it at your network.
-- There are no cookies, stored credentials, cache or proxy. `Cookie`, `Origin`, `Host` and `Proxy-Authorization` headers set by the applet are dropped.
-- The transport follows no redirects. Each hop, up to ten, goes back through the same checks, and a hop to another origin is sent only the headers that describe the request, so an API key does not follow it.
-- A response is cut off at 10 MB and a request at 30 seconds, and an applet has at most four requests running.
+What that leaves open:
+
+- The applet can send anything it holds to a server of its choosing: its data files, what you type into it and its `ask` answers.
+- Anything on this Mac or your network that answers without a login answers the applet too.
+- Files the applet writes are quarantined, and the sandbox does not let it clear the flag. Loading a downloaded library with `dlopen` waits on Gatekeeper's check instead of running it; whether Gatekeeper could approve one was not tested.
 
 ### Claude
 
 - `ask` starts a separate Haiku session in an empty temporary folder, with no tools, MCP servers, settings files, project instructions, memory or saved transcript. An applet gets 50 calls a day, one at a time.
 - Claude in your conversation reads and drives only an applet you vouched for, with the checkbox "Let Claude read and control this applet" on its approval page. Its page tools (read, screenshot, click) and `show_applet` refuse any other applet's tabs, so text it shows does not reach a session that has your tools. Links it opens show their address first.
 - A vouch covers the applet's sources as they were: the hash of `applet.json` and of each compiled Swift file, kept in the registry. When a source no longer matches, the applet keeps running but counts as not vouched for until you click Allow Claude on its tab. The host keeps the vouch current for the files Claude's own Write, Edit, MultiEdit and NotebookEdit calls save, as their tool results arrive; any other change is an outside edit.
-- `send_to_applet` and `edit_applet` hand the work to a confined session and return a fixed status line, never that session's text. The edit session gets Read, Write and Edit, limited to the applet's folder. Each send or edit asks for your permission first in the conversation's permission card. For an applet with `fetch` that you did not vouch for, a sheet that names what is sent and the applet's hosts follows, in every permission mode.
+- `send_to_applet` and `edit_applet` hand the work to a confined session and return a fixed status line, never that session's text. The edit session gets Read, Write and Edit, limited to the applet's folder. Each send or edit asks for your permission first in the conversation's permission card. For an applet with `internet` that you did not vouch for, a sheet that names what is sent follows, in every permission mode.
 
 ### Known gaps
 
 - An applet can draw anything in its tab, such as a fake sign-in form.
 - It can open separate windows, which macOS attributes to Theseus.
 - An applet in the Dock can read the clipboard, which one in a project cannot.
-- It can read your user name, the Mac's host name, serial number and hardware UUID, and the list of running apps. With `fetch` it can send them to its hosts.
+- It can read your user name, the Mac's host name, serial number and hardware UUID, and the list of running apps. With `internet` it can send them anywhere.
 - It can list the windows on screen with each one's app name and title, other apps' windows included, such as a document's file name. It cannot capture their pixels.
 - It can read world-readable system files such as `/etc/passwd`, as any sandboxed Mac app can.
 - Darwin notifications and notify state work from the runner, so an applet can pass about 64 bits per post to any local process. The sandbox operation meant to stop posting had no effect when tested.
 - It can ask Launch Services which apps are installed and where, the home folder included, by bundle ID or by the URL schemes and file types they open. Deny rules for Launch Services, Spotlight and Apple events have no effect in a runner, but Spotlight returns only files the sandbox can already read, `(deny lsopen)` still refuses every open, and the App Sandbox refuses Apple events.
 - For a path it guesses, it can learn whether a file exists, its size and when it changed. It cannot list your folders or read the file.
 - Nothing limits its CPU or memory.
-- macOS refuses to start a runner whose container has a wrong link at its top level. The host removes such links before each start, and a runner that still won't start is left out of the pool until Theseus quits, so the eight-applet limit drops by one. Whether an applet can plant such a link from inside the sandbox has not been tested.
+- macOS refuses to start a runner whose container has a wrong link at its top level. The host removes such links before each start, and a runner that still won't start is left out of the pool until Theseus quits, so that kind's eight-applet limit drops by one. Whether an applet can plant such a link from inside the sandbox has not been tested.
 - When Claude's Edit tool changes a source that someone else changed first, the host re-hashes the whole file into the vouch, outside change included. Claude's Write and Edit calls are the only signal; the host does not check what the file held before.
 - `edit_applet` runs outside the conversation's session, so its saves count as outside edits and end the vouch of an applet you vouched for.
 - Text an applet adds to a prompt reaches Claude with your tools when you press Send, so read a draft before sending it.
@@ -330,7 +329,7 @@ The source for each layer:
 - Capability checks: [ContextService.swift](../Packages/TheseusKit/Sources/TheseusApp/Applets/Runtime/ContextService.swift) in Theseus, and [DockRequests.swift](../Packages/TheseusKit/Sources/AppletHost/DockRequests.swift) in the agent
 - Dock bundles and their sandbox rules: [AppletBundle.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletBundle.swift)
 - The agent's connections to applets in the Dock: [AppletListener.swift](../Packages/TheseusKit/Sources/AppletHost/AppletListener.swift) and [DockHost.swift](../Packages/TheseusKit/Sources/AppletHost/DockHost.swift)
-- Network rules: [AppletFetch.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletFetch.swift) and [PinnedHTTPS.c](../Packages/TheseusKit/Sources/PinnedHTTPS/PinnedHTTPS.c)
+- Network rules: the `network` attribute of the runner slots in [project.yml](../project.yml), and `offlineRules` in [AppletBundle.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/AppletBundle.swift)
 - Confined Claude sessions: [AppletAsk.swift](../Packages/TheseusKit/Sources/TheseusCore/Applets/Runtime/AppletAsk.swift)
 
 ### Other ways of running unread code
@@ -351,7 +350,7 @@ An applet has less access to your Mac than every other method, **because no step
 
 1. Files in your home folder: SSH keys in `~/.ssh`, cloud credentials such as `~/.aws`, etc.
 2. Startup items. It cannot write outside its container, so it cannot add a launch agent, a login item or a line to your shell profile.
-3. The network, apart from HTTPS to the hosts you approved. That rules out every other host, plain HTTP, and whatever listens on `localhost` or your local network, such as a dev server, a database or a router.
+3. The network, unless you allow `internet`, which opens every host and port, this Mac's own services included.
 4. Other programs. It cannot start a shell, `osascript`, `curl`, `git`, `ssh` or `sudo`, and it cannot open a URL or another app.
 5. What is on the clipboard, unless you paste it into one of the applet’s text fields.
 6. Camera, microphone, contacts, calendars, photos and location. The runner has no entitlement for any of them, while a script in a terminal gets whatever that terminal was granted, up to Full Disk Access.
@@ -361,5 +360,5 @@ An applet has less access to your Mac than every other method, **because no step
 An applet is behind the other rows in three ways:
 
 - Nobody reviews or signs it. Its only reputation is the repository or GitHub account it came from.
-- The sandbox around it is young. Apple wrote the App Sandbox, but the deny rules, the XPC connection’s checks and the `fetch` rules first shipped in December 2026 and no one outside the project has attacked them, whereas browser sandboxes have had bug bounties on them since about 2010. The compile step also depends on `sandbox-exec`, which Apple marks deprecated.
+- The sandbox around it is young. Apple wrote the App Sandbox, but the deny rules, the XPC connection’s checks and the network rules first shipped in December 2026 and no one outside the project has attacked them, whereas browser sandboxes have had bug bounties on them since about 2010. The compile step also depends on `sandbox-exec`, which Apple marks deprecated.
 - The comparison is unfair to the tools above. They install software that works on your files, and an applet cannot: no capability gives it a file or a folder. A file’s contents reach it only when you ask Claude to send them with `send_to_applet`, which copies text into the applet’s data files. A tool that has to read or change your files cannot be an applet.

@@ -34,8 +34,7 @@ let package = Package(
     // The account's plan usage and credits, their history on disk and the widgets' curves drawn from it, for the app and the agent.
     .target(name: "Usage", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "StatsSnapshot", "TheseusStorage"]),
     // Theseus's logic that needs no UI framework, so it builds and tests without the app.
-    .target(name: "TheseusCore", dependencies: ["ClaudeWorkspace", "TheseusStorage", "PinnedHTTPS", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess")], resources: [.process("Localizable.xcstrings")]),
-    .target(name: "PinnedHTTPS", linkerSettings: [.linkedLibrary("curl")]),
+    .target(name: "TheseusCore", dependencies: ["ClaudeWorkspace", "TheseusStorage", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess")], resources: [.process("Localizable.xcstrings")]),
     .target(name: "TheseusRenderer", dependencies: ["TheseusCore", "TheseusStorage", .product(name: "ClaudeEngine", package: "ClaudeEngine")], resources: [.process("Highlight"), .process("Localizable.xcstrings")]),
     // Trigger files and schedules, shared by the app and the agent.
     .target(name: "Triggers", dependencies: ["TheseusStorage"], resources: [.process("Localizable.xcstrings")]),

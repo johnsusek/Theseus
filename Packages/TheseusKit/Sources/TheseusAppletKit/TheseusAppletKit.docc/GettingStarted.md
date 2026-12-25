@@ -89,8 +89,8 @@ Every save of a Swift file builds the applet again and swaps its running views, 
 - ``AppletText`` keeps the text of a markdown file, such as `data/journal.md`.
 - ``AppletCollection`` keeps many records, one JSON file each, and ``RecordBrowser`` shows them in a table.
 - ``TheseusContext/log(_:)`` writes a line to the console Claude reads.
-- ``TheseusContext/fetch(_:)-(URL)``, ``TheseusContext/ask(_:)`` and ``TheseusContext/open(_:)`` need the `fetch`, `ask` and `open` capabilities, declared in `applet.json`:
+- ``TheseusContext/ask(_:)`` and ``TheseusContext/open(_:)`` need the `ask` and `open` capabilities, and URLSession, AVPlayer and WKWebView need `internet`, declared in `applet.json`:
 
 ```json
-{"name": "Rates", "capabilities": {"fetch": {"hosts": ["api.example.com"]}, "ask": {}, "open": {}}}
+{"name": "Rates", "capabilities": {"internet": {}, "ask": {}, "open": {}}}
 ```

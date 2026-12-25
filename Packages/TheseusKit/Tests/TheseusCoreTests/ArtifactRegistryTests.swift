@@ -174,11 +174,10 @@ extension ArtifactRegistry {
     var registry = ArtifactRegistry(artifacts: [folder.path: .init()])
     #expect(registry.artifacts[folder.path]?.approved == nil)
 
-    let grants = AppletGrants(declared: ["fetch": .init(hosts: ["api.example.com"]), "open": .init()])
+    let grants = AppletGrants(declared: ["internet": .init(), "open": .init()])
     registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: nil)
     #expect(registry.artifacts[folder.path]?.approved == ArtifactRegistry.Approved(grants))
-    #expect(registry.artifacts[folder.path]?.approved?.capabilities == [.fetch, .open])
-    #expect(registry.artifacts[folder.path]?.approved?.hosts == ["api.example.com"])
+    #expect(registry.artifacts[folder.path]?.approved?.capabilities == [.internet, .open])
 
     let library = temporaryFolder()
     let file = ArtifactRegistry.file(in: library)
@@ -189,25 +188,23 @@ extension ArtifactRegistry {
   }
 
   @Test func whatAChangedManifestAdds() {
-    let approved = ArtifactRegistry.Approved(AppletGrants(declared: ["fetch": .init(hosts: ["api.example.com", "cdn.example.com"]), "open": .init()]))
+    let approved = ArtifactRegistry.Approved(AppletGrants(declared: ["internet": .init(), "open": .init()]))
 
     #expect(approved.added(in: AppletGrants(declared: [:])).isEmpty)
     #expect(approved.added(in: AppletGrants(declared: ["open": .init()])).isEmpty)
-    #expect(approved.added(in: AppletGrants(declared: ["fetch": .init(hosts: ["cdn.example.com"])])).isEmpty)
-    #expect(approved.added(in: AppletGrants(declared: ["fetch": .init(hosts: ["api.example.com", "evil.example"])])) == [.fetch])
     #expect(approved.added(in: AppletGrants(declared: ["open": .init(), "ask": .init()])) == [.ask])
-    #expect(ArtifactRegistry.Approved(AppletGrants(declared: [:])).added(in: AppletGrants(declared: ["fetch": .init(hosts: ["api.example.com"])])) == [.fetch])
+    #expect(ArtifactRegistry.Approved(AppletGrants(declared: [:])).added(in: AppletGrants(declared: ["internet": .init()])) == [.internet])
   }
 
-  @Test func fetchGrantsItsHosts() throws {
-    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com", "*.cdn.example"]}}}"#.utf8)).grants
+  @Test func aRetiredCapabilityKeepsAnAppletFromOpening() throws {
+    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)).grants
 
-    #expect(grants.capabilities == [.fetch])
-    #expect(grants.hosts == ["api.example.com", "*.cdn.example"])
+    #expect(grants.capabilities.isEmpty)
+    #expect(grants.unknown == ["fetch"])
   }
 
   @Test func capabilitiesKeepTheirNamesInManifests() {
-    #expect(AppletCapability.allCases.map(\.rawValue) == ["open", "fetch", "ask"])
+    #expect(AppletCapability.allCases.map(\.rawValue) == ["open", "internet", "ask"])
   }
 
   @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
@@ -435,30 +432,25 @@ extension ArtifactRegistry {
 
   @Test func aDockAppletKeepsRunningWithItsOldGrantsWhenItsManifestAsksForMore() throws {
     let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
-    let before = Data(#"{"name": "Inventory", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)
-    let after = Data(#"{"name": "Stuff", "capabilities": {"fetch": {"hosts": ["api.example.com", "images.example.com"]}, "ask": {}}}"#.utf8)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(before), granted: ["fetch": .init(hosts: ["api.example.com"])])])
+    let before = Data(#"{"name": "Inventory", "capabilities": {"open": {}}}"#.utf8)
+    let after = Data(#"{"name": "Stuff", "capabilities": {"open": {}, "internet": {}, "ask": {}}}"#.utf8)
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(before), granted: ["open": .init()])])
     let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: after)
 
     #expect(registry.approval(of: folder, manifest: after) == .on)
     #expect(registry.approval(of: folder, manifest: Data("{".utf8)) == .unapproved)
 
     let grants = try #require(registry.appletGrants(of: folder, manifest: manifest))
-    #expect(grants.capabilities == [.fetch])
-    #expect(grants.hosts == ["api.example.com"])
-
-    let pending = registry.pendingGrants(of: folder, manifest: manifest)
-    #expect(Set(pending.keys) == ["fetch", "ask"])
-    #expect(pending["fetch"]?.hosts == ["images.example.com"])
+    #expect(grants.capabilities == [.open])
+    #expect(Set(registry.pendingGrants(of: folder, manifest: manifest).keys) == ["internet", "ask"])
   }
 
   @Test func aCapabilityAnAppletDropsIsNoLongerGranted() throws {
     let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
-    let registry = ArtifactRegistry(artifacts: [folder.path: .init(granted: ["ask": .init(), "fetch": .init(hosts: ["api.example.com"])])])
-    let manifest = LocalArtifact.Manifest(name: "Inventory", capabilities: ["fetch": .init(hosts: [])])
+    let registry = ArtifactRegistry(artifacts: [folder.path: .init(granted: ["ask": .init(), "internet": .init()])])
+    let manifest = LocalArtifact.Manifest(name: "Inventory", capabilities: ["internet": .init()])
 
-    #expect(registry.appletGrants(of: folder, manifest: manifest)?.capabilities == [.fetch])
-    #expect(registry.appletGrants(of: folder, manifest: manifest)?.hosts == [])
+    #expect(registry.appletGrants(of: folder, manifest: manifest)?.capabilities == [.internet])
     #expect(registry.pendingGrants(of: folder, manifest: manifest).isEmpty)
   }
 

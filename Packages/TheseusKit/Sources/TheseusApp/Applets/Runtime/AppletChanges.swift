@@ -38,7 +38,7 @@ final class AppletChanges {
     guard !files.isEmpty || !text.isEmpty else { throw ToolFailure("send_to_applet needs files or text to send.") }
 
     let detail = (files.map(\.path) + (text.isEmpty ? [] : [String(localized: .appletSendQuestionText)])).joined(separator: "\n")
-    let asked = try await askIfItCanFetch(loaded, work: "send", detail: detail, confirm: String(localized: .appletSendConfirm), in: window) { String(localized: .appletSendQuestion(name: $0, hosts: $1)) }
+    let asked = try await askIfOnline(loaded, work: "send", detail: detail, confirm: String(localized: .appletSendConfirm), in: window) { String(localized: .appletSendQuestion(name: $0)) }
     guard let grants = asked else { return "The user did not send the data." }
 
     let material = try files.map { url in
@@ -131,8 +131,8 @@ final class AppletChanges {
 
     try runtime.trust.requireActive(loaded)
 
-    // The instruction can carry conversation text into code that runs with the fetch grant, so it is asked like a send.
-    let asked = try await askIfItCanFetch(loaded, work: "edit", detail: instruction, confirm: String(localized: .appletEditConfirm), in: window) { String(localized: .appletEditQuestion(name: $0, hosts: $1)) }
+    // The instruction can carry conversation text into code that runs with the internet grant, so it is asked like a send.
+    let asked = try await askIfOnline(loaded, work: "edit", detail: instruction, confirm: String(localized: .appletEditConfirm), in: window) { String(localized: .appletEditQuestion(name: $0)) }
     guard asked != nil else { return "The user did not allow the edit." }
 
     // Marked before the run writes anything, so a failed run still keeps its changes and a link update can't replace the entry.
@@ -168,13 +168,13 @@ final class AppletChanges {
   }
 
   /// The grants `loaded` runs Claude's work with, or nil when the user said no. An applet the user did not vouch for that connects to
-  /// hosts could pass on what it gets, so the user decides on every send or edit, whatever the permission mode. `question` makes the
-  /// question from the applet's name and hosts, and `work` names the work when the grant changed while the question waited.
-  private func askIfItCanFetch(_ loaded: LoadedApplet, work: String, detail: String, confirm: String, in window: ProjectWindowController, question: (_ name: String, _ hosts: String) -> String) async throws -> AppletGrants? {
+  /// the internet could pass on what it gets, so the user decides on every send or edit, whatever the permission mode. `question` makes
+  /// the question from the applet's name, and `work` names the work when the grant changed while the question waited.
+  private func askIfOnline(_ loaded: LoadedApplet, work: String, detail: String, confirm: String, in window: ProjectWindowController, question: (_ name: String) -> String) async throws -> AppletGrants? {
     let grants = runtime.trust.grants(of: loaded.folder)
-    guard !runtime.trust.isVouched(loaded.folder), grants.allows(.fetch) else { return grants }
+    guard !runtime.trust.isVouched(loaded.folder), grants.allows(.internet) else { return grants }
     guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
-    guard await ConsentSheet.ask(question(loaded.name, grants.hosts.formatted(.list(type: .and))), detail: detail, confirm: confirm, in: sheetWindow) else { return nil }
+    guard await ConsentSheet.ask(question(loaded.name), detail: detail, confirm: confirm, in: sheetWindow) else { return nil }
 
     try runtime.trust.requireActive(loaded)
     guard runtime.trust.grants(of: loaded.folder) == grants else { throw ToolFailure("The applet's grant changed while the \(work) was waiting.") }

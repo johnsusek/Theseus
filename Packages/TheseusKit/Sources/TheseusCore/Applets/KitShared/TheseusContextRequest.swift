@@ -10,7 +10,6 @@ extension ContextRequest {
     case .open: ("open(_:)", .open)
     case .openTab: ("open(tab:)", nil)
     case .openWindow: ("openWindow(id:)", nil)
-    case .fetch: ("fetch(_:)", .fetch)
     case .ask: ("ask(_:)", .ask)
     case .copy: ("copy(_:)", nil)
     case .thumbnail: ("AttachmentImage", nil)

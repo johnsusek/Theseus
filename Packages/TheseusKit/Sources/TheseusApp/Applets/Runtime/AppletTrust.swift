@@ -134,8 +134,15 @@ public final class AppletTrust {
 
     let sources = vouch ? try LocalArtifact.sourceHashes(in: folder) : nil
 
-    // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
-    runtime.pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
+    // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows. Gaining or losing the internet
+    // capability needs a runner of the other kind, so the applet stops and starts again in one.
+    if let runner = runtime.pool.runner(of: folder) {
+      if RunnerPool.isOnline(runner.slot) == check.grants.allows(.internet) {
+        runner.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
+      } else {
+        runtime.stop(ArtifactRegistry.key(for: folder))
+      }
+    }
 
     let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: sources) }
 

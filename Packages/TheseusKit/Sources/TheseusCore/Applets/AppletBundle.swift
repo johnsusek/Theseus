@@ -47,9 +47,11 @@ public enum AppletBundle {
     public var minimumSystemVersion: String
     /// The stub's alert when Theseus is gone. The stub has no strings of its own, so the bundle carries it.
     public var missingMessage: String
+    /// Whether the applet was granted the internet capability, which its process gets only from the bundle's entitlements.
+    public var internet: Bool
 
     /// Makes a source from its parts.
-    public init(id: String, name: String, theseus: URL, stub: URL, icon: URL, minimumSystemVersion: String, missingMessage: String) {
+    public init(id: String, name: String, theseus: URL, stub: URL, icon: URL, minimumSystemVersion: String, missingMessage: String, internet: Bool) {
       self.id = id
       self.name = name
       self.theseus = theseus
@@ -57,6 +59,7 @@ public enum AppletBundle {
       self.icon = icon
       self.minimumSystemVersion = minimumSystemVersion
       self.missingMessage = missingMessage
+      self.internet = internet
     }
   }
 
@@ -174,18 +177,27 @@ public enum AppletBundle {
     "(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\"))",
     "(deny file-read* file-write* (home-subpath \"/Library/Keychains\") (subpath \"/Library/Keychains\"))",
     "(deny mach-lookup (global-name \"com.apple.distributed_notifications@Uv3\") (global-name \"com.apple.distributed_notifications@1v3\"))",
-    "(deny mach-lookup (global-name \"com.apple.mediaremoted.xpc\") (global-name \"com.apple.quicklook.ThumbnailsAgent\") (global-name \"com.apple.AuthenticationServicesCore.AuthenticationServicesAgent\") (global-name \"com.apple.FSEvents\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.trustd.agent\") (global-name \"com.apple.ocspd\"))"
+    "(deny mach-lookup (global-name \"com.apple.mediaremoted.xpc\") (global-name \"com.apple.quicklook.ThumbnailsAgent\") (global-name \"com.apple.AuthenticationServicesCore.AuthenticationServicesAgent\") (global-name \"com.apple.FSEvents\"))"
   ]
 
-  /// The sandbox with no file or network access but reads of the Theseus bundle and the applet's build folder, the one Mach service that
-  /// finds the agent, and `sandboxRules`.
+  /// The network rules of an applet without the internet capability: no connections, and none of the services proxies and certificate
+  /// checks use.
+  public static let offlineRules = [
+    "(deny network-outbound (remote ip \"*:*\"))",
+    "(deny mach-lookup (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.trustd.agent\") (global-name \"com.apple.ocspd\"))"
+  ]
+
+  /// The sandbox with no file access but reads of the Theseus bundle and the applet's build folder, the one Mach service that finds the
+  /// agent, `sandboxRules`, and no network unless an internet grant allows all of it.
   public static func entitlements(_ source: Source) throws -> Data {
-    let plist: [String: Any] = [
+    var plist: [String: Any] = [
       "com.apple.security.app-sandbox": true,
       "com.apple.security.temporary-exception.mach-lookup.global-name": [AppletRendezvousNames.shells],
       "com.apple.security.temporary-exception.files.absolute-path.read-only": [source.theseus.standardizedFileURL.path + "/", buildFolder(for: source.id).standardizedFileURL.path + "/"],
-      "com.apple.security.temporary-exception.sbpl": sandboxRules
+      "com.apple.security.temporary-exception.sbpl": source.internet ? sandboxRules : sandboxRules + offlineRules
     ]
+
+    if source.internet { plist["com.apple.security.network.client"] = true }
 
     return try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
   }
@@ -267,7 +279,7 @@ public enum AppletBundle {
     return unique.map { String(format: "%02x", $0) }.joined()
   }
 
-  static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
+  public static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
   private static func run(_ tool: String, _ arguments: [String]) async throws {
     let finished = try await Subprocess.run(.path(.init(tool)), arguments: Arguments(arguments), output: .discarded, error: .string(limit: 1 << 16))

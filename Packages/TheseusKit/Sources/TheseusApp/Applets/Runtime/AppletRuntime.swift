@@ -270,7 +270,16 @@ public final class AppletRuntime {
 
     let path = loaded.folder.path
     let started = ContinuousClock.now
-    let claim = pool.claim(loaded.folder) { [loadedApplets] folders in
+    let online = trust.grants(of: loaded.folder).allows(.internet)
+
+    // Gaining or losing the internet capability needs a runner of the other kind.
+    if let held = pool.runner(of: loaded.folder), RunnerPool.isOnline(held.slot) != online {
+      pool.release(loaded.folder)
+      loaded.runnerExited()
+      loaded.announce()
+    }
+
+    let claim = pool.claim(loaded.folder, online: online) { [loadedApplets] folders in
       folders.filter { folder in
         guard let other = loadedApplets[folder.path] else { return true }
 
@@ -279,7 +288,7 @@ public final class AppletRuntime {
     }
 
     guard let (runner, evicted) = claim else {
-      if pool.allFailed {
+      if pool.allFailed(online: online) {
         loaded.failedToLoad(generation: generation, reason: String(localized: .appletRunnersFailed))
         loaded.announce()
         revision += 1
@@ -563,7 +572,6 @@ public final class AppletRuntime {
 
     stop(path)
     loadedApplets[path] = nil
-    context.forget(path)
     changes.forget(path)
     drafts[path] = nil
     localArtifacts.forget(folder)

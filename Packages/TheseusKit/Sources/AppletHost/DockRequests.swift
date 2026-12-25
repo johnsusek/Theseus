@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// What an applet's code asks of its host through `theseus`: links, fetches, questions to Claude, the clipboard, its attachments and its
+/// What an applet's code asks of its host through `theseus`: links, questions to Claude, the clipboard, its attachments and its
 /// Claude panel's prompt. An applet in the Dock has no project window, so the calls that act on one are refused.
 extension DockHost {
   /// The largest thumbnail an applet gets back.
@@ -23,7 +23,7 @@ extension DockHost {
     let name = name(of: applet)
 
     if let needed = request.capability {
-      guard grants(of: applet).capabilities.contains(needed) else { throw ToolFailure("\(name) was not granted \(needed.rawValue).") }
+      guard grants(of: applet.folder).capabilities.contains(needed) else { throw ToolFailure("\(name) was not granted \(needed.rawValue).") }
     }
 
     switch request {
@@ -50,10 +50,6 @@ extension DockHost {
     case .trashAttachment(let path):
       try AppletAttachments(folder: applet.folder).trash(path)
       await sendAttachments(applet)
-    case .fetch(let call):
-      let response = try await fetcher(for: applet).fetch(call.url, method: call.method, headers: call.headers, body: call.body)
-
-      return try JSONEncoder().encode(TheseusResponse(status: response.status, headers: response.headers, body: response.body))
     case .ask(let prompt):
       return try JSONEncoder().encode(try await asks.ask(prompt, for: applet.folder) { try spendAsk(by: applet) })
     case .copy(let text):
@@ -87,18 +83,6 @@ extension DockHost {
     guard await LinkConsent.ask(AppletHostText.linkQuestion(name: name), detail: url.absoluteString, icon: icon) else { throw ToolFailure("The user did not open \(url.absoluteString).") }
 
     NSWorkspace.shared.open(url)
-  }
-
-  /// The applet's fetcher, with the hosts it was granted.
-  private func fetcher(for applet: DockApplet) -> AppletFetcher {
-    let hosts = grants(of: applet).hosts
-
-    if let held = fetchers[applet.id], held.hosts == hosts { return held.fetcher }
-
-    let fetcher = AppletFetcher(hosts: hosts)
-
-    fetchers[applet.id] = (hosts, fetcher)
-    return fetcher
   }
 
   /// Counts one `ask` call against the applet's `ArtifactRegistry.dailyAsks` for today, saved so a restart does not reset it. A refused

@@ -2776,28 +2776,6 @@
         }
       }
     },
-    "menu.view.showSidebarInPanel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Sidebar in Panel"
-          }
-        }
-      }
-    },
-    "menu.view.showSidebarInWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Sidebar in Window"
-          }
-        }
-      }
-    },
     "menu.view.showToolbar": {
       "extractionState": "manual",
       "localizations": {
@@ -2816,28 +2794,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Viewer"
-          }
-        }
-      }
-    },
-    "menu.view.showViewerInPanel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Viewer in Panel"
-          }
-        }
-      }
-    },
-    "menu.view.showViewerInWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Viewer in Window"
           }
         }
       }
@@ -5330,7 +5286,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(name)@ connects to %(hosts)@, so what you send can leave this Mac."
+            "value": "%(name)@ connects to the internet, so what you send can leave this Mac."
           }
         }
       }
@@ -5396,7 +5352,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(name)@ connects to %(hosts)@, so what this edit puts in its code can leave this Mac."
+            "value": "%(name)@ connects to the internet, so what this edit puts in its code can leave this Mac."
           }
         }
       }
@@ -5632,13 +5588,13 @@
         }
       }
     },
-    "applet.approval.fetch": {
+    "applet.approval.internet": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends and receives data from %(hosts)@."
+            "value": "Connects to the internet."
           }
         }
       }
@@ -5705,6 +5661,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "General"
+          }
+        }
+      }
+    },
+    "settings.singleWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single window mode"
           }
         }
       }

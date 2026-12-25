@@ -325,7 +325,7 @@ extension AppletGrants {
     let lines = capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
       let line = switch capability {
       case .open: String(localized: .appletApprovalLinks)
-      case .fetch: String(localized: .appletApprovalFetch(hosts: hosts.isEmpty ? "-" : hosts.formatted(.list(type: .and))))
+      case .internet: String(localized: .appletApprovalInternet)
       case .ask: String(localized: .appletApprovalAsk)
       }
 

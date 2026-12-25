@@ -16,8 +16,6 @@ final class ContextWindow {
 final class ContextService {
   private unowned let runtime: AppletRuntime
   private var windows: [ContextWindow] = []
-  /// Each applet's fetches, by folder, made again when its approved hosts change.
-  private var fetchers: [String: (hosts: [String], fetcher: AppletFetcher)] = [:]
   private let asks = AppletAsk()
 
   init(runtime: AppletRuntime) { self.runtime = runtime }
@@ -89,10 +87,6 @@ final class ContextService {
       throw ToolFailure("An applet shown in Theseus has no windows.")
     case .thumbnail, .trashAttachment:
       throw ToolFailure("An applet shown in Theseus has no attachments.")
-    case .fetch(let call):
-      let response = try await fetcher(for: loaded.folder).fetch(call.url, method: call.method, headers: call.headers, body: call.body)
-
-      return try JSONEncoder().encode(TheseusResponse(status: response.status, headers: response.headers, body: response.body))
     case .ask(let prompt):
       return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded.folder) { try runtime.trust.spendAsk(by: loaded) })
     case .copy(let text):
@@ -116,19 +110,4 @@ final class ContextService {
 
     return await ConsentSheet.ask(String(localized: .appletLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .appletApprovalOpen), in: sheetWindow)
   }
-
-  /// The applet's fetcher, with the hosts its approved manifest lists.
-  private func fetcher(for folder: URL) -> AppletFetcher {
-    let path = ArtifactRegistry.key(for: folder)
-    let hosts = runtime.trust.grants(of: folder).hosts
-
-    if let held = fetchers[path], held.hosts == hosts { return held.fetcher }
-
-    let fetcher = AppletFetcher(hosts: hosts)
-    fetchers[path] = (hosts, fetcher)
-    return fetcher
-  }
-
-  /// Drops the fetcher of an applet whose library entry was forgotten.
-  func forget(_ path: String) { fetchers[path] = nil }
 }

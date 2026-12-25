@@ -11,8 +11,8 @@ import Testing
     return file
   }
 
-  private func source(id: String = "probe", name: String = "Probe", theseus: String = "/Applications/Theseus.app", icon: URL? = nil) throws -> AppletBundle.Source {
-    AppletBundle.Source(id: id, name: name, theseus: URL(filePath: theseus, directoryHint: .isDirectory), stub: stub, icon: try icon ?? iconFile(), minimumSystemVersion: "26.0", missingMessage: "Theseus is missing.")
+  private func source(id: String = "probe", name: String = "Probe", theseus: String = "/Applications/Theseus.app", icon: URL? = nil, internet: Bool = false) throws -> AppletBundle.Source {
+    AppletBundle.Source(id: id, name: name, theseus: URL(filePath: theseus, directoryHint: .isDirectory), stub: stub, icon: try icon ?? iconFile(), minimumSystemVersion: "26.0", missingMessage: "Theseus is missing.", internet: internet)
   }
 
   private func plist(_ data: Data) throws -> [String: Any] {
@@ -59,17 +59,32 @@ import Testing
     #expect(reads[0] == "/Users/beta/Applications/Theseus.app/")
     #expect(reads[1].hasSuffix("/Library/Caches/net.johnsolo.Theseus/DockApplets/probe/"))
     #expect(reads[1].hasPrefix("/"))
+    #expect(entitlements["com.apple.security.temporary-exception.sbpl"] as? [String] == AppletBundle.sandboxRules + AppletBundle.offlineRules)
+  }
+
+  @Test func anInternetGrantAddsTheClientEntitlementAndDropsTheNetworkDenials() throws {
+    let entitlements = try plist(AppletBundle.entitlements(source(internet: true)))
+
+    #expect(entitlements["com.apple.security.network.client"] as? Bool == true)
     #expect(entitlements["com.apple.security.temporary-exception.sbpl"] as? [String] == AppletBundle.sandboxRules)
+    #expect(try AppletBundle.entitlements(source(internet: true)) != AppletBundle.entitlements(source()))
   }
 
   @Test func theSandboxDeniesLaunchesTheKeychainAndDistributedNotifications() {
-    let rules = AppletBundle.sandboxRules.joined(separator: "\n")
+    let rules = (AppletBundle.sandboxRules + AppletBundle.offlineRules).joined(separator: "\n")
 
     for denied in ["(deny lsopen)", "(deny process-fork)", "(deny process-exec* (subpath \"/\"))", "com.apple.SecurityServer", "/Library/Keychains", "com.apple.distributed_notifications@Uv3", "com.apple.trustd.agent", "com.apple.ocspd"] {
       #expect(rules.contains(denied), "\(denied)")
     }
 
     #expect(!rules.contains("com.apple.tccd"))
+  }
+
+  @Test func theOfflineRunnerSlotsHaveTheDockBundlesNetworkRules() throws {
+    let repository = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let project = try String(contentsOf: repository.appending(path: "project.yml"), encoding: .utf8)
+
+    #expect(project.contains("network: &offline '(begin \(AppletBundle.offlineRules.joined(separator: " ")))'"))
   }
 
   @Test func plistsAreTheSameBytesEachTime() throws {

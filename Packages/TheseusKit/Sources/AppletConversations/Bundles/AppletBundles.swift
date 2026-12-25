@@ -10,6 +10,8 @@ import TheseusUI
 final class AppletBundles {
   private let theseus: URL
   private unowned let host: DockHost
+  /// The bundle write running for each applet id, which the next one for that applet waits on.
+  private var writes: [String: Task<Bool, Error>] = [:]
 
   init(theseus: URL, host: DockHost) {
     self.theseus = theseus
@@ -29,14 +31,7 @@ final class AppletBundles {
   func rewriteStale() async {
     for folder in LocalArtifacts.libraryFolders().filter(AppletBundle.isDocked) {
       do {
-        guard let record = try AppletBundle.record(of: folder), FileManager.default.fileExists(atPath: record.bundle) else { continue }
-
-        let source = try source(for: folder, icns: drawIcon(of: folder).icns)
-
-        if try AppletBundle.isStale(record, for: source) {
-          _ = try await AppletBundle.write(source, at: record.bundleURL, folder: folder)
-          log.notice("Applet bundle \(record.bundle, privacy: .public) written again")
-        }
+        if try await rewrite(folder, icns: drawIcon(of: folder).icns) { log.notice("Applet bundle of \(folder.path, privacy: .public) written again") }
       } catch {
         log.error("Applet \(folder.path, privacy: .public) not prepared: \(error.localizedDescription, privacy: .public)")
       }
@@ -65,21 +60,16 @@ final class AppletBundles {
     try await NSWorkspace.shared.openApplication(at: try await bundle(of: folder), configuration: NSWorkspace.OpenConfiguration())
   }
 
-  /// The applet's manifest `symbol` or `tint` changed: writes the new icon into the bundle, signs it again, which records the new code
-  /// hash for the host's next listener, and sets the running applet's Dock tile. Does nothing when the icon is the one the bundle has.
-  /// Returns what is wrong with the symbol or tint, whose icon is then the template's.
+  /// The applet's manifest changed: a bundle this Theseus would write differently, such as for a new `symbol` or `tint`, is written
+  /// again, which records the new code hash for the host's next listener, and the running applet's Dock tile is set. Returns what is
+  /// wrong with the symbol or tint, whose icon is then the template's.
   func updateIcon(of folder: URL) async throws -> [String] {
     let drawn = try drawIcon(of: folder)
-    guard let record = try AppletBundle.record(of: folder), FileManager.default.fileExists(atPath: record.bundle) else { return drawn.problems }
-
-    let source = try source(for: folder, icns: drawn.icns)
-    guard try AppletBundle.isStale(record, for: source) else { return drawn.problems }
-
-    _ = try await AppletBundle.write(source, at: record.bundleURL, folder: folder)
+    guard try await rewrite(folder, icns: drawn.icns) else { return drawn.problems }
 
     let id = AppletBundle.id(of: folder)
 
-    if host.isConnected(id) { try host.setIcon(id, try Data(contentsOf: source.icon)) }
+    if host.isConnected(id) { try host.setIcon(id, drawn.icns) }
 
     return drawn.problems
   }
@@ -101,6 +91,76 @@ final class AppletBundles {
     return (try AppletIcon.icns(look), problems)
   }
 
+  /// The applet's grants changed: its bundle is written again with the entitlements they give.
+  func grantsChanged(of folder: URL) async throws { _ = try await rewrite(folder, icns: drawIcon(of: folder).icns) }
+
+  /// Writes the applet's existing bundle again when this Theseus would write it differently, after any write for the same applet ends,
+  /// and returns whether it did. A running applet whose entitlements change quits first and opens again after, since its process has
+  /// the network only if it started with it.
+  private func rewrite(_ folder: URL, icns: Data) async throws -> Bool {
+    let id = AppletBundle.id(of: folder)
+    let previous = writes[id]
+    let write = Task { () async throws -> Bool in
+      if let previous { _ = await previous.result }
+
+      guard let record = try AppletBundle.record(of: folder), FileManager.default.fileExists(atPath: record.bundle) else { return false }
+
+      let source = try source(for: folder, icns: icns)
+      guard try AppletBundle.isStale(record, for: source) else { return false }
+
+      var restart = false
+
+      if try record.entitlements != AppletBundle.hash(AppletBundle.entitlements(source)) { restart = try await quit(folder, record: record) }
+
+      _ = try await AppletBundle.write(source, at: record.bundleURL, folder: folder)
+
+      if restart { try await open(folder) }
+
+      return true
+    }
+
+    writes[id] = write
+    defer { if writes[id] == write { writes[id] = nil } }
+
+    return try await write.value
+  }
+
+  /// Quits the applet's process when one runs, connected to the host or not, and waits for it to end, since opening the bundle while
+  /// the old process exits brings that process back to the front instead of starting a new one. Returns whether one ran.
+  private func quit(_ folder: URL, record: AppletBundle.Record) async throws -> Bool {
+    let processes = NSRunningApplication.runningApplications(withBundleIdentifier: record.bundleIdentifier)
+    guard !processes.isEmpty else { return false }
+
+    let id = AppletBundle.id(of: folder)
+
+    if host.isConnected(id) {
+      await host.quit(id)
+    } else {
+      for process in processes { process.terminate() }
+    }
+
+    if try await ended(processes, within: .seconds(5)) { return true }
+
+    log.error("Applet \(id, privacy: .public) did not quit; forcing it")
+    for process in processes { process.forceTerminate() }
+
+    guard try await ended(processes, within: .seconds(2)) else { throw ToolFailure(String(localized: .appletBundleNotQuit(name: Self.name(of: folder)))) }
+
+    return true
+  }
+
+  private func ended(_ processes: [NSRunningApplication], within limit: Duration) async throws -> Bool {
+    let deadline = ContinuousClock.now + limit
+
+    while processes.contains(where: { !$0.isTerminated }) {
+      guard ContinuousClock.now < deadline else { return false }
+
+      try await Task.sleep(for: .milliseconds(100))
+    }
+
+    return true
+  }
+
   /// What the applet's bundle is written from now: Theseus.app's stub, and the manifest's icon or the template's.
   private func source(for folder: URL, icns: Data) throws -> AppletBundle.Source {
     let stub = theseus.appending(path: "Contents/Resources/AppletStub")
@@ -115,7 +175,8 @@ final class AppletBundles {
     return AppletBundle.Source(
       id: AppletBundle.id(of: folder), name: Self.name(of: folder), theseus: theseus, stub: stub, icon: icon,
       minimumSystemVersion: info?["LSMinimumSystemVersion"] as? String ?? "26.0",
-      missingMessage: String(localized: .appletBundleTheseusMissing(path: theseus.path))
+      missingMessage: String(localized: .appletBundleTheseusMissing(path: theseus.path)),
+      internet: host.grants(of: folder).allows(.internet)
     )
   }
 }

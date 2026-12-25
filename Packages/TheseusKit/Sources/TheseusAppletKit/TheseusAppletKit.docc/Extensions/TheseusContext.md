@@ -7,11 +7,9 @@
 - ``insertIntoPrompt(_:)``
 - ``copy(_:)``
 
-### Links, Requests and Questions
+### Links and Questions
 
 - ``open(_:)``
-- ``fetch(_:)-(URL)``
-- ``fetch(_:)-(TheseusRequest)``
 - ``ask(_:)``
 
 ### The Applet's Own Places

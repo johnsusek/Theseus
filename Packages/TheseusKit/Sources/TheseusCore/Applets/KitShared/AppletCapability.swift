@@ -7,8 +7,9 @@
 public enum AppletCapability: String, CaseIterable, Codable, Sendable {
   /// Opening http and https links in the Viewer.
   case open
-  /// HTTPS requests to the hosts listed under its `hosts`.
-  case fetch
+  /// Its own connections to any host and port, this Mac and the local network included, through URLSession, AVPlayer, WKWebView or
+  /// sockets.
+  case internet
   /// Short questions to Claude with no tools, up to 50 a day.
   case ask
 }

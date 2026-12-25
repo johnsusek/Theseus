@@ -85,6 +85,14 @@ targets:
       - target: TheseusRunner6
       - target: TheseusRunner7
       - target: TheseusRunner8
+      - target: TheseusRunner9
+      - target: TheseusRunner10
+      - target: TheseusRunner11
+      - target: TheseusRunner12
+      - target: TheseusRunner13
+      - target: TheseusRunner14
+      - target: TheseusRunner15
+      - target: TheseusRunner16
       - package: TheseusKit
         product: TheseusApp
       - package: TheseusKit
@@ -228,15 +236,25 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppletShell
         LD_RUNPATH_SEARCH_PATHS: "@loader_path/../../.."
         SKIP_INSTALL: YES
-  # Eight copies of the runner, so each applet runs in a process of its own. Bundled appexes register with no step from the user.
-  TheseusRunner1: { templates: [Runner], templateAttributes: { slot: "1" } }
-  TheseusRunner2: { templates: [Runner], templateAttributes: { slot: "2" } }
-  TheseusRunner3: { templates: [Runner], templateAttributes: { slot: "3" } }
-  TheseusRunner4: { templates: [Runner], templateAttributes: { slot: "4" } }
-  TheseusRunner5: { templates: [Runner], templateAttributes: { slot: "5" } }
-  TheseusRunner6: { templates: [Runner], templateAttributes: { slot: "6" } }
-  TheseusRunner7: { templates: [Runner], templateAttributes: { slot: "7" } }
-  TheseusRunner8: { templates: [Runner], templateAttributes: { slot: "8" } }
+  # Sixteen copies of the runner, so each applet runs in a process of its own. Bundled appexes register with no step from the user.
+  # Slots 1 to 8 run applets without the internet capability and have no network; 9 to 16 run those with it.
+  TheseusRunner1: { templates: [Runner], templateAttributes: { slot: "1", network: &offline '(begin (deny network-outbound (remote ip "*:*")) (deny mach-lookup (global-name "com.apple.SystemConfiguration.configd") (global-name "com.apple.trustd.agent") (global-name "com.apple.ocspd")))' } }
+  TheseusRunner2: { templates: [Runner], templateAttributes: { slot: "2", network: *offline } }
+  TheseusRunner3: { templates: [Runner], templateAttributes: { slot: "3", network: *offline } }
+  TheseusRunner4: { templates: [Runner], templateAttributes: { slot: "4", network: *offline } }
+  TheseusRunner5: { templates: [Runner], templateAttributes: { slot: "5", network: *offline } }
+  TheseusRunner6: { templates: [Runner], templateAttributes: { slot: "6", network: *offline } }
+  TheseusRunner7: { templates: [Runner], templateAttributes: { slot: "7", network: *offline } }
+  TheseusRunner8: { templates: [Runner], templateAttributes: { slot: "8", network: *offline } }
+  # Any host and port, this Mac and the local network included. The rule repeats what network.client allows, since every slot needs one.
+  TheseusRunner9: { templates: [Runner, InternetRunner], templateAttributes: { slot: "9", network: &internet '(allow network-outbound (remote ip "*:*"))' } }
+  TheseusRunner10: { templates: [Runner, InternetRunner], templateAttributes: { slot: "10", network: *internet } }
+  TheseusRunner11: { templates: [Runner, InternetRunner], templateAttributes: { slot: "11", network: *internet } }
+  TheseusRunner12: { templates: [Runner, InternetRunner], templateAttributes: { slot: "12", network: *internet } }
+  TheseusRunner13: { templates: [Runner, InternetRunner], templateAttributes: { slot: "13", network: *internet } }
+  TheseusRunner14: { templates: [Runner, InternetRunner], templateAttributes: { slot: "14", network: *internet } }
+  TheseusRunner15: { templates: [Runner, InternetRunner], templateAttributes: { slot: "15", network: *internet } }
+  TheseusRunner16: { templates: [Runner, InternetRunner], templateAttributes: { slot: "16", network: *internet } }
   # The desktop widgets. They read only the snapshot the agent writes, and a widget extension that is not sandboxed never shows in the gallery.
   TheseusWidgets:
     type: app-extension
@@ -314,7 +332,10 @@ targetTemplates:
           - (deny mach-lookup (global-name "com.apple.tccd") (global-name "com.apple.tccd.system"))
           # Services no applet needs. Denies of com.apple.metadata.mds, com.apple.lsd.*, com.apple.coreservices.launchservicesd and
           # com.apple.coreservices.appleevents do nothing here: a runner's policy allows those lookups whatever these rules say.
-          - (deny mach-lookup (global-name "com.apple.mediaremoted.xpc") (global-name "com.apple.quicklook.ThumbnailsAgent") (global-name "com.apple.AuthenticationServicesCore.AuthenticationServicesAgent") (global-name "com.apple.FSEvents") (global-name "com.apple.SystemConfiguration.configd") (global-name "com.apple.trustd.agent") (global-name "com.apple.ocspd"))
+          - (deny mach-lookup (global-name "com.apple.mediaremoted.xpc") (global-name "com.apple.quicklook.ThumbnailsAgent") (global-name "com.apple.AuthenticationServicesCore.AuthenticationServicesAgent") (global-name "com.apple.FSEvents"))
+          # The slot's network rules. An internet slot keeps configd, trustd and ocspd, which proxies and certificate checks need. An entry
+          # applies only its first form, so several go in one `begin`.
+          - ${network}
     settings:
       base:
         PRODUCT_NAME: TheseusRunner${slot}
@@ -322,3 +343,8 @@ targetTemplates:
         # The kit is the one in the app's Frameworks folder.
         LD_RUNPATH_SEARCH_PATHS: "@executable_path/../../../../Frameworks"
         SKIP_INSTALL: YES
+  # A runner slot for applets with the internet capability.
+  InternetRunner:
+    entitlements:
+      properties:
+        com.apple.security.network.client: true

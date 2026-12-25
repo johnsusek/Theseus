@@ -52,29 +52,16 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     }
   }
 
-  /// The capabilities and fetch hosts of an approved manifest, so the page for a changed one can mark what it adds.
+  /// The capabilities of an approved manifest, so the page for a changed one can mark what it adds.
   public struct Approved: Codable, Equatable, Sendable {
     /// The capabilities the approved manifest declared.
     public var capabilities: Set<AppletCapability>
-    /// The hosts the approved manifest declared for `fetch`.
-    public var hosts: Set<String>
 
-    /// Records the capabilities and hosts of `grants`.
-    public init(_ grants: AppletGrants) {
-      capabilities = grants.capabilities
-      hosts = Set(grants.hosts)
-    }
+    /// Records the capabilities of `grants`.
+    public init(_ grants: AppletGrants) { capabilities = grants.capabilities }
 
-    /// The capabilities of `grants` this approval did not cover: one it lacks, or `fetch` with a host it lacks.
-    public func added(in grants: AppletGrants) -> Set<AppletCapability> {
-      var added = grants.capabilities.subtracting(capabilities)
-
-      if grants.capabilities.contains(.fetch), !Set(grants.hosts).isSubset(of: hosts) {
-        added.insert(.fetch)
-      }
-
-      return added
-    }
+    /// The capabilities of `grants` this approval did not cover.
+    public func added(in grants: AppletGrants) -> Set<AppletCapability> { grants.capabilities.subtracting(capabilities) }
   }
 
   /// How many `ask` calls an applet may make a day. A day starts at local midnight.
@@ -220,41 +207,16 @@ public struct ArtifactRegistry: Codable, Equatable, Sendable {
     return entry.enabled ? .on : .off
   }
 
-  /// What a Dock applet may use now: each granted capability its manifest still declares, and for `fetch` the declared hosts that
-  /// were granted. Nil for any other folder.
+  /// What a Dock applet may use now: each granted capability its manifest still declares. Nil for any other folder.
   public func appletGrants(of folder: URL, manifest: LocalArtifact.Manifest) -> AppletGrants? {
     guard let granted = artifacts[Self.key(for: folder)]?.granted else { return nil }
-
-    var kept: [String: LocalArtifact.Manifest.Options] = [:]
-
-    for (name, options) in manifest.capabilities ?? [:] {
-      guard let grant = granted[name] else { continue }
-
-      kept[name] = name == AppletCapability.fetch.rawValue ? .init(hosts: (options.hosts ?? []).filter { (grant.hosts ?? []).contains($0) }) : options
-    }
-
-    return AppletGrants(declared: kept)
+    return AppletGrants(declared: (manifest.capabilities ?? [:]).filter { granted[$0.key] != nil })
   }
 
-  /// What a Dock applet's manifest declares beyond its grants, which waits for the person's click: a capability not granted, or
-  /// `fetch` hosts not granted. Empty for any other folder.
+  /// What a Dock applet's manifest declares beyond its grants, which waits for the person's click. Empty for any other folder.
   public func pendingGrants(of folder: URL, manifest: LocalArtifact.Manifest) -> [String: LocalArtifact.Manifest.Options] {
     guard let granted = artifacts[Self.key(for: folder)]?.granted else { return [:] }
-
-    var pending: [String: LocalArtifact.Manifest.Options] = [:]
-
-    for (name, options) in manifest.capabilities ?? [:] {
-      guard let grant = granted[name] else {
-        pending[name] = options
-        continue
-      }
-
-      let hosts = (options.hosts ?? []).filter { !(grant.hosts ?? []).contains($0) }
-
-      if name == AppletCapability.fetch.rawValue, !hosts.isEmpty { pending[name] = .init(hosts: hosts) }
-    }
-
-    return pending
+    return (manifest.capabilities ?? [:]).filter { granted[$0.key] == nil }
   }
 }
 

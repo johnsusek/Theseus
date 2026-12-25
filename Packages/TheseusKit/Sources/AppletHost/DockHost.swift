@@ -12,8 +12,6 @@ package final class DockHost {
   package let decisions = AppletDecisions(library: LocalArtifacts.library)
   package let triggerStore = TriggerStore.standard
   let asks = AppletAsk()
-  /// Each applet's fetches, by library id, made again when its granted hosts change.
-  var fetchers: [String: (hosts: [String], fetcher: AppletFetcher)] = [:]
   /// Theseus's side, which holds the host.
   weak var control: DockControl?
   /// The applets' panels and turns.
@@ -117,14 +115,14 @@ package final class DockHost {
   }
 
   /// What the applet may use now: each granted capability its manifest still declares.
-  func grants(of applet: DockApplet) -> AppletGrants {
+  package func grants(of folder: URL) -> AppletGrants {
     do {
-      let check = try ManifestCheck(folder: applet.folder)
-      guard decisions.mayServe(applet.folder, check: check), let granted = decisions.readable?.appletGrants(of: applet.folder, manifest: check.manifest) else { return AppletGrants(declared: [:]) }
+      let check = try ManifestCheck(folder: folder)
+      guard decisions.mayServe(folder, check: check), let granted = decisions.readable?.appletGrants(of: folder, manifest: check.manifest) else { return AppletGrants(declared: [:]) }
 
       return granted
     } catch {
-      log.error("Grants of \(applet.folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      log.error("Grants of \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return AppletGrants(declared: [:])
     }
   }
@@ -339,7 +337,7 @@ package final class DockHost {
     let started = ContinuousClock.now
 
     do {
-      let contents = try await runner.load(dylib: dylib, symbol: AppletSources.entrySymbol, generation: generation, capabilities: grants(of: applet).capabilities, drafts: applet.drafts) {
+      let contents = try await runner.load(dylib: dylib, symbol: AppletSources.entrySymbol, generation: generation, capabilities: grants(of: applet.folder).capabilities, drafts: applet.drafts) {
         guard applet.runner === runner, decisions.mayServe(applet.folder), let store = applet.store else { throw CancellationError() }
 
         let files = try await store.files()
@@ -673,17 +671,21 @@ package final class DockHost {
     }
   }
 
-  private func remove(_ id: String) async {
+  /// Quits the applet's process, which opens again only when something opens its bundle.
+  package func quit(_ id: String) async {
     for (slot, process) in processes where process.applet == id {
       await process.runner.quit()
       ended(slot)
     }
+  }
+
+  private func remove(_ id: String) async {
+    await quit(id)
 
     listeners.removeValue(forKey: id)?.listener.invalidate()
     for old in replaced.removeValue(forKey: id) ?? [] { old.listener.invalidate() }
 
     applets[id] = nil
-    fetchers[id] = nil
   }
 
   /// The registry was saved: an applet turned off stops, one turned on starts, and every running one gets its grants again.
@@ -693,7 +695,7 @@ package final class DockHost {
 
       if decisions.mayServe(applet.folder) {
         serve(applet)
-        runner.setCapabilities(grants(of: applet).capabilities)
+        runner.setCapabilities(grants(of: applet.folder).capabilities)
       } else if applet.store != nil {
         stopBuilding(applet)
         applet.print("\(name(of: applet)) is turned off.")

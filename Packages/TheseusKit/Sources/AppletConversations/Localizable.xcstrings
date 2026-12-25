@@ -166,6 +166,17 @@
         }
       }
     },
+    "applet.bundle.notQuit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ did not quit, so it keeps running without its new capabilities. Quit it and open it again."
+          }
+        }
+      }
+    },
     "applet.bundle.theseusMissing": {
       "extractionState": "manual",
       "localizations": {
@@ -419,13 +430,13 @@
         }
       }
     },
-    "applet.approval.fetch": {
+    "applet.approval.internet": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends and receives data from %(hosts)@."
+            "value": "Connects to the internet."
           }
         }
       }

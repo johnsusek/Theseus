@@ -7,7 +7,7 @@ public struct ManifestCheck: Sendable {
   public let hash: String
   /// The decoded manifest.
   public let manifest: LocalArtifact.Manifest
-  /// The capabilities and hosts the manifest declares.
+  /// The capabilities the manifest declares.
   public let grants: AppletGrants
 
   /// Reads and checks the manifest in `folder`.

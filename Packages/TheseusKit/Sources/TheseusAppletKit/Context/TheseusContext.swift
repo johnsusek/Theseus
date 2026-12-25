@@ -61,22 +61,6 @@ public final class TheseusContext {
   /// come here too, since the runner cannot open URLs itself.
   public func open(_ url: URL) { perform(.open(url)) }
 
-  /// Makes an HTTPS request to a host listed under `fetch`'s `hosts` in applet.json, with no cookies or stored credentials. Needs the
-  /// `fetch` capability. Responses stop at 10 MB and 30 seconds, and an applet has at most four requests running at once.
-  public func fetch(_ request: TheseusRequest) async throws -> TheseusResponse {
-    guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
-
-    let call = ContextRequest.fetch(request)
-    try admit(call)
-
-    do {
-      return try JSONDecoder().decode(TheseusResponse.self, from: try await host.request(call))
-    } catch {
-      log("fetch(_:) of \(request.url.absoluteString) failed: \(error.localizedDescription)")
-      throw error
-    }
-  }
-
   /// Asks Claude a question and returns its answer. Claude has no tools, no files and nothing of the user's projects, only `prompt`.
   /// Needs the `ask` capability; an applet gets 50 a day.
   public func ask(_ prompt: String) async throws -> String {
@@ -95,9 +79,6 @@ public final class TheseusContext {
 
   /// Puts up to 64 KB of UTF-8 text on the clipboard after a click or keystroke in this applet. Each interaction permits one request.
   public func copy(_ text: String) { perform(.copy(text)) }
-
-  /// Fetches `url` with GET.
-  public func fetch(_ url: URL) async throws -> TheseusResponse { try await fetch(TheseusRequest(url: url)) }
 
   /// Opens one of the applet's own Viewer tabs, by its id, in the shown conversation's Viewer.
   public func open(tab: String) { perform(.openTab(tab)) }

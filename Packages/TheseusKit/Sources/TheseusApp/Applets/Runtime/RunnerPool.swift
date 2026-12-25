@@ -2,8 +2,9 @@ import ExtensionFoundation
 import Foundation
 import TheseusCore
 
-/// The eight runners bundled in Theseus, each running at most one applet at a time, so applets never share a process. When every
-/// runner is taken, an idle applet can give up its runner. A runner that fails to start is left out until Theseus quits.
+/// The sixteen runners bundled in Theseus, each running at most one applet at a time, so applets never share a process. Slots 1 to 8
+/// have no network and run applets without the internet capability; 9 to 16 run those with it. When every runner of a kind is taken,
+/// an idle applet of that kind can give up its runner. A runner that fails to start is left out until Theseus quits.
 @MainActor
 final class RunnerPool {
   let runners: [PoolRunner]
@@ -11,9 +12,13 @@ final class RunnerPool {
   private var held: [Int: URL] = [:]
   private(set) var failed: Set<Int> = []
 
-  var allFailed: Bool { failed.count == runners.count }
+  /// Whether every runner of the kind `online` names failed to start.
+  func allFailed(online: Bool) -> Bool { runners.filter { Self.isOnline($0.slot) == online }.allSatisfy { failed.contains($0.slot) } }
 
-  init(calls: RunnerHostCalls) { runners = (1...8).map { PoolRunner(slot: $0, host: calls) } }
+  init(calls: RunnerHostCalls) { runners = (1...16).map { PoolRunner(slot: $0, host: calls) } }
+
+  /// Whether the slot's runner has the network, for applets with the internet capability.
+  static func isOnline(_ slot: Int) -> Bool { slot > 8 }
 
   func folder(in slot: Int) -> URL? { held[slot] }
 
@@ -28,19 +33,25 @@ final class RunnerPool {
   /// The runners that are running an applet now, with its folder.
   var busy: [(runner: PoolRunner, folder: URL)] { runners.compactMap { runner in held[runner.slot].map { (runner, $0) } } }
 
-  /// The applet's runner: the one it has, a free one, or the one of the applet `oldest` picks, which is stopped and named as
-  /// `evicted`. A nil choice leaves the pool as it is.
-  func claim(_ folder: URL, oldest: ([URL]) -> URL?) -> (runner: PoolRunner, evicted: URL?)? {
+  /// The applet's runner of the kind `online` names: the one it has, a free one, or the one of the applet `oldest` picks from those
+  /// running in that kind, which is stopped and named as `evicted`. The caller releases a runner of the other kind first. A nil
+  /// choice leaves the pool as it is.
+  func claim(_ folder: URL, online: Bool, oldest: ([URL]) -> URL?) -> (runner: PoolRunner, evicted: URL?)? {
     let folder = folder.standardizedFileURL
 
-    if let runner = runner(of: folder) { return (runner, nil) }
+    if let runner = runner(of: folder) {
+      precondition(Self.isOnline(runner.slot) == online, "An applet's runner of the other kind was not released before a claim.")
+      return (runner, nil)
+    }
 
-    if let free = runners.first(where: { held[$0.slot] == nil && !failed.contains($0.slot) }) {
+    let kind = runners.filter { Self.isOnline($0.slot) == online }
+
+    if let free = kind.first(where: { held[$0.slot] == nil && !failed.contains($0.slot) }) {
       held[free.slot] = folder
       return (free, nil)
     }
 
-    guard let evicted = oldest(Array(held.values)), let runner = runner(of: evicted) else { return nil }
+    guard let evicted = oldest(kind.compactMap { held[$0.slot] }), let runner = runner(of: evicted) else { return nil }
 
     runner.stop()
     held[runner.slot] = folder
