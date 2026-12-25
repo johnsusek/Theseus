@@ -2,8 +2,8 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// What a blank conversation shows above its prompt: a panel for each handoff found, then the bookmarked commands, then the favorite
-/// prompts, centered while they fit and scrolling when not. It hides itself while it has nothing to show.
+/// What a blank conversation shows above its prompt: a panel for each handoff found, then the Commands panel, then the favorite prompts,
+/// centered while they fit and scrolling when not. It hides itself while it has nothing to show.
 final class StartScreen: NSScrollView {
   private static let maxWidth = 520.0
   private static let margin = 24.0
@@ -15,8 +15,10 @@ final class StartScreen: NSScrollView {
 
   /// The store the favorites' Rename… and Remove from Favorites change.
   var favoriteStore: FavoritePrompts?
-  /// The store a command's Remove Bookmark changes.
+  /// The store a command's Remove Bookmark and Browse…'s checkboxes change.
   var bookmarkStore: BookmarkStore?
+  /// The project Browse…'s checkboxes bookmark commands in.
+  var project: URL?
 
   /// The prompt's text, which Tab leaves the last command field for and Shift-Tab the first.
   var promptView: NSView?
@@ -25,6 +27,19 @@ final class StartScreen: NSScrollView {
   private enum Source: Int, CaseIterable { case handoffs, commands, favorites }
   private var panels: [Source: [StartPanel]] = [:]
   private var commandRows: [CommandRow] = []
+  private lazy var commandsPanel = StartPanel(browse: { [unowned self] in browse(from: $0) })
+  private lazy var browser = CommandBrowser(isAdded: { [unowned self] in isAdded($0) }, toggle: { [unowned self] in toggleBookmark($0) })
+  private let browsePopover = ControlPopover()
+
+  /// Every command the project can run, which Browse… lists.
+  var catalog: [Skill] = [] {
+    didSet {
+      guard catalog != oldValue else { return }
+
+      browser.commands = catalog
+      showCommands()
+    }
+  }
 
   var handoffs: [Handoff] = [] {
     didSet {
@@ -55,7 +70,8 @@ final class StartScreen: NSScrollView {
         }
       }
 
-      show(commandRows.isEmpty ? [] : [StartPanel(commandRows: commandRows)], from: .commands)
+      commandsPanel.setRows(commandRows)
+      showCommands()
 
       // The prompt's next key view is the first field, so Shift-Tab there reaches the prompt as Tab does from the last.
       let fields = commandRows.flatMap(\.fields)
@@ -136,6 +152,40 @@ final class StartScreen: NSScrollView {
     }
 
     isHidden = panels.values.allSatisfy(\.isEmpty)
+  }
+
+  /// The Commands panel shows while there is a command to browse or a bookmarked one, and stays in place while it does, so an open
+  /// Browse… keeps its anchor.
+  private func showCommands() {
+    let wanted = !catalog.isEmpty || !commandRows.isEmpty
+    guard wanted != (panels[.commands]?.isEmpty == false) else { return }
+
+    if !wanted { browsePopover.popover?.close() }
+
+    show(wanted ? [commandsPanel] : [], from: .commands)
+  }
+
+  private func browse(from button: NSButton) {
+    browsePopover.open(browser) { popover in
+      browser.reload()
+      popover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
+    }
+  }
+
+  private func isAdded(_ skill: Skill) -> Bool {
+    guard let project, let bookmarkStore else { return false }
+
+    return bookmarkStore.isBookmarked(.command, project: project, key: skill.name)
+  }
+
+  private func toggleBookmark(_ skill: Skill) {
+    guard let project else { return }
+
+    do {
+      try bookmarkStore?.toggleBookmark([ItemLink.command(skill, project: project)])
+    } catch {
+      showError(error, as: String(localized: .commandsAddFailed), on: window)
+    }
   }
 
   private func rename(_ favorite: FavoritePrompt) {

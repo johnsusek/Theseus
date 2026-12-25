@@ -125,6 +125,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     content.startScreen.onSend = { [unowned self] in send($0) }
     content.startScreen.favoriteStore = host.favoritePrompts
     content.startScreen.bookmarkStore = host.commandBookmarks
+    content.startScreen.project = project
     content.startScreen.promptView = content.prompt.textView
     keepCurrent(self) { controller in
       guard !controller.isClosed, let store = controller.host.commandBookmarks else { return }
@@ -544,6 +545,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     commandLoad = nil
     commandSources = nil
     content.startScreen.commands = []
+    content.startScreen.catalog = []
     guard wanted else { return }
 
     if let store = host.commandBookmarks { loadCommands(commandSnapshot, bookmarks: store.bookmarks) }
@@ -558,8 +560,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     }
   }
 
-  /// Reads the catalog off the main actor and shows the project's bookmarked commands it has, while the start screen is up and
-  /// `snapshot` or `bookmarks` changed since the last read. A newer read cancels an older one.
+  /// Reads the catalog off the main actor and shows the commands Browse… lists and the project's bookmarked ones, while the start screen
+  /// is up and `snapshot` or `bookmarks` changed since the last read. A newer read cancels an older one.
   private func loadCommands(_ snapshot: SkillSnapshot, bookmarks: [ItemLink]) {
     guard showsStart else { return }
 
@@ -568,11 +570,12 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     commandSources = (snapshot, bookmarks)
     commandLoad?.cancel()
     commandLoad = Task { [weak self, project] in
-      let skills = await Task.detached { SkillCatalog.skills(from: snapshot, project: project) }.value
+      let commands = await Task.detached { SkillCatalog.commands(from: snapshot, project: project) }.value
       guard let self, !Task.isCancelled else { return }
 
       commandLoad = nil
-      content.startScreen.commands = BookmarkedCommand.rows(bookmarks, skills: skills, project: project)
+      content.startScreen.catalog = commands
+      content.startScreen.commands = BookmarkedCommand.rows(bookmarks, skills: commands, project: project)
     }
   }
 

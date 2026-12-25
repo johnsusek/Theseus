@@ -142,18 +142,6 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, LinkSource
     return true
   }
 
-  private func title(of group: Skill.Group) -> String {
-    switch group {
-    case .project: String(localized: .skillsGroupProject)
-    case .personal: String(localized: .skillsGroupPersonal)
-    case .plugins: String(localized: .skillsGroupPlugins)
-    case .synced: String(localized: .skillsGroupSynced)
-    case .builtIn: String(localized: .skillsGroupBuiltIn)
-    case .source(let raw): raw
-    case .other: String(localized: .skillsGroupOther)
-    }
-  }
-
   /// The skills the filter text matches: the bookmarked commands under Bookmarks in bookmark order, then the rest under their source or
   /// sorted by title.
   override func sections() -> [Section] {
@@ -169,7 +157,7 @@ final class SkillsSidebar: SidebarListController<Skill>, SidebarList, LinkSource
       return top + [Section(top.isEmpty ? nil : String(localized: .sidebarSkills), rows: rest)]
     }
 
-    return top + Set(listed.map(\.group)).sorted().map { group in Section(title(of: group), rows: listed.filter { $0.group == group }) }
+    return top + Set(listed.map(\.group)).sorted().map { group in Section(group.title, rows: listed.filter { $0.group == group }) }
   }
 
   /// The skill's name over one line of description, and a mark when only the user or only Claude can use it.

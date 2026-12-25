@@ -56,6 +56,20 @@ import TheseusCore
     #expect(skill.file?.lastPathComponent == "component.md")
   }
 
+  @Test func commandsJoinRunnableSkillsAndListedBuiltIns() throws {
+    let snapshot = SkillSnapshot(
+      loadable: [try loadable("code-review", "built-in"), try loadable("helper", "projectSettings")],
+      commands: [.init(name: "init", description: "Make CLAUDE.md\nmore", argumentHint: "[focus]", builtin: true), .init(name: "config", description: "Settings", builtin: true), .init(name: "code-review", description: "Review", builtin: true), .init(name: "remind", description: "Remind me. (project)")]
+    )
+    let commands = SkillCatalog.commands(from: snapshot, project: try temp(), config: try temp())
+    let initCommand = try #require(commands.first { $0.name == "init" })
+
+    #expect(Set(commands.map(\.name)) == ["code-review", "init", "remind"])
+    #expect(initCommand.group == .builtIn && initCommand.userInvocable && !initCommand.modelInvocable)
+    #expect(initCommand.description == "Make CLAUDE.md")
+    #expect(initCommand.arguments == ["focus"])
+  }
+
   @Test func leavesOutBuiltInCommandsClaudeCannotLoad() throws {
     let snapshot = SkillSnapshot(loadable: [try loadable("code-review", "built-in")], commands: [.init(name: "clear", description: "Clear", builtin: true), .init(name: "code-review", description: "Review", argumentHint: "[low]", builtin: true)])
     let skills = SkillCatalog.skills(from: snapshot, project: try temp(), config: try temp())

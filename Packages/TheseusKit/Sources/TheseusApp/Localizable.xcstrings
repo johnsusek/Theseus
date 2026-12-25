@@ -4812,30 +4812,6 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Skills" } } }
     },
-    "skills.group.project": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Project" } } }
-    },
-    "skills.group.personal": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Personal" } } }
-    },
-    "skills.group.plugins": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Plugins" } } }
-    },
-    "skills.group.synced": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "claude.ai" } } }
-    },
-    "skills.group.builtIn": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Built-in" } } }
-    },
-    "skills.group.other": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Other" } } }
-    },
     "skills.group.bookmarks": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Bookmarks" } } }

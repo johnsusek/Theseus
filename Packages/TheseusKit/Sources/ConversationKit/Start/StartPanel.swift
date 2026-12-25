@@ -63,6 +63,13 @@ final class StartPanel: NSBox {
     return button
   }
 
+  /// Replaces every row under the header with `rows`, as `addRow(_:)` adds them.
+  func setRows(_ rows: [NSView]) {
+    for row in column.arrangedSubviews.dropFirst() { row.removeFromSuperview() }
+
+    for row in rows { addRow(row) }
+  }
+
   /// Adds `row`, a view of its own, across the panel's full width, set apart from the row before it.
   func addRow(_ row: NSView) {
     row.translatesAutoresizingMaskIntoConstraints = false

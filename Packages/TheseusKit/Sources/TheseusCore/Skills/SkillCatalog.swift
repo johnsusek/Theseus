@@ -24,6 +24,18 @@ public enum SkillCatalog {
     return skills.sorted { ($0.group, $0.title.lowercased()) < ($1.group, $1.title.lowercased()) }
   }
 
+  /// Everything the user can run with a slash, sorted as `skills(from:)` sorts: the skills they can run, and the CLI's own commands the
+  /// prompt's `/` menu lists, under Built-in. A built-in skill the menu hides is left out too.
+  public static func commands(from snapshot: SkillSnapshot, project: URL, config: URL = ClaudePaths.configDirectory) -> [Skill] {
+    let builtIns = SlashCompletion.listed(in: snapshot).map { command in
+      let description = command.description.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+      return Skill(name: command.name, group: .builtIn, file: nil, description: description, argumentHint: command.argumentHint, aliases: command.aliases, userInvocable: true, modelInvocable: false, arguments: Skill.argumentNames(hint: command.argumentHint), namesArguments: false)
+    }
+
+    let runnable = skills(from: snapshot, project: project, config: config).filter { $0.userInvocable && !($0.group == .builtIn && SlashCompletion.hidden.contains($0.name)) }
+    return (runnable + builtIns).sorted { ($0.group, $0.title.lowercased()) < ($1.group, $1.title.lowercased()) }
+  }
+
   private static func skill(_ name: String, group: Skill.Group, file: URL?, command: SkillSnapshot.Command?, loadable: Bool) -> Skill {
     let fields = file.map(readFrontmatter) ?? [:]
     var description = fields["description"] ?? ""

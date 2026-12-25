@@ -10,6 +10,19 @@ public struct Skill: Equatable, Sendable {
     /// A skill only the user can run whose file was found nowhere.
     case other
 
+    /// The heading lists of skills and commands show over the group.
+    public var title: String {
+      switch self {
+      case .project: String(localized: .skillGroupProject)
+      case .personal: String(localized: .skillGroupPersonal)
+      case .plugins: String(localized: .skillGroupPlugins)
+      case .synced: String(localized: .skillGroupSynced)
+      case .builtIn: String(localized: .skillGroupBuiltIn)
+      case .source(let raw): raw
+      case .other: String(localized: .skillGroupOther)
+      }
+    }
+
     init(source: String) {
       switch source {
       case "projectSettings": self = .project

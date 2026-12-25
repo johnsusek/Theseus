@@ -21,6 +21,22 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Remove Bookmark" } } }
     },
+    "commands.browse": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Browse…" } } }
+    },
+    "commands.browseLabel": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Commands" } } }
+    },
+    "commands.search": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Search" } } }
+    },
+    "commands.addFailed": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Change Bookmark" } } }
+    },
     "commands.removeBookmark": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Remove Bookmark" } } }

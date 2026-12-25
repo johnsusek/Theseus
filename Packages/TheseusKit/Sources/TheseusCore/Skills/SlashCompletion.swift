@@ -72,8 +72,7 @@ public enum SlashCompletion {
   /// build in. Names starting with `__` are the CLI's own plumbing. A name typed in full lists nothing, so Return sends it.
   public static func rows(for partial: String, in snapshot: SkillSnapshot) -> [Row] {
     let typed = partial.drop { $0 == "/" }.lowercased()
-    let skills = Set(snapshot.loadable.map(\.name))
-    let listed = snapshot.commands.filter { $0.builtin && !skills.contains($0.name) && !$0.name.hasPrefix("__") && !hidden.contains($0.name) }
+    let listed = listed(in: snapshot)
 
     if !typed.isEmpty, listed.contains(where: { ([$0.name] + $0.aliases).contains { $0.lowercased() == typed } }) { return [] }
 
@@ -85,5 +84,11 @@ public enum SlashCompletion {
       let description = command.description.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
       return Row(name: command.name, description: description, insertion: "/\(command.name) ", hint: command.argumentHint)
     }
+  }
+
+  /// The CLI's own commands the menu can list: built in, not a skill, not plumbing and not hidden.
+  public static func listed(in snapshot: SkillSnapshot) -> [SkillSnapshot.Command] {
+    let skills = Set(snapshot.loadable.map(\.name))
+    return snapshot.commands.filter { $0.builtin && !skills.contains($0.name) && !$0.name.hasPrefix("__") && !hidden.contains($0.name) }
   }
 }
