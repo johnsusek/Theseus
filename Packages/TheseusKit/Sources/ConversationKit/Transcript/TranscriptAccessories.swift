@@ -78,6 +78,8 @@ final class TurnFooterView: NSView, CardContent {
 
     if !replies.isEmpty {
       let button = symbolButton("doc.on.doc", label: String(localized: .transcriptCopyReply), target: self, action: #selector(copyReplies(_:)))
+      // Moved left by the padding around its symbol, so the symbol lines up with the text above.
+      button.frame.origin.x = -((button.frame.width - (button.image?.size.width ?? 0)) / 2).rounded(.down)
       addSubview(button)
       x = button.frame.maxX + 6
     }
