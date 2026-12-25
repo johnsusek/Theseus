@@ -49,6 +49,9 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   /// Whether the start screen is up, which reads the handoffs again each time it goes from down to up.
   private var showsStart = false
   private var handoffLoad: Task<Void, Never>?
+  private var commandLoad: Task<Void, Never>?
+  /// What the Commands panel was last read from, so a change to neither reads nothing again.
+  private var commandSources: (snapshot: SkillSnapshot, bookmarks: [ItemLink])?
   @Observable fileprivate final class Display {
     var isShown = false
     var isLoadingHistory = false
@@ -93,14 +96,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
     content.prompt.placeholder = newPlaceholder
     content.prompt.onSend = { [unowned self] in send() }
-    // The running process's commands, or what the CLI last reported for the project before this conversation's process starts. The
-    // process reports its loadable skills only with context usage, so until then the saved ones stand in.
-    content.prompt.editor.commands = { [unowned self] in
-      guard let live = session?.live, !live.commands.isEmpty else { return SkillSnapshot.load(for: project) ?? SkillSnapshot(loadable: [], commands: []) }
-
-      let loadable = live.contextUsage?.skills?.skillFrontmatter ?? SkillSnapshot.load(for: project)?.loadable ?? []
-      return SkillSnapshot(loadable: loadable, commands: live.commands.map(SkillSnapshot.Command.init))
-    }
+    content.prompt.editor.commands = { [unowned self] in commandSnapshot }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
       host.drafts.setText(text, for: conversation.draftKey)
@@ -128,6 +124,13 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     content.startScreen.onOpen = { [unowned self] in host.open(.file($0), for: self) }
     content.startScreen.onSend = { [unowned self] in send($0) }
     content.startScreen.favoriteStore = host.favoritePrompts
+    content.startScreen.bookmarkStore = host.commandBookmarks
+    content.startScreen.promptView = content.prompt.textView
+    keepCurrent(self) { controller in
+      guard !controller.isClosed, let store = controller.host.commandBookmarks else { return }
+
+      controller.loadCommands(controller.commandSnapshot, bookmarks: store.bookmarks)
+    }
     content.transcript.favorites = host.favoritePrompts
     keepCurrent(self) { controller in
       guard !controller.isClosed else { return }
@@ -495,6 +498,16 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     showError(error, as: title, on: isClosed ? nil : window)
   }
 
+  /// The running process's commands, or what the CLI last reported for the project before this conversation's process starts. The
+  /// process reports its loadable skills only with context usage, so until then the saved ones stand in. The prompt's slash menu and
+  /// the start screen's Commands panel both read it.
+  private var commandSnapshot: SkillSnapshot {
+    guard let live = session?.live, !live.commands.isEmpty else { return SkillSnapshot.load(for: project) ?? SkillSnapshot(loadable: [], commands: []) }
+
+    let loadable = live.contextUsage?.skills?.skillFrontmatter ?? SkillSnapshot.load(for: project)?.loadable ?? []
+    return SkillSnapshot(loadable: loadable, commands: live.commands.map(SkillSnapshot.Command.init))
+  }
+
   /// Opens a new conversation holding this one up to the message `messageId`.
   private func fork(at messageId: String) {
     guard let session else { return }
@@ -517,8 +530,8 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
   // MARK: Start
 
-  /// A blank conversation on screen, in a host that asks for it, shows the favorite prompts and the handoffs found at its roots, read
-  /// off the main actor each time it comes up. Anything sent takes it down.
+  /// A blank conversation on screen, in a host that asks for it, shows the favorite prompts, the bookmarked commands and the handoffs
+  /// found at its roots, the last two read off the main actor each time it comes up. Anything sent takes it down.
   private func refreshStartScreen() {
     let wanted = host.showsStartScreen && !isClosed && display.isShown && !display.isLoadingHistory && isBlank && sent.isEmpty && session?.agent == nil && session?.owner == nil
     guard wanted != showsStart else { return }
@@ -528,7 +541,13 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     handoffLoad = nil
     content.startScreen.handoffs = []
     content.startScreen.favorites = wanted ? host.favoritePrompts?.all ?? [] : []
+    commandLoad?.cancel()
+    commandLoad = nil
+    commandSources = nil
+    content.startScreen.commands = []
     guard wanted else { return }
+
+    if let store = host.commandBookmarks { loadCommands(commandSnapshot, bookmarks: store.bookmarks) }
 
     let roots = [project] + host.workspace.addedFolders(for: project)
     handoffLoad = Task { [weak self] in
@@ -537,6 +556,24 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
 
       handoffLoad = nil
       content.startScreen.handoffs = found
+    }
+  }
+
+  /// Reads the catalog off the main actor and shows the project's bookmarked commands it has, while the start screen is up and
+  /// `snapshot` or `bookmarks` changed since the last read. A newer read cancels an older one.
+  private func loadCommands(_ snapshot: SkillSnapshot, bookmarks: [ItemLink]) {
+    guard showsStart else { return }
+
+    if let commandSources, commandSources.snapshot == snapshot, commandSources.bookmarks == bookmarks { return }
+
+    commandSources = (snapshot, bookmarks)
+    commandLoad?.cancel()
+    commandLoad = Task { [weak self, project] in
+      let skills = await Task.detached { SkillCatalog.skills(from: snapshot, project: project) }.value
+      guard let self, !Task.isCancelled else { return }
+
+      commandLoad = nil
+      content.startScreen.commands = BookmarkedCommand.rows(bookmarks, skills: skills, project: project)
     }
   }
 

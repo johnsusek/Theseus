@@ -17,7 +17,7 @@ enum SidebarKind: String, CaseIterable {
     case .artifacts: "fossil.shell"
     case .search: "magnifyingglass"
     case .memories: "brain"
-    case .skills: "graduationcap"
+    case .skills: Skill.symbol
     }
   }
 

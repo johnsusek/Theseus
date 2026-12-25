@@ -2,7 +2,9 @@ import Foundation
 
 /// The `key: value` pairs between a Markdown file's opening and closing `---`. Quotes around a value are dropped. A block scalar (`>` or `|`) reads
 /// as its indented lines, folded with spaces or kept on their own lines. A list, inline (`[a, b]`) or as dash lines below its key, reads as its items
-/// joined with ", ". One level of nested pairs under a key with no value reads as `parent.key`, as the CLI's memories keep `metadata.type`.
+/// joined with ", ". An argument hint such as `[interval] [prompt]` or `[issue number]`, several bracket groups or one group of words with no
+/// comma, stays as written. One level of nested pairs under a key with no value reads as `parent.key`, as the CLI's memories keep
+/// `metadata.type`.
 public func frontmatter(of text: String) -> [String: String] {
   let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
   guard lines.first == "---" else { return [:] }
@@ -53,7 +55,7 @@ public func frontmatter(of text: String) -> [String: String] {
       parent = key
       fields[name] = ""
       continue
-    } else if value.hasPrefix("["), value.hasSuffix("]") {
+    } else if value.hasPrefix("["), value.hasSuffix("]"), isInlineList(value.dropFirst().dropLast()) {
       value = value.dropFirst().dropLast().split(separator: ",").map { unquote($0.trimmingCharacters(in: .whitespaces)) }.joined(separator: ", ")
     } else {
       value = unquote(value)
@@ -65,6 +67,12 @@ public func frontmatter(of text: String) -> [String: String] {
   }
 
   return fields
+}
+
+private func isInlineList(_ inner: Substring) -> Bool {
+  guard !inner.contains(where: { $0 == "[" || $0 == "]" }) else { return false }
+
+  return inner.contains(",") || !inner.contains(where: \.isWhitespace)
 }
 
 private func unquote(_ value: String) -> String {

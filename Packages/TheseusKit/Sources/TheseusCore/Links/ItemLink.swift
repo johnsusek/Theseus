@@ -1,18 +1,18 @@
 import Foundation
 
 /// A thing in a project that can be pinned or bookmarked: a conversation, a file or folder, an artifact, a trigger, a launch.json server,
-/// a tasks.json task, a web page or a Viewer tab. Conversations and pages are bookmarked only, and a tab is only pinned in the Viewer's
-/// strip.
+/// a tasks.json task, a web page, a Viewer tab or a slash command. Conversations, pages and commands are bookmarked only, and a tab is
+/// only pinned in the Viewer's strip.
 public struct ItemLink: Codable, Equatable, Sendable {
   /// The sort of thing a link points to.
-  public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page, tab }
+  public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page, tab, command }
 
   /// The sort of thing this link points to.
   public var kind: Kind
   /// The project folder's path.
   public var project: String
   /// A conversation's session id; the absolute path of a file, an artifact's folder or a trigger file; the name of a server or task;
-  /// a page's address; a tab's address or file path.
+  /// a page's address; a tab's address or file path; a command's full name, such as `typesafe:typesafe-ai`.
   public var key: String
   /// The thing's name when the link was made, shown where the thing itself can't be read.
   public var title: String
@@ -41,6 +41,9 @@ public struct ItemLink: Codable, Equatable, Sendable {
 
   /// An artifact folder's link with the given title.
   public static func artifact(_ folder: URL, project: URL, title: String) -> ItemLink { ItemLink(.artifact, project: project, key: folder.path, title: title) }
+
+  /// A slash command's link, keyed by its full name and titled with the name after its last colon.
+  public static func command(_ skill: Skill, project: URL) -> ItemLink { ItemLink(.command, project: project, key: skill.name, title: skill.title) }
 
   private static func bookmark(_ path: String) -> Data? {
     do {

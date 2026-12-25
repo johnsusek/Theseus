@@ -63,6 +63,16 @@ final class StartPanel: NSBox {
     return button
   }
 
+  /// Adds `row`, a view of its own, across the panel's full width, set apart from the row before it.
+  func addRow(_ row: NSView) {
+    row.translatesAutoresizingMaskIntoConstraints = false
+
+    if let last = column.arrangedSubviews.last, column.arrangedSubviews.count > 1 { column.setCustomSpacing(12, after: last) }
+
+    column.addArrangedSubview(row)
+    row.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
+  }
+
   /// Makes a click on `control`, a button here or in the header, run `action`.
   func bind(_ control: NSControl, to action: @escaping () -> Void) {
     control.target = self

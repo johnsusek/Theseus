@@ -11,12 +11,13 @@ protocol LinkSource: AnyObject {
   var selectedLinks: [ItemLink] { get }
 }
 
-/// Pin or Unpin and Add or Remove Bookmark items for `links`, which `SessionCommands` titles as it validates them. A page has no Pin.
+/// Pin or Unpin and Add or Remove Bookmark items for `links`, which `SessionCommands` titles as it validates them. A page or command has
+/// no Pin.
 @MainActor
 func linkMenuItems(_ links: [ItemLink], target: AnyObject? = nil) -> [NSMenuItem] {
   let commands = [(LocalizedStringResource.menuConversationPin, #selector(SessionCommands.togglePinned(_:))), (.bookmarkAdd, #selector(SessionCommands.toggleBookmark(_:)))]
 
-  return commands.filter { $0.1 != #selector(SessionCommands.togglePinned(_:)) || !links.contains { $0.kind == .page } }.map { title, action in
+  return commands.filter { $0.1 != #selector(SessionCommands.togglePinned(_:)) || !links.contains { $0.kind == .page || $0.kind == .command } }.map { title, action in
     let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
     item.target = target
     item.representedObject = links

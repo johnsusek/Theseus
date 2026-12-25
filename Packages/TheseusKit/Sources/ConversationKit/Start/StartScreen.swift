@@ -2,8 +2,8 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// What a blank conversation shows above its prompt: a panel for each handoff found, then the favorite prompts, centered while they fit
-/// and scrolling when not. It hides itself while it has nothing to show.
+/// What a blank conversation shows above its prompt: a panel for each handoff found, then the bookmarked commands, then the favorite
+/// prompts, centered while they fit and scrolling when not. It hides itself while it has nothing to show.
 final class StartScreen: NSScrollView {
   private static let maxWidth = 520.0
   private static let margin = 24.0
@@ -15,16 +15,70 @@ final class StartScreen: NSScrollView {
 
   /// The store the favorites' Rename… and Remove from Favorites change.
   var favoriteStore: FavoritePrompts?
+  /// The store a command's Remove Bookmark changes.
+  var bookmarkStore: BookmarkStore?
+
+  /// The prompt's text, which Tab leaves the last command field for and Shift-Tab the first.
+  var promptView: NSView?
+
+  /// What the panels come from, in the order the screen stacks them.
+  private enum Source: Int, CaseIterable { case handoffs, commands, favorites }
+  private var panels: [Source: [StartPanel]] = [:]
+  private var commandRows: [CommandRow] = []
 
   var handoffs: [Handoff] = [] {
     didSet {
-      if handoffs != oldValue { rebuild() }
+      guard handoffs != oldValue else { return }
+
+      show(handoffs.map { StartPanel(handoff: $0, open: { [unowned self] in onOpen($0) }, send: { [unowned self] in onSend($0) }) }, from: .handoffs)
+    }
+  }
+
+  /// A row that still shows the same command with the same arguments keeps what its fields held, and the keyboard when it had it.
+  var commands: [BookmarkedCommand] = [] {
+    didSet {
+      guard commands != oldValue else { return }
+
+      let earlier = commandRows
+      let editing = earlier.lazy.flatMap(\.fields).first { $0.currentEditor() != nil }
+      let selection = editing?.currentEditor()?.selectedRange
+      var focused: NSTextField?
+      commandRows = commands.map { command in CommandRow(command, send: { [unowned self] in onSend($0) }, remove: { [unowned self] in removeBookmark(command.link) }) }
+
+      for row in commandRows {
+        guard let kept = earlier.first(where: { $0.skill.name == row.skill.name && $0.skill.arguments == row.skill.arguments }) else { continue }
+
+        for (field, old) in zip(row.fields, kept.fields) {
+          field.stringValue = old.stringValue
+
+          if old === editing { focused = field }
+        }
+      }
+
+      show(commandRows.isEmpty ? [] : [StartPanel(commandRows: commandRows)], from: .commands)
+
+      // The prompt's next key view is the first field, so Shift-Tab there reaches the prompt as Tab does from the last.
+      let fields = commandRows.flatMap(\.fields)
+
+      for (field, next) in zip(fields, fields.dropFirst()) { field.nextKeyView = next }
+
+      fields.last?.nextKeyView = promptView
+      promptView?.nextKeyView = fields.first
+
+      guard let focused, window?.makeFirstResponder(focused) == true, let selection else { return }
+
+      focused.currentEditor()?.selectedRange = selection
     }
   }
 
   var favorites: [FavoritePrompt] = [] {
     didSet {
-      if favorites != oldValue { rebuild() }
+      guard favorites != oldValue else { return }
+
+      guard !favorites.isEmpty else { return show([], from: .favorites) }
+
+      let panel = StartPanel(favorites: favorites, send: { [unowned self] in onSend($0) }, rename: { [unowned self] in rename($0) }, remove: { [unowned self] favorite in change { try $0.remove(favorite.id) } })
+      show([panel], from: .favorites)
     }
   }
 
@@ -69,21 +123,19 @@ final class StartScreen: NSScrollView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("StartScreen is built in code") }
 
-  private func rebuild() {
-    for view in stack.arrangedSubviews { view.removeFromSuperview() }
+  /// Replaces one source's panels and leaves the others' as they are, so text typed in a command's fields outlives a change elsewhere.
+  private func show(_ shown: [StartPanel], from source: Source) {
+    for panel in panels[source] ?? [] { panel.removeFromSuperview() }
 
-    var panels = handoffs.map { StartPanel(handoff: $0, open: { [unowned self] in onOpen($0) }, send: { [unowned self] in onSend($0) }) }
+    panels[source] = shown
+    let start = Source.allCases.prefix(source.rawValue).reduce(0) { $0 + (panels[$1]?.count ?? 0) }
 
-    if !favorites.isEmpty {
-      panels.append(StartPanel(favorites: favorites, send: { [unowned self] in onSend($0) }, rename: { [unowned self] in rename($0) }, remove: { [unowned self] favorite in change { try $0.remove(favorite.id) } }))
-    }
-
-    for panel in panels {
-      stack.addArrangedSubview(panel)
+    for (offset, panel) in shown.enumerated() {
+      stack.insertArrangedSubview(panel, at: start + offset)
       panel.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
     }
 
-    isHidden = panels.isEmpty
+    isHidden = panels.values.allSatisfy(\.isEmpty)
   }
 
   private func rename(_ favorite: FavoritePrompt) {
@@ -94,6 +146,14 @@ final class StartScreen: NSScrollView {
       guard let name = await askText(title, initial: favorite.title, confirm: String(localized: .favoritesRename), width: 300, on: window) else { return }
 
       change { try $0.rename(favorite.id, to: name) }
+    }
+  }
+
+  private func removeBookmark(_ link: ItemLink) {
+    do {
+      try bookmarkStore?.removeBookmark(link)
+    } catch {
+      showError(error, as: String(localized: .commandsRemoveFailed), on: window)
     }
   }
 

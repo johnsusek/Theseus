@@ -26,4 +26,12 @@ import Testing
     #expect(fields["top"] == "three")
     #expect(fields["after"] == "y")
   }
+
+  @Test func keepsArgumentHintsAsWritten() {
+    let fields = frontmatter(of: "---\nargument-hint: [interval] [prompt]\nphrase: [issue number]\nsingle: [file]\n---")
+
+    #expect(fields["argument-hint"] == "[interval] [prompt]")
+    #expect(fields["phrase"] == "[issue number]")
+    #expect(fields["single"] == "file")
+  }
 }

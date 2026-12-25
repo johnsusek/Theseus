@@ -18,6 +18,7 @@ extension ItemLink {
     case .trigger: SidebarKind.triggers.symbol
     case .page: "globe"
     case .server, .task, .tab: SidebarKind.run.symbol
+    case .command: SidebarKind.skills.symbol
     }
   }
 }
@@ -47,8 +48,9 @@ extension AppServices {
     }
   }
 
-  /// Whether a bookmark's thing is gone: its project folder, its conversation, its file, or its name in launch.json or tasks.json.
-  /// `path` is where a file-backed link's thing is now, nil when it is missing.
+  /// Whether a bookmark's thing is gone: its project folder, its conversation, its file, its name in launch.json or tasks.json, or a
+  /// command the project's saved skills snapshot lacks. With no snapshot saved, a command is not missing. `path` is where a file-backed
+  /// link's thing is now, nil when it is missing.
   func isMissing(_ link: ItemLink, path: String?) -> Bool {
     guard link.kind != .page else { return false }
 
@@ -63,6 +65,7 @@ extension AppServices {
       case .server: return try !LaunchFiles(project).configurations().contains { $0.name == link.key }
       case .task: return try !LaunchFiles(project).tasks().contains { $0.name == link.key }
       case .page, .tab: return false
+      case .command: return SkillSnapshot.load(for: project).map { snapshot in !snapshot.commands.contains { $0.name == link.key } } ?? false
       }
     } catch {
       log.debug("Bookmark \(link.id, privacy: .public) is missing: \(error.localizedDescription, privacy: .public)")
@@ -87,8 +90,8 @@ extension AppServices {
 
 extension ProjectWindowController {
   /// Opens a pin or bookmark in this window: a conversation, a file in the Viewer, a folder in the Files list, an artifact's page, a
-  /// server or task as its Run row's double click does, a trigger in the Triggers list, and a page in the Viewer. A pinned tab's link
-  /// lives only in the Viewer's strip.
+  /// server or task as its Run row's double click does, a trigger in the Triggers list, a command in the Skills list, and a page in the
+  /// Viewer. A pinned tab's link lives only in the Viewer's strip.
   func open(_ link: ItemLink) {
     let url = URL(filePath: link.key)
 
@@ -107,6 +110,9 @@ extension ProjectWindowController {
     case .trigger: revealTrigger(link.key)
     case .page: current?.showInViewer(.page(link.key))
     case .tab: break
+    case .command:
+      split.showSidebar(.skills)
+      split.container?.skills.reveal(link.key)
     }
   }
 }

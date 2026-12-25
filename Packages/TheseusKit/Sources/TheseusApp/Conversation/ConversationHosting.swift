@@ -12,6 +12,7 @@ extension ProjectWindowController: ConversationHost, PlanUsageActions {
   package var folderMenuItems: [NSMenuItem]? { sessionCommands.folderMenuItems(nil) }
   package var showsStartScreen: Bool { true }
   package var favoritePrompts: FavoritePrompts? { services.favoritePrompts }
+  package var commandBookmarks: BookmarkStore? { services.bookmarkStore }
 
   package func transcriptLevel(in folder: URL) -> TranscriptLevel { services.projectStates.state(of: folder).transcriptLevel }
 

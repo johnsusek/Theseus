@@ -4835,6 +4835,10 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Other" } } }
     },
+    "skills.group.bookmarks": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Bookmarks" } } }
+    },
     "skills.grouping.source": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Source" } } }

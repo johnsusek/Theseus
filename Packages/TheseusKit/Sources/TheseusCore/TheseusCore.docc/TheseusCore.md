@@ -194,6 +194,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``Skill``
 - ``SkillCatalog``
 - ``SkillSnapshot``
+- ``BookmarkedCommand``
 - ``SlashCompletion``
 - ``MemoryIndexRemoval``
 

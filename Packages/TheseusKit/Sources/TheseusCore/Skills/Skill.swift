@@ -38,9 +38,14 @@ public struct Skill: Equatable, Sendable {
   public let userInvocable: Bool
   /// Claude can load it by itself.
   public let modelInvocable: Bool
-  /// Whether it has an argument hint or declares arguments.
-  public let takesArguments: Bool
+  /// The names of the fields a start screen row shows for it, from the frontmatter's `arguments`, else from the argument hint.
+  public let arguments: [String]
+  /// Whether `arguments` came from the frontmatter's `arguments` field, which the CLI fills by position, so a value with spaces goes in quotes.
+  public let namesArguments: Bool
 
+  public var takesArguments: Bool { !arguments.isEmpty }
   /// The name after its last colon.
   public var title: String { name.split(separator: ":").last.map(String.init) ?? name }
+  /// The symbol the Skills list, its command bookmarks and the start screen's Commands panel show.
+  public static let symbol = "graduationcap"
 }

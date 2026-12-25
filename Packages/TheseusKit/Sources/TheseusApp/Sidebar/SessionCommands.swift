@@ -387,7 +387,7 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
     case #selector(togglePinned(_:)):
       if let links = commandLinks(menuItem) {
         menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(services.projectStates.isPinned) ? .menuConversationUnpin : .menuConversationPin)
-        return !links.isEmpty && !links.contains { $0.kind == .page }
+        return !links.isEmpty && !links.contains { $0.kind == .page || $0.kind == .command }
       }
 
       let sessions = commandSessions(menuItem)

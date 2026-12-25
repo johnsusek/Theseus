@@ -33,10 +33,11 @@ public enum SkillCatalog {
     if description.isEmpty { description = command.map { stripSuffix($0.description) } ?? "" }
 
     let hint = fields["argument-hint"] ?? command?.argumentHint ?? ""
-    let arguments = fields["arguments"] ?? ""
+    let declared = Skill.argumentNames(declared: fields["arguments"] ?? "")
     let userInvocable = command != nil && fields["user-invocable"] != "false"
     let modelInvocable = loadable && fields["disable-model-invocation"] != "true"
-    return Skill(name: name, group: group, file: file, description: description, argumentHint: hint, aliases: command?.aliases ?? [], userInvocable: userInvocable, modelInvocable: modelInvocable, takesArguments: !hint.isEmpty || !arguments.isEmpty)
+    let arguments = declared.isEmpty ? Skill.argumentNames(hint: hint) : declared
+    return Skill(name: name, group: group, file: file, description: description, argumentHint: hint, aliases: command?.aliases ?? [], userInvocable: userInvocable, modelInvocable: modelInvocable, arguments: arguments, namesArguments: !declared.isEmpty)
   }
 
   /// The CLI ends a user command's description with where it came from, such as ` (user)`.

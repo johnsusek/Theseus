@@ -53,6 +53,8 @@ package protocol ConversationHost: AnyObject {
   var showsStartScreen: Bool { get }
   /// The starred prompts, which a prompt's star and menu item toggle and the start screen offers; nil for a host without them.
   var favoritePrompts: FavoritePrompts? { get }
+  /// The bookmarks whose commands the start screen offers, and whose Remove Bookmark it carries out; nil for a host without them.
+  var commandBookmarks: BookmarkStore? { get }
   /// The session a relaunch would reopen the conversation with changed.
   func restorableSessionChanged()
 }
@@ -69,6 +71,7 @@ package extension ConversationHost {
   var picksMode: Bool { true }
   var showsStartScreen: Bool { false }
   var favoritePrompts: FavoritePrompts? { nil }
+  var commandBookmarks: BookmarkStore? { nil }
   func restorableSessionChanged() {}
 }
 
