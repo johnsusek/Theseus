@@ -33,6 +33,8 @@ final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValid
     slot.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = slot
     window.titlebarAppearsTransparent = true
+    window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+    window.standardWindowButton(.zoomButton)?.isHidden = true
     window.isFloatingPanel = true
     window.isReleasedWhenClosed = false
     // The app opens the window itself at launch, as the option and the open state say.
