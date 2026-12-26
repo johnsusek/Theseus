@@ -86,7 +86,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     wrapsLines = saved?.wrapsLines ?? true
     let servers = WindowServers(runner: services.previewServers)
     let state = ProjectWindowState(project: project, projectStates: services.projectStates, sidebar: saved?.sidebar ?? SidebarChoices(), servers: servers, discovery: isProject ? services.files(in: project) : nil, triggers: services.triggers, bookmarks: services.bookmarkStore)
-    split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true, sidebarWindow: isProject ? services.windows.sidebarWindow : nil)
+    split = ProjectSplitController(state: state, servers: servers, workspace: services.workspace, showsSidebar: saved?.showsSidebar ?? true, sidebarWindows: isProject ? services.windows.sidebarWindows : nil)
     let window: NSWindow
 
     switch style {
@@ -164,7 +164,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   required init?(coder: NSCoder) { fatalError("ProjectWindowController is built in code") }
 
   private func wireLists(_ container: SidebarContainer) {
-    container.onVisibleKindChange = { [weak self] kind in self?.projectState.sidebarKind = kind }
     let sidebar = container.sessions
     sidebar.onOpen = { [unowned self] picked in services.windows.showConversation(picked, in: self) }
     sidebar.onBlur = { [services] in SidebarSettings.shared.readInView.formIntersection(services.windows.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
@@ -238,13 +237,10 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
   private func present(_ conversation: ConversationController) {
     let previous = shown
-    // The sidebar can be in the sidebar window, which keeps the keyboard while picks there change this window's conversation. Its list
-    // stays that window's first responder after a click elsewhere, so it counts only while that window is key.
-    let keepsFocus = split.container.map { container in
-      guard let holder = container.view.window, holder === window || holder.isKeyWindow else { return false }
-
-      return (holder.firstResponder as? NSView)?.isDescendant(of: container.view) == true
-    } ?? false
+    // A list's own window keeps the keyboard while picks there change this window's conversation. A list stays its window's first
+    // responder after a click elsewhere, so it counts only while that window is key.
+    let holder = services.windows.sidebarWindows.keyWindow(for: self) ?? window
+    let keepsFocus = split.container?.holds(holder?.firstResponder) == true
 
     conversation.host = self
     viewer.viewController.fileView.wrapsLines = wrapsLines
@@ -302,7 +298,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     navigator.show(conversation)
 
-    if services.windows.sidebarWindow.holdsKeyboard(for: self) { window?.makeKeyAndOrderFront(nil) }
+    if services.windows.sidebarWindows.keyWindow(for: self) != nil { window?.makeKeyAndOrderFront(nil) }
 
     window?.makeFirstResponder(conversation.focusView)
   }
@@ -508,16 +504,17 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     }
   }
 
-  /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files closes the sidebar.
+  /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files closes the sidebar, or
+  /// closes the Files window.
   func setPane(_ pane: Pane, shown: Bool, for conversation: ConversationController) {
     guard isShown(pane, for: conversation) != shown else { return }
 
     switch pane {
     case .viewer: shown ? viewer.show() : viewer.hide()
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
-    case .files: shown ? split.showSidebar(.files, takesKeyboard: false) : split.toggleSidebar(nil)
+    case .files: shown ? split.showSidebar(.files, takesKeyboard: false) : split.closeSidebar(.files)
     case .changedFiles:
-      guard shown else { return split.toggleSidebar(nil) }
+      guard shown else { return split.closeSidebar(.files) }
 
       split.state.projectState.changedFilesOnly = true
       split.showSidebar(.files, takesKeyboard: false)
@@ -575,7 +572,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
     if let picker = sessionPopover.list as? SessionPicker { refresh(picker) }
 
-    if let container = split.container, projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
+    if let container = split.container, projectState.shownLists.contains(.triggers) { container.triggers.refreshCells() }
   }
 
   func refreshSidebar() {
@@ -586,7 +583,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, filter: projectState.commands.filter, now: .now)
     listed.sessions = layout.orderedSessions
 
-    if projectState.sidebarKind == .sessions { container.sessions.show(layout, style: style, query: query) }
+    if projectState.shownLists.contains(.sessions) { container.sessions.show(layout, style: style, query: query) }
   }
 
   private var conversationRoots: [Session] {

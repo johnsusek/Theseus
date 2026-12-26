@@ -22,8 +22,8 @@ public final class WindowRegistry {
   @ObservationIgnored private(set) var quick: ProjectWindowController?
   /// The app's one Viewer window, made with the registry so it follows the main window from launch.
   @ObservationIgnored private(set) lazy var viewerWindow = ViewerWindow { [unowned self] in all }
-  /// The app's one sidebar window, made with the registry for the same reason.
-  @ObservationIgnored private(set) lazy var sidebarWindow = SidebarWindow { [unowned self] in all }
+  /// The windows of the sidebar's lists, made with the registry for the same reason.
+  @ObservationIgnored private(set) lazy var sidebarWindows = SidebarWindows { [unowned self] in all }
   /// The project window that was main last, which the Viewer and sidebar windows follow.
   @ObservationIgnored private weak var followed: ProjectWindowController?
   @ObservationIgnored private var projectPanel: NSOpenPanel?
@@ -36,7 +36,7 @@ public final class WindowRegistry {
   init(services: AppServices) {
     self.services = services
     _ = viewerWindow
-    _ = sidebarWindow
+    _ = sidebarWindows
     NotificationCenter.default.addObserver(self, selector: #selector(windowBecameMain(_:)), name: NSWindow.didBecomeMainNotification, object: nil)
   }
 
@@ -49,14 +49,14 @@ public final class WindowRegistry {
   private func follow(_ host: ProjectWindowController?) {
     followed = host
     viewerWindow.follow(host)
-    sidebarWindow.follow(host)
+    sidebarWindows.follow(host)
   }
 
   /// View > Single Window Mode: puts the sidebar and the Viewer back in each project window, or out in windows of their own.
   public func setSingleWindow(_ isOn: Bool) {
     GeneralSettings.shared.singleWindow = isOn
     viewerWindow.setEnabled(!isOn)
-    sidebarWindow.setEnabled(!isOn)
+    sidebarWindows.setEnabled(!isOn)
   }
 
   /// A closing window that was main last hands the Viewer and sidebar windows to the front project window left, since AppKit can
@@ -174,7 +174,7 @@ public final class WindowRegistry {
 
       // The Viewer and sidebar windows opened with the first window that became main, under the ones restored after it.
       viewerWindow.bringForward()
-      sidebarWindow.bringForward()
+      sidebarWindows.bringForward()
       isRestoring = false
       saveWindows()
     }
@@ -268,11 +268,11 @@ public final class WindowRegistry {
     bringForward(host)
   }
 
-  /// Brings `host` forward with the keyboard. A pick in the sidebar window showing its sidebar keeps the keyboard there, and brings
+  /// Brings `host` forward with the keyboard. A pick in the window of one of its lists keeps the keyboard there, and brings
   /// `host` out from behind a window such as Projects or Settings.
   private func bringForward(_ host: ProjectWindowController) {
     guard let window = host.window else { return }
-    guard sidebarWindow.holdsKeyboard(for: host), !window.isMiniaturized else { return window.makeKeyAndOrderFront(nil) }
+    guard sidebarWindows.keyWindow(for: host) != nil, !window.isMiniaturized else { return window.makeKeyAndOrderFront(nil) }
     guard !window.isMainWindow, NSApp.mainWindow !== viewerWindow.window else { return }
 
     window.orderFront(nil)

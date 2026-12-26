@@ -30,8 +30,8 @@ final class ProjectWindowState {
     return shown
   }
   @ObservationIgnored private(set) var container: SidebarContainer?
-  /// The list on screen, nil while the sidebar is hidden.
-  var sidebarKind: SidebarKind?
+  /// The lists on screen, in the sidebar and in windows of their own.
+  var shownLists: Set<SidebarKind> = []
   /// The sessions the window has shown, most recently on screen first, for the history bar.
   /// Ignored, because the jump bar's observer writes it while it watches the window's state.
   @ObservationIgnored var recent: [Session] = []

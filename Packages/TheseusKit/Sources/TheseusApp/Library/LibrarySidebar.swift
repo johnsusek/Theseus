@@ -89,11 +89,11 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
 
   override func focus() { view.window?.makeFirstResponder(window.libraryStyle == .icons ? grid.collection : outline) }
 
-  /// The project window the list belongs to, also while it shows in the sidebar window.
+  /// The project window the list belongs to, also while it shows in a window of its own.
   private var host: ProjectWindowController? {
     let controller = view.window?.windowController
 
-    return controller as? ProjectWindowController ?? (controller as? SidebarWindow)?.followed
+    return controller as? ProjectWindowController ?? (controller as? SidebarListWindow)?.followed
   }
 
   override func menuItems(for item: Library.Item) -> [NSMenuItem] {

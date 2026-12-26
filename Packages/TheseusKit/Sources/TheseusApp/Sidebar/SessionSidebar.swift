@@ -591,7 +591,8 @@ private final class SidebarOutlineView: SidebarListOutline {
   /// Where a session row's title line starts below the row's top, and its height.
   var titleLine: (top: Double, height: Double) = (0, 0)
 
-  var isFocused: Bool { window?.firstResponder === self }
+  /// The list has the keyboard. In a window of its own it stays first responder after a click in another window, so the window must be key.
+  var isFocused: Bool { window?.isKeyWindow == true && window?.firstResponder === self }
 
   // A row's separator depends on the row below it, which inserts, removes, expands and collapses change.
   override func endUpdates() {

@@ -89,9 +89,9 @@ final class SessionCommands: NSObject, NSMenuItemValidation, NSToolbarItemValida
 
     if represented is [Session] { return nil }
 
-    // The list with the keyboard can be in the sidebar window.
-    let holder = split.container?.view.window
-    var responder = (holder?.isKeyWindow == true ? holder : window)?.firstResponder
+    // The list with the keyboard can be in a window of its own.
+    let listWindow = context.controller.flatMap { services.windows.sidebarWindows.keyWindow(for: $0) }
+    var responder = (listWindow ?? window)?.firstResponder
 
     while let next = responder {
       if let source = next as? LinkSource { return source.selectedLinks }

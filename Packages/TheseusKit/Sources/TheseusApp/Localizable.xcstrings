@@ -4271,17 +4271,6 @@
         }
       }
     },
-    "sidebar.window.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidebar"
-          }
-        }
-      }
-    },
     "sidebar.triggers": {
       "extractionState": "manual",
       "localizations": {
@@ -5059,6 +5048,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quick Conversation"
+          }
+        }
+      }
+    },
+    "sidebar.list.window.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(list)@ - %(project)@"
           }
         }
       }

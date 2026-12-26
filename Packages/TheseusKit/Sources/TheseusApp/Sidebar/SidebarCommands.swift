@@ -51,7 +51,7 @@ func stopRunningAgents(_ sessions: [Session], window: NSWindow?) {
 }
 
 /// Sort, grouping, filter and row commands for a project window's conversation list, the sidebar or the conversations pull-down, which
-/// set the window's `style` for that list. They apply to any project window with a sidebar, which the sidebar window
+/// set the window's `style` for that list. They apply to any project window with a sidebar, whose own list window
 /// can show while another kind of window is main.
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {

@@ -14,6 +14,8 @@ public struct AppSettings {
     case singleWindow
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
+    /// The keys of the sidebar lists whose own windows are open, sorted.
+    case sidebarOpenLists
     /// The keys of the prompt row's controls hidden from its context menu, sorted.
     case promptHiddenControls
     /// The transcript's font size in points, and its lenses' image size as a step.
@@ -33,6 +35,7 @@ public struct AppSettings {
       case .headGestures: "HeadGestures"
       case .singleWindow: "SingleWindow"
       case .sidebarHiddenLists: "SidebarHiddenLists"
+      case .sidebarOpenLists: "SidebarOpenLists"
       case .promptHiddenControls: "PromptHiddenControls"
       case .transcriptFontSize: "TranscriptFontSize"
       case .lensImageSize: "LensImageSize"

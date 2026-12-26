@@ -3,10 +3,7 @@ import AppKit
 /// Lasts as long as a sidebar list is shown, so observations it owns stop when the list hides, and runs what the list asked to run then.
 @MainActor
 final class SidebarActivation {
-  let kind: SidebarKind
   private var ends: [@MainActor () -> Void] = []
-
-  init(_ kind: SidebarKind) { self.kind = kind }
 
   /// Runs `end` once the list stops showing.
   func onEnd(_ end: @escaping @MainActor () -> Void) { ends.append(end) }
