@@ -2,9 +2,8 @@ import AppKit
 import TheseusUI
 
 /// With Single Window Mode off: one window for the app that holds, in place of the project windows' right panels, the Viewer of the
-/// project window that was main last. Any other window becoming main, such as Settings or the quick
-/// conversation, leaves it empty under a watermark; this window becoming main changes nothing. Its close button hides the Viewer and
-/// keeps its tabs.
+/// project window that was main last. Any other window becoming main, such as Projects or Settings, changes
+/// nothing; with no project window open it is empty under a watermark. Its close button hides the Viewer and keeps its tabs.
 @MainActor
 final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
   private static let shownKey = "ViewerWindowShown"
@@ -16,7 +15,7 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   var isShown = UserDefaults.standard.bool(forKey: ViewerWindow.shownKey) {
     didSet { UserDefaults.standard.set(isShown, forKey: Self.shownKey) }
   }
-  /// The project window whose Viewer the window holds, nil while another kind of window was main last.
+  /// The project window whose Viewer the window holds, nil with no project window open.
   private(set) weak var followed: ProjectWindowController?
   private let panel = ViewerPanel()
   /// The open project windows, whose panels give up or take back their Viewers as the option changes.

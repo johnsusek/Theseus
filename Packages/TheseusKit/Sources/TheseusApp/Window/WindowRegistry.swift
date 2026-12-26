@@ -24,7 +24,7 @@ public final class WindowRegistry {
   @ObservationIgnored private(set) lazy var viewerWindow = ViewerWindow { [unowned self] in all }
   /// The app's one sidebar window, made with the registry for the same reason.
   @ObservationIgnored private(set) lazy var sidebarWindow = SidebarWindow { [unowned self] in all }
-  /// The project window that was main last, which the Viewer and sidebar windows follow; nil while another kind of window was.
+  /// The project window that was main last, which the Viewer and sidebar windows follow.
   @ObservationIgnored private weak var followed: ProjectWindowController?
   @ObservationIgnored private var projectPanel: NSOpenPanel?
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
@@ -41,13 +41,9 @@ public final class WindowRegistry {
   }
 
   @objc private func windowBecameMain(_ notification: Notification) {
-    // Open and save panels are main while they run, and stand for no window of their own; so does the Viewer window. The sidebar window
-    // never becomes main.
-    guard let main = notification.object as? NSWindow, main !== viewerWindow.window, !(main is NSPanel) else { return }
+    guard let host = (notification.object as? NSWindow)?.windowController as? ProjectWindowController, host.isProject else { return }
 
-    let host = main.windowController as? ProjectWindowController
-
-    follow(host?.isProject == true ? host : nil)
+    follow(host)
   }
 
   private func follow(_ host: ProjectWindowController?) {
@@ -272,11 +268,15 @@ public final class WindowRegistry {
     bringForward(host)
   }
 
-  /// Brings `host` forward with the keyboard, unless a pick in the sidebar window showing its sidebar made the change.
+  /// Brings `host` forward with the keyboard. A pick in the sidebar window showing its sidebar keeps the keyboard there, and brings
+  /// `host` out from behind a window such as Projects or Settings.
   private func bringForward(_ host: ProjectWindowController) {
-    if sidebarWindow.holdsKeyboard(for: host), host.window?.isMiniaturized != true { return }
+    guard let window = host.window else { return }
+    guard sidebarWindow.holdsKeyboard(for: host), !window.isMiniaturized else { return window.makeKeyAndOrderFront(nil) }
+    guard !window.isMainWindow, NSApp.mainWindow !== viewerWindow.window else { return }
 
-    host.window?.makeKeyAndOrderFront(nil)
+    window.orderFront(nil)
+    window.makeMain()
   }
 
   /// The sidebar's Open in New Window: a conversation open elsewhere moves to the new window, since a session has one conversation.

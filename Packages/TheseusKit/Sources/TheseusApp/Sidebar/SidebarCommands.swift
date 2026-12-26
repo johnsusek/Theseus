@@ -51,7 +51,8 @@ func stopRunningAgents(_ sessions: [Session], window: NSWindow?) {
 }
 
 /// Sort, grouping, filter and row commands for a project window's conversation list, the sidebar or the conversations pull-down, which
-/// set the window's `style` for that list. They apply while a project window with a sidebar is in front.
+/// set the window's `style` for that list. They apply to any project window with a sidebar, which the sidebar window
+/// can show while another kind of window is main.
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
   var query = ""
@@ -138,6 +139,6 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     }
 
     // The quick conversation and an applet's panel have no sidebar to change.
-    return window.container != nil && NSApp.mainWindow?.windowController is ProjectWindowController
+    return window.container != nil
   }
 }

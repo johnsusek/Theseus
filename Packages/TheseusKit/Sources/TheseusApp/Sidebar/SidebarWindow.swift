@@ -3,9 +3,9 @@ import TheseusUI
 
 /// With Single Window Mode off: one window for the app that holds, in place of the project windows' sidebar columns, the sidebar of
 /// the project window that was main last, with that window's list, filters and selection. Any other window becoming main, such as
-/// Settings or the quick conversation, leaves it empty under a watermark. It is a utility panel: it floats over the project windows,
-/// hides while the app is inactive, and takes the keyboard but never becomes main, so the followed window stays main for the menu bar
-/// and for marking a picked conversation read. Its close button hides the sidebar.
+/// Projects or Settings, changes nothing; with no project window open it is empty under a watermark. It is a utility panel: it floats
+/// over the project windows, hides while the app is inactive, and takes the keyboard but never becomes main, so the followed window
+/// stays main for the menu bar and for marking a picked conversation read. Its close button hides the sidebar.
 @MainActor
 final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
   private static let shownKey = "SidebarWindowShown"
@@ -16,7 +16,7 @@ final class SidebarWindow: NSWindowController, NSWindowDelegate, NSMenuItemValid
   private(set) var isShown = UserDefaults.standard.object(forKey: SidebarWindow.shownKey) as? Bool ?? true {
     didSet { UserDefaults.standard.set(isShown, forKey: Self.shownKey) }
   }
-  /// The project window whose sidebar the window holds, nil while another kind of window was main last.
+  /// The project window whose sidebar the window holds, nil with no project window open.
   private(set) weak var followed: ProjectWindowController?
   private let slot = SidebarSlot(showsWatermark: true, isCompact: true)
   /// The open project windows, whose columns give up or take back their sidebars as the option changes.
