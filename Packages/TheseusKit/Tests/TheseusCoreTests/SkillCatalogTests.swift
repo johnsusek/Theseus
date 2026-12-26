@@ -67,7 +67,7 @@ import TheseusCore
     #expect(Set(commands.map(\.name)) == ["code-review", "goal", "remind"])
     #expect(goal.group == .builtIn && goal.userInvocable && !goal.modelInvocable)
     #expect(goal.description == "Set a goal")
-    #expect(goal.arguments == ["condition"])
+    #expect(goal.takesArguments)
   }
 
   @Test func commandsLeaveOutUnlistedBuiltInAndSyncedNames() throws {

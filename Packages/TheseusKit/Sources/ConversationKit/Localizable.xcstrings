@@ -1,46 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "commands.title": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Commands" } } }
-    },
-    "commands.send": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Send" } } }
-    },
-    "commands.sendLabel": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Send %(command)@" } } }
-    },
-    "commands.fieldLabel": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(command)@, %(argument)@" } } }
-    },
-    "commands.removeFailed": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Remove Bookmark" } } }
-    },
-    "commands.browse": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Browse…" } } }
-    },
-    "commands.browseLabel": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Commands" } } }
-    },
-    "commands.search": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Search" } } }
-    },
-    "commands.addFailed": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Could Not Change Bookmark" } } }
-    },
-    "commands.removeBookmark": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Remove Bookmark" } } }
-    },
     "favorites.add": {
       "extractionState": "manual",
       "localizations": {

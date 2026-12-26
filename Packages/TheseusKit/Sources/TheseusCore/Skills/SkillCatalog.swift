@@ -24,7 +24,7 @@ public enum SkillCatalog {
 
     for command in SlashCompletion.listed(in: snapshot) {
       let description = command.description.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-      skills.append(Skill(name: command.name, group: .builtIn, file: nil, description: description, argumentHint: command.argumentHint, aliases: command.aliases, userInvocable: true, modelInvocable: false, arguments: Skill.argumentNames(hint: command.argumentHint), namesArguments: false))
+      skills.append(Skill(name: command.name, group: .builtIn, file: nil, description: description, argumentHint: command.argumentHint, aliases: command.aliases, userInvocable: true, modelInvocable: false, takesArguments: !command.argumentHint.isEmpty))
     }
 
     return skills.sorted { ($0.group, $0.title.lowercased()) < ($1.group, $1.title.lowercased()) }
@@ -53,11 +53,10 @@ public enum SkillCatalog {
     if description.isEmpty { description = command.map { stripSuffix($0.description) } ?? "" }
 
     let hint = fields["argument-hint"] ?? command?.argumentHint ?? ""
-    let declared = Skill.argumentNames(declared: fields["arguments"] ?? "")
+    let declared = fields["arguments"] ?? ""
     let userInvocable = command != nil && fields["user-invocable"] != "false"
     let modelInvocable = loadable && fields["disable-model-invocation"] != "true"
-    let arguments = declared.isEmpty ? Skill.argumentNames(hint: hint) : declared
-    return Skill(name: name, group: group, file: file, description: description, argumentHint: hint, aliases: command?.aliases ?? [], userInvocable: userInvocable, modelInvocable: modelInvocable, arguments: arguments, namesArguments: !declared.isEmpty)
+    return Skill(name: name, group: group, file: file, description: description, argumentHint: hint, aliases: command?.aliases ?? [], userInvocable: userInvocable, modelInvocable: modelInvocable, takesArguments: !hint.isEmpty || !declared.isEmpty)
   }
 
   /// The CLI ends a user command's description with where it came from, such as ` (user)`.
