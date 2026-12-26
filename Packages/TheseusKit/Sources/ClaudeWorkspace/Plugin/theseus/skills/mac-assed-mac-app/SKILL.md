@@ -43,6 +43,7 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - K2 (C) Lists: arrows move, ⌘A selects all, ⌘-click and ⇧-click extend, Delete removes, Return or double-click opens, Space previews, typing jumps to a match.
 - K3 (C) In search/filter fields, Up/Down move through results while typing continues.
 - K4 Text fields are system text fields: Emacs bindings, user key bindings, system text replacements, smart quotes per system setting, spell check.
+- K5 (C) A field that reads formatted input (fractions, units, currency) keeps what is typed as text and parses it on Return or when focus leaves. Parsing and rewriting at every key turns 33 3/8 into another number.
 
 ## Windows
 - W1 Windows remember size and position, have a sensible minimum size, and restore with their state on relaunch.
@@ -57,6 +58,9 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - S3 A focus ring shows which view takes keystrokes.
 - S4 (C) Hierarchies use an outline view: disclosure triangles in one list, with selection and keyboard behavior shared across levels.
 - S5 (C) A sidebar listing entries always has a filter field that matches on the title, and a sort/group pulldown. Pick the sort and group fields per content (date, name, kind, status, source); offer None as a group choice and an ascending/descending toggle. Persist the choice per window.
+- S6 (C) Editable details of the selection go in an inspector beside the content that follows the selection, not in a popover, which covers the content and closes on a click elsewhere.
+- S7 (C) Objects on a custom canvas behave like list rows: click selects, ⌘-click adds or removes, ⌘A selects all, arrows nudge, Delete removes, right-click opens the same menu as elsewhere, and selection is gray when the canvas is unfocused.
+- S8 (C) Commands that move or space several items keep items that belong together, such as a stack, in their arrangement.
 
 ## Work in progress
 - B1 (C) Work in progress, such as a timer, a download or playback, runs whatever is selected. It belongs to the app's model, never to a detail view that goes away with the selection, and starting another one never silently replaces it.
@@ -74,7 +78,7 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - L8 Two to four choices are a segmented control; more are a pop-up button.
 - L9 Words cost. Labels are as short as stays clear. No eyebrow, footer or summary text, no subtitle restating the title, and no explanatory text unless asked.
 - L10 (C) Icon-only table columns, such as a status or an On switch, go first and are as narrow as their header.
-- L11 Layout is declarative: sizing only as constraints and values set once on properties (init, class constants, enums), such as `minimumThickness`, `holdingPriority` or `preferredThicknessFraction`. No layout math in `viewDidAppear`, `viewWillAppear`, resize callbacks or per-frame code; when a layout seems to need code, say so before writing it.
+- L11 Layout is declarative: sizing only as constraints and values set once on properties (init, class constants, enums), such as `minimumThickness`, `holdingPriority` or `preferredThicknessFraction`. No layout math in `viewDidAppear`, `viewWillAppear`, resize callbacks or per-frame code; when a layout seems to need code, say so before writing it. A drawing to scale is a custom SwiftUI `Layout` that places each item from its real measurements, with `onGeometryChange` only to convert drag distances.
 
 ## Dialogs and settings
 - D1 Alerts and confirmations are sheets on their window, with verb-labeled buttons (Delete, not OK), a destructive role where it applies, and Return/Esc wired.
@@ -86,7 +90,7 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - I2 (C) Copy/paste rich and plain types.
 - I3 (C) Drag and drop in and out wherever content can move (files, text, images, reordering), with feedback on the drag source.
 - I4 (C) Quick Look, Share menu and Print for content that suits them.
-- I5 VoiceOver labels on everything; full keyboard access.
+- I5 VoiceOver labels on everything; full keyboard access. A SwiftUI `TextField` in a `Form` needs its own `.accessibilityLabel`, since its visible title may not reach it.
 - I6 Launch fast, stay small, support sudden termination.
 - I7 (O) Spotlight, AppleScript, Shortcuts (App Intents).
 
@@ -97,6 +101,7 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 Any of these is a fail on its own:
 - Hamburger menu, or commands that exist only in a button or popover.
 - Hand cursor on buttons.
+- `.onTapGesture` on text or shapes standing in for a button. Selecting an object on a canvas (S7) is fine.
 - In-window toasts or banners where an alert or a system notification belongs.
 - Custom title bar, window controls or scroll bars.
 - In-window back button standing in for sidebar or split navigation.
@@ -141,6 +146,8 @@ Assumes macOS 14 or later; check the project's deployment target before using a 
 A first pass written from code alone usually has problems that are obvious on screen. When you have access and permission to launch the app, take screenshots and drive it after every UI change and before replying, in a throwaway VM or a separate macOS account when tools for one are installed:
 - Look for truncated or clipped text, collapsed or oversized columns, overlapping views, empty panes and controls missing from the toolbar.
 - Use what you changed: click it, choose its menu item, press its shortcut, right-click it, Tab through it, and resize the window.
+- Type into fields one key at a time, with a pause between keys. Setting the whole value at once hides fields that rewrite themselves.
+- When a click or shortcut fails only through a tool, ask the person to try it before changing code for it.
 - Fix what you find, then check again.
 
 Without that access, say so and list what to check by hand.
@@ -208,8 +215,8 @@ If `$dir/window` stays empty, read `$dir/log`.
 - Visible controls work against the hardcoded data: search filters, selection drives the detail pane, a sidebar choice changes the list. Actions that would write data stay stubs.
 - Don't name a type `Task`; it shadows Swift Concurrency.
 - Required in every sketch: all Tells; M1, M2, M3, M4, M6; K1, K2; S1, S2, S3; L1, L2, L3, L5, L6, L8, L9, L10, L11; D1; W3.
-- Required when the sketch shows that surface: M5 for Settings, W2 for documents or multiple windows, I3 and I4 when the UI implies dragging, sharing or previewing.
-- Skipped: W1 (the template pins the window on purpose), M7, M8, K3, K4, D2, D3, I1, I2, I5, I6, I7, E1, B1, B2, B3, and the trial by a user.
+- Required when the sketch shows that surface: M5 for Settings, W2 for documents or multiple windows, S6 for details of a selection, S7 for a canvas, I3 and I4 when the UI implies dragging, sharing or previewing.
+- Skipped: W1 (the template pins the window on purpose), M7, M8, K3, K4, K5, S8, D2, D3, I1, I2, I5, I6, I7, E1, B1, B2, B3, and the trial by a user.
 - When the user is choosing between layouts, put the alternatives in one sketch behind a toolbar `Picker` plus View menu items on ⌘1, ⌘2 and so on.
 
 ### Limits

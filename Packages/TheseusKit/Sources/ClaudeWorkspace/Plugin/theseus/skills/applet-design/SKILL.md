@@ -25,11 +25,15 @@ Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI con
 - K1 Every action is reachable by keyboard; Tab moves focus; Return and Esc press the `.keyboardShortcut(.defaultAction)` and `.cancelAction` buttons.
 - K2 (C) Lists are `List` or `Table` with `selection:`: arrows move, Command-A selects all, Command-click and Shift-click extend, Delete removes (`.onDeleteCommand`), Return or double-click opens (`contextMenu(forSelectionType:menu:primaryAction:)`).
 - K4 Text entry uses `TextField` and `TextEditor`, never a custom key handler for typing.
+- K5 (C) A field that reads formatted input (fractions, units, currency) keeps what is typed as text and parses it on Return or when focus leaves. `TextField(value:format:)` with a custom format can parse and rewrite the text at every key, which turns 33 3/8 into another number.
 
 ## Selection and focus
 - S1 S2 S3 (C) `List` and `Table` draw selection gray when unfocused, a ring on the right-clicked row without changing the selection, and the focus ring; prefer them to stacks of rows.
 - S4 (C) Hierarchies use `OutlineGroup` in a `List` or `Table(_:children:)`.
 - S5 (C) A sidebar listing entries has a filter field matching on the title.
+- S6 (C) Editable details of the selection go in a pane beside the content that follows the selection, with a Show Details / Hide Details button, not in a popover, which covers the content and closes on a click elsewhere.
+- S7 (C) Objects on a custom canvas behave like list rows: click selects, Command-click adds or removes, Command-A selects all, arrows nudge, Delete removes, right-click opens the same menu as elsewhere, and selection is gray when the canvas is unfocused.
+- S8 (C) Commands that move or space several items keep items that belong together, such as a stack, in their arrangement.
 
 ## Work in progress
 - B1 (C) Work in progress, such as a timer, a download or playback, runs whatever is selected. Its state lives in a data file and its task in the tab's root view, never in a detail view that goes away with the selection, and starting another one never silently replaces it.
@@ -46,7 +50,7 @@ Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI con
 - L8 Two to four choices are a segmented `Picker` (`.pickerStyle(.segmented)`); more are a pop-up (`.pickerStyle(.menu)`).
 - L9 Words cost. Labels are as short as stays clear. No eyebrow, footer or summary text, no subtitle restating the title, and no explanatory text unless asked.
 - L10 (C) Icon-only table columns, such as a status or an On switch, go first and are as narrow as their header.
-- L11 Layout is declarative: stacks, `Grid`, `ViewThatFits`, `.frame(minWidth:idealWidth:maxWidth:)` and `.layoutPriority`, set once. No `GeometryReader` arithmetic, sizing in `onAppear` or per-frame layout code; when a layout seems to need it, say so before writing it.
+- L11 Layout is declarative: stacks, `Grid`, `ViewThatFits`, `.frame(minWidth:idealWidth:maxWidth:)` and `.layoutPriority`, set once. No `GeometryReader` arithmetic, sizing in `onAppear` or per-frame layout code; when a layout seems to need it, say so before writing it. A drawing to scale is a custom `Layout` that places each item from its real measurements, with `onGeometryChange` only to convert drag distances.
 
 ## Icon
 - A1 The icon's symbol looks centered on its tile, not only measures centered. Theseus centers a symbol by its bounding box, so a glyph whose bright or heavy parts sit to one side reads as off-center: a gauge with dots across the top and an empty bottom, a needle pointing up, an arrow leaning right. 
@@ -57,10 +61,10 @@ Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI con
 - D3 Applets cannot open the person's files. In the Dock, files arrive by drag and drop as attachments.
 
 ## System integration
-- I1 (C) In the Dock, register an undo for every change to data through `@Environment(\.undoManager)`, with `setActionName` (Undo Rename), so Edit > Undo works. `RecordBrowser` already does.
+- I1 (C) In the Dock, register an undo for every change to data through `@Environment(\.undoManager)`, with `setActionName` (Undo Rename), so Edit > Undo works. `RecordBrowser` already does. A tab has no Edit menu of its own: keep the history in the applet, with Undo and Redo buttons on Command-Z and Shift-Command-Z, and handle Command-A in custom views, where `.onCommand` for `selectAll` did not fire when tried.
 - I2 (C) Values people reuse have Copy in their context menu, through `theseus.copy(_:)`.
 - I3 (C) Lists people order themselves reorder by dragging (`.onMove`).
-- I5 Every control has an accessibility label: icon buttons through `Label` or `.accessibilityLabel`, custom views through `.accessibilityElement` with a label. Claude's tools read and press the applet through these, so an unlabeled control is one Claude cannot find.
+- I5 Every control has an accessibility label: icon buttons through `Label` or `.accessibilityLabel`, custom views through `.accessibilityElement` with a label, and each `TextField` in a `Form` through its own `.accessibilityLabel`, since its visible title does not reach it. Claude's tools read and press the applet through these, so an unlabeled control is one Claude cannot find.
 
 ## Code
 - E1 Never `try?` or `try!`. Use do/catch, and `theseus.log` the error unless the failure is an expected miss.
@@ -71,7 +75,7 @@ Any of these fails on its own:
 - A hand cursor on buttons (`.pointerStyle(.link)`, `NSCursor.pointingHand`).
 - A toast or banner where an alert or plain status text belongs.
 - Custom title bars, window controls or scroll bars, or controls drawn from shapes.
-- `.onTapGesture` on text or shapes standing in for a `Button`.
+- `.onTapGesture` on text or shapes standing in for a `Button`. Selecting an object on a canvas (S7) is fine.
 - A `NavigationStack` back button standing in for a sidebar or split view.
 - Settings in a sheet or in a file the person edits by hand.
 - Context menu items hidden instead of disabled.
@@ -82,6 +86,8 @@ When you have the tab or window tools (`computer`, `read_page`), look at each ch
 - Take a screenshot and read the elements.
 - Look for truncated or clipped text, collapsed or oversized columns, overlapping views and empty panes.
 - Use what you changed: click it, open its context menu, Tab through it.
+- Type into fields one key at a time, with a pause between keys. Setting the whole value at once hides fields that rewrite themselves.
+- Right-clicks on views with a tap gesture, Command-A and Command-Z can fail through the tools and still work for a person. Ask the person to try them before changing code for it.
 - Fix what you find, then check again.
 
 ## Trial by a user
