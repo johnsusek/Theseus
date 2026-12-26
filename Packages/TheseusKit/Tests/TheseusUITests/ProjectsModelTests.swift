@@ -155,6 +155,53 @@ struct ProjectsModelTests {
     #expect(layout.children[ObjectIdentifier(parent)]?.map(\.id) == ["early", "late"])
   }
 
+  /// "group: a b" per sidebar group, or the names alone under no header.
+  func list(_ projects: [Project], _ change: (inout ProjectsListStyle) -> Void = { _ in }) -> [String] {
+    var style = ProjectsListStyle()
+    change(&style)
+    return projectsList(projectsLayout(projects) { _ in true }.projects, style: style, now: now).groups.map { group in
+      (group.title.map { "\($0): " } ?? "") + group.projects.map(\.project.name).joined(separator: " ")
+    }
+  }
+
+  @Test func ordersTheSidebarsProjects() {
+    let projects = [project("app", [("a", 50)]), project("beta", [("b", 900), ("new", 1)]), project("zoo", [("z", 90)])]
+    projects[2].sessions[0].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
+
+    #expect(list(projects) == ["app beta zoo"])
+    #expect(list(projects) { $0.order = .lastActive } == ["beta app zoo"])
+    #expect(list(projects) { $0.order = .attention } == ["zoo beta app"])
+  }
+
+  @Test func groupsTheSidebarsProjects() {
+    let day = 24.0 * 60
+    let projects = [project("app", [("a", 40 * day)]), project("beta", [("b", 0)]), project("zoo", [("z", 0), ("idle", 0)])]
+    projects[2].sessions[0].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
+
+    #expect(list(projects) { $0.grouping = .status } == ["Waiting: zoo", "Idle: app beta"])
+    #expect(list(projects) { $0.grouping = .date } == ["Today: beta zoo", "Older: app"])
+  }
+
+  @Test func keepsTheOrderAcrossGroups() {
+    let projects = [project("app", [("a", 40 * 24 * 60)]), project("beta", [("b", 0)])]
+    var style = ProjectsListStyle()
+    style.grouping = .date
+    let listed = projectsList(projectsLayout(projects) { _ in true }.projects, style: style, now: now)
+
+    #expect(listed.groups.flatMap(\.projects).map(\.project.name) == ["beta", "app"])
+    #expect(listed.projects.map(\.project.name) == ["app", "beta"])
+  }
+
+  @Test func filtersTheSidebarsProjectsByDate() {
+    let day = 24.0 * 60
+    let projects = [project("today", [("a", 0), ("old", 90 * day)]), project("week", [("b", 5 * day)]), project("month", [("c", 20 * day)]), project("older", [("d", 60 * day)])]
+
+    #expect(list(projects) == ["month older today week"])
+    #expect(list(projects) { $0.recency = .today } == ["today"])
+    #expect(list(projects) { $0.recency = .week } == ["today week"])
+    #expect(list(projects) { $0.recency = .month } == ["month today week"])
+  }
+
   @Test func talliesWaitingWorkingAndUnread() {
     let app = project("app", [("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 5)])
     app.sessions[0].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
@@ -175,5 +222,6 @@ struct ProjectsModelTests {
     #expect(style.isReversed)
     #expect(style.showsPreview)
     #expect(style.filters.isEmpty)
+    #expect(style.sidebar == ProjectsListStyle())
   }
 }

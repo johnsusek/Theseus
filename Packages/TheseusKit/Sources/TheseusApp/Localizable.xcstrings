@@ -94,6 +94,34 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "By Project" } } }
     },
+    "projects.new": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "New Project…" } } }
+    },
+    "projects.sortProjects": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Sort and Group Projects" } } }
+    },
+    "projects.filterProjects": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Filter Projects by Date" } } }
+    },
+    "projects.recency.any": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Any Date" } } }
+    },
+    "projects.recency.today": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Today" } } }
+    },
+    "projects.recency.week": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Past 7 Days" } } }
+    },
+    "projects.recency.month": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Past 30 Days" } } }
+    },
     "projects.remove": {
       "extractionState": "manual",
       "localizations": {

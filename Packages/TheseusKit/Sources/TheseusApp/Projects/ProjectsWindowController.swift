@@ -47,6 +47,8 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       // A section's filters change only its own pane, which lists its rows again itself.
       guard style.filters == oldValue.filters else { return }
 
+      if style.sidebar != oldValue.sidebar { showSidebarBar() }
+
       previewItem.isCollapsed = !style.showsPreview
       pane?.detailItem?.isCollapsed = !style.showsPreview
       toolbar?.refresh()
@@ -140,6 +142,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       for session in sessions { services.windows.showConversation(session) }
     }
     sidebar.projectMenu = { [unowned self] in projectMenuItems($0) }
+    showSidebarBar()
     navigator.visit(sidebar.place)
     showPick()
   }
@@ -148,6 +151,11 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
   public func show(_ section: ProjectsSection) {
     sidebar.pick(section)
     showWindow(nil)
+  }
+
+  /// Shows the sidebar's sort menu and date filter in the bar under it.
+  private func showSidebarBar() {
+    sidebar.bar.show(query: sidebar.query, sortMenu: projectsSortMenu(target: self)) { [unowned self] in (projectsRecencyMenu(target: self), style.sidebar.recency != .any) }
   }
 
   private func showPreview() {
@@ -216,7 +224,7 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       MainActor.assumeIsolated {
         guard let self else { return }
 
-        if self.style.grouping == .date { self.watchRows() } else { self.watchCells() }
+        if self.style.grouping == .date || self.style.sidebar.grouping == .date || self.style.sidebar.recency != .any { self.watchRows() } else { self.watchCells() }
       }
     }
   }
@@ -241,12 +249,13 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
       let layout = projectsLayout(controller.services.workspace.projects, showsArchived: style.showsArchived, exists: listsProjectFolder)
       let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
       let rows = projectsTable(layout, scope: scope, style: style, now: .now)
+      let list = projectsList(layout.projects, style: style.sidebar, now: .now)
       // Outside this observation, so the cells it configures are not observed with the rows.
       Task { @MainActor [weak controller] in
         guard let controller, controller.rowsWatch == generation else { return }
 
         controller.layout = layout
-        controller.show(rows, scope: scope)
+        controller.show(rows, list: list, scope: scope)
         controller.watchCells()
       }
     }
@@ -265,8 +274,8 @@ public final class ProjectsWindowController: NSWindowController, NSWindowDelegat
     }
   }
 
-  private func show(_ rows: ProjectsTable, scope: URL?) {
-    sidebar.show(layout.projects)
+  private func show(_ rows: ProjectsTable, list: ProjectsList, scope: URL?) {
+    sidebar.show(layout.projects, list: list)
 
     // The sidebar went back to Conversations, since the project's row is gone or hidden.
     guard sidebar.scopePath == scope?.path else { return watchRows() }

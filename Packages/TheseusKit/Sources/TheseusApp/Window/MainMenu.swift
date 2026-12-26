@@ -194,6 +194,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
         .separator(),
         item(.projectsShowArchived, #selector(ProjectsWindowController.toggleShowArchived(_:)))
       ])),
+      projectsOnly(submenu(projectsSortMenu())),
+      projectsOnly(submenu(projectsRecencyMenu())),
       projectsOnly(.separator()),
       projectsOnly(item(.projectsViewAsTable, #selector(ProjectsWindowController.showAsTable(_:)))),
       projectsOnly(item(.projectsViewAsIcons, #selector(ProjectsWindowController.showAsIcons(_:)))),

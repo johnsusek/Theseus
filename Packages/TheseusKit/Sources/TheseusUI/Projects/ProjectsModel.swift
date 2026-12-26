@@ -41,6 +41,8 @@ package struct ProjectsStyle: Codable, Equatable {
   package var filters: [String: [String: String]] = [:]
   /// The lists that show as icons, by section, or `conversations` for the conversations.
   package var iconLists: Set<String> = []
+  /// How the sidebar lists the projects.
+  package var sidebar = ProjectsListStyle()
 
   package init() {}
 
@@ -55,6 +57,7 @@ package struct ProjectsStyle: Codable, Equatable {
     showsPreview = try container.decode(.showsPreview, else: showsPreview)
     filters = try container.decode(.filters, else: filters)
     iconLists = try container.decode(.iconLists, else: iconLists)
+    sidebar = try container.decode(.sidebar, else: sidebar)
   }
 }
 

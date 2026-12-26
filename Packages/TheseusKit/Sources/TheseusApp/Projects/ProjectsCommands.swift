@@ -259,6 +259,26 @@ extension ProjectsWindowController: NSMenuItemValidation {
   /// View > Group By > Project, which only this window offers.
   @objc func groupByProject(_ sender: Any?) { style.grouping = .project }
 
+  /// The sidebar's sort menu, whose items carry `ProjectsListOrder` and `SidebarStyle.Grouping` tags.
+  @objc func sortProjects(_ sender: NSMenuItem) {
+    guard let order = ProjectsListOrder(rawValue: sender.tag) else { return }
+
+    style.sidebar.order = order
+  }
+
+  @objc func groupProjects(_ sender: NSMenuItem) {
+    guard let grouping = SidebarStyle.Grouping(rawValue: sender.tag) else { return }
+
+    style.sidebar.grouping = grouping
+  }
+
+  /// The sidebar's date filter, whose items carry `ProjectsRecency` tags.
+  @objc func filterProjects(_ sender: NSMenuItem) {
+    guard let recency = ProjectsRecency(rawValue: sender.tag) else { return }
+
+    style.sidebar.recency = recency
+  }
+
   @objc func toggleConversationFilter(_ sender: Any?) { style.filter.isOn.toggle() }
 
   /// View > Filter By's statuses, whose items carry `SidebarStatus` tags. Checking or unchecking one turns the filter on.
@@ -314,6 +334,16 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(goBack(_:)): return navigator.canGoBack
     case #selector(goForward(_:)): return navigator.canGoForward
     case #selector(performTextFinderAction(_:)): return menuItem.tag == NSTextFinder.Action.showFindInterface.rawValue && toolbar?.showsSearch == true
+    case #selector(sortProjects(_:)):
+      menuItem.state = menuItem.tag == style.sidebar.order.rawValue ? .on : .off
+      return true
+    case #selector(groupProjects(_:)):
+      menuItem.state = menuItem.tag == style.sidebar.grouping.rawValue ? .on : .off
+      // By section, the projects sit under Conversations, where headers can't go.
+      return sidebar.arrangement == .projects
+    case #selector(filterProjects(_:)):
+      menuItem.state = menuItem.tag == style.sidebar.recency.rawValue ? .on : .off
+      return true
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)): menuItem.state = SidebarStyle.Grouping(rawValue: menuItem.tag).map(projectsGrouping) == style.grouping ? .on : .off
     case #selector(groupByProject(_:)): menuItem.state = style.grouping == .project ? .on : .off

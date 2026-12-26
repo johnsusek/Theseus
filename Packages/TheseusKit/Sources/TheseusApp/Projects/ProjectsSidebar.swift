@@ -42,7 +42,8 @@ enum ProjectsSidebarRow {
   }
 }
 
-/// The Projects window's sidebar, by section or by project. Picking a project's row narrows the table or the section's pane to it.
+/// The Projects window's sidebar, by section or by project, over a bar that filters, sorts and groups its projects. Picking a project's
+/// row narrows the table or the section's pane to it. A pick the filter hides stays picked, with no row to show it.
 final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   private static let arrangementKey = "ProjectsArrangement"
   private static let showsProjectsKey = "ProjectsShowsProjects"
@@ -50,7 +51,11 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   private static let scopeKey = "ProjectsScope"
   private static let sectionKey = "ProjectsSection"
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("ProjectsSidebarRow")
+  let bar = SidebarFilterBar(newTitle: String(localized: .projectsNew), action: #selector(AppActions.openProject(_:)))
+  /// Every project, whatever the filter leaves out.
   private var projects: [ProjectConversations] = []
+  /// The projects the date filter keeps, in the order and groups they list in.
+  private var list = projectsList([], style: ProjectsListStyle(), now: .now)
   private(set) var arrangement = UserDefaults.standard.string(forKey: arrangementKey).flatMap(ProjectsArrangement.init) ?? .sections
   /// Whether Conversations is open, which it is not at first.
   private var showsProjects = UserDefaults.standard.bool(forKey: showsProjectsKey)
@@ -72,9 +77,29 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   /// The project picked, nil for every project's conversations or a section across them.
   var scope: ProjectConversations? { projects.first { $0.project.path.path == scopePath } }
 
+  /// The text in the bar, which narrows the projects by name. While there is any, Conversations opens to show the matches.
+  override var query: String {
+    didSet {
+      guard query != oldValue, arrangement == .sections else { return }
+
+      if !query.isEmpty { setOpen(true) { $0.id == .all } }
+
+      // Conversations stays open over a project picked under it.
+      if query.isEmpty, !showsProjects, scopePath == nil { setOpen(false) { $0.id == .all } }
+
+      highlightPick()
+    }
+  }
+
   init() {
-    super.init(label: String(localized: .projectsTitle), empty: "", headers: .open, opensOn: .selectionChange, id: \.id)
-    outline.allowsEmptySelection = false
+    super.init(label: String(localized: .projectsTitle), empty: "", headers: .open, opensOn: .selectionChange, below: bar, id: \.id)
+    bar.onQuery = { [unowned self] in query = $0 }
+    bar.onCommand = { [unowned self] command in
+      guard command == #selector(NSResponder.moveDown(_:)) else { return false }
+
+      focus()
+      return true
+    }
   }
 
   @available(*, unavailable)
@@ -85,24 +110,51 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
     outline.action = #selector(toggleClicked(_:))
   }
 
-  /// Lists `projects` and selects the pick. A pick whose project is gone or hidden goes to Conversations, or by project to the first
-  /// project's conversations.
-  func show(_ projects: [ProjectConversations]) {
+  /// Lists `projects` as `list` has them and selects the pick. A pick whose project is gone goes to Conversations, or by project to
+  /// the first project's conversations.
+  func show(_ projects: [ProjectConversations], list: ProjectsList) {
     self.projects = projects
+    self.list = list
     relist(animated: true)
     openRemembered()
-    guard selectedRows.first?.id != place, !select(place, waits: false) else { return }
+    guard !highlightPick() else { return }
 
-    if arrangement == .projects {
-      // A project the user closed keeps its pick, with no row to show it.
-      if let scopePath, projects.contains(where: { $0.project.path.path == scopePath }) { return }
-
-      return pickFirstProject()
+    if let scopePath, projects.contains(where: { $0.project.path.path == scopePath }) {
+      // A project the user closed or the filter hides keeps its pick, with no row to show it.
+      if arrangement == .projects || !shownProjects.contains(where: { $0.project.path.path == scopePath }) { return }
     }
+
+    guard arrangement == .sections else { return pickFirstProject() }
 
     // A project under a closed Conversations has no row to select.
     scopePath = nil
-    select(ProjectsSidebarRow.ID.all, waits: false)
+    highlightPick()
+  }
+
+  /// Whether the project's name contains the bar's text.
+  private func matches(_ project: ProjectConversations) -> Bool { query.isEmpty || project.project.name.localizedStandardContains(query) }
+
+  /// The groups narrowed to projects that match, which only list by project.
+  private var shownGroups: [ProjectsListGroup] { list.groups.map { ProjectsListGroup(title: $0.title, projects: $0.projects.filter(matches)) } }
+
+  /// The projects that match, in the order they list.
+  private var shownProjects: [ProjectConversations] { arrangement == .sections ? list.projects.filter(matches) : shownGroups.flatMap(\.projects) }
+
+  override func relist(animated: Bool = false) {
+    super.relist(animated: animated)
+    highlightPick()
+  }
+
+  /// Selects the row picked, or none while the filter or a closed row hides it. Returns whether the row shows.
+  @discardableResult
+  private func highlightPick() -> Bool {
+    let shows = selectedRows.first?.id == place || select(place, waits: false)
+    // An outline that must have a selection would highlight another row in place of a hidden pick.
+    outline.allowsEmptySelection = !shows
+
+    if !shows { outline.deselectAll(nil) }
+
+    return shows
   }
 
   /// Lists the rows again when a project's sections came or went, then shows every row's count. Run while observing, so the counts
@@ -111,7 +163,7 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
     defer { refreshCells() }
     guard arrangement == .projects else { return }
 
-    let shown = Dictionary(projects.map { ($0.project.path.path, sections(in: $0.project.path.path)) }) { first, _ in first }
+    let shown = Dictionary(shownProjects.map { ($0.project.path.path, sections(in: $0.project.path.path)) }) { first, _ in first }
 
     if shown != listedSections { relist() }
   }
@@ -165,7 +217,6 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
 
     if arrangement == .projects, case .all = row { return pickFirstProject() }
 
-    select(row.id, waits: false)
     open(row)
   }
 
@@ -187,6 +238,9 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
     UserDefaults.standard.set(new.rawValue, forKey: Self.arrangementKey)
     relist()
     openRemembered()
+
+    // The bar's text may have come or gone while by project, where Conversations doesn't list.
+    if new == .sections { setOpen(showsProjects || !query.isEmpty) { $0.id == .all } }
   }
 
   /// Opens the rows the user left open.
@@ -202,18 +256,16 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
     }
   }
 
-  /// Picks the first project's conversations, or nothing when no project lists.
+  /// Picks the first project's conversations, one the filter keeps if any, or nothing with no projects.
   private func pickFirstProject() {
-    guard let first = projects.first else {
+    guard let first = shownProjects.first ?? projects.first else {
       scopePath = nil
       section = nil
       return onPick()
     }
 
-    let row = ProjectsSidebarRow.project(first)
     setOpen(true) { $0.id == .folder(first.project.path.path) }
-    select(row.id, waits: false)
-    open(row)
+    open(.project(first))
   }
 
   /// The sections a project lists by project: those with things in it, those that count nothing, and the one picked, which stays while
@@ -225,10 +277,8 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   }
 
   override func sections() -> [Section] {
-    guard arrangement == .sections else {
-      listedSections = [:]
-      return [Section(rows: projects.map(ProjectsSidebarRow.folder))]
-    }
+    listedSections = [:]
+    guard arrangement == .sections else { return shownGroups.map { Section($0.title, rows: $0.projects.map(ProjectsSidebarRow.folder)) } }
 
     let held = ProjectsSection.allCases.filter { !ProjectsSection.configuration.contains($0) }
     return [Section(rows: [.all] + held.map(ProjectsSidebarRow.section)), Section(String(localized: .projectsConfiguration), rows: ProjectsSection.configuration.map(ProjectsSidebarRow.section))]
@@ -237,7 +287,7 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   override func children(of row: ProjectsSidebarRow) -> [ProjectsSidebarRow] {
     switch row {
     case .all:
-      return projects.map(ProjectsSidebarRow.project)
+      return shownProjects.map(ProjectsSidebarRow.project)
     case .folder(let project):
       let listed = sections(in: project.project.path.path)
       listedSections[project.project.path.path] = listed
@@ -302,12 +352,16 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
       break
     }
 
+    highlightPick()
     UserDefaults.standard.set(scopePath, forKey: Self.scopeKey)
     UserDefaults.standard.set(section?.rawValue, forKey: Self.sectionKey)
     onPick()
   }
 
   override func didToggle(_ row: ProjectsSidebarRow, isOpen: Bool) {
+    // The pick's row may be back.
+    if isOpen { highlightPick() }
+
     if case .all = row {
       showsProjects = isOpen
       UserDefaults.standard.set(isOpen, forKey: Self.showsProjectsKey)
