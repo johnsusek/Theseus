@@ -26,6 +26,7 @@ final class ProjectsLibraryPane: NSSplitViewController, SectionPane,SearchableSe
     table.onSelect = { [unowned self] in page.show(table.selected) }
     table.onOpen = { [services] in services.open($0) }
     table.file = { $0.folder }
+    table.icon = { $0.item.icon(points: RowGrid.settings.iconSize) }
     table.onSort = { [unowned self] in sort() }
     table.menuItems = { [unowned self] in menuItems($0) }
     table.onToggle = { [unowned self] in toggle($0) }

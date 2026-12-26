@@ -160,6 +160,8 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
   var bar: PaneFilterBar?
   /// The file a row stands for, which a drag carries and the icon view shows the icon of; nil for a row that is no file.
   var file: (Row) -> URL? = { _ in nil }
+  /// The icon view's icon for a row with one of its own; nil for a row that shows its file's icon or the symbol.
+  var icon: (Row) -> NSImage? = { _ in nil }
   /// The icon view's symbol for a row that is no file.
   var symbol = "doc"
 
@@ -357,11 +359,11 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     if let first = indexes.first { table.scrollRowToVisible(first) }
   }
 
-  /// Shows the rows in the icon view: the file's icon where a row is a file, and the section's symbol where it isn't.
+  /// Shows the rows in the icon view: a row's own icon, else its file's, else the section's symbol.
   private func showGrid() {
     grid.show([(nil, rows.map { row in
       let file = file(row)
-      return GridItem(id: id(row), name: typeSelect(row), icon: GridItem.icon(file: file, symbol: symbol), file: file)
+      return GridItem(id: id(row), name: typeSelect(row), icon: icon(row) ?? GridItem.icon(file: file, symbol: symbol), file: file)
     })])
   }
 

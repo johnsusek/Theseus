@@ -185,11 +185,13 @@ enum SearchItem {
     }
   }
 
-  /// What the icon view shows: the plain document for a conversation, the file's icon, or the kind's symbol.
-  var icon: NSImage {
-    if case .conversation = self { return GridItem.documentIcon }
-
-    return GridItem.icon(file: file, symbol: kind.symbol)
+  /// What the icon view shows: the plain document for a conversation, a library item's own icon, the file's icon, or the kind's symbol.
+  @MainActor var icon: NSImage {
+    switch self {
+    case .conversation: GridItem.documentIcon
+    case .libraryItem(let listed, _): listed.item.icon(points: RowGrid.settings.iconSize)
+    default: GridItem.icon(file: file, symbol: kind.symbol)
+    }
   }
 
   /// Whether the thing lists under the project at `path`: the project's own, and the configuration every project shares.
