@@ -31,6 +31,11 @@ Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI con
 - S4 (C) Hierarchies use `OutlineGroup` in a `List` or `Table(_:children:)`.
 - S5 (C) A sidebar listing entries has a filter field matching on the title.
 
+## Work in progress
+- B1 (C) Work in progress, such as a timer, a download or playback, runs whatever is selected. Its state lives in a data file and its task in the tab's root view, never in a detail view that goes away with the selection, and starting another one never silently replaces it.
+- B2 (C) When people use the applet while looking away from the screen (a timer, a recipe, a workout), its cues have sound: a warning early enough to act on before the deadline, and a different sound for each thing to do. Text on screen alone is not a cue.
+- B3 (C) A process with an end shows that it finished. It does not go back to its first step looking ready to start.
+
 ## Look
 - L1 System controls, the system font through text styles (`.font(.headline)`, never `.system(size:)`), SF Symbols, and semantic colors (`.primary`, `.secondary`, `.tint`). No hard-coded colors, materials, shadows or corner radii.
 - L2 Laid out for a pointer and a keyboard: regular control sizes, split views (`NavigationSplitView`, `HSplitView`), no `NavigationStack` push navigation, oversized buttons, full-size sheets or bottom tab bars.
@@ -78,3 +83,10 @@ When you have the tab or window tools (`computer`, `read_page`), look at each ch
 - Look for truncated or clipped text, collapsed or oversized columns, overlapping views and empty panes.
 - Use what you changed: click it, open its context menu, Tab through it.
 - Fix what you find, then check again.
+
+## Trial by a user
+Before showing the person a new applet or a new flow in one, and when you can start subagents, have one use it as someone who does the task it is for:
+- Give it a persona with years of that task and the tools they use now, how to open and drive the applet, and one full session to do from start to end. Leave out your own list of weak spots.
+- It judges the task first (numbers, order of steps, what would go wrong for real), then the use of it where the task happens. It cites a source for any fact it calls wrong, and says for each problem whether it saw it, read it in the code or knows it from the task.
+- It changes no code, and puts back any data it changed.
+- Check its problems yourself, fix the bugs, and give the person the rest as choices.

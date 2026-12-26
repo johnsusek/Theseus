@@ -58,6 +58,11 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - S4 (C) Hierarchies use an outline view: disclosure triangles in one list, with selection and keyboard behavior shared across levels.
 - S5 (C) A sidebar listing entries always has a filter field that matches on the title, and a sort/group pulldown. Pick the sort and group fields per content (date, name, kind, status, source); offer None as a group choice and an ascending/descending toggle. Persist the choice per window.
 
+## Work in progress
+- B1 (C) Work in progress, such as a timer, a download or playback, runs whatever is selected. It belongs to the app's model, never to a detail view that goes away with the selection, and starting another one never silently replaces it.
+- B2 (C) When people use the app while looking away from the screen (a timer, a recipe, a workout), its cues have sound: a warning early enough to act on before the deadline, and a different sound for each thing to do. Text on screen alone is not a cue.
+- B3 (C) A process with an end shows that it finished. It does not go back to its first step looking ready to start.
+
 ## Look
 - L1 System controls, SF font, SF Symbols. Take the current system design from standard controls; never hard-code chrome, materials or corner radii.
 - L2 Laid out for pointer, keyboard and big windows: no iOS nav stacks, oversized buttons, full-page sheets or bottom tab bars.
@@ -140,6 +145,13 @@ A first pass written from code alone usually has problems that are obvious on sc
 
 Without that access, say so and list what to check by hand.
 
+## Trial by a user
+Before showing the person a new app or a new flow in one, and when you can start subagents, have one use it as someone who does the task it is for:
+- Give it a persona with years of that task and the tools they use now, how to open and drive the app, and one full session to do from start to end. Leave out your own list of weak spots.
+- It judges the task first (numbers, order of steps, what would go wrong for real), then the use of it where the task happens. It cites a source for any fact it calls wrong, and says for each problem whether it saw it, read it in the code or knows it from the task.
+- It changes no code, and puts back any data it changed.
+- Check its problems yourself, fix the bugs, and give the person the rest as choices.
+
 ## Review mode
 1. State the archetype.
 2. Give every rule one status by id: pass, fail, n/a or check by hand. Check by hand is for behavior that code can't confirm (S2 ring, W3 inactive look, K4 text behavior). Settle what you can with a runtime check; the rest stays check by hand.
@@ -197,7 +209,7 @@ If `$dir/window` stays empty, read `$dir/log`.
 - Don't name a type `Task`; it shadows Swift Concurrency.
 - Required in every sketch: all Tells; M1, M2, M3, M4, M6; K1, K2; S1, S2, S3; L1, L2, L3, L5, L6, L8, L9, L10, L11; D1; W3.
 - Required when the sketch shows that surface: M5 for Settings, W2 for documents or multiple windows, I3 and I4 when the UI implies dragging, sharing or previewing.
-- Skipped: W1 (the template pins the window on purpose), M7, M8, K3, K4, D2, D3, I1, I2, I5, I6, I7, E1.
+- Skipped: W1 (the template pins the window on purpose), M7, M8, K3, K4, D2, D3, I1, I2, I5, I6, I7, E1, B1, B2, B3, and the trial by a user.
 - When the user is choosing between layouts, put the alternatives in one sketch behind a toolbar `Picker` plus View menu items on ⌘1, ⌘2 and so on.
 
 ### Limits
