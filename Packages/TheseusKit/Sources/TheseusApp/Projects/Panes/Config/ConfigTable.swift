@@ -25,7 +25,8 @@ extension PaneTable where Row == ConfigRow {
 
     if section == .permissions { columns = permissionColumns(section, project: project, behavior: kind) }
 
-    // An MCP server's status reads as a symbol in a narrow column after the switches, with the status as its tip.
+    // An MCP server's status reads as a symbol in a narrow column after the switches, with the status as its tip, then a checkmark
+    // for a server whose tools are deferred.
     if section == .mcpServers {
       let status = PaneColumn<ConfigRow>.mark("status", section.kindTitle) { row in
         guard let symbol = ConfigRow.statusSymbol(row.category) else { return nil }
@@ -38,7 +39,10 @@ extension PaneTable where Row == ConfigRow {
         default: return Mark(symbol: symbol, label: row.kind)
         }
       }
-      columns = [status, name, project, detail, note]
+      let deferred = PaneColumn<ConfigRow>.mark("deferred", String(localized: .projectsConfigColumnDeferred)) { row in
+        row.isDeferred ? Mark(symbol: "checkmark", label: String(localized: .projectsConfigColumnDeferred)) : nil
+      }
+      columns = [status, deferred, name, project, detail, note]
     }
 
     // A file the app does not write, such as the Mac's managed settings, holds a locked switch.
@@ -114,6 +118,10 @@ extension ConfigRow {
 
     switch column {
     case "kind", "resolved", "status": return first.kind.localizedStandardCompare(second.kind)
+    case "deferred":
+      guard first.isDeferred != second.isDeferred else { return .orderedSame }
+
+      return first.isDeferred ? .orderedAscending : .orderedDescending
     case "project": return first.projectName.localizedStandardCompare(second.projectName)
     case "detail": return first.detail.localizedStandardCompare(second.detail)
     case "note":

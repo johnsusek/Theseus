@@ -66,6 +66,9 @@ public enum ClaudeConfig {
     public let launch: String
     /// The definition as JSON with every environment and header value hidden, since those hold keys and tokens.
     public let definition: String
+    /// Whether Claude finds the server's tools by searching instead of having them from the start, which `alwaysLoad` in the definition
+    /// turns off.
+    public var isDeferred = true
 
     /// What a running conversation reports about the server, from `reports` keyed by project path: one in its project for a project
     /// or local server, any for a user one.
@@ -247,7 +250,7 @@ public enum ClaudeConfig {
       for key in ["env", "headers"] { entry[key] = (entry[key] as? [String: Any])?.mapValues { _ in hidden } }
 
       let command = ([entry["command"] as? String ?? ""] + (entry["args"] as? [String] ?? [])).filter { !$0.isEmpty }.joined(separator: " ")
-      return Server(name: name, scope: scope, project: project, file: file, launch: entry["url"] as? String ?? command, definition: prettyJSON(entry))
+      return Server(name: name, scope: scope, project: project, file: file, launch: entry["url"] as? String ?? command, definition: prettyJSON(entry), isDeferred: entry["alwaysLoad"] as? Bool != true)
     }
   }
 

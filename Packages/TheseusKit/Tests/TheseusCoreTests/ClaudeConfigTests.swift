@@ -116,6 +116,14 @@ struct ClaudeConfigTests {
     #expect(servers[1].definition.contains(#""TOKEN" : "\#(ClaudeConfig.hidden)""#))
   }
 
+  @Test func defersServersUnlessTheyAlwaysLoad() throws {
+    defer { cleanUp() }
+    try write(#"{"mcpServers": {"on": {"command": "a", "alwaysLoad": true}, "off": {"command": "a", "alwaysLoad": false}, "unset": {"command": "a"}}}"#, "claude.json")
+
+    let servers = ClaudeConfig.servers(state: state, projects: [])
+    #expect(Set(servers.filter(\.isDeferred).map(\.name)) == ["off", "unset"])
+  }
+
   @Test func matchesStatusesToTheirServers() throws {
     defer { cleanUp() }
     try write(#"{"mcpServers": {"docs": {"command": "docs"}}, "projects": {"\#(app.path)": {"mcpServers": {"db": {"command": "db"}}}}}"#, "claude.json")

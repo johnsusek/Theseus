@@ -508,6 +508,10 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "On" } } }
     },
+    "projects.config.column.deferred": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Deferred" } } }
+    },
     "projects.config.overriddenBy": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Overridden by %(scope)@ in %(project)@" } } }

@@ -38,6 +38,9 @@ struct ConfigRow: Equatable, Sendable {
   /// Whether the item comes from `scope`'s file, or a permission rule is set there.
   func comes(from scope: ClaudeConfig.Scope) -> Bool { permission.map { $0.levels[scope] != nil } ?? (self.scope == scope) }
 
+  /// Whether the row is an MCP server whose tools Claude finds by searching.
+  var isDeferred: Bool { server?.isDeferred == true }
+
   var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
 
   /// Whether Claude loads the item in the project at `path`: its own items and the ones every project shares. Every item when nil.
