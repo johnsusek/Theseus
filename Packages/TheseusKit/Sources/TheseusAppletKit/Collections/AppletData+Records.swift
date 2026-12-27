@@ -166,7 +166,7 @@ extension AppletData {
     let read: () -> RecordFile<Record> = { RecordCoding.read(data, id: id, defaults: shape.defaults, keys: shape.keys) }
 
     do {
-      return try decode(RecordFile<Record>.self, name: name, pending: pending, make: read)
+      return try decode(RecordFile<Record>.self, name: name, data: data, pending: pending, make: read)
     } catch {
       return read()
     }

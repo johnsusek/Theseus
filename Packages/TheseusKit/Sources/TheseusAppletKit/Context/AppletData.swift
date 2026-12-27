@@ -23,6 +23,12 @@ public final class AppletData {
     public var expected: Data?
   }
 
+  /// A file's bytes with what they decoded to, as a type.
+  struct DecodedFile {
+    let data: Data
+    let result: Result<Any, Error>
+  }
+
   /// A data file that does not decode as the type a view reads it as, with the decoder's message.
   public struct DecodeFailure: Identifiable {
     public let id = UUID()
@@ -47,8 +53,8 @@ public final class AppletData {
   }
   @ObservationIgnored private var reportingDrafts = false
   @ObservationIgnored private var incompatible: [String: DecodeFailure] = [:]
-  @ObservationIgnored private var pendingDecoded: [String: [ObjectIdentifier: Result<Any, Error>]] = [:]
-  @ObservationIgnored private var decoded: [String: [ObjectIdentifier: Result<Any, Error>]] = [:]
+  /// The last decode of each file by type, kept with the bytes it decoded, so it is reused only while those bytes are the file's.
+  @ObservationIgnored private var decoded: [String: [ObjectIdentifier: DecodedFile]] = [:]
   private var decodeFailureRevision = 0
   @ObservationIgnored private var revision = -1
   @ObservationIgnored private var fileRevisions: [String: Int] = [:]
@@ -110,13 +116,11 @@ public final class AppletData {
     guard edits[name]?.failure != nil else { return }
 
     edits[name] = nil
-    pendingDecoded[name] = nil
   }
 
   /// Forgets what the previous build decoded, record types included, as a new build loads.
   public func resetDecoders() {
     decoded.removeAll()
-    pendingDecoded.removeAll()
     collections.removeAll()
     refusedCollections.removeAll()
     loggedReports.removeAll()
@@ -185,7 +189,7 @@ public final class AppletData {
     guard let data = current(name) else { return initial }
 
     do {
-      return try decode(Value.self, name: name, pending: pending) { try JSONDecoder().decode(Value.self, from: data) }
+      return try decode(Value.self, name: name, data: data, pending: pending) { try JSONDecoder().decode(Value.self, from: data) }
     } catch {
       if !pending {
         recordDecodeFailure(name, error)
@@ -195,25 +199,22 @@ public final class AppletData {
     }
   }
 
-  /// The value `make` decodes from the file `name`, made once for each type until the file or its unsaved edit changes.
-  func decode<Value>(_ type: Value.Type, name: String, pending: Bool = false, make: () throws -> Value) throws -> Value {
+  /// The value `make` decodes from `data`, the bytes of the file `name`. The last decode of each type is reused only while the bytes are
+  /// unchanged, so a stale value cannot stick when a view reads the file while an edit is being staged.
+  func decode<Value>(_ type: Value.Type, name: String, data: Data, pending: Bool = false, make: () throws -> Value) throws -> Value {
     let key = ObjectIdentifier(type)
-    let cached = pending ? pendingDecoded[name]?[key] : decoded[name]?[key]
-    if let cached {
-      guard let value = try cached.get() as? Value else { throw CocoaError(.coderReadCorrupt) }
+
+    if let cached = decoded[name]?[key], cached.data == data {
+      guard let value = try cached.result.get() as? Value else { throw CocoaError(.coderReadCorrupt) }
 
       return value
     }
 
     let result = Result { try make() }.map { $0 as Any }
 
-    if pending {
-      pendingDecoded[name, default: [:]][key] = result
+    decoded[name, default: [:]][key] = DecodedFile(data: data, result: result)
 
-      if case .failure(let error) = result { host?.log("\(name) has an unsaved value that could not be decoded: \(error)") }
-    } else {
-      decoded[name, default: [:]][key] = result
-    }
+    if pending, case .failure(let error) = result { host?.log("\(name) has an unsaved value that could not be decoded: \(error)") }
 
     guard let value = try result.get() as? Value else { throw CocoaError(.coderReadCorrupt) }
 
@@ -226,7 +227,7 @@ public final class AppletData {
   }
 
   func set<Value: Codable>(_ value: Value, _ name: String) {
-    let validate: (Data) throws -> Void = { [weak self] data in _ = try self?.decode(Value.self, name: name) { try JSONDecoder().decode(Value.self, from: data) } }
+    let validate: (Data) throws -> Void = { [weak self] data in _ = try self?.decode(Value.self, name: name, data: data) { try JSONDecoder().decode(Value.self, from: data) } }
     guard let host, canReplace(name, validate: validate) else { return }
 
     let encoder = JSONEncoder()
@@ -260,8 +261,6 @@ public final class AppletData {
 
   /// Keeps `data` as the file's unsaved value, nil to remove a record, and saves it unless a save is already running.
   func stage(_ data: Data?, _ name: String, validate: @escaping (Data) throws -> Void, host: any AppletHost) {
-    pendingDecoded[name] = nil
-
     if edits[name] != nil {
       edits[name]?.data = data
       edits[name]?.validate = validate
@@ -357,7 +356,6 @@ public final class AppletData {
         }
 
         edits[name] = nil
-        pendingDecoded[name] = nil
         return
       }
 
