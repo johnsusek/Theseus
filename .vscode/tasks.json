@@ -1,7 +1,12 @@
 {
   "version": "2.0.0",
   "tasks": [
-    {"label": "install", "type": "process", "command": "${workspaceFolder}/scripts/install.sh"},
-    {"label": "log", "type": "process", "command": "${workspaceFolder}/scripts/log.sh"}
+    {"label": "install", "type": "process", "command": "scripts/install.sh"},
+    {"label": "log", "type": "process", "command": "scripts/log.sh"},
+    {"label": "docs", "type": "process", "command": "scripts/docs.sh"},
+    {"label": "dashboard-build", "type": "npm", "script": "build", "path": "dashboard"},
+    {"label": "official-scan", "type": "process", "command": "scripts/official-scan", "args": ["build/official-scan"]},
+    {"label": "update-highlight", "type": "process", "command": "scripts/update-highlight.sh"},
+    {"label": "update-page-scripts", "type": "process", "command": "scripts/update-page-scripts.sh"}
   ]
 }
