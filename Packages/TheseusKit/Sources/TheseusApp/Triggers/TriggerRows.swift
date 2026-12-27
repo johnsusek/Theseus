@@ -58,7 +58,7 @@ func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> S
 
     return String(localized: .triggerStateNext(time: next.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))))
   case .file(let target): return String(localized: .triggerStateWatching(name: target.lastPathComponent))
-  case .manual, .attachments, nil: return String(localized: .triggerStateManual)
+  case .manual, nil: return String(localized: .triggerStateManual)
   }
 }
 
@@ -73,7 +73,7 @@ extension TriggerItem {
     switch file?.event {
     case .schedule: mark.symbol = "clock"
     case .file: mark.symbol = "folder"
-    case .manual, .attachments, nil: break
+    case .manual, nil: break
     }
 
     // An armed schedule's clock fills its ring as its next run nears.

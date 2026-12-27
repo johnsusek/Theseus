@@ -14,11 +14,11 @@ package struct ProjectLibrary {
   }
 }
 
-/// An item as the Projects window lists it, with the project whose folder or notes hold it; nil for one in the applet library.
+/// An item as the Projects window lists it, with the project whose folder or notes hold it.
 package struct ListedLibraryItem: Equatable {
   package let item: Library.Item
-  package let projectPath: URL?
-  package let projectName: String?
+  package let projectPath: URL
+  package let projectName: String
 
   package var folder: URL { item.folder }
   package var name: String { item.manifest.name }
@@ -53,31 +53,28 @@ package struct LibraryOrder: Codable, Equatable {
   }
 }
 
-/// Every item once: the applet library's, which belong to no project, then each project's. One that a project nested in another also
-/// finds belongs to the deeper project.
-package func listedLibraryItems(_ projects: [ProjectLibrary], appletLibrary: [Library.Item]) -> [ListedLibraryItem] {
+/// Every item once. One that a project nested in another also finds belongs to the deeper project.
+package func listedLibraryItems(_ projects: [ProjectLibrary]) -> [ListedLibraryItem] {
   var seen: Set<String> = []
   let deepestFirst = projects.sorted { ($0.path.standardizedFileURL.path.count, $0.path.path) > ($1.path.standardizedFileURL.path.count, $1.path.path) }
-  let fromLibrary = appletLibrary.filter { seen.insert($0.folder.standardizedFileURL.path).inserted }.map { ListedLibraryItem(item: $0, projectPath: nil, projectName: nil) }
-  let fromProjects = deepestFirst.flatMap { project in
+
+  return deepestFirst.flatMap { project in
     project.items.filter { seen.insert($0.folder.standardizedFileURL.path).inserted }.map { ListedLibraryItem(item: $0, projectPath: project.path, projectName: project.name) }
   }
-
-  return fromLibrary + fromProjects
 }
 
 /// The items whose name or project contains `query`, in `order`; ties go by name, then folder. `updated` holds when each folder
-/// last changed, by path; a folder without a date sorts as the oldest. Applet library items sort before every project, and applets before artifacts.
+/// last changed, by path; a folder without a date sorts as the oldest. Applets sort before artifacts.
 package func libraryRows(_ all: [ListedLibraryItem], matching query: String, order: LibraryOrder, updated: [String: Date]) -> [ListedLibraryItem] {
   let query = query.trimmingCharacters(in: .whitespaces)
   let found = query.isEmpty ? all : all.filter { listed in
-    [listed.name, listed.projectName ?? ""].contains { $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    [listed.name, listed.projectName].contains { $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
   }
 
   func primary(_ left: ListedLibraryItem, _ right: ListedLibraryItem) -> ComparisonResult {
     switch order.column {
     case .name: return left.name.localizedStandardCompare(right.name)
-    case .project: return (left.projectName ?? "").localizedStandardCompare(right.projectName ?? "")
+    case .project: return left.projectName.localizedStandardCompare(right.projectName)
     case .kind: return left.item.isApplet == right.item.isApplet ? .orderedSame : left.item.isApplet ? .orderedAscending : .orderedDescending
     case .updated:
       let leftDate = updated[left.key] ?? .distantPast

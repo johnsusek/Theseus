@@ -3,12 +3,11 @@ import Foundation
 import TheseusCore
 #endif
 
-/// What a `RecordBrowser`'s sidebar row shows: every record, the records of one group value, or the unused attachments.
+/// What a `RecordBrowser`'s sidebar row shows: every record, or the records of one group value.
 @_spi(Host)
 public enum RecordScope: Hashable, Sendable {
   case all
   case group(String)
-  case newFiles
 }
 
 /// One value of the group key and how many records hold it.
@@ -40,13 +39,12 @@ public enum RecordBrowsing {
     }
   }
 
-  /// The records `scope` holds that match `search` in the title or a text or attachment column, in `order`, then by id.
+  /// The records `scope` holds that match `search` in the title or a text column, in `order`, then by id.
   public static func rows<Record>(_ records: [Record], scope: RecordScope, group: KeyPath<Record, String>?, search: String, title: KeyPath<Record, String>, columns: [Column<Record>], order: [RecordOrder<Record>]) -> [Record] {
     let terms = search.split(whereSeparator: \.isWhitespace).map(String.init)
     let found = records.filter { record in
       switch scope {
       case .all: break
-      case .newFiles: return false
       case .group(let name): guard let group, record[keyPath: group] == name else { return false }
       }
 
@@ -69,7 +67,4 @@ public enum RecordBrowsing {
 
   /// The ids of the records Claude made as samples, which start `sample-`.
   public static func samples<Record: AppletRecord>(_ records: [Record]) -> [String] { records.map(\.id).filter { $0.hasPrefix(samplePrefix) } }
-
-  /// The attachments no record or data file holds.
-  public static func unused(_ attachments: [TheseusAttachment]) -> [TheseusAttachment] { attachments.filter(\.isUnused) }
 }

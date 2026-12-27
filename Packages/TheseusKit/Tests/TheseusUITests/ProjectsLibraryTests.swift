@@ -7,27 +7,18 @@ struct ProjectsLibraryTests {
   /// A web artifact named `name` in a folder that need not exist.
   func page(_ name: String, at path: String) -> Library.Item { Library.Item(folder: URL(filePath: path, directoryHint: .isDirectory), manifest: .init(name: name)) }
 
-  func listed(_ name: String, at path: String, project: String? = nil) -> ListedLibraryItem {
-    ListedLibraryItem(item: page(name, at: path), projectPath: project.map { URL(filePath: "/tmp/\($0)", directoryHint: .isDirectory) }, projectName: project)
+  func listed(_ name: String, at path: String, project: String = "Home") -> ListedLibraryItem {
+    ListedLibraryItem(item: page(name, at: path), projectPath: URL(filePath: "/tmp/\(project)", directoryHint: .isDirectory), projectName: project)
   }
 
   @Test func listsEachItemOnceUnderTheDeepestProject() {
     let shared = page("Shared", at: "/tmp/outer/inner/shared")
     let outer = ProjectLibrary(path: URL(filePath: "/tmp/outer"), name: "outer", items: [page("Top", at: "/tmp/outer/top"), shared])
     let inner = ProjectLibrary(path: URL(filePath: "/tmp/outer/inner"), name: "inner", items: [shared])
-    let library = page("Burn", at: "/tmp/library/burn/app")
-    let found = listedLibraryItems([outer, inner], appletLibrary: [library])
+    let found = listedLibraryItems([outer, inner])
 
-    #expect(found.map(\.name) == ["Burn", "Shared", "Top"])
-    #expect(found.map(\.projectName) == [nil, "inner", "outer"])
-  }
-
-  @Test func appletLibraryItemsBelongToNoProject() {
-    let library = page("Burn", at: "/tmp/home/burn")
-    let found = listedLibraryItems([ProjectLibrary(path: URL(filePath: "/tmp/home"), name: "home", items: [library])], appletLibrary: [library])
-
-    #expect(found.count == 1)
-    #expect(found.first?.projectPath == nil)
+    #expect(found.map(\.name) == ["Shared", "Top"])
+    #expect(found.map(\.projectName) == ["inner", "outer"])
   }
 
   @Test func findsByNameOrProject() {
@@ -42,7 +33,7 @@ struct ProjectsLibraryTests {
 
   @Test func ordersByTheClickedColumn() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
-    let all = [listed("b", at: "/tmp/p/b", project: "Zeta"), listed("a", at: "/tmp/p/a", project: "Alpha"), listed("c", at: "/tmp/p/c")]
+    let all = [listed("b", at: "/tmp/p/b", project: "Zeta"), listed("a", at: "/tmp/p/a", project: "Alpha"), listed("c", at: "/tmp/p/c", project: "Aardvark")]
     let updated = ["/tmp/p/a": now.addingTimeInterval(-60), "/tmp/p/b": now]
     let rows = { (column: LibraryColumn, ascending: Bool) in libraryRows(all, matching: "", order: LibraryOrder(column: column, ascending: ascending), updated: updated).map(\.name) }
 
@@ -60,7 +51,7 @@ struct ProjectsLibraryTests {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
     try Data(#"{"name":"z"}"#.utf8).write(to: folder.appending(path: "applet.json"))
 
-    let applet = ListedLibraryItem(item: Library.Item(folder: folder, manifest: .init(name: "z")), projectPath: nil, projectName: nil)
+    let applet = ListedLibraryItem(item: Library.Item(folder: folder, manifest: .init(name: "z")), projectPath: URL(filePath: "/tmp/Home", directoryHint: .isDirectory), projectName: "Home")
     let all = [listed("a", at: "/tmp/p/a"), applet]
 
     #expect(applet.item.isApplet)

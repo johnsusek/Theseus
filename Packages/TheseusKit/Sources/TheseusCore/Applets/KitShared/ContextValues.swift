@@ -14,15 +14,9 @@ public enum ContextRequest: Codable, Sendable {
   case open(URL)
   /// Opens the applet's own Viewer tab with this mount id.
   case openTab(String)
-  /// Opens the applet's window with this mount id.
-  case openWindow(String)
   /// Asks Claude a short question with no tools; needs ``AppletCapability/ask``.
   case ask(String)
   /// Puts text on the clipboard.
   case copy(String)
-  /// JPEG data of an applet's attachment, at most `size` pixels on the long edge.
-  case thumbnail(path: String, size: Int)
-  /// Moves the attachment at this path to the Trash.
-  case trashAttachment(String)
 }
 

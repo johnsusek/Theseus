@@ -17,7 +17,7 @@ public protocol Applet {
   /// Makes the applet with no arguments, which is how Theseus makes `Main`.
   init()
 
-  /// The applet's Viewer tabs and windows, in the order they show.
+  /// The applet's Viewer tabs, in the order they show.
   @ContributionBuilder var body: Body { get }
 }
 

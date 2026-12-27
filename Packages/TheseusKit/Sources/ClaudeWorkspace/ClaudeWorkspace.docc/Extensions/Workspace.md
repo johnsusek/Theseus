@@ -4,7 +4,7 @@
 
 ### Creating a Workspace
 
-- ``init(recordsDirectory:projectsDirectory:sessionsDirectory:desktopSessionsDirectory:globalConfig:installation:summaryCache:customModels:scope:)``
+- ``init(recordsDirectory:projectsDirectory:sessionsDirectory:desktopSessionsDirectory:globalConfig:installation:summaryCache:customModels:)``
 - ``projectsDirectory``
 - ``sessionsDirectory``
 - ``desktopSessionsDirectory``
@@ -31,8 +31,6 @@
 - ``start(in:parent:folderId:settings:customModel:configure:authorize:)``
 - ``open(_:configure:authorize:)``
 - ``fork(_:at:in:configure:authorize:)``
-- ``forkLatest(transcript:in:settings:configure:authorize:)``
-- ``transcriptFile(of:)``
 - ``rewind(_:to:replacing:configure:authorize:)``
 - ``showBranch(_:holding:)``
 - ``close(_:)``
@@ -46,7 +44,6 @@
 - ``authorizeLaunch``
 - ``hostServers``
 - ``appendSystemPrompt``
-- ``confinement``
 - ``promptSuggestions``
 
 ### History

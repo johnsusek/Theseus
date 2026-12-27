@@ -3,7 +3,7 @@ import ExtensionKit
 import SwiftUI
 @_spi(Host) import TheseusAppletKit
 
-/// One sandboxed applet runner. Theseus connects to it to load builds and show the applet's tabs and windows as remote scenes.
+/// One sandboxed applet runner. Theseus connects to it to load builds and show the applet's tabs as remote scenes.
 @main
 struct RunnerExtension: AppExtension {
   var configuration: AppExtensionSceneConfiguration {
@@ -20,7 +20,7 @@ struct RunnerExtension: AppExtension {
   }
 }
 
-/// A scene for every id Theseus names, since an id carries the applet and the tab or window it shows. Declared scenes have fixed ids, so this makes
+/// A scene for every id Theseus names, since an id carries the applet and the tab it shows. Declared scenes have fixed ids, so this makes
 /// them through `_makeScene(with:)`, the one requirement that sees the id.
 struct TabScenes: AppExtensionScene {
   var body: Never { fatalError("TabScenes makes its scenes by id") }
@@ -32,8 +32,7 @@ struct TabScenes: AppExtensionScene {
   }
 }
 
-/// The newest build's view for one tab or window, with the applet's context in its window, which an applet that has not loaded yet
-/// leaves empty.
+/// The newest build's view for one tab, with the applet's context in its window, which an applet that has not loaded yet leaves empty.
 struct TabRoot: View {
   let scene: RunnerScene
 
@@ -43,11 +42,11 @@ struct TabRoot: View {
   }
 
   @ViewBuilder private var view: some View {
-    if let running = Runner.shared.applets[scene.applet], let content = running.content(for: scene) {
+    if let running = Runner.shared.applets[scene.applet], let tab = running.tabs.first(where: { $0.mount.id == scene.item }) {
       let context = Runner.shared.context(for: scene.applet, window: scene.window)
 
       // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.
-      content
+      tab.content()
         .environment(\.theseus, context)
         .environment(\.openURL, OpenURLAction { url in
           context.open(url)

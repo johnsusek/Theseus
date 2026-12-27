@@ -10,7 +10,7 @@ The Activity panel lists each turn's prompts, edits and pages, and the Memories 
 
 ![A conversation waiting on a question about rounding, with the Activity panel listing recent edits and the Memories sidebar](docs/screenshots/activity.png)
 
-Applets written in Swift run as native views in the Viewer or as Mac apps in the Dock, and the Library sidebar lists every applet and web artifact in the project.
+Applets written in Swift run as native views in the Viewer, and the Library sidebar lists every applet and web artifact in the project.
 
 ![The Library sidebar with Recipe Scaler selected, and its servings stepper and scaled ingredient list in the Viewer](docs/screenshots/artifacts.png)
 
@@ -68,7 +68,7 @@ These additional packages were written to support Theseus.
 | Target | Folder | Role |
 | --- | --- | --- |
 | Theseus.app | `App/` | App delegate and app-wide strings over the TheseusApp library |
-| TheseusAgent | `Agent/` | Launch agent that runs triggers and the applets in the Dock, collects stats and probes usage |
+| TheseusAgent | `Agent/` | Launch agent that runs triggers, collects stats and probes usage |
 | TheseusWidgets | `DesktopWidgets/` | Desktop widgets drawn from `StatsSnapshot` |
 | TheseusRunner1 to 8 | `Runner/` | Sandboxed processes for applets, one applet each |
 | TheseusAppletKit | `Packages/TheseusKit/Sources/TheseusAppletKit/` | Framework that applets import |

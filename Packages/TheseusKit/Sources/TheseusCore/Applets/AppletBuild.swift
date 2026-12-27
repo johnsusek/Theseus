@@ -14,7 +14,7 @@ public enum AppletBuildResult: Equatable, Sendable {
   /// Neither the Command Line Tools nor Xcode is installed.
   case toolsMissing
 
-  /// What a tab or window says while the developer tools are missing.
+  /// What a tab says while the developer tools are missing.
   public static let toolsMissingTitle = String(localized: .appletToolsMissingTitle)
   public static let toolsMissingDetail = String(localized: .appletToolsMissingDetail)
   /// What Claude's tools say while the developer tools are missing.
@@ -248,7 +248,7 @@ public final class AppletBuild {
 /// builds loaded into the runner share a module name or a file.
 @MainActor
 public final class AppletBuilds {
-  /// The module cache Theseus and its agent share.
+  /// The module cache every applet build shares.
   public static let moduleCache = AppPaths.caches.appending(path: "AppletModules", directoryHint: .isDirectory)
 
   let sdk: AppletSDK

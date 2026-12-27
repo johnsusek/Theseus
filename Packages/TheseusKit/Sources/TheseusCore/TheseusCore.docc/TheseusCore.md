@@ -12,7 +12,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - Search: the Core Spotlight index of transcripts, artifacts and triggers, and the queries and result groups the search field shows.
 - Claude's setup: instruction files, skills, plugins, MCP servers, hooks and permission rules read from the CLI's files, and the problems Doctor finds in them.
 - Files: git status and ignore rules, file search, and FSEvents tree watching for a project's Files list.
-- Applets and artifacts: applet builds, grants, data files and requests, Dock applets and applet links, local artifacts, and the dev servers from `launch.json`.
+- Applets and artifacts: applet builds, grants, data files and requests, local artifacts, and the dev servers from `launch.json`.
 
 ## Topics
 
@@ -223,38 +223,18 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``AppletCapability``
 - ``AppletDecisions``
 - ``AppletApproval``
-- ``AppletConfinement``
-- ``AppletVersions``
 - ``AppletTint``
 - ``MountAddress``
 - ``Mount``
 
-### Applet Data and Attachments
+### Applet Data
 
-- ``AppletDataTools``
-- ``DataScript``
 - ``AppletConvert``
-- ``AppletAttachments``
-- ``AttachmentRunQueue``
 - ``AppletLoadReport``
 
 ### Applet Requests
 
 - ``ContextRequest``
-- ``TheseusAttachment``
-
-### Dock Applets
-
-- ``AppletBundle``
-- ``AddToDock``
-- ``ShownApplets``
-
-### Applet Links
-
-- ``AppletLink``
-- ``AppletSource``
-- ``AppletDownload``
-- ``AppletImport``
 
 ### Library
 

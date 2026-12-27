@@ -171,10 +171,4 @@ final class HistoryStore {
 
   @concurrent
   static func history(of file: URL, through messageId: String) async throws -> Transcript { try TranscriptHistoryReader.read(file, through: messageId) }
-
-  @concurrent
-  static func latestHistory(of file: URL) async throws -> Transcript {
-    var reader = TranscriptHistoryReader()
-    return try reader.read(file, leavesLastTurnOpen: false, keepsAgentsActive: false) ?? Transcript()
-  }
 }

@@ -24,14 +24,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   private let viewMenus = ViewMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private lazy var bookmarkMenus = BookmarksMenuDelegate(services: services)
-  private lazy var appletMenus = OpenAppletMenuDelegate(services: services)
   private lazy var settings = SettingsWindowController(services: services)
   private lazy var projectsWindow = ProjectsWindowController(services: services)
 
   override init() {
     let modelServers = ModelServerCatalog()
-    // The applets in the Dock have their conversations in the agent, which lists only theirs.
-    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), customModels: modelServers, scope: .outsideLibrary)
+    workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), customModels: modelServers)
     services = AppServices(workspace: workspace, modelServers: modelServers)
     notifications = AppNotifications(services: services)
     quit = QuitCoordinator(services: services)
@@ -47,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     NSWindow.allowsAutomaticWindowTabbing = false
     let checkForUpdates = NSMenuItem(title: String(localized: .menuAppCheckForUpdates), action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
     checkForUpdates.target = updater
-    NSApp.mainMenu = makeMainMenu(checkForUpdates: checkForUpdates, recentMenus: self, appletMenus: appletMenus, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
+    NSApp.mainMenu = makeMainMenu(checkForUpdates: checkForUpdates, recentMenus: self, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
     // The delegate must be set before launch finishes, or a notification click that launched the app is dropped. Creating the
     // center checks the app's signature on the main thread, which Security flags, but a later set would lose that click.
     UNUserNotificationCenter.current().delegate = notifications
@@ -62,7 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     // Claude's own saves keep the vouch of the library items the user lets Claude read and control.
     workspace.onFileWritten = { [unowned services] file in services.applets.trust.sessionWrote(file) }
     services.triggers.start()
-    services.appletProcesses.start(triggers: services.triggers)
     notifications.start()
     services.headGestures.start()
 
@@ -159,18 +156,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     return false
   }
 
-  /// Applet links install or open an applet once the first scan is done; folders open a conversation.
+  /// Folders open a conversation.
   func application(_ application: NSApplication, open urls: [URL]) {
-    let links = urls.filter { $0.scheme == AppletLink.scheme }
-
-    if !links.isEmpty {
-      Task {
-        await firstScan.value
-
-        for link in links { await services.appletInstaller.open(link) }
-      }
-    }
-
     let folders = urls.filter { $0.isFileURL && $0.hasDirectoryPath }
     guard !folders.isEmpty else { return }
 
@@ -258,10 +245,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   @objc func togglePromptSuggestions(_ sender: Any?) { GeneralSettings.shared.promptSuggestions.toggle() }
 
   @objc func toggleSingleWindow(_ sender: Any?) { services.windows.setSingleWindow(!GeneralSettings.shared.singleWindow) }
-
-  @objc func newTheseusApplet(_ sender: Any?) { services.newTheseusApplet() }
-
-  @objc func openApplet(_ sender: NSMenuItem) { services.openApplet(sender) }
 
   @objc func togglePauseAllTriggers(_ sender: Any?) { services.triggers.togglePausedAll() }
 

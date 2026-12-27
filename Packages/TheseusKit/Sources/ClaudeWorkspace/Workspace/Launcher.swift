@@ -7,7 +7,6 @@ final class Launcher {
   var authorizeLaunch: Workspace.LaunchAuthorization = { _ in }
   var hostServers: @MainActor (Session) -> [HostServer] = { _ in [] }
   var appendSystemPrompt: String?
-  var confinement: @MainActor (URL) -> ((inout SessionOptions) -> Void)? = { _ in nil }
   var promptSuggestions = false
   var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   var onFileWritten: @MainActor (URL) -> Void = { _ in }
@@ -80,15 +79,6 @@ final class Launcher {
     }
 
     return session
-  }
-
-  /// A session in `directory` that goes on from the newest turn of the transcript at `file`, which may belong to another process's
-  /// workspace, so the fork is not recorded as one.
-  func forkLatest(transcript file: URL, in directory: URL, settings: SessionSettings, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> Session {
-    let latest = try await HistoryStore.latestHistory(of: file)
-    guard let turn = latest.turns.last, let messageId = latest.forkPoints(of: turn.id).after else { throw EngineError.forkPointMissing(messageId: "last") }
-
-    return try await fork(file, at: messageId, in: directory, settings: settings, customModel: nil, configure: configure, authorize: authorize)
   }
 
   private func fork(_ file: URL, at messageId: String, in directory: URL, settings: SessionSettings, customModel: CustomModelRef?, configure: (inout SessionOptions) -> Void, authorize: Workspace.LaunchAuthorization?) async throws -> Session {
@@ -343,11 +333,8 @@ final class Launcher {
     options.effort = session.settings.effort
     // A conversation carried over from a terminal run with `--dangerously-skip-permissions` starts in the CLI's default mode instead.
     options.permissionMode = session.settings.permissionMode == .bypassPermissions ? nil : session.settings.permissionMode
-    let confine = confinement(session.workingDirectory)
     options.appendSystemPrompt = appendSystemPrompt
-
-    if confine == nil { options.extraArguments += ProjectFolders.launchArguments(for: Workspace.project(of: session.workingDirectory, scratch: scratchDirectory)) }
-
+    options.extraArguments += ProjectFolders.launchArguments(for: Workspace.project(of: session.workingDirectory, scratch: scratchDirectory))
     options.promptSuggestions = promptSuggestions
     options.agentProgressSummaries = true
 
@@ -355,10 +342,8 @@ final class Launcher {
 
     configure(&options)
 
-    // A confined applet session has no Skill tool and reads only its folder; its guide carries the applet rules instead.
-    if confine == nil, options.environment["CLAUDE_CODE_SIMPLE"] != "1" { TheseusPlugin.add(to: &options) }
+    if options.environment["CLAUDE_CODE_SIMPLE"] != "1" { TheseusPlugin.add(to: &options) }
 
-    confine?(&options)
     return options
   }
 

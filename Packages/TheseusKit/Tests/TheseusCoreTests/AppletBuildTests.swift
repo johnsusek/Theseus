@@ -19,7 +19,7 @@ import Testing
   private let main = "import TheseusAppletKit\n\nstruct Main: Applet {\n  init() {}\n}\n"
 
   @Test func sourcesIncludeSubfoldersInPathOrderButNotBuildOutput() throws {
-    let folder = try folder(["Main.swift": main, "Shared/Row.swift": "", "Shared/Deep/Cell.swift": "", "data/Kept.swift": "", "build/Old.swift": "", "attachments/Dropped.swift": "", "README.md": ""])
+    let folder = try folder(["Main.swift": main, "Shared/Row.swift": "", "Shared/Deep/Cell.swift": "", "data/Kept.swift": "", "build/Old.swift": "", "README.md": ""])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let root = folder.standardizedFileURL.path
@@ -77,7 +77,7 @@ import Testing
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let file = LibraryRegistry.file(in: folder)
-    let decisions = AppletDecisions(library: folder)
+    let decisions = AppletDecisions(directory: folder)
     let existing = folder.appending(path: "first")
     let added = folder.appending(path: "added")
     let before = try Data(contentsOf: file.url)
@@ -108,7 +108,7 @@ import Testing
     let itemFolder = folder.appending(path: "first")
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
     try file.write(.init(entries: [itemFolder.path: .init(manifestHash: Library.Item.hash(manifest))]))
-    let decisions = AppletDecisions(library: folder)
+    let decisions = AppletDecisions(directory: folder)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
     #expect(!decisions.edit(stopping: itemFolder.path) { _ in })
@@ -132,7 +132,7 @@ import Testing
     let itemFolder = Library.Item.canonicalFolder(folder.appending(path: "first", directoryHint: .isDirectory))
     let manifest = Data(text.utf8)
     try file.write(.init(entries: [LibraryRegistry.key(for: itemFolder): .init(manifestHash: Library.Item.hash(manifest))]))
-    let decisions = AppletDecisions(library: folder)
+    let decisions = AppletDecisions(directory: folder)
 
     let key = LibraryRegistry.key(for: itemFolder)
     #expect(decisions.approval(of: itemFolder) == .on)
@@ -142,7 +142,7 @@ import Testing
     #expect(!decisions.mayServe(itemFolder))
     #expect(decisions.edit { _ in })
     #expect(try #require(try file.read()).approval(of: itemFolder, manifest: manifest) == .on)
-    #expect(AppletDecisions(library: folder).approval(of: itemFolder) == .on)
+    #expect(AppletDecisions(directory: folder).approval(of: itemFolder) == .on)
 
     decisions.clearCrash(at: key)
     #expect(decisions.approval(of: itemFolder) == .on)

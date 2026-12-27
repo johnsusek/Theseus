@@ -32,8 +32,6 @@ public final class AppServices {
   public private(set) lazy var favoritePrompts = FavoritePrompts(directory: AppPaths.support)
   public private(set) lazy var applets = AppletRuntime(services: self)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(runtime: applets)
-  public let appletProcesses = AppletProcesses()
-  public private(set) lazy var appletInstaller = AppletInstaller(runtime: applets) { [unowned self] in windows.all }
   public private(set) lazy var search = Search(services: self)
   public private(set) lazy var headGestures = HeadGestureMonitor(workspace: workspace)
   private var projectFiles: [String: ProjectFiles] = [:]

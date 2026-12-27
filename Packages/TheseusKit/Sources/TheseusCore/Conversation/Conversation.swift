@@ -232,11 +232,9 @@ public final class Conversation {
           }
         }
 
-        let attachments = try await steps.importAttachments(prompt.attachments)
-
         // Recorded ahead of the send, so the echo finds its files.
-        attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid, in: session.id)
-        try await live.send(PromptAttachment.blocks(text: prompt.text, attachments: attachments, base: folder), uuid: prompt.uuid)
+        attachedPaths.record(PromptAttachment.paths(of: prompt.attachments, base: folder), for: prompt.uuid, in: session.id)
+        try await live.send(PromptAttachment.blocks(text: prompt.text, attachments: prompt.attachments, base: folder), uuid: prompt.uuid)
         hasSent = true
       } catch {
         // A conversation that was not taken back still has the turn to edit.

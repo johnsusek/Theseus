@@ -2,20 +2,17 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// A project window's Library list: the folders in the project with an `artifact.json` or `applet.json`, and the applet library's applets, artifacts
+/// A project window's Library list: the folders in the project with an `artifact.json` or `applet.json`, artifacts
 /// under Artifacts and applets under Applets, narrowed by the filter text, the bookmarked ones first under Bookmarks. It draws as icons
 /// or rows, as the window's choice says, and a double click or Return shows one in the Viewer. The rows' selection is the list's in
 /// both, so the grid's follows it.
 final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("libraryItem")
   var onSelect: (Library.Item) -> Void = { _ in }
-  /// The applets in the applet library, which every project lists; reading them follows their changes.
-  var appletLibrary: () -> [Library.Item] = { [] }
   private let discovery: ProjectFiles
   private var project: URL { discovery.project }
   /// Nil until the first search finishes.
   private var all: [Library.Item]?
-  private var appletLibraryItems: [Library.Item] = []
   /// The window's state, whose sidebar choices hold the list's style.
   private unowned let window: ProjectWindowState
   private let grid = LibraryGrid()
@@ -150,12 +147,10 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
       guard let self else { return }
 
       let found = discovery.libraryItems
-      let foundLibrary = appletLibrary()
-      guard all != found || appletLibraryItems != foundLibrary else { return }
+      guard all != found else { return }
 
       all = found
-      appletLibraryItems = foundLibrary
-      showsEmpty = found?.isEmpty == true && foundLibrary.isEmpty
+      showsEmpty = found?.isEmpty == true
       relist()
     }
     followLinks(activation)
@@ -176,9 +171,9 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
     grid.show(bookmarking(sections()), selected: selectedFolder)
   }
 
-  /// The project's and the applet library's items the filter text matches, artifacts under Artifacts, then applets under Applets.
+  /// The project's items the filter text matches, artifacts under Artifacts, then applets under Applets.
   override func sections() -> [Section] {
-    let found = libraryItems((all ?? []) + appletLibraryItems, matching: query)
+    let found = libraryItems(all ?? [], matching: query)
     return [Section(String(localized: .sidebarArtifacts), rows: found.filter { !$0.isApplet }), Section(String(localized: .sidebarApplets), rows: found.filter(\.isApplet))]
   }
 

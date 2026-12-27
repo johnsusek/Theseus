@@ -3,8 +3,7 @@ import TheseusStorage
 
 /// Holds the registry and publishes only saved decisions. A registry file that does not read denies every query until it reads
 /// again. A failed stop remains in force for this launch and is included in the next save. A crash is never saved, so an applet that
-/// crashed runs again after a relaunch. Theseus and its agent each hold one and both edit the file, so a query reads the file again
-/// when it changed on disk, and an edit holds a lock beside it from its read to its save.
+/// crashed runs again after a relaunch.
 @MainActor
 public final class AppletDecisions {
   private var stored: StoredValue<LibraryRegistry>
@@ -13,29 +12,15 @@ public final class AppletDecisions {
   private var crashes: Set<String> = []
   /// Why the registry last failed to read or save, nil once it reads and saves again.
   public private(set) var failure: String?
-  /// The file as it was when last read or saved: its number, size and modification time, empty while it is missing.
-  private var stamp: String
 
-  /// Reads the registry file in `library`.
-  public init(library: URL) {
-    stored = StoredValue(LibraryRegistry.file(in: library), default: LibraryRegistry())
-    stamp = Self.stamp(of: stored.file.url)
+  /// Reads the registry file in `directory`.
+  public init(directory: URL) {
+    stored = StoredValue(LibraryRegistry.file(in: directory), default: LibraryRegistry())
     noteRead(wasUnreadable: false)
   }
 
-  private static func stamp(of file: URL) -> String {
-    var info = stat()
-    guard stat(file.path, &info) == 0 else { return "" }
-
-    return "\(info.st_ino) \(info.st_size) \(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)"
-  }
-
-  /// The registry as it is on disk now, nil while its file does not read, so nothing is granted from a registry that may be out of date.
-  public var readable: LibraryRegistry? {
-    if Self.stamp(of: stored.file.url) != stamp { refresh() }
-
-    return stored.readError == nil ? stored.value : nil
-  }
+  /// The registry as last read, nil while its file does not read, so nothing is granted from a registry that may be out of date.
+  public var readable: LibraryRegistry? { stored.readError == nil ? stored.value : nil }
 
   /// The registry to judge `folder` by: nil while the applet is stopped in this launch or the registry does not read.
   private func registry(for folder: URL) -> LibraryRegistry? {
@@ -67,8 +52,9 @@ public final class AppletDecisions {
   /// What an `ask` from `folder` on `date` would come to, judged on the registry as last read without saving anything, so only a call
   /// that will count goes on to an edit. Throws the registry's notice while it does not read.
   public func askOutcome(by folder: URL, on date: Date) throws -> LibraryRegistry.AskOutcome {
-    guard var registry = readable else { throw ToolFailure(notice ?? stored.readError?.localizedDescription ?? "") }
+    if let error = stored.readError { throw ToolFailure(notice ?? error.localizedDescription) }
 
+    var registry = stored.value
     return registry.spendAsk(by: folder, on: date)
   }
 
@@ -77,7 +63,6 @@ public final class AppletDecisions {
   public func refresh() -> Bool {
     let wasUnreadable = stored.readError != nil
 
-    stamp = Self.stamp(of: stored.file.url)
     stored.reload()
     return noteRead(wasUnreadable: wasUnreadable)
   }
@@ -95,28 +80,12 @@ public final class AppletDecisions {
     return false
   }
 
-  /// Applies `change` to the registry as it is on disk and saves it, under a lock shared with the other process. Returns whether the
-  /// read and save worked.
+  /// Applies `change` to the registry as it is on disk and saves it. Returns whether the read and save worked.
   ///
   /// `stop` names a registry key to turn off. It stays off for this launch even when the save fails, and later edits save it.
   @discardableResult
   public func edit(stopping stop: String? = nil, _ change: (inout LibraryRegistry) -> Void) -> Bool {
     if let stop { pendingStops.insert(stop) }
-
-    let file = stored.file.url
-    let lock: Int32
-
-    do {
-      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      lock = open(file.path + ".lock", O_CREAT | O_RDWR, 0o600)
-      guard lock >= 0, flock(lock, LOCK_EX) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-    } catch {
-      failure = String(localized: .appletRegistrySave(path: file.path, reason: error.localizedDescription))
-      return false
-    }
-
-    // Closing the file releases the lock.
-    defer { close(lock) }
 
     guard refresh() else { return false }
 
@@ -129,16 +98,13 @@ public final class AppletDecisions {
     change(&next)
 
     do {
-      if next != stored.value {
-        try stored.save(next)
-        stamp = Self.stamp(of: file)
-      }
+      if next != stored.value { try stored.save(next) }
 
       pendingStops = []
       failure = nil
       return true
     } catch {
-      failure = String(localized: .appletRegistrySave(path: file.path, reason: error.localizedDescription))
+      failure = String(localized: .appletRegistrySave(path: stored.file.url.path, reason: error.localizedDescription))
       return false
     }
   }

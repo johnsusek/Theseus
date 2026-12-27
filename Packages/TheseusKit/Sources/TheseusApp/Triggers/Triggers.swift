@@ -35,7 +35,6 @@ public final class Triggers {
   private var revision = 0
   @ObservationIgnored private var cache: [String: (revision: Int, definitions: [ProjectTrigger], items: [TriggerItem])] = [:]
   @ObservationIgnored private let agent = SMAppService.agent(plistName: "net.johnsolo.Theseus.agent.plist")
-  @ObservationIgnored private var registration: Task<Void, Never>?
   /// Trigger files already announced, so each new one notifies once.
   @ObservationIgnored private var noticed = Set(UserDefaults.standard.stringArray(forKey: "NoticedTriggers") ?? []) {
     didSet { UserDefaults.standard.set(Array(noticed), forKey: "NoticedTriggers") }
@@ -48,7 +47,7 @@ public final class Triggers {
 
   /// Registers the agent, which macOS may hold for approval in Login Items, and follows the shared folder.
   public func start() {
-    registration = Task { await registerAgent(again: false) }
+    Task { await registerAgent() }
 
     do {
       try FileManager.default.createDirectory(at: store.runsFolder, withIntermediateDirectories: true)
@@ -66,26 +65,16 @@ public final class Triggers {
     }
   }
 
-  /// Waits for the launch's registration. The agent is gone while it runs, and asking launchd to restart the agent in the middle of it
-  /// leaves a job launchd can never start.
-  func agentRegistered() async { await registration?.value }
-
-  /// Registers the agent from nothing, for one launchd holds but cannot start. Ends the agent's turns.
-  func registerAgentAgain() async {
-    await registration?.value
-    await registerAgent(again: true)
-  }
-
-  /// launchd keeps a registered agent's old plist, so after the bundled plist changes, such as gaining the applets' Mach services, the
-  /// agent is unregistered before it registers again.
-  private func registerAgent(again: Bool) async {
+  /// launchd keeps a registered agent's old plist, so after the bundled plist changes the agent is unregistered before it registers
+  /// again.
+  private func registerAgent() async {
     let plist = Bundle.main.bundleURL.appending(path: "Contents/Library/LaunchAgents/net.johnsolo.Theseus.agent.plist")
     let key = "RegisteredAgentPlist"
 
     do {
       let hash = SHA256.hash(data: try Data(contentsOf: plist)).map { String(format: "%02x", $0) }.joined()
 
-      if agent.status == .enabled, again || UserDefaults.standard.string(forKey: key) != hash {
+      if agent.status == .enabled, UserDefaults.standard.string(forKey: key) != hash {
         try await agent.unregister()
         log.notice("Trigger agent unregistered to register again")
       }
@@ -157,10 +146,9 @@ public final class Triggers {
   }
 
   /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it
-  /// opens the approval sheet. Files deleted from the project leave the announced list. An app's triggers show a card in its panel
-  /// instead.
+  /// opens the approval sheet. Files deleted from the project leave the announced list.
   func announceNew(in files: ProjectFiles) {
-    guard registryError == nil, !Library.isInAppletLibrary(files.project), let triggers = files.triggers else { return }
+    guard registryError == nil, let triggers = files.triggers else { return }
 
     let folder = TriggerFile.folder(in: files.project).path + "/"
     let present = Set(triggers.map(\.path))

@@ -61,7 +61,7 @@ targets:
           mkdir -p "$sdk"
           cp -R "$BUILT_PRODUCTS_DIR/TheseusAppletKit.framework/Versions/A/Modules/TheseusAppletKit.swiftmodule" "$sdk/"
     dependencies:
-      # The agent is a helper app, so its panels take typing while an applet stays the active app.
+      # The agent is a helper app, so its notifications carry Theseus's name and icon.
       - target: TheseusAgent
         embed: true
         copy:
@@ -70,13 +70,6 @@ targets:
       - target: TheseusWidgets
       - target: TheseusAppletKit
         embed: true
-      - target: TheseusAppletShell
-        embed: true
-      # Each applet's bundle gets a copy, signed there ad hoc.
-      - target: AppletStub
-        embed: true
-        copy:
-          destination: resources
       - target: TheseusRunner1
       - target: TheseusRunner2
       - target: TheseusRunner3
@@ -126,11 +119,6 @@ targets:
         NSLocalNetworkUsageDescription: Theseus connects to model servers on your local network, such as LM Studio.
         # The nod setting in Settings > General reads head motion from AirPods while a permission request waits.
         NSMotionUsageDescription: Head motion from your AirPods lets a nod allow a permission request and a shake deny it.
-        # applet://<host>/<repository>/<path> links open a shared applet's approval page.
-        CFBundleURLTypes:
-          - CFBundleURLName: net.johnsolo.Theseus.applet-link
-            CFBundleURLSchemes:
-              - applet
         CFBundleDocumentTypes:
           - CFBundleTypeName: Folder
             CFBundleTypeRole: Viewer
@@ -141,7 +129,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  # Runs approved triggers, the applets in the Dock and their Claude conversations while Theseus is open or quit. It is a helper app in
+  # Runs approved triggers and collects usage while Theseus is open or quit. It is a helper app in
   # Theseus.app/Contents/Library/LoginItems, with Theseus's name and icon.
   TheseusAgent:
     type: application
@@ -153,8 +141,6 @@ targets:
           - "*.entitlements"
       - path: App/AppIcon.icon
     dependencies:
-      - package: TheseusKit
-        product: AppletConversations
       - package: TheseusKit
         product: ClaudeWorkspace
       - package: TheseusKit
@@ -202,39 +188,6 @@ targets:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppletKit
-        SKIP_INSTALL: YES
-  # An applet bundle's executable. It loads the shell from the Theseus named in its Info.plist and depends on nothing else.
-  AppletStub:
-    type: tool
-    platform: macOS
-    sources: [AppletStub]
-    settings:
-      base:
-        PRODUCT_NAME: AppletStub
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppletStub
-        SKIP_INSTALL: YES
-  # Runs an applet in its own process, loaded by the stub. It is the runner with windows and a menu bar in place of ExtensionKit scenes, and
-  # finds the kit beside it in Theseus's Frameworks folder.
-  TheseusAppletShell:
-    type: framework
-    platform: macOS
-    sources:
-      - path: AppletShell
-      - path: Runner/Sources/Runner.swift
-      - path: Runner/Sources/Container.swift
-      - path: Runner/Sources/AppletSaveStatus.swift
-      - path: Runner/Sources/Tools
-      - path: Packages/TheseusKit/Sources/TheseusCore/Applets/RunnerShared
-      - path: Runner/Resources
-        buildPhase: resources
-    dependencies:
-      - target: TheseusAppletKit
-        embed: false
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppletShell
-        LD_RUNPATH_SEARCH_PATHS: "@loader_path/../../.."
         SKIP_INSTALL: YES
   # Sixteen copies of the runner, so each applet runs in a process of its own. Bundled appexes register with no step from the user.
   # Slots 1 to 8 run applets without the internet capability and have no network; 9 to 16 run those with it.

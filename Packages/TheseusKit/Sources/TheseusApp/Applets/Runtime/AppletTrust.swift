@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusStorage
 import TheseusUI
 
 /// What the user decided about each applet: whether it may run and with what grants, whether Claude may read and drive it,
@@ -11,7 +12,7 @@ public final class AppletTrust {
 
   private unowned let runtime: AppletRuntime
   private let library: Library
-  private let decisions = AppletDecisions(library: Library.appletLibrary)
+  private let decisions = AppletDecisions(directory: AppPaths.support)
 
   init(runtime: AppletRuntime, library: Library) {
     self.runtime = runtime
@@ -45,9 +46,9 @@ public final class AppletTrust {
   func grants(of folder: URL) -> AppletGrants {
     do {
       let check = try ManifestCheck(folder: folder)
-      guard decisions.mayServe(folder, check: check), let registry = decisions.readable else { return AppletGrants(declared: [:]) }
+      guard decisions.mayServe(folder, check: check) else { return AppletGrants(declared: [:]) }
 
-      return registry.appletGrants(of: folder, manifest: check.manifest) ?? check.grants
+      return check.grants
     } catch CocoaError.fileReadNoSuchFile {
       return AppletGrants(declared: [:])
     } catch {
@@ -74,11 +75,6 @@ public final class AppletTrust {
     case .unapproved:
       throw ToolFailure("\(name) waits for the user to click Open on its approval page.")
     }
-  }
-
-  /// The sources the user vouched for, while they still match the folder; nil otherwise.
-  func vouchedSources(of folder: URL) -> [String: String]? {
-    isVouched(folder) ? decisions.readable?.entries[LibraryRegistry.key(for: folder)]?.vouch : nil
   }
 
   /// The recorded applets a project window shows whose folders are still there, sorted by path.
@@ -167,12 +163,6 @@ public final class AppletTrust {
     runtime.loadedApplet(at: key)?.announce()
   }
 
-  /// Carries the user's vouch for an applet to the library folder Add to Dock moved it to.
-  func vouchForApplet(_ folder: URL, sources: [String: String]) throws {
-    let key = LibraryRegistry.key(for: folder)
-    guard editRegistry({ $0.entries[key, default: .init()].vouch = sources }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
-  }
-
   /// A Theseus session's Write, Edit, MultiEdit or NotebookEdit saved `file`, so a source of an applet the user vouched for keeps
   /// its vouch. Changes made any other way are outside edits.
   public func sessionWrote(_ file: URL) {
@@ -216,20 +206,15 @@ public final class AppletTrust {
   /// Turns off a library entry moved to the Trash and forgets its record.
   func forgetEntry(at path: String) { editRegistry(stopping: path) { $0.entries[path] = nil } }
 
-  /// Saves an edit of the registry, with `stop` turning one applet off even when the save fails. The agent then reads the registry
-  /// again for the applets in the Dock, which it runs.
+  /// Saves an edit of the registry, with `stop` turning one applet off even when the save fails.
   @discardableResult
   private func editRegistry(stopping stop: String? = nil, _ edit: (inout LibraryRegistry) -> Void) -> Bool {
-    let saved = runtime.followApprovals {
+    runtime.followApprovals {
       let saved = decisions.edit(stopping: stop, edit)
 
       if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
 
       return saved
     }
-
-    if saved { runtime.dock.registryChanged() }
-
-    return saved
   }
 }

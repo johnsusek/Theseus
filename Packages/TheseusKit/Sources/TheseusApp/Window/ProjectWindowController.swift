@@ -186,8 +186,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     container.files.actions.linkProject = project
     container.files.actions.linkTarget = sessionCommands
     container.library.onSelect = { [unowned self] item in showLibraryItem(item.folder) }
-    // Observation re-runs can call these after the window closes, so they hold the controller weakly.
-    container.library.appletLibrary = { [weak self] in self?.services.applets.libraryApplets ?? [] }
   }
 
   /// Puts the window on screen in `saved`, the frame its state holds, or at its default size when that is empty or on no screen. A
@@ -636,18 +634,6 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
   /// Registers the item so its address resolves, then shows its page, or an applet's first tab.
   func showLibraryItem(_ folder: URL) {
-    // A Dock applet runs only in its own process, so it opens there.
-    if AppletBundle.isDocked(folder) {
-      Task {
-        do {
-          try await services.appletProcesses.open(folder)
-        } catch {
-          presentError(error)
-        }
-      }
-      return
-    }
-
     guard let current else { return }
 
     do {

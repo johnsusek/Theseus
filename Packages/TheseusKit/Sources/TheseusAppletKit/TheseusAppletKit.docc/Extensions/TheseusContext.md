@@ -15,14 +15,8 @@
 ### The Applet's Own Places
 
 - ``open(tab:)``
-- ``openWindow(id:)``
 
 ### Tasks and the Console
 
 - ``task(_:)``
 - ``log(_:)``
-
-### Attachments
-
-- ``attachments``
-- ``trash(attachment:)``

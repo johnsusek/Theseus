@@ -62,13 +62,6 @@ public final class Workspace {
     set { launcher.appendSystemPrompt = newValue }
   }
 
-  /// Given a session's working directory, the closure every launch there applies to its options after `configure` has run, or nil for
-  /// an ordinary folder. A session in a folder it answers for gets none of its project's added folders.
-  public var confinement: @MainActor (URL) -> ((inout SessionOptions) -> Void)? {
-    get { launcher.confinement }
-    set { launcher.confinement = newValue }
-  }
-
   /// Whether launches ask for a suggested next prompt after each turn. Applies from a session's next start or resume.
   public var promptSuggestions: Bool {
     get { launcher.promptSuggestions }
@@ -94,15 +87,14 @@ public final class Workspace {
   }
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
-  /// `customModels` holds the servers custom-model conversations run on, read on every launch. `scope` decides which of the CLI's
-  /// sessions this workspace lists.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, globalConfig: URL = ClaudePaths.globalConfig, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, customModels: any CustomModelSource, scope: SessionScope = .everything) {
+  /// `customModels` holds the servers custom-model conversations run on, read on every launch.
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, globalConfig: URL = ClaudePaths.globalConfig, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, customModels: any CustomModelSource) {
     let projectsDirectory = projectsDirectory ?? ClaudePaths.configDirectory.appending(path: "projects")
     let sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     let desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     let scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     let records = RecordStore(directory: recordsDirectory)
-    let index = SessionIndex(scope: scope, projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
+    let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
     let history = HistoryStore(index: index)
     self.projectsDirectory = projectsDirectory
     self.sessionsDirectory = sessionsDirectory
@@ -204,15 +196,6 @@ public final class Workspace {
     try await launcher.fork(source, at: messageId, in: directory, configure: configure, authorize: authorize)
   }
 
-  /// The CLI's transcript of `session`, or of the session it was forked from when it has none yet; nil before the CLI wrote one.
-  public func transcriptFile(of session: Session) async -> URL? { await launcher.transcriptFile(of: session) }
-
-  /// Forks the conversation whose transcript is `file` after its last reply into `directory`. Throws when it has no finished turn to fork
-  /// from.
-  public func forkLatest(transcript file: URL, in directory: URL, settings: SessionSettings, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
-    try await launcher.forkLatest(transcript: file, in: directory, settings: settings, configure: configure, authorize: authorize)
-  }
-
   /// Takes the conversation back to the message `messageId`, for the prompt with the uuid `promptId` to be sent again from there. The
   /// session's process is closed, which ends its turn and its tasks, and a new one resumes at that message. The turns after it
   /// stay in the transcript, as an earlier version of the prompt that `showBranch` shows again. The message has to be on the
@@ -242,9 +225,6 @@ public final class Workspace {
   public func readOwners() async { await launcher.readOwners() }
 
   package func reconcileOwners(_ registrations: [SessionRegistration], cutOff: [String] = []) async { await launcher.reconcileOwners(registrations, cutOff: cutOff) }
-
-  /// `--resume` restores none of the session's settings, so every launch passes them again.
-  func launchOptions(for session: Session, _ configure: (inout SessionOptions) -> Void) throws -> SessionOptions { try launcher.launchOptions(for: session, configure) }
 
   // MARK: History
 

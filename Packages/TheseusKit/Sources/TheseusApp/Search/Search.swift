@@ -29,7 +29,7 @@ public final class Search {
     // back to the transcript's turns, which change with every streamed message. Changes within a second join one pass.
     keepCurrent(self, coalescing: .seconds(1)) { search in
       // A session started here gets its `transcriptFile` after its first turn may already have ended.
-      for session in search.services.workspace.listedProjects.flatMap(\.sessions) {
+      for session in search.services.workspace.projects.flatMap(\.sessions) {
         _ = (session.updatedAt, session.appTitle, session.customTitle, session.lastPrompt, session.transcriptFile, session.children)
 
         if session.agent == nil { _ = session.live?.state }
@@ -42,7 +42,7 @@ public final class Search {
   }
 
   private func updateProjectFiles() {
-    let projects = services.workspace.listedProjects.map { services.files(in: $0.path) }.sorted {
+    let projects = services.workspace.projects.map { services.files(in: $0.path) }.sorted {
       ($0.project.path.count, $0.project.path) > ($1.project.path.count, $1.project.path)
     }
     let libraryItems = projects.compactMap { project in project.libraryItems.map { (project.project, $0) } }
@@ -85,7 +85,7 @@ public final class Search {
 
       scheduled = nil
 
-      for project in services.workspace.listedProjects { services.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
+      for project in services.workspace.projects { services.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
 
       await indexer.update(sources(), libraryItems: libraryItems, triggers: triggers)
     }
@@ -99,7 +99,7 @@ public final class Search {
       }
     }
 
-    return services.workspace.listedProjects.flatMap { project in
+    return services.workspace.projects.flatMap { project in
       project.sessions.compactMap { session in
         guard session.agent == nil, let file = session.transcriptFile, session.activityState == .idle else { return nil }
 

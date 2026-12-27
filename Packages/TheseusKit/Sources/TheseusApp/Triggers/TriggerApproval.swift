@@ -102,13 +102,9 @@ final class TriggerApproval: NSObject {
       when = String(localized: .triggerApproveSchedule(time: next))
     case .file(let target): when = String(localized: .triggerApproveFile(path: target.path))
     case .manual: when = String(localized: .triggerStateManual)
-    case .attachments: when = String(localized: .triggerApproveAttachments)
     }
 
     let model = String(localized: .triggerApproveModel(model: file.model ?? String(localized: .triggerApproveDefault)))
-
-    // An applet's trigger runs confined like every conversation in the applet, so it has no permissions, tools or gate of its own.
-    if TriggerFile.isAppletTrigger(file.path) { return [when, model].joined(separator: "\n") }
 
     return [
       when,

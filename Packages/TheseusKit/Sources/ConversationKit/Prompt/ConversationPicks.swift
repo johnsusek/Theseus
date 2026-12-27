@@ -111,9 +111,6 @@ extension ConversationController {
       if mode == .auto { picks.mode = modeName(.default) }
     }
 
-    // A host can fix the mode, as an applet's panel does.
-    if !host.picksMode { picks.mode = nil }
-
     content.prompt.bar.picks = picks
   }
 

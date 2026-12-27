@@ -25,7 +25,6 @@ ClaudeWorkspace sits on top of ClaudeEngine. Its reducers fold each `Message` in
 - ``Session``
 - ``LiveSession``
 - ``SessionSettings``
-- ``SessionScope``
 - ``SessionStateStore``
 - ``WorkspaceError``
 

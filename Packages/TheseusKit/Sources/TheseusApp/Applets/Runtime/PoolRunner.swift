@@ -107,7 +107,7 @@ final class PoolRunner {
     guard let attempt = activeAttempt else { throw CancellationError() }
 
     do {
-      let data = try await connection.reply(to: call, words: .runner)
+      let data = try await connection.reply(to: call)
       try Task.checkCancellation()
       guard self.connection === connection else { throw CancellationError() }
 

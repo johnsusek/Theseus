@@ -50,40 +50,15 @@ public enum AppletSources {
   /// The module and framework every applet imports.
   public static let kitName = "TheseusAppletKit"
 
-  /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, dependencies, build output and the files the
-  /// person handed an applet are left out.
+  /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, dependencies and build output are left out.
   public static func files(in folder: URL) -> [URL] {
     var found: [URL] = []
 
-    walkTree(folder, skipping: skippedFolders.union(["attachments"])) { url in
+    walkTree(folder, skipping: skippedFolders) { url in
       if url.pathExtension == "swift" { found.append(url.standardizedFileURL) }
     }
 
     return found.sorted { $0.path < $1.path }
-  }
-
-  /// The visible folders in `parent`, sorted by name. Files beside them, such as the library's registry, are left out.
-  public static func folders(in parent: URL) -> [URL] {
-    let found: [URL]
-
-    do {
-      found = try FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
-    } catch CocoaError.fileReadNoSuchFile {
-      return []
-    } catch {
-      log.error("Applets in \(parent.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-      return []
-    }
-
-    let folders = found.filter { url in
-      do {
-        return try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
-      } catch {
-        return false
-      }
-    }
-
-    return folders.map(\.standardizedFileURL).sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
   }
 
   /// Changes whenever a file is added, removed or saved.

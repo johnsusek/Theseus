@@ -1,11 +1,9 @@
 import AppKit
-import ImageIO
 import Synchronization
 import TheseusCore
-import UniformTypeIdentifiers
 
 /// An applet's icon: a rounded tile with an SF Symbol on it, as the manifest's `icon` describes, or the gray template with a dashed
-/// outline when the manifest has no icon or a bad one. The Dock bundle's `.icns` and every list that shows the applet draw it the same way.
+/// outline when the manifest has no icon or a bad one. Every list that shows the applet draws it the same way.
 package enum AppletIcon {
   package enum Look: Hashable, Sendable {
     case tile(Tile)
@@ -39,8 +37,6 @@ package enum AppletIcon {
     var points: Double
   }
 
-  /// The icns's ten images, 16 to 512 points at 1x and 2x. ImageIO files an image under the point size its pixels and DPI give.
-  static let slots: [(pixels: Int, dpi: Double)] = [(16, 72), (32, 144), (32, 72), (64, 144), (128, 72), (256, 144), (256, 72), (512, 144), (512, 72), (1024, 144)]
   static let templateSymbol = "app.dashed"
   /// The symbol of an icon that names none.
   static let standardSymbol = "app.fill"
@@ -146,22 +142,6 @@ package enum AppletIcon {
 
     images[key] = image
     return image
-  }
-
-  package static func icns(_ look: Look) throws -> Data {
-    let data = NSMutableData()
-
-    guard let destination = CGImageDestinationCreateWithData(data as CFMutableData, UTType.icns.identifier as CFString, slots.count, nil) else { throw ToolFailure("ImageIO cannot write icns.") }
-
-    for slot in slots {
-      let properties = [kCGImagePropertyDPIWidth: slot.dpi, kCGImagePropertyDPIHeight: slot.dpi] as CFDictionary
-
-      CGImageDestinationAddImage(destination, try tile(look, pixels: slot.pixels), properties)
-    }
-
-    guard CGImageDestinationFinalize(destination) else { throw ToolFailure("ImageIO could not finish the icns.") }
-
-    return data as Data
   }
 
   static func tile(_ look: Look, pixels: Int) throws -> CGImage {

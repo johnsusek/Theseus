@@ -2,9 +2,9 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Add to Dock, Undo Send, Allow Claude, Show Source and Remove for an applet: the one a menu item names by its tab id or
-/// folder, or for the menu bar, the one the sidebar shows or the Viewer has selected. Menu bar items reach a conversation's commands
-/// through its window, beside its Viewer; the menus of a tab, a page and the Library list target them.
+/// Undo Send and Allow Claude for an applet: the one a menu item names by its tab id or folder, or for the menu bar, the one the
+/// sidebar shows or the Viewer has selected. Menu bar items reach a conversation's commands through its window, beside its Viewer;
+/// the menus of a tab, a page and the Library list target them.
 @MainActor
 final class LibraryCommands: NSObject, NSMenuItemValidation {
   private unowned let viewer: Viewer
@@ -17,12 +17,7 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
 
   /// The commands that apply to the library item in `folder`, shown on the tab `tabId` when they come from one.
   func menuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
-    let actions: [(LocalizedStringResource, Selector)] = [
-      (.appletDockMenu, #selector(addToDock(_:))),
-      (.appletMenuUndoSend, #selector(undoSend(_:))),
-      (.appletVouchAllow, #selector(vouchForApplet(_:))),
-      (.appletMenuRemove, #selector(removeApplet(_:)))
-    ]
+    let actions: [(LocalizedStringResource, Selector)] = [(.appletMenuUndoSend, #selector(undoSend(_:))), (.appletVouchAllow, #selector(vouchForApplet(_:)))]
 
     return actions.compactMap { title, action in
       let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
@@ -42,34 +37,6 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
     if let sidebar = viewer.projectWindow.split.container, (sidebar.isShown && sidebar.kind == .library) || sidebar.pane(.library).holdsKeyboard, let folder = sidebar.library.selectedFolder { return folder }
 
     return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
-  }
-
-  /// The folder Add to Dock would move: the applet of the tab the menu opened on, or of the tab selected for the menu bar.
-  private func folderToDock(_ sender: Any?) -> URL? {
-    let represented = (sender as? NSMenuItem)?.representedObject
-
-    if let folder = represented as? URL { return folder }
-    if let id = represented as? String { return viewer.item(id).flatMap(viewer.appletFolder) }
-
-    return viewer.isVisible ? viewer.selected.flatMap(viewer.appletFolder) : nil
-  }
-
-  private func canAddToDock(_ folder: URL) -> Bool {
-    AddToDock.isOffered(folder, project: viewer.projectWindow.project, isVouched: services.applets.trust.isVouched(folder))
-  }
-
-  @objc func addToDock(_ sender: Any?) {
-    guard let folder = folderToDock(sender), canAddToDock(folder) else { return }
-
-    let window = viewer.window
-
-    Task {
-      do {
-        try await services.addToDock(folder)
-      } catch {
-        showError(error, as: String(localized: .appletDockFailed), on: window)
-      }
-    }
   }
 
   /// Puts back the data the agent's last `send_to_applet` replaced.
@@ -94,41 +61,14 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
     services.applets.trust.vouch(for: folder, window: viewer.window)
   }
 
-  private func linkedApplet(_ folder: URL) -> AppletSource? {
-    do {
-      return try AppletSource.read(appletFolder: folder)
-    } catch {
-      log.error("Source of \(folder.path, privacy: .public) unreadable: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
-  @objc func removeApplet(_ sender: Any?) {
-    guard let folder = folder(sender), linkedApplet(folder) != nil else { return }
-
-    do {
-      try services.appletInstaller.removeLinkedApplet(folder)
-
-      let applet = Library.Item.id(for: folder)
-
-      for viewer in services.windows.viewers { viewer.closeApplet(applet) }
-    } catch {
-      showError(error, as: String(localized: .appletLinkFailed), on: viewer.window)
-    }
-  }
-
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let runtime = services.applets
 
     switch menuItem.action {
-    case #selector(addToDock(_:)):
-      return folderToDock(menuItem).map(canAddToDock) == true
     case #selector(undoSend(_:)):
       return folder(menuItem).map(runtime.changes.canUndoSend) == true
     case #selector(vouchForApplet(_:)):
       return folder(menuItem).map { runtime.trust.mayServe($0) && runtime.trust.vouchIsStale($0) } == true
-    case #selector(removeApplet(_:)):
-      return folder(menuItem).flatMap(linkedApplet) != nil
     default:
       return true
     }

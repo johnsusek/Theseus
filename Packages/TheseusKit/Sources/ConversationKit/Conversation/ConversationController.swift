@@ -72,8 +72,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   /// What the breadcrumbs name.
   package var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
-  /// A new conversation's placeholder, unless its host asks its own question there.
-  private var newPlaceholder: String { host.blankPlaceholder ?? String(localized: .conversationPlaceholderNew) }
+  private let newPlaceholder = String(localized: .conversationPlaceholderNew)
 
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
   package init(host: any ConversationHost, session existing: Session?) {

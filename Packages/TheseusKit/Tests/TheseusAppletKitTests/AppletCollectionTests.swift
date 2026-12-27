@@ -182,12 +182,11 @@ private final class Host: AppletHost {
   }
 
   @Test func namesThatCannotBeACollectionReadEmptyAndLogOnce() {
-    let (data, host) = make(["attachments/a.json": "{}"])
+    let (data, host) = make(["Items/a.json": "{}"])
 
-    #expect(data.records("attachments", as: Item.self).isEmpty)
     #expect(data.records("Items", as: Item.self).isEmpty)
     #expect(data.records("Items", as: Item.self).isEmpty)
-    #expect(host.lines.count == 2)
+    #expect(host.lines.count == 1)
   }
 
   @Test func idsSortByTime() {

@@ -9,14 +9,13 @@ Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI con
 
 ## Where it runs
 
-| | Viewer tab (`ViewerTab`) | Dock (`AppletWindow`) |
-|---|---|---|
-| Window and menu bar | Theseus's; the tab has neither | its own windows, and a stock menu bar the applet cannot add to |
-| `.toolbar`, `.searchable`, `.navigationTitle` | show nothing; put the controls in a row above the content | draw in the window's toolbar |
-| Size | the Viewer can be a narrow side panel or a whole window | the person resizes the window |
+An applet's views show in Viewer tabs (`ViewerTab`).
+- The window and menu bar are Theseus's; the tab has neither.
+- `.toolbar`, `.searchable` and `.navigationTitle` show nothing; put the controls in a row above the content.
+- The Viewer can be a narrow side panel or a whole window.
 
 ## Commands
-- M2 Every command has a visible route: a toolbar item in a Dock window, a control in the row above the content in a tab. Commands on items are also in the item's context menu.
+- M2 Every command has a visible route: a control in the row above the content. Commands on items are also in the item's context menu.
 - M3 Commands act on the selection and disable, never hide, when they don't apply: `.disabled(selection.isEmpty)`.
 - M4 Titles use title case, end in an ellipsis when the command needs more input (Export…), and toggles rename themselves (Show Details / Hide Details).
 - M6 Give frequent commands a `.keyboardShortcut`, never a standard one (Command-N, O, S, W, Q, Z, A, C, X, V, F, G, H, M, comma) with another meaning.
@@ -57,11 +56,11 @@ Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI con
 
 ## Dialogs and settings
 - D1 Confirmations are `.confirmationDialog` or `.alert` with verb buttons (Delete, not OK) and `role: .destructive` where it applies. An action that can be undone needs no confirmation.
-- D2 Settings apply at once, with no OK or Apply button, and live in a data file (`@AppletFile("settings")`). A few options go in a popover or menu from one button; many go in a grouped `Form` (`.formStyle(.grouped)`) in their own `AppletWindow` or `ViewerTab`. Never in a sheet.
-- D3 Applets cannot open the person's files. In the Dock, files arrive by drag and drop as attachments.
+- D2 Settings apply at once, with no OK or Apply button, and live in a data file (`@AppletFile("settings")`). A few options go in a popover or menu from one button; many go in a grouped `Form` (`.formStyle(.grouped)`) in their own `ViewerTab`. Never in a sheet.
+- D3 Applets cannot open the person's files.
 
 ## System integration
-- I1 (C) In the Dock, register an undo for every change to data through `@Environment(\.undoManager)`, with `setActionName` (Undo Rename), so Edit > Undo works. `RecordBrowser` already does. A tab has no Edit menu of its own: keep the history in the applet, with Undo and Redo buttons on Command-Z and Shift-Command-Z, and handle Command-A in custom views, where `.onCommand` for `selectAll` did not fire when tried.
+- I1 (C) A tab has no Edit menu of its own: keep the undo history in the applet, with Undo and Redo buttons on Command-Z and Shift-Command-Z, and handle Command-A in custom views, where `.onCommand` for `selectAll` did not fire when tried.
 - I2 (C) Values people reuse have Copy in their context menu, through `theseus.copy(_:)`.
 - I3 (C) Lists people order themselves reorder by dragging (`.onMove`).
 - I5 Every control has an accessibility label: icon buttons through `Label` or `.accessibilityLabel`, custom views through `.accessibilityElement` with a label, and each `TextField` in a `Form` through its own `.accessibilityLabel`, since its visible title does not reach it. Claude's tools read and press the applet through these, so an unlabeled control is one Claude cannot find.
@@ -82,7 +81,7 @@ Any of these fails on its own:
 - Hierarchies built from stacked `DisclosureGroup`s.
 
 ## Runtime check
-When you have the tab or window tools (`computer`, `read_page`), look at each change to the layout once it has built, before replying:
+When you have the tab tools (`computer`, `read_page`), look at each change to the layout once it has built, before replying:
 - Take a screenshot and read the elements.
 - Look for truncated or clipped text, collapsed or oversized columns, overlapping views and empty panes.
 - Use what you changed: click it, open its context menu, Tab through it.

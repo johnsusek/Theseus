@@ -4,8 +4,7 @@ import TheseusCore
 
 /// Builds applet folders and loads each build into a runner of the pool, one sandboxed process per applet. A runner that
 /// exits without Theseus asking crashed its applet, which is turned off with a notice. It holds what the user decided (`trust`), what
-/// applets ask of Theseus (`context`) and Claude's changes to applets (`changes`). An applet in the Dock is the agent's to run, and
-/// Theseus reaches it through `AppletProcesses`.
+/// applets ask of Theseus (`context`) and Claude's changes to applets (`changes`).
 @MainActor @Observable
 public final class AppletRuntime {
   @ObservationIgnored private let builds: AppletBuilds
@@ -75,12 +74,12 @@ public final class AppletRuntime {
   /// The folder an address names, nil when no applet Theseus knows has its id.
   func folder(for address: MountAddress) -> URL? { loadedApplets.values.first { $0.id == address.applet }?.folder ?? library.folder(id: address.applet) }
 
-  /// Whether a project window shows the applet in `folder`: one inside the project, or one in the library.
+  /// Whether a project window shows the applet in `folder`, which is the project or inside it.
   static func isInScope(_ folder: URL, project: URL) -> Bool {
     let folderPath = Library.Item.canonicalFolder(folder).path
     let projectPath = Library.Item.canonicalFolder(project).path
     let descendantPrefix = projectPath.hasSuffix("/") ? projectPath : projectPath + "/"
-    return Library.isInAppletLibrary(folder) || folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
+    return folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
   }
 
   func loadedApplet(at path: String) -> LoadedApplet? { loadedApplets[path] }
@@ -261,13 +260,6 @@ public final class AppletRuntime {
       return
     }
 
-    // A Dock applet runs only in its own process, which the agent builds for.
-    guard !AppletBundle.isDocked(loaded.folder) else {
-      if loaded.requested == generation { loaded.requested = loaded.generation }
-
-      return
-    }
-
     let path = loaded.folder.path
     let started = ContinuousClock.now
     let online = trust.grants(of: loaded.folder).allows(.internet)
@@ -392,11 +384,8 @@ public final class AppletRuntime {
     self.drafts[folder.path] = drafts.isEmpty ? nil : drafts
   }
 
-  /// Replaces data files as one change, in turn with the runner's writes when the applet has a store. The agent makes the change for an
-  /// applet in the Dock, which it runs.
+  /// Replaces data files as one change, in turn with the runner's writes when the applet has a store.
   func saveBatch(_ changes: [String: Data?], replacing expected: [String: Data?], in folder: URL) async throws {
-    if AppletBundle.isDocked(folder) { return try await dock.saveBatch(changes, replacing: expected, in: folder) }
-
     guard let store = stores[folder.path] else { return try ArtifactRoutes.saveBatch(changes, replacing: expected, in: folder) }
 
     try await store.writeBatch(changes, replacing: expected)
@@ -488,32 +477,17 @@ public final class AppletRuntime {
     return windows.map(\.project).filter { seen.insert($0.standardizedFileURL.path).inserted }
   }
 
-  /// The applets in the library, read again whenever an applet changes state or loads.
-  var libraryApplets: [Library.Item] {
-    _ = revision
-
-    return Library.appletLibraryFolders().compactMap { folder in
-      do {
-        return try Library.Item.read(folder)
-      } catch {
-        log.error("Library applet \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-        return nil
-      }
-    }
-  }
-
-  /// The library's applets, then those each project has loaded, as the Projects window's Library list shows them.
+  /// The applets each project has loaded, as the Projects window's Library list shows them.
   func entries(in projects: [URL]) -> [AppletEntry] {
     _ = revision
     var seen = Set<String>()
-    let projectFolders = projects.flatMap { trust.recorded(in: $0).filter { !Library.isInAppletLibrary($0) } }
 
-    return (Library.appletLibraryFolders() + projectFolders).compactMap { folder in
+    return projects.flatMap { trust.recorded(in: $0) }.compactMap { folder in
       let folder = Library.Item.canonicalFolder(folder)
       // An applet is listed before it has any Swift files.
-      guard seen.insert(folder.path).inserted, Library.Item.isApplet(folder) || AppletBundle.isDocked(folder) else { return nil }
+      guard seen.insert(folder.path).inserted, Library.Item.isApplet(folder) else { return nil }
 
-      return AppletEntry(folder: folder, name: name(of: folder), state: state(of: folder), isDocked: AppletBundle.isDocked(folder))
+      return AppletEntry(folder: folder, name: name(of: folder), state: state(of: folder))
     }
   }
 
@@ -523,16 +497,6 @@ public final class AppletRuntime {
     case .off: return .off
     case .crashed: return .crashed
     case .on: break
-    }
-
-    // The agent runs an applet in the Dock and reports how its build stands.
-    if AppletBundle.isDocked(folder) {
-      switch dock.build(of: folder) {
-      case .running: return .running
-      case .building: return .building
-      case .failed: return .buildFailed
-      case .idle, nil: return .idle
-      }
     }
 
     guard let loaded = loadedApplets[folder.path] else { return .idle }
@@ -597,9 +561,6 @@ public final class AppletRuntime {
     loaded.build.stopObserving(self)
     park(loaded)
   }
-
-  /// Theseus's side of the applets in the Dock, which the agent runs.
-  var dock: AppletProcesses { services.appletProcesses }
 
   /// Runs a registry edit, then starts or stops each applet met in this launch whose approval the edit changed.
   func followApprovals(_ edit: () -> Bool) -> Bool {
@@ -716,8 +677,6 @@ struct AppletEntry: Identifiable {
   let folder: URL
   let name: String
   let state: State
-  /// A library entry that runs in its own process from the Dock.
-  let isDocked: Bool
 
   var id: String { folder.path }
   /// Whether its On checkbox is checked.

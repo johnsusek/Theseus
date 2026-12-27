@@ -2,8 +2,8 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// Every library item the app knows: each project's, as its file discovery finds them, and the applet library's. Observable, so the Library
-/// row's badge and the window's subtitle follow it.
+/// Every library item the app knows: each project's, as its file discovery finds them. Observable, so the Library row's badge and the
+/// window's subtitle follow it.
 @MainActor @Observable
 final class LibraryListing {
   @ObservationIgnored private let services: AppServices
@@ -11,7 +11,7 @@ final class LibraryListing {
   private(set) var all: [ListedLibraryItem] = []
   /// When each library item's folder last changed, by its key.
   private(set) var updated: [String: Date] = [:]
-  /// The applets the runtime lists, by key: the applet library's and those of open projects.
+  /// The applets the runtime lists, by key: those of open projects.
   private(set) var applets: [String: AppletEntry] = [:]
 
   init(services: AppServices) {
@@ -21,7 +21,7 @@ final class LibraryListing {
 
   private func collect() {
     let projects = services.workspace.projects.map { ProjectLibrary(path: $0.path, name: $0.name, items: services.files(in: $0.path).libraryItems ?? []) }
-    let found = listedLibraryItems(projects, appletLibrary: services.applets.libraryApplets)
+    let found = listedLibraryItems(projects)
     let entries = Dictionary(services.applets.entries(in: services.applets.projects).map { ($0.folder.path, $0) }) { first, _ in first }
     // The runtime names a folder by its real path, which a project opened through a symlink doesn't list it under.
     applets = Dictionary(found.compactMap { listed in entries[Library.Item.canonicalFolder(listed.folder).path].map { (listed.key, $0) } }) { first, _ in first }

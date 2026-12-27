@@ -187,10 +187,9 @@ public struct TriggerRun: Codable, Equatable, Sendable {
     case running, succeeded, skipped, failed, blocked
   }
 
-  /// What started the run: its schedule, a file change, a Run Now request, or attachments.
+  /// What started the run: its schedule, a file change or a Run Now request.
   public enum Cause: String, Codable, Sendable {
-    /// `attachments` is an applet trigger's run on files dropped into the applet, which Theseus runs itself.
-    case schedule, file, request, attachments
+    case schedule, file, request
   }
 
   public var id = UUID()

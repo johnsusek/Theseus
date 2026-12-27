@@ -3,8 +3,8 @@ import TheseusCore
 import TheseusStorage
 import TheseusUI
 
-/// The Library row's pane: every project's library items and the applet library's in a table, over the selected one's page. An applet
-/// of the applet library or an open project has an On checkbox and a state, and a Dock applet moves to the Trash from its context menu.
+/// The Library row's pane: every project's library items in a table, over the selected one's page. An applet
+/// of an open project has an On checkbox and a state.
 final class ProjectsLibraryPane: NSSplitViewController, SectionPane,SearchableSection {
   private let services: AppServices
   private let listing: LibraryListing
@@ -73,13 +73,12 @@ final class ProjectsLibraryPane: NSSplitViewController, SectionPane,SearchableSe
     return count == 1 ? String(localized: .projectsLibraryCountOne) : String(localized: .projectsLibraryCountMany(count: count))
   }
 
-  /// A project's library items leave out the applet library's.
   func count(in path: String?) -> Int? { libraryItems(in: path).count }
 
   private func libraryItems(in path: String?) -> [ListedLibraryItem] {
     guard let path else { return listing.all }
 
-    return listing.all.filter { $0.projectPath?.path == path }
+    return listing.all.filter { $0.projectPath.path == path }
   }
 
   func searchItems(matching query: String) -> [SearchItem] {
@@ -154,12 +153,6 @@ final class ProjectsLibraryPane: NSSplitViewController, SectionPane,SearchableSe
 }
 
 extension AppServices {
-  /// Opens the library item as a project window's Library list does: its project's window lists it and shows it in the Viewer. One in the
-  /// library opens in the front project window, else in the latest project's.
-  func open(_ listed: ListedLibraryItem) {
-    let front = NSApp.orderedWindows.lazy.compactMap { window in self.windows.all.first { $0.window === window } }.first?.project
-    guard let project = listed.projectPath ?? front ?? windows.recentProjects.first?.path else { return NSSound.beep() }
-
-    windows.showProject(at: project).revealLibraryItem(listed.folder)
-  }
+  /// Opens the library item as a project window's Library list does: its project's window lists it and shows it in the Viewer.
+  func open(_ listed: ListedLibraryItem) { windows.showProject(at: listed.projectPath).revealLibraryItem(listed.folder) }
 }

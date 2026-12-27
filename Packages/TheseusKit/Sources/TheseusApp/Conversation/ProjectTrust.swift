@@ -12,22 +12,15 @@ import TheseusUI
     var errorDescription: String? { String(localized: .trustRequired(path: (folder.path as NSString).abbreviatingWithTildeInPath)) }
   }
 
-  /// The applets' conversations run in the agent, each in its applet's panel.
-  struct InLibrary: LocalizedError {
-    var errorDescription: String? { String(localized: .trustLibrary) }
-  }
-
   private static var asking: [String: Task<Void, any Error>] = [:]
   /// The files whose commands the CLI and Theseus run, which the sheet names when the folder has them.
   private static let commandFiles = [".claude/settings.json", ".claude/settings.local.json", ".mcp.json", ".claude/launch.json"]
 
   public static func require(_ folder: URL) throws {
-    guard !Library.isInAppletLibrary(folder) else { throw InLibrary() }
     guard try WorkspaceTrust.isTrusted(folder) else { throw Required(folder: folder) }
   }
 
   static func confirm(_ folder: URL, in window: NSWindow?) async throws {
-    guard !Library.isInAppletLibrary(folder) else { throw InLibrary() }
     if try WorkspaceTrust.isTrusted(folder) { return }
 
     let key = WorkspaceTrust.trustRoot(of: folder).path

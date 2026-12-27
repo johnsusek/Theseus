@@ -186,18 +186,6 @@ public final class WindowRegistry {
   public func openConversation(in folder: URL) {
     let project = folder.standardizedFileURL
 
-    // A library applet is no project; it opens in its own process.
-    if AppletBundle.isDocked(project) {
-      Task {
-        do {
-          try await services.appletProcesses.open(project)
-        } catch {
-          presentAppletError(error, as: String(localized: .appletOpenFailed(name: services.applets.name(of: project))))
-        }
-      }
-      return
-    }
-
     if let host = window(for: project) {
       host.newConversation(nil)
       host.window?.makeKeyAndOrderFront(nil)

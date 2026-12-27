@@ -83,10 +83,6 @@ final class ContextService {
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The applet has no tab with the id \(id).") }
 
       window.viewer.show(runtime.address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
-    case .openWindow:
-      throw ToolFailure("An applet shown in Theseus has no windows.")
-    case .thumbnail, .trashAttachment:
-      throw ToolFailure("An applet shown in Theseus has no attachments.")
     case .ask(let prompt):
       return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded.folder) { try runtime.trust.spendAsk(by: loaded) })
     case .copy(let text):

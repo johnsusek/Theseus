@@ -138,7 +138,7 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     default: break
     }
 
-    // The quick conversation and an applet's panel have no sidebar to change.
+    // The quick conversation has no sidebar to change.
     return window.container != nil
   }
 }

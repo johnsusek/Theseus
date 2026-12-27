@@ -105,13 +105,10 @@ public enum ArtifactRoutes {
   /// The collection and id of a record's data name, `<collection>/<id>.json`, nil for any other name.
   public static func record(_ name: String) -> (collection: String, id: String)? {
     let parts = name.split(separator: "/", omittingEmptySubsequences: false)
-    guard parts.count == 2, isCollection(String(parts[0])), parts[1].hasSuffix(".json"), isRecordName(parts[1].dropLast(5)) else { return nil }
+    guard parts.count == 2, isRecordName(String(parts[0])), parts[1].hasSuffix(".json"), isRecordName(parts[1].dropLast(5)) else { return nil }
 
     return (String(parts[0]), String(parts[1].dropLast(5)))
   }
-
-  /// Whether `name` can name a collection: a record name other than `attachments`, which holds the files the person handed the app.
-  public static func isCollection(_ name: String) -> Bool { name != "attachments" && isRecordName(name) }
 
   /// Lowercase letters, digits, `-` and `_`, at most 64 characters: what collection names and record ids are made of.
   public static func isRecordName(_ name: some StringProtocol) -> Bool {
@@ -159,14 +156,14 @@ public enum ArtifactRoutes {
     public func reading(_ names: Set<String>, in folder: URL) -> Snapshot {
       guard listingFailure == nil else { return ArtifactRoutes.dataFiles(in: folder, keeping: self) }
 
-      let limits = ArtifactDataLimits.of(folder)
+      let limits = ArtifactDataLimits.artifact
       var updated = self
       var held = files.reduce(0) { total, entry in total + entry.value.count }
 
       for name in names.sorted() {
         if ArtifactRoutes.dataFile(name, in: folder) != nil {
           ArtifactRoutes.read(name, in: folder, into: &updated, keeping: self, limits: limits, held: &held)
-        } else if ArtifactRoutes.isCollection(name) {
+        } else if ArtifactRoutes.isRecordName(name) {
           ArtifactRoutes.readCollection(name, in: folder, into: &updated, keeping: self, limits: limits, held: &held)
         }
       }
@@ -198,14 +195,14 @@ public enum ArtifactRoutes {
       return snapshot
     }
 
-    let limits = ArtifactDataLimits.of(folder)
+    let limits = ArtifactDataLimits.artifact
     var snapshot = Snapshot()
     var held = 0
 
     for name in names.sorted() {
       if dataFile(name, in: folder) != nil {
         read(name, in: folder, into: &snapshot, keeping: previous, limits: limits, held: &held)
-      } else if isCollection(name) {
+      } else if isRecordName(name) {
         readCollection(name, in: folder, into: &snapshot, keeping: previous, limits: limits, held: &held)
       }
     }
@@ -216,7 +213,7 @@ public enum ArtifactRoutes {
   /// Puts the data file's bytes in `snapshot`, or its read failure beside the bytes `previous` held.
   public static func read(_ name: String, in folder: URL, into snapshot: inout Snapshot, keeping previous: Snapshot) {
     var held = snapshot.files.reduce(0) { total, entry in total + entry.value.count }
-    read(name, in: folder, into: &snapshot, keeping: previous, limits: .of(folder), held: &held)
+    read(name, in: folder, into: &snapshot, keeping: previous, limits: .artifact, held: &held)
   }
 
   /// Reads one data file into `snapshot`, keeping `held`, the bytes the snapshot holds, current. Once `held` passes the folder's cap
@@ -224,7 +221,7 @@ public enum ArtifactRoutes {
   private static func read(_ name: String, in folder: URL, into snapshot: inout Snapshot, keeping previous: Snapshot, limits: ArtifactDataLimits, held: inout Int) {
     held -= snapshot.files.removeValue(forKey: name)?.count ?? 0
 
-    if let cap = limits.folder, held > cap {
+    if held > limits.folder {
       snapshot.failures[name] = folderLimitFailure
       return
     }
@@ -233,7 +230,7 @@ public enum ArtifactRoutes {
       let data = try readData(name, in: folder)
       held += data?.count ?? 0
 
-      if let cap = limits.folder, held > cap {
+      if held > limits.folder {
         snapshot.failures[name] = folderLimitFailure
         return
       }
@@ -302,7 +299,7 @@ public enum ArtifactRoutes {
   public static func readData(_ name: String, in folder: URL, limited: Bool = true) throws -> Data? {
     guard dataFile(name, in: folder) != nil else { throw ToolFailure("\(name) is not a data file name.") }
 
-    let limit = ArtifactDataLimits.of(folder).limit(for: name)
+    let limit = ArtifactDataLimits.artifact.limit(for: name)
     let tooLarge = ToolFailure("it is larger than \(limit.formatted(.byteCount(style: .memory)))")
 
     do {

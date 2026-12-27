@@ -32,7 +32,7 @@ public struct AppletCollection<Record: AppletRecord>: DynamicProperty {
   @Environment(\.theseus) private var theseus
   private let name: String
 
-  /// `name` is the collection's folder: lowercase letters, digits, `-` and `_`, at most 64 characters, and not `attachments`.
+  /// `name` is the collection's folder: lowercase letters, digits, `-` and `_`, at most 64 characters.
   public init(_ name: String) { self.name = name }
 
   /// The collection's records that decode, with any unsaved edits, sorted by id.

@@ -286,10 +286,6 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open" } } }
     },
-    "projects.library.allProjects": {
-      "extractionState": "manual",
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Projects" } } }
-    },
     "projects.library.column.name": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Name" } } }
@@ -2038,116 +2034,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
-          }
-        }
-      }
-    },
-    "menu.file.newTheseusApplet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Theseus Applet…"
-          }
-        }
-      }
-    },
-    "menu.file.openApplet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Theseus Applet"
-          }
-        }
-      }
-    },
-    "menu.file.openApplet.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Applets"
-          }
-        }
-      }
-    },
-    "applet.new.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Theseus Applet"
-          }
-        }
-      }
-    },
-    "applet.new.name": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        }
-      }
-    },
-    "applet.new.create": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create"
-          }
-        }
-      }
-    },
-    "applet.dock.menu": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add to Dock"
-          }
-        }
-      }
-    },
-    "applet.dock.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The applet could not be added to the Dock."
-          }
-        }
-      }
-    },
-    "applet.new.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The applet could not be made."
-          }
-        }
-      }
-    },
-    "applet.open.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(name)@ could not be opened."
           }
         }
       }
@@ -4425,17 +4311,6 @@
         }
       }
     },
-    "trigger.approve.attachments": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runs on files added to the applet"
-          }
-        }
-      }
-    },
     "trigger.approve.file": {
       "extractionState": "manual",
       "localizations": {
@@ -4718,17 +4593,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open the conversation and trust %(path)@ to continue."
-          }
-        }
-      }
-    },
-    "trust.library": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude does not start in the applet library. An applet in the Dock has its conversations in its own Claude panel."
           }
         }
       }
@@ -5617,138 +5481,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit"
-          }
-        }
-      }
-    },
-    "applet.link.installedChanged": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The installed applet changed while this link was opening."
-          }
-        }
-      }
-    },
-    "applet.link.sourceMismatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Library entry belongs to a different applet or has no source record."
-          }
-        }
-      }
-    },
-    "applet.link.invalid": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(address)@ is not a link to a Theseus Applet."
-          }
-        }
-      }
-    },
-    "applet.link.noWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open a project, then open the link again."
-          }
-        }
-      }
-    },
-    "applet.link.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Theseus Applet Could Not Be Opened"
-          }
-        }
-      }
-    },
-    "applet.link.update.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update “%(name)@”?"
-          }
-        }
-      }
-    },
-    "applet.link.update.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your data files will be kept."
-          }
-        }
-      }
-    },
-    "applet.link.update": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Update"
-          }
-        }
-      }
-    },
-    "applet.approval.source": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From %(address)@ at commit %(commit)@."
-          }
-        }
-      }
-    },
-    "applet.approval.defaultRef": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Default branch %(ref)@"
-          }
-        }
-      }
-    },
-    "applet.approval.otherRef": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non-default ref %(ref)@"
-          }
-        }
-      }
-    },
-    "applet.menu.remove": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove Theseus Applet"
           }
         }
       }

@@ -26,8 +26,8 @@ package struct RunnerHostCalls: Sendable {
 }
 
 /// Takes what an applet logs, the data files it writes and its context's requests, which arrive off the main thread. Calls from a
-/// process the slot has since let go of are refused. An applet's process gets the same, with its hello. Every message is untrusted: one
-/// that is too large, does not decode or exceeds its limits counts against the gate and is refused.
+/// process the slot has since let go of are refused. Every message is untrusted: one that is too large, does not decode or exceeds
+/// its limits counts against the gate and is refused.
 package final class RunnerHost: NSObject, AppletRunnerHostProtocol {
   /// The largest message is a full set of drafts.
   package static let messageLimit = HostPost.draftsLimit + (1 << 20)
@@ -82,54 +82,6 @@ package final class RunnerHost: NSObject, AppletRunnerHostProtocol {
       case .keepDrafts(let drafts): host.keepDrafts(slot, drafts)
       }
     }
-  }
-
-  /// Counts the calls a process makes beside its messages, under the same limits, so the applet's own traffic cannot crowd out its
-  /// shell's.
-  private let callGate = RunnerMessageGate()
-
-  /// What `run` did with a call.
-  package enum Taken {
-    case runs
-    /// Outside its limits, or over the gate's rate or pending count.
-    case overLimits
-    /// Another call taken alone runs.
-    case busy
-    /// A gate stopped the process for exceeding its limits.
-    case stopped
-  }
-
-  /// Runs a call a process makes beside its messages, such as an applet's shell reporting on its window, as `send(_:reply:)` runs a
-  /// message: refused through the calls' gate unless `isWithinLimits`, then `work` on the main actor while the slot still holds the
-  /// process, else `stopped`. A call `alone` is refused while another one taken alone runs.
-  @discardableResult
-  package func run(_ isWithinLimits: Bool, alone: Bool = false, stopped: @escaping @MainActor @Sendable () -> Void = {}, _ work: @escaping @MainActor @Sendable () async -> Void) -> Taken {
-    switch callGate.admit(isWithinLimits) {
-    case .accepted:
-      break
-    case .rejected:
-      return gate.isStopped || callGate.isStopped ? .stopped : .overLimits
-    case .stop:
-      Task { @MainActor [overloaded] in overloaded() }
-      return .stopped
-    }
-
-    guard !alone || callGate.enterAlone() else {
-      callGate.finish()
-      return .busy
-    }
-
-    Task { @MainActor [current, callGate] in
-      defer {
-        callGate.finish()
-
-        if alone { callGate.leaveAlone() }
-      }
-      guard current() else { return stopped() }
-
-      await work()
-    }
-    return .runs
   }
 
   /// A message over the size cap, or one that does not decode, is refused through the gate.
@@ -200,36 +152,9 @@ private final class RunnerMessageGate: @unchecked Sendable {
     pending -= 1
     lock.unlock()
   }
-
-  /// Whether too many refusals stopped the gate, which then refuses everything.
-  var isStopped: Bool {
-    lock.lock()
-    defer { lock.unlock() }
-
-    return stopped
-  }
-
-  /// Whether a call taken alone runs.
-  private var aloneRunning = false
-
-  func enterAlone() -> Bool {
-    lock.lock()
-    defer { lock.unlock() }
-
-    guard !aloneRunning else { return false }
-
-    aloneRunning = true
-    return true
-  }
-
-  func leaveAlone() {
-    lock.lock()
-    aloneRunning = false
-    lock.unlock()
-  }
 }
 
-/// What a host takes from a runner or an applet's process.
+/// What a host takes from a runner.
 extension HostCall {
   package var isWithinLimits: Bool {
     switch self {
@@ -259,19 +184,7 @@ extension HostPost {
   }
 }
 
-/// What a failed call says, in the words of the process it went to.
-package struct RunnerWords: Sendable {
-  var timeout: String
-  var disconnected: String
-  var noReply: String
-  var tooManyMounts: String
-  var tooLarge: String
-
-  package static let runner = RunnerWords(timeout: "The applet's runner did not respond. Restart the applet to try again.", disconnected: "The applet's runner is disconnected.", noReply: "The runner did not reply.", tooManyMounts: "The applet declared too many tabs.", tooLarge: "The runner's reply is larger than 32 MB.")
-  package static let applet = RunnerWords(timeout: "The applet did not respond.", disconnected: "The applet is disconnected.", noReply: "The applet did not reply.", tooManyMounts: "The applet declared too many tabs or windows.", tooLarge: "The applet's reply is larger than 32 MB.")
-}
-
-/// How long a host waits for a runner's or an applet process's reply, and the most it takes.
+/// How long a host waits for a runner's reply, and the most it takes.
 extension RunnerCall {
   package var timeout: Duration {
     guard case .load = self else { return .seconds(10) }
@@ -279,16 +192,18 @@ extension RunnerCall {
     return .seconds(20)
   }
 
-  package func replyLimit(_ words: RunnerWords) -> (bytes: Int, refusal: String) {
-    switch self {
+  package var replyLimit: (bytes: Int, refusal: String) {
+    let tooLarge = "The runner's reply is larger than 32 MB."
+
+    return switch self {
     // The probe is answered with empty data.
-    case .probe: (0, words.tooLarge)
-    case .load: (RunnerContents.replyLimit, words.tooManyMounts)
+    case .probe: (0, tooLarge)
+    case .load: (RunnerContents.replyLimit, "The applet declared too many tabs.")
     case .loadReport: (1 << 20, "The load report is larger than 1 MB.")
     // The copied text is at most 64 KB, which JSON escaping can grow several times over.
     case .act(_, .copySelection): (RunnerContents.replyLimit * 2, "The clipboard reply is larger than 512 KB.")
     // A read of a large scene or a picture of a large tab stays well under this.
-    case .act: (32 << 20, words.tooLarge)
+    case .act: (32 << 20, tooLarge)
     }
   }
 }
@@ -313,26 +228,26 @@ extension NSXPCConnection {
     }
   }
 
-  /// Makes a call of the runner or applet process on the other end, whose failures say `words`. Throws `RunnerTimeout` when no reply
-  /// comes within the call's timeout, the transport's error when the process is gone, and the process's own failure.
-  package func reply(to call: RunnerCall, words: RunnerWords) async throws -> Data {
+  /// Makes a call of the runner on the other end. Throws `RunnerTimeout` when no reply comes within the call's timeout, the
+  /// transport's error when the process is gone, and the process's own failure.
+  package func reply(to call: RunnerCall) async throws -> Data {
     let message = try call.message()
-    let limit = call.replyLimit(words)
+    let limit = call.replyLimit
     let (stream, result) = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let deadline = Task {
       do {
         try await Task.sleep(for: call.timeout)
-        result.finish(throwing: RunnerTimeout(errorDescription: words.timeout))
+        result.finish(throwing: RunnerTimeout(errorDescription: "The applet's runner did not respond. Restart the applet to try again."))
       } catch {}
     }
     defer { deadline.cancel() }
 
     guard let proxy = remoteObjectProxyWithErrorHandler({ @Sendable error in result.finish(throwing: error) }) as? AppletRunnerProtocol else {
-      throw ToolFailure(words.disconnected)
+      throw ToolFailure("The applet's runner is disconnected.")
     }
 
     proxy.send(message) { data, failure in
-      guard let data else { return result.finish(throwing: ToolFailure(failure ?? words.noReply)) }
+      guard let data else { return result.finish(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
 
       result.yield(data)
       result.finish()

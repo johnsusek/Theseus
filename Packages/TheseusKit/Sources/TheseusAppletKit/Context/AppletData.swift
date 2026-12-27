@@ -42,8 +42,6 @@ public final class AppletData {
     didSet { changes += 1 }
   }
   private(set) var failures: [String: String] = [:]
-  /// An applet's attachments as Theseus last sent them, newest first.
-  var attachments: [TheseusAttachment] = []
   private var listingFailure: String?
   private(set) var edits: [String: Edit] = [:] {
     didSet {

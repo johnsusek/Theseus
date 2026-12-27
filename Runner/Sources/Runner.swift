@@ -18,8 +18,6 @@ final class Runner {
   @ObservationIgnored private var grants: [String: Set<AppletCapability>] = [:]
   /// The connection from Theseus, which takes what applets log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
-  /// An applet's shell opens its own windows. A runner has none, so it leaves this nil and Theseus refuses the request.
-  @ObservationIgnored var openWindow: ((String) throws -> Void)?
   @ObservationIgnored private var containerApplet: String?
 
   func load(applet: String, dylib: String, symbol: String, generation: Int, capabilities: Set<AppletCapability>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
@@ -53,20 +51,14 @@ final class Runner {
     let main = Unmanaged<AppletBox>.fromOpaque(make()).takeRetainedValue().type.init()
     let contributions = main.contributions
     let tabs = contributions.compactMap { $0 as? ViewerTab }
-    let windows = contributions.compactMap { $0 as? AppletWindow }
-    let contents = RunnerContents(tabs: tabs.map(\.mount), windows: windows.map(\.mount))
-    guard contents.isValid else { throw RunnerFailure(description: "The applet declared invalid tabs or windows.") }
+    let contents = RunnerContents(tabs: tabs.map(\.mount))
+    guard contents.isValid else { throw RunnerFailure(description: "The applet declared invalid tabs.") }
 
     stopTasks(applet)
     data(for: applet).resetDecoders()
     setCapabilities(capabilities, for: applet)
-    applets[applet] = RunningApplet(tabs: tabs, windows: windows, generation: generation)
+    applets[applet] = RunningApplet(tabs: tabs, generation: generation)
     return contents
-  }
-
-  /// An applet's shell that reconnects takes the next agent's builds, whatever their numbers.
-  func resetGenerations() {
-    applets = applets.mapValues { RunningApplet(tabs: $0.tabs, windows: $0.windows, generation: 0) }
   }
 
   /// The applet's context in a window, made on first use.
@@ -121,20 +113,10 @@ final class Runner {
   }
 }
 
-/// One applet's newest build as its tabs and windows show it.
+/// One applet's newest build as its tabs show it.
 struct RunningApplet {
   let tabs: [ViewerTab]
-  let windows: [AppletWindow]
   let generation: Int
-
-  /// The view of a scene's tab or window, nil once the build no longer declares it.
-  @MainActor
-  func content(for scene: RunnerScene) -> AnyView? {
-    switch scene.surface {
-    case .tab: tabs.first { $0.mount.id == scene.item }?.content()
-    case .window: windows.first { $0.mount.id == scene.item }?.content()
-    }
-  }
 }
 
 struct RunnerFailure: LocalizedError, CustomStringConvertible {
@@ -174,11 +156,6 @@ final class ContextHost: AppletHost {
   func request(_ request: ContextRequest) async throws -> Data {
     guard let window else { throw RunnerFailure(description: "This context has no window.") }
 
-    if case .openWindow(let id) = request, let open = Runner.shared.openWindow {
-      try open(id)
-      return Data("null".utf8)
-    }
-
     let (reply, failure) = try await send(.request(window: window, request: JSONEncoder().encode(request)))
 
     if let failure { throw RunnerFailure(description: failure) }
@@ -209,8 +186,7 @@ final class ContextHost: AppletHost {
   }
 }
 
-/// Takes Theseus's calls, which arrive off the main thread, onto it. An applet's shell answers some of them its own way and adds calls of
-/// its own. It holds no state, so it is sendable.
+/// Takes Theseus's calls, which arrive off the main thread, onto it. It holds no state, so it is sendable.
 class RunnerService: NSObject, AppletRunnerProtocol, @unchecked Sendable {
   func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
     let decoded: RunnerCall

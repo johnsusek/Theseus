@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import TheseusStorage
 
 /// A trigger file: Markdown whose frontmatter names the event and how the run goes, and whose body is the run's prompt.
 public struct TriggerFile: Equatable, Sendable {
@@ -12,8 +11,6 @@ public struct TriggerFile: Equatable, Sendable {
     case file(URL)
     /// Only Run Now and Shortcuts start it.
     case manual
-    /// Files the person dropped into an applet. Only an applet's triggers take it.
-    case attachments
   }
 
   /// Why a trigger file does not read.
@@ -26,20 +23,6 @@ public struct TriggerFile: Equatable, Sendable {
     case missingKey(String)
     /// A key holds a value it does not take.
     case badValue(key: String, value: String)
-    /// A key an applet trigger may not carry, since Theseus runs it confined like any applet session.
-    case appletKey(String)
-    /// An `on: attachments` trigger outside an applet.
-    case attachmentsOutsideApplet
-  }
-
-  /// The folder of the applets' library, which Theseus's `Library.appletLibrary` names too.
-  public static let library = AppPaths.support.appending(path: "Applets", directoryHint: .isDirectory)
-  /// The keys an applet trigger may not carry, since each widens what a run may do.
-  static let appletForbiddenKeys = ["gate", "allow", "permission-mode", "path"]
-
-  /// Whether the file at `path` is inside the library, so it is an applet's trigger.
-  public static func isAppletTrigger(_ path: String, library: URL = TriggerFile.library) -> Bool {
-    URL(filePath: path).standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/")
   }
 
   /// The file's absolute path, which identifies the trigger everywhere.
@@ -144,7 +127,7 @@ public struct TriggerFile: Equatable, Sendable {
   }
 
   /// Reads a trigger file's `text` as if it were at `path`, throwing the first ``Problem`` found.
-  public static func parse(_ text: String, path: String, library: URL = TriggerFile.library) throws -> TriggerFile {
+  public static func parse(_ text: String, path: String) throws -> TriggerFile {
     let lines = text.components(separatedBy: "\n")
 
     guard lines.first?.trimmingCharacters(in: .whitespaces) == "---", let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" }) else { throw Problem.noFrontmatter }
@@ -159,16 +142,9 @@ public struct TriggerFile: Equatable, Sendable {
     }
 
     let project = URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    let inApplet = isAppletTrigger(path, library: library)
     let event: Event
 
-    if inApplet, let key = appletForbiddenKeys.first(where: { !(keys[$0] ?? "").isEmpty }) { throw Problem.appletKey(key) }
-
     switch keys["on"] {
-    case "attachments":
-      guard inApplet else { throw Problem.attachmentsOutsideApplet }
-
-      event = .attachments
     case "schedule": event = .schedule(try Schedule(keys))
     case "file":
       guard let value = keys["path"], !value.isEmpty else { throw Problem.missingKey("path") }
@@ -208,8 +184,6 @@ extension TriggerFile.Problem: LocalizedError {
     case .unreadable: String(localized: .triggerProblemUnreadable)
     case .missingKey(let key): String(localized: .triggerProblemMissingKey(key: key))
     case .badValue(let key, let value): String(localized: .triggerProblemBadValue(key: key, value: value))
-    case .appletKey(let key): String(localized: .triggerProblemAppletKey(key: key))
-    case .attachmentsOutsideApplet: String(localized: .triggerProblemAttachmentsOutsideApplet)
     }
   }
 }

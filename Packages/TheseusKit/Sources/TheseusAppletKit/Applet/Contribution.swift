@@ -18,20 +18,6 @@ public struct ViewerTab: Contribution {
   }
 }
 
-/// A window of an applet that runs in its own process from the Dock. The first opens at launch, titled with the applet's name unless it is given a title;
-/// the others open from the Window menu and with `theseus.openWindow(id:)`. `.toolbar`, `.navigationTitle` and `.searchable` draw in
-/// the window's own toolbar. An applet shown in Theseus's Viewer has no windows.
-public struct AppletWindow: Contribution {
-  @_spi(Host) public let mount: Mount
-  @_spi(Host) public let content: @MainActor () -> AnyView
-
-  /// Makes a window with `title`. `id`, which `TheseusContext/openWindow(id:)` takes, defaults to the title.
-  public init<Content: View>(_ title: String = "", id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
-    mount = Mount(id: id ?? title, title: title, systemImage: "")
-    self.content = { AnyView(content()) }
-  }
-}
-
 /// The contributions of one `body`, in their order.
 public struct ContributionGroup: Contribution {
   let parts: [any Contribution]

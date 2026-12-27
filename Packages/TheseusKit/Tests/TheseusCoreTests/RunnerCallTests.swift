@@ -91,11 +91,9 @@ import Testing
     #expect(load.timeout == .seconds(20))
     #expect(RunnerCall.loadReport(applet: "a").timeout == .seconds(10))
     #expect(RunnerCall.act(scene: "s", action: .read).timeout == .seconds(10))
-    #expect(load.replyLimit(.runner) == (256 << 10, "The applet declared too many tabs."))
-    #expect(load.replyLimit(.applet) == (256 << 10, "The applet declared too many tabs or windows."))
-    #expect(RunnerCall.loadReport(applet: "a").replyLimit(.applet) == (1 << 20, "The load report is larger than 1 MB."))
-    #expect(RunnerCall.act(scene: "s", action: .copySelection(cut: false)).replyLimit(.applet) == (512 << 10, "The clipboard reply is larger than 512 KB."))
-    #expect(RunnerCall.act(scene: "s", action: .picture).replyLimit(.runner) == (32 << 20, "The runner's reply is larger than 32 MB."))
-    #expect(RunnerCall.act(scene: "s", action: .picture).replyLimit(.applet) == (32 << 20, "The applet's reply is larger than 32 MB."))
+    #expect(load.replyLimit == (256 << 10, "The applet declared too many tabs."))
+    #expect(RunnerCall.loadReport(applet: "a").replyLimit == (1 << 20, "The load report is larger than 1 MB."))
+    #expect(RunnerCall.act(scene: "s", action: .copySelection(cut: false)).replyLimit == (512 << 10, "The clipboard reply is larger than 512 KB."))
+    #expect(RunnerCall.act(scene: "s", action: .picture).replyLimit == (32 << 20, "The runner's reply is larger than 32 MB."))
   }
 }

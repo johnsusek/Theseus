@@ -1,5 +1,4 @@
 import AppKit
-import ImageIO
 import Testing
 import TheseusCore
 @testable import TheseusUI
@@ -7,24 +6,13 @@ import TheseusCore
 @Suite struct AppletIconTests {
   typealias Icon = Library.Item.Manifest.Icon
 
-  private func sizes(of icns: Data) throws -> [Int] {
-    let source = try #require(CGImageSourceCreateWithData(icns as CFData, nil))
-
-    return try (0..<CGImageSourceGetCount(source)).map { index in try #require(CGImageSourceCreateImageAtIndex(source, index, nil)).width }.sorted()
-  }
-
   private func look(_ icon: Icon) -> (look: AppletIcon.Look, problems: [String]) { AppletIcon.look(for: .init(name: "A", icon: icon)) }
 
-  @Test func theIcnsHoldsEverySizeAnAppletNeeds() throws {
+  @Test func anIconNamesItsSymbolAndBackground() {
     let (look, problems) = look(Icon(symbol: "carrot.fill", background: ["orange"]))
 
     #expect(problems.isEmpty)
     #expect(look == .tile(.init(symbol: "carrot.fill", background: [.system(.orange)])))
-    #expect(try sizes(of: AppletIcon.icns(look)) == [16, 32, 32, 64, 128, 256, 256, 512, 512, 1024])
-  }
-
-  @Test func theTemplateWritesAnIcnsToo() throws {
-    #expect(try sizes(of: AppletIcon.icns(.template)).count == AppletIcon.slots.count)
   }
 
   @Test func anIconTakesEveryOption() {

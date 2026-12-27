@@ -3,23 +3,20 @@ import SwiftUI
 import TheseusCore
 #endif
 
-/// A collection's records in a sidebar, a table and an inspector, the first window of most applets. The sidebar lists All, each value of
-/// `group` with its count, and New Files while unused attachments exist. Clicking a header sorts, cells and the inspector edit, the
-/// toolbar adds and searches, Delete removes, and Edit > Undo takes back adds, deletes and edits. Records whose ids start `sample-`
-/// show a bar that removes them.
+/// A collection's records in a sidebar, a table and an inspector. The sidebar lists All and each value of `group` with its count.
+/// Clicking a header sorts, cells and the inspector edit, the toolbar adds and searches, Delete removes, and Edit > Undo takes back
+/// adds, deletes and edits. Records whose ids start `sample-` show a bar that removes them.
 ///
 /// ```swift
-/// AppletWindow {
+/// ViewerTab(systemImage: "shippingbox") {
 ///   RecordBrowser($items, title: \.name, group: \.room) {
 ///     Column("Name", \.name)
 ///     Column("Category", \.category)
 ///     Column("Value", \.value)
-///     Column("Photos", attachments: \.photos)
 ///   }
 /// }
 /// ```
 public struct RecordBrowser<Record: AppletRecord>: View {
-  @Environment(\.theseus) private var theseus
   @Environment(\.undoManager) private var undoManager
   @State private var scope: RecordScope? = .all
   @State private var selection = Set<String>()
@@ -46,12 +43,11 @@ public struct RecordBrowser<Record: AppletRecord>: View {
 
   public var body: some View {
     let all = records.data.records(records.collection, as: Record.self)
-    let unused = RecordBrowsing.unused(theseus.attachments)
 
     NavigationSplitView {
-      sidebar(all, unused)
+      sidebar(all)
     } detail: {
-      detail(all, unused)
+      table(all)
         .inspector(isPresented: $showsInspector) { inspector(all) }
         .toolbar {
           ToolbarItem {
@@ -66,14 +62,11 @@ public struct RecordBrowser<Record: AppletRecord>: View {
         }
     }
     .searchable(text: $search)
-    .onChange(of: unused.isEmpty) { _, isEmpty in
-      if isEmpty, scope == .newFiles { scope = .all }
-    }
   }
 
   // MARK: Sidebar
 
-  private func sidebar(_ all: [Record], _ unused: [TheseusAttachment]) -> some View {
+  private func sidebar(_ all: [Record]) -> some View {
     List(selection: $scope) {
       Label(String(localized: .Kit.browserAll), systemImage: "tray.full")
         .badge(all.count)
@@ -88,27 +81,11 @@ public struct RecordBrowser<Record: AppletRecord>: View {
           }
         }
       }
-
-      if !unused.isEmpty {
-        Section {
-          Label(String(localized: .Kit.browserNewFiles), systemImage: "photo.on.rectangle.angled")
-            .badge(unused.count)
-            .tag(RecordScope.newFiles)
-        }
-      }
     }
     .listStyle(.sidebar)
   }
 
   // MARK: Table
-
-  @ViewBuilder private func detail(_ all: [Record], _ unused: [TheseusAttachment]) -> some View {
-    if scope == .newFiles {
-      NewFiles(attachments: unused.filter { search.isEmpty || $0.name.localizedStandardContains(search) })
-    } else {
-      table(all)
-    }
-  }
 
   private func table(_ all: [Record]) -> some View {
     let rows = RecordBrowsing.rows(all, scope: scope ?? .all, group: group, search: search, title: title, columns: columns, order: order)
@@ -154,14 +131,6 @@ public struct RecordBrowser<Record: AppletRecord>: View {
       Toggle(column.title, isOn: binding(key, of: record.id, action: column.title)).labelsHidden()
     case .date(let key):
       DatePicker(column.title, selection: binding(key, of: record.id, action: column.title), displayedComponents: .date).datePickerStyle(.field).labelsHidden()
-    case .attachment, .attachments:
-      let paths = column.field.paths(in: record)
-
-      HStack(spacing: 4) {
-        ForEach(paths.prefix(3), id: \.self) { path in AttachmentImage(path, size: 22) }
-
-        if paths.count > 3 { Text(verbatim: "+\(paths.count - 3)").foregroundStyle(.secondary) }
-      }
     }
   }
 
@@ -192,33 +161,6 @@ public struct RecordBrowser<Record: AppletRecord>: View {
       Toggle(column.title, isOn: binding(key, of: id, action: column.title))
     case .date(let key):
       DatePicker(column.title, selection: binding(key, of: id, action: column.title), displayedComponents: .date)
-    case .attachment(let key):
-      attachments(column, paths: binding(key, of: id, action: column.title).paths)
-    case .attachments(let key):
-      attachments(column, paths: binding(key, of: id, action: column.title))
-    }
-  }
-
-  /// An attachment field's pictures, each with Remove, and a menu that adds one of the applet's attachments.
-  private func attachments(_ column: Column<Record>, paths: Binding<[String]>) -> some View {
-    let held = Set(paths.wrappedValue)
-
-    return Section(column.title) {
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], spacing: 8) {
-        ForEach(paths.wrappedValue, id: \.self) { path in
-          AttachmentImage(path, size: 96)
-            .contextMenu {
-              Button(String(localized: .Kit.browserRemoveAttachment)) { paths.wrappedValue.removeAll { $0 == path } }
-            }
-        }
-      }
-
-      Menu(String(localized: .Kit.browserAddAttachment)) {
-        ForEach(theseus.attachments.filter { !held.contains($0.path) }) { attachment in
-          Button(attachment.name) { paths.wrappedValue.append(attachment.path) }
-        }
-      }
-      .disabled(theseus.attachments.allSatisfy { held.contains($0.path) })
     }
   }
 
@@ -244,9 +186,6 @@ public struct RecordBrowser<Record: AppletRecord>: View {
 
     record.id = records.insert(record)
     register(from: [record.id: nil], to: [record.id: record], action: String(localized: .Kit.browserAdd))
-
-    if scope == .newFiles { scope = .all }
-
     search = ""
     selection = [record.id]
     showsInspector = true
@@ -300,34 +239,4 @@ private struct PlainText: ParseableFormatStyle, ParseStrategy {
   func format(_ value: String) -> String { value }
 
   func parse(_ value: String) throws -> String { value }
-}
-
-private extension Binding where Value == String {
-  /// One attachment path as a list of none or one.
-  var paths: Binding<[String]> {
-    Binding<[String]>(get: { wrappedValue.isEmpty ? [] : [wrappedValue] }, set: { wrappedValue = $0.last ?? "" })
-  }
-}
-
-/// The attachments no record holds yet, as pictures with their names.
-private struct NewFiles: View {
-  @Environment(\.theseus) private var theseus
-  let attachments: [TheseusAttachment]
-
-  var body: some View {
-    ScrollView {
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 16)], spacing: 16) {
-        ForEach(attachments) { attachment in
-          VStack(spacing: 6) {
-            AttachmentImage(attachment.path, size: 112)
-            Text(attachment.name).lineLimit(1).truncationMode(.middle).font(.caption)
-          }
-          .contextMenu {
-            Button(String(localized: .Kit.browserMoveToTrash), role: .destructive) { theseus.trash(attachment: attachment.path) }
-          }
-        }
-      }
-      .padding()
-    }
-  }
 }

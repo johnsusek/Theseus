@@ -4,7 +4,7 @@ Make an applet with one Viewer tab that keeps its state in a data file.
 
 ## Overview
 
-An applet is a folder anywhere in a project, or in `~/Library/Application Support/Theseus/Applets/<name>/applet/` for every project. Theseus compiles its Swift files, subfolders included. The first time it shows a folder, it opens on an approval page, where the user clicks Open.
+An applet is a folder anywhere in a project. Theseus compiles its Swift files, subfolders included. The first time it shows a folder, it opens on an approval page, where the user clicks Open.
 
 This applet lists chores with a switch for each, kept in `data/chores.json`.
 
@@ -16,7 +16,7 @@ This applet lists chores with a switch for each, kept in `data/chores.json`.
 {"name": "Chores", "icon": {"symbol": "checklist", "background": "green"}}
 ```
 
-`icon` draws the applet's icon when it runs from the Dock. Its keys are `symbol`, an SF Symbol name; `background`, one color or two for a gradient; `rendering`, one of monochrome, hierarchical, palette or multicolor; `colors`, the symbol's colors; `gradient`; `variable`, a value from 0 to 1; `variableMode`, color or draw; and `scale`, 0.5 to 1.5. A color is a system color name, white, black or `#RRGGBB`. An edit to `applet.json` stops the applet on its approval page until the user clicks Open again.
+`icon` draws the applet's icon in its Viewer tab and the Library list. Its keys are `symbol`, an SF Symbol name; `background`, one color or two for a gradient; `rendering`, one of monochrome, hierarchical, palette or multicolor; `colors`, the symbol's colors; `gradient`; `variable`, a value from 0 to 1; `variableMode`, color or draw; and `scale`, 0.5 to 1.5. A color is a system color name, white, black or `#RRGGBB`. An edit to `applet.json` stops the applet on its approval page until the user clicks Open again.
 
 ### Declare Main
 

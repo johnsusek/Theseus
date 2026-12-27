@@ -97,10 +97,9 @@ struct SessionForgetTests {
     try text.write(to: directory.appending(path: "\(source.id).jsonl"), atomically: true, encoding: .utf8)
 
     let fork = try await workspace.fork(source, at: "a1")
-    let latest = try await workspace.forkLatest(transcript: directory.appending(path: "\(source.id).jsonl"), in: repo, settings: source.settings)
 
     #expect(held.forks == [[source.id, fork.id]])
-    for session in [source, fork, latest] { await session.live?.close() }
+    for session in [source, fork] { await session.live?.close() }
   }
 
   @Test func aFailedStartForgetsTheSession() async throws {

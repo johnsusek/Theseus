@@ -24,7 +24,7 @@ extension PaneTable where Row == ListedLibraryItem {
       .name(LibraryColumn.name.rawValue, String(localized: .projectsLibraryColumnName), width: 220, minimum: 140, fills: false, sortsAscending: LibraryColumn.name.startsAscending) { listed in
         (listed.name, listed.mark)
       },
-      .text(LibraryColumn.project.rawValue, String(localized: .projectsColumnProject), width: 220, minimum: 100, fills: true, sortsAscending: LibraryColumn.project.startsAscending, tip: { (($0.projectPath ?? $0.folder).path as NSString).abbreviatingWithTildeInPath }) { $0.projectName ?? String(localized: .projectsLibraryAllProjects) },
+      .text(LibraryColumn.project.rawValue, String(localized: .projectsColumnProject), width: 220, minimum: 100, fills: true, sortsAscending: LibraryColumn.project.startsAscending, tip: { ($0.projectPath.path as NSString).abbreviatingWithTildeInPath }) { $0.projectName },
       .text(LibraryColumn.kind.rawValue, String(localized: .projectsLibraryColumnKind), width: 60, sortsAscending: LibraryColumn.kind.startsAscending) { $0.kindTitle },
       .text("state", String(localized: .appletColumnState), width: 90) { applet($0)?.state.title ?? "" },
       .text(LibraryColumn.updated.rawValue, String(localized: .projectsColumnUpdated), width: 100, sortsAscending: LibraryColumn.updated.startsAscending) { updated($0).map { updatedText($0, now: .now) } ?? "" }

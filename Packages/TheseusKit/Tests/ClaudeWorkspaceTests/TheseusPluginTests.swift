@@ -8,7 +8,7 @@ struct TheseusPluginTests {
   let root = FileManager.default.temporaryDirectory.appending(path: "plugin-\(UUID().uuidString)")
 
   func launcher() -> Launcher {
-    let index = SessionIndex(scope: .everything, projectsDirectory: root.appending(path: "projects"), desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
+    let index = SessionIndex(projectsDirectory: root.appending(path: "projects"), desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
     return Launcher(index: index, history: HistoryStore(index: index), records: RecordStore(directory: root.appending(path: "records")), customModels: ModelServers(), installation: nil, scratchDirectory: root.appending(path: "Scratch"), sessionsDirectory: root.appending(path: "sessions"))
   }
 
@@ -39,17 +39,6 @@ struct TheseusPluginTests {
     let session = Session(id: "lean", workingDirectory: URL(filePath: "/tmp/repo"), updatedAt: .now)
     let options = try launcher().launchOptions(for: session) { $0.environment["CLAUDE_CODE_SIMPLE"] = "1" }
 
-    #expect(!options.extraArguments.contains("--plugin-dir"))
-    #expect(!options.allowedTools.contains { $0.hasPrefix("Read(") })
-  }
-
-  @Test func aConfinedLaunchLeavesThePluginOut() throws {
-    let confined = launcher()
-    confined.confinement = { _ in { $0.restricted = true } }
-    let session = Session(id: "confined", workingDirectory: URL(filePath: "/tmp/applet"), updatedAt: .now)
-    let options = try confined.launchOptions(for: session) { _ in }
-
-    #expect(options.restricted)
     #expect(!options.extraArguments.contains("--plugin-dir"))
     #expect(!options.allowedTools.contains { $0.hasPrefix("Read(") })
   }

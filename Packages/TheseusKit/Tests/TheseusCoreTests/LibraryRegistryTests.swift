@@ -81,26 +81,6 @@ extension LibraryRegistry {
     #expect(registry.entries[LibraryRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
   }
 
-  @Test func anAppletFromALinkIsApprovedAndVouchedForLikeAnyFolder() throws {
-    let library = temporaryFolder()
-    let entry = library.appending(path: "0123456789abcdef", directoryHint: .isDirectory)
-    let folder = entry.appending(path: "applet", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
-
-    try Data(#"{"name": "Pantry", "capabilities": {"ask": {}}}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
-    try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
-    try AppletSource(address: "applet://github.com/someone/applets", ref: nil, commit: String(repeating: "ab", count: 20), resolvedRef: "refs/heads/main", isDefaultBranch: true).write(in: entry)
-    #expect(try AppletSource.read(appletFolder: folder, library: library) != nil)
-
-    let check = try ManifestCheck(folder: folder)
-    var registry = LibraryRegistry()
-
-    registry.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: try Library.Item.sourceHashes(in: folder))
-    #expect(registry.approval(of: folder, check: check) == .on)
-    #expect(registry.isVouched(folder))
-  }
-
   @Test func anOutsideEditEndsTheVouchUntilTheUserGivesItAgain() throws {
     let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
@@ -232,7 +212,7 @@ extension LibraryRegistry {
     try manifest.write(to: folder.appending(path: Library.Item.appletManifest))
     try LibraryRegistry.file(in: library).write(LibraryRegistry(entries: [LibraryRegistry.key(for: folder): .init(manifestHash: Library.Item.hash(manifest))]))
 
-    let decisions = AppletDecisions(library: library)
+    let decisions = AppletDecisions(directory: library)
 
     #expect(decisions.approval(of: folder) == .on)
     #expect(decisions.mayServe(folder))
@@ -265,7 +245,7 @@ extension LibraryRegistry {
     try Data(#"{"name": "Probe"}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
     try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
 
-    let missing = AppletDecisions(library: library)
+    let missing = AppletDecisions(directory: library)
     #expect(missing.readable == LibraryRegistry())
     #expect(missing.approval(of: folder) == .unapproved)
     #expect(!missing.mayServe(folder))
@@ -276,7 +256,7 @@ extension LibraryRegistry {
     registry.recordApproval(of: folder, manifestHash: Library.Item.hash(try Library.Item.manifestData(in: folder)), grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
     try file.write(registry)
 
-    let decisions = AppletDecisions(library: library)
+    let decisions = AppletDecisions(directory: library)
     #expect(decisions.mayServe(folder))
     #expect(decisions.readable?.isVouched(folder) == true)
 
@@ -291,32 +271,6 @@ extension LibraryRegistry {
     #expect(decisions.refresh())
     #expect(decisions.mayServe(folder))
     #expect(decisions.notice == nil)
-  }
-
-  /// Theseus and its agent each hold the registry, so one sees what the other saved without being told, and neither's save drops the
-  /// other's.
-  @Test @MainActor func twoHoldersShareOneFile() throws {
-    let library = temporaryFolder()
-    let folder = library.appending(path: "home/applet", directoryHint: .isDirectory)
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
-
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data(#"{"name": "Home"}"#.utf8).write(to: folder.appending(path: Library.Item.appletManifest))
-
-    let theseus = AppletDecisions(library: library)
-    let agent = AppletDecisions(library: library)
-    let key = LibraryRegistry.key(for: folder)
-
-    #expect(!theseus.mayServe(folder))
-    #expect(agent.edit { $0.entries[key, default: .init()].granted = [:] })
-    #expect(theseus.mayServe(folder))
-
-    #expect(theseus.edit { $0.entries[key]?.vouch = ["applet.json": "hash"] })
-    #expect(agent.edit { $0.entries[key]?.asked = .init(day: "2026-12-23", count: 1) })
-    #expect(theseus.readable?.entries[key] == LibraryRegistry.Entry(vouch: ["applet.json": "hash"], granted: [:], asked: .init(day: "2026-12-23", count: 1)))
-
-    #expect(theseus.edit { $0.entries[key]?.enabled = false })
-    #expect(!agent.mayServe(folder))
   }
 
   /// A web artifact folder: a manifest, an index.html and, when asked, a Swift file, under a new temporary parent.
@@ -404,7 +358,7 @@ extension LibraryRegistry {
     let file = LibraryRegistry.file(in: library)
     try file.write(registry)
     let before = try Data(contentsOf: file.url)
-    let decisions = AppletDecisions(library: library)
+    let decisions = AppletDecisions(directory: library)
 
     #expect(try decisions.askOutcome(by: pantry, on: morning) == .spent)
     #expect(try decisions.askOutcome(by: library.appending(path: "unknown", directoryHint: .isDirectory), on: morning) == .unrecorded)
@@ -415,51 +369,5 @@ extension LibraryRegistry {
     try Data("{ broken".utf8).write(to: file.url)
     decisions.refresh()
     #expect(throws: ToolFailure.self) { try decisions.askOutcome(by: timers, on: morning) }
-  }
-
-  @Test func libraryEntriesAreTheVisibleFolders() throws {
-    let parent = temporaryFolder()
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
-
-    #expect(AppletSources.folders(in: parent).isEmpty)
-
-    for name in ["tip-calc", "Serving 10", "serving-2", ".hidden"] { try FileManager.default.createDirectory(at: parent.appending(path: name), withIntermediateDirectories: true) }
-
-    try Data().write(to: parent.appending(path: "registry.json"))
-
-    #expect(AppletSources.folders(in: parent).map(\.lastPathComponent) == ["Serving 10", "serving-2", "tip-calc"])
-  }
-
-  @Test func aDockAppletKeepsRunningWithItsOldGrantsWhenItsManifestAsksForMore() throws {
-    let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
-    let before = Data(#"{"name": "Inventory", "capabilities": {"open": {}}}"#.utf8)
-    let after = Data(#"{"name": "Stuff", "capabilities": {"open": {}, "internet": {}, "ask": {}}}"#.utf8)
-    let registry = LibraryRegistry(entries: [folder.path: .init(manifestHash: Library.Item.hash(before), granted: ["open": .init()])])
-    let manifest = try JSONDecoder().decode(Library.Item.Manifest.self, from: after)
-
-    #expect(registry.approval(of: folder, manifest: after) == .on)
-    #expect(registry.approval(of: folder, manifest: Data("{".utf8)) == .unapproved)
-
-    let grants = try #require(registry.appletGrants(of: folder, manifest: manifest))
-    #expect(grants.capabilities == [.open])
-    #expect(Set(registry.pendingGrants(of: folder, manifest: manifest).keys) == ["internet", "ask"])
-  }
-
-  @Test func aCapabilityAnAppletDropsIsNoLongerGranted() throws {
-    let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
-    let registry = LibraryRegistry(entries: [folder.path: .init(granted: ["ask": .init(), "internet": .init()])])
-    let manifest = Library.Item.Manifest(name: "Inventory", capabilities: ["internet": .init()])
-
-    #expect(registry.appletGrants(of: folder, manifest: manifest)?.capabilities == [.internet])
-    #expect(registry.pendingGrants(of: folder, manifest: manifest).isEmpty)
-  }
-
-  @Test func anAppletNotInTheDockHasNoDockGrants() {
-    let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
-    let registry = LibraryRegistry(entries: [folder.path: .init()])
-    let manifest = Library.Item.Manifest(name: "Pantry", capabilities: ["ask": .init()])
-
-    #expect(registry.appletGrants(of: folder, manifest: manifest) == nil)
-    #expect(registry.pendingGrants(of: folder, manifest: manifest).isEmpty)
   }
 }

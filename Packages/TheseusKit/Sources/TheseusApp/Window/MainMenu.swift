@@ -58,10 +58,9 @@ public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 /// `checkForUpdates` comes ready-made with its own target.
 @MainActor
-public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDelegate, appletMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
+public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
-  let applets = NSMenu(title: String(localized: .menuFileOpenApplet))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
   let bookmarks = NSMenu(title: String(localized: .menuBookmarks))
@@ -72,7 +71,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
   promptSuggestions.toolTip = String(localized: .conversationSettingsPromptSuggestionsHelp)
 
   recent.delegate = recentMenus
-  applets.delegate = appletMenus
   session.delegate = sessionMenus
   servers.delegate = serverMenus
   bookmarks.delegate = bookmarkMenus
@@ -96,13 +94,11 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuFileNewConversation, #selector(AppActions.newConversation(_:)), "n"),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .option]),
       item(.menuFileQuickConversation, #selector(AppActions.showQuickConversation(_:)), "n", [.command, .shift]),
-      item(.menuFileNewTheseusApplet, #selector(AppActions.newTheseusApplet(_:))),
       item(.filesNewFile, #selector(FileActions.newFile(_:))),
       item(.filesNewFolder, #selector(FileActions.newFolder(_:))),
       .separator(),
       item(.menuFileOpenProject, #selector(AppActions.openProject(_:)), "o"),
       submenu(recent),
-      submenu(applets),
       item(.menuProjectAddFolder, #selector(ProjectWindowController.addFolderToProject(_:))),
       .separator(),
       item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
@@ -116,7 +112,6 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.filesMoveToTrash, #selector(FileActions.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
       item(.appletVouchAllow, #selector(LibraryCommands.vouchForApplet(_:))),
-      item(.appletMenuRemove, #selector(LibraryCommands.removeApplet(_:))),
       .separator(),
       item(.menuFileClose, #selector(AppActions.closeTabOrWindow(_:)), "w")
     ]),
@@ -263,9 +258,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuViewerWrapLines, #selector(Viewer.toggleLineWrap(_:)), "l", [.command, .control, .shift]),
       .separator(),
       item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
-      item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:))),
-      .separator(),
-      item(.appletDockMenu, #selector(LibraryCommands.addToDock(_:)))
+      item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:)))
     ]),
     menu(.menuProject, [
       item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),

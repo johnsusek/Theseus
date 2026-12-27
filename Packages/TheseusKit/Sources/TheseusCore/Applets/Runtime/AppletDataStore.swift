@@ -4,15 +4,11 @@ import Synchronization
 /// Serializes a runner's writes with its folder watcher off the main actor.
 package actor AppletDataStore {
   private let folder: URL
-  private let limits: ArtifactDataLimits
   private let active = Mutex(true)
   private var snapshot = ArtifactRoutes.Snapshot()
   private var revision = -1
 
-  package init(folder: URL) {
-    self.folder = folder
-    limits = .of(folder)
-  }
+  package init(folder: URL) { self.folder = folder }
 
   package nonisolated func stop() { active.withLock { $0 = false } }
 
@@ -55,7 +51,7 @@ package actor AppletDataStore {
     }
 
     do {
-      if let data { try limits.check(name, data, among: updated.files) }
+      if let data { try ArtifactDataLimits.artifact.check(name, data, among: updated.files) }
 
       try active.withLock { running in
         guard running else { throw CancellationError() }
@@ -71,13 +67,6 @@ package actor AppletDataStore {
 
     snapshot = updated
     return (try encodedChanges(aliases.union([name])), failure)
-  }
-
-  /// An applet's attachments, each unused while no data file in the snapshot holds its path.
-  package func attachments() throws -> [AppletAttachments.Attachment] {
-    guard active.withLock({ $0 }) else { throw CancellationError() }
-
-    return try AppletAttachments(folder: folder).list(data: snapshot.files)
   }
 
   /// Runs a batch between the runner's own writes, so neither sees the other half done.

@@ -143,7 +143,7 @@ enum SearchItem {
     case .conversation(let session): session.project?.path.path ?? ""
     case .message(let hit): hit.project
     case .bookmark(let bookmark): bookmark.link.project
-    case .libraryItem(let listed, _): (listed.projectPath ?? listed.folder).path
+    case .libraryItem(let listed, _): listed.projectPath.path
     case .server(let server): server.project.path
     case .trigger(let trigger): trigger.project.path
     case .config(_, let row): row.project?.path ?? ""
@@ -155,7 +155,7 @@ enum SearchItem {
     case .conversation(let session): session.project?.name ?? ""
     case .message(let hit): URL(filePath: hit.project).lastPathComponent
     case .bookmark(let bookmark): bookmark.projectName
-    case .libraryItem(let listed, _): listed.projectName ?? String(localized: .projectsLibraryAllProjects)
+    case .libraryItem(let listed, _): listed.projectName
     case .server(let server): server.projectName
     case .trigger(let trigger): trigger.projectName
     case .config(_, let row): row.projectName

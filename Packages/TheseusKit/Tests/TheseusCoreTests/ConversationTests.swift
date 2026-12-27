@@ -33,7 +33,7 @@ struct ConversationTests {
 
   /// Steps that pass the attachments through and record each prompt handed back.
   func steps(_ returned: @escaping @MainActor (SentPrompt, String, SendFailure?) -> Void = { prompt, _, _ in Issue.record("\(prompt.text) came back") }) -> SendSteps {
-    SendSteps(authorize: { _ in }, rewound: { _ in }, importAttachments: { $0 }, returned: returned)
+    SendSteps(authorize: { _ in }, rewound: { _ in }, returned: returned)
   }
 
   /// A conversation of a session that already exists, whose transcript holds `frames`.

@@ -58,7 +58,7 @@ extension ConversationController {
       refresh()
 
       try await host.restoreFolder?(prompts)
-    }, importAttachments: importedIntoFolder, returned: { [self] prompt, prefix, failure in
+    }, returned: { [self] prompt, prefix, failure in
       restore(prompt, prefix: prefix)
 
       switch failure {
@@ -73,30 +73,6 @@ extension ConversationController {
       }
     })
     conversation.deliver(prompt, editing: edited, applying: code, after: starting, steps: steps)
-  }
-
-  /// A session that reads only its folder, as an applet's does, gets each attached file imported into the folder first and the prompt
-  /// names the copy, and an image its preview too. Pasted images and text go as they are.
-  private func importedIntoFolder(_ attachments: [PromptAttachment]) async throws -> [PromptAttachment] {
-    guard let importAttachment = host.importAttachment else { return attachments }
-
-    var imported: [PromptAttachment] = []
-
-    for attachment in attachments {
-      guard let url = attachment.url else {
-        imported.append(attachment)
-        continue
-      }
-
-      let copy = try await importAttachment(url, folder)
-      let file = folder.appending(path: copy.path)
-
-      imported.append(PromptAttachment(pathOf: file))
-
-      if copy.isImage { imported.append(PromptAttachment(pathOf: folder.appending(path: AppletAttachments.previewPath(of: copy.path)))) }
-    }
-
-    return imported
   }
 
   /// Takes the prompts queued behind the running turn back into the draft, once each is out of the CLI's queue. One the turn has

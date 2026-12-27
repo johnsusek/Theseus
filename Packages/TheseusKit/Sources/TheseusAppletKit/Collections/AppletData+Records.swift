@@ -129,9 +129,9 @@ extension AppletData {
   private func shape<Record: AppletRecord>(of collection: String, as type: Record.Type) -> RecordCollection? {
     if let shape = collections[collection], shape.type == ObjectIdentifier(type) { return shape }
     guard !refusedCollections.contains(collection) else { return nil }
-    guard RecordCoding.isName(collection), collection != "attachments" else {
+    guard RecordCoding.isName(collection) else {
       refusedCollections.insert(collection)
-      host?.log("\"\(collection)\" is not a collection name: lowercase letters, digits, - and _, at most 64 characters, and not attachments.")
+      host?.log("\"\(collection)\" is not a collection name: lowercase letters, digits, - and _, at most 64 characters.")
       return nil
     }
 

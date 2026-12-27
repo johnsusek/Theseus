@@ -35,19 +35,15 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
     /// The sources the user vouched for, letting Claude read and drive the applet while they still match: the hash of applet.json
     /// and of each compiled Swift file, by path inside the folder. Nil when the user did not vouch for it.
     public var vouch: [String: String]?
-    /// What the person granted a Dock applet, which runs in its own process. Such an applet runs whatever its manifest says, with the
-    /// part of these grants the manifest still declares; nil for every other folder.
-    public var granted: [String: Library.Item.Manifest.Options]?
     /// The applet's `ask` calls on the last day it made one.
     public var asked: Asked?
 
     /// Makes an entry; the defaults are an enabled library item with no approval.
-    public init(enabled: Bool = true, manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, granted: [String: Library.Item.Manifest.Options]? = nil, asked: Asked? = nil) {
+    public init(enabled: Bool = true, manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, asked: Asked? = nil) {
       self.enabled = enabled
       self.manifestHash = manifestHash
       self.approved = approved
       self.vouch = vouch
-      self.granted = granted
       self.asked = asked
     }
   }
@@ -75,8 +71,8 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
   /// Makes a registry with the given entries.
   public init(entries: [String: Entry] = [:]) { self.entries = entries }
 
-  /// The registry's file in `library`. A missing file is an empty registry, which approves nothing.
-  public static func file(in library: URL) -> StoreFile<LibraryRegistry> { StoreFile(library.appending(path: "registry.json")) }
+  /// The registry's file in `directory`. A missing file is an empty registry, which approves nothing.
+  public static func file(in directory: URL) -> StoreFile<LibraryRegistry> { StoreFile(directory.appending(path: "registry.json")) }
 
   /// The key of a folder's entry: its real path, so another spelling of the same folder finds the same entry.
   public static func key(for folder: URL) -> String { Library.Item.canonicalFolder(folder).path }
@@ -87,8 +83,7 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
   /// capabilities. A folder recorded here as an applet is the user's: its page is served only while the user vouches for it
   /// and its approval is on.
   ///
-  /// An applet is served while its manifest reads and its approval is on: the approved manifest for an applet in a project, or any
-  /// manifest for a Dock applet.
+  /// An applet is served while its manifest reads and is the approved one, and its approval is on.
   public func mayServe(_ folder: URL, as kind: Kind) -> URL? {
     switch kind {
     case .page:
@@ -200,25 +195,9 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
   /// Whether the library item in `folder` may run, given its manifest now, nil when that does not read or decode.
   public func approval(of folder: URL, check: ManifestCheck?) -> AppletApproval {
     guard let check, let entry = entries[Self.key(for: folder)] else { return .unapproved }
-
-    // A Dock applet keeps running through any change to its manifest; what the change asks for waits in `pendingGrants`.
-    if entry.granted == nil {
-      guard entry.manifestHash == check.hash, check.grants.unknown.isEmpty else { return .unapproved }
-    }
+    guard entry.manifestHash == check.hash, check.grants.unknown.isEmpty else { return .unapproved }
 
     return entry.enabled ? .on : .off
-  }
-
-  /// What a Dock applet may use now: each granted capability its manifest still declares. Nil for any other folder.
-  public func appletGrants(of folder: URL, manifest: Library.Item.Manifest) -> AppletGrants? {
-    guard let granted = entries[Self.key(for: folder)]?.granted else { return nil }
-    return AppletGrants(declared: (manifest.capabilities ?? [:]).filter { granted[$0.key] != nil })
-  }
-
-  /// What a Dock applet's manifest declares beyond its grants, which waits for the person's click. Empty for any other folder.
-  public func pendingGrants(of folder: URL, manifest: Library.Item.Manifest) -> [String: Library.Item.Manifest.Options] {
-    guard let granted = entries[Self.key(for: folder)]?.granted else { return [:] }
-    return (manifest.capabilities ?? [:]).filter { granted[$0.key] == nil }
   }
 }
 

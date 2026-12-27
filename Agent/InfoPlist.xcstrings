@@ -14,7 +14,7 @@
       }
     },
     "NSLocalNetworkUsageDescription" : {
-      "comment" : "Local Network prompt, shown the first time an applet conversation's CLI reaches a model server on the local network.",
+      "comment" : "Local Network prompt, shown the first time a trigger's CLI reaches a model server on the local network.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

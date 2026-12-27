@@ -1,13 +1,12 @@
 import Foundation
-// The runners and applet shells compile this folder too, and read the capability and request types from the kit, which compiles the same
+// The runners compile this folder too, and read the capability and request types from the kit, which compiles the same
 // declarations TheseusCore does.
 #if !SWIFT_PACKAGE
 @_spi(Host) import TheseusAppletKit
 #endif
 
-/// What an applet's host asks of the process that runs it over the connection between them: an encoded `RunnerCall`, answered with data,
-/// why it failed, or both, or an encoded `RunnerPost`, which takes no answer. The host is Theseus for a runner of its pool and the agent for
-/// an applet in the Dock.
+/// What Theseus asks of the runner over the connection between them: an encoded `RunnerCall`, answered with data, why it failed, or
+/// both, or an encoded `RunnerPost`, which takes no answer.
 @objc(AppletRunnerProtocol)
 package protocol AppletRunnerProtocol {
   func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
@@ -145,16 +144,12 @@ package struct RunnerContents: Codable, Equatable, Sendable {
   package static let clipboardLimit = 64 << 10
   package static let maxMounts = 64
 
+  /// Only the first tab may leave its id empty, which takes the applet's name.
   package var isValid: Bool {
-    Self.valid(tabs, allowsDefault: true) && Self.valid(windows, allowsDefault: true)
-  }
+    guard tabs.count <= Self.maxMounts, Set(tabs.map(\.id)).count == tabs.count else { return false }
 
-  private static func valid(_ items: [Mount], allowsDefault: Bool) -> Bool {
-    guard items.count <= maxMounts, Set(items.map(\.id)).count == items.count else { return false }
-
-    return items.enumerated().allSatisfy { index, item in
-      (!item.id.isEmpty || (allowsDefault && index == 0))
-        && valid(item.id, bytes: 128) && valid(item.title, bytes: 512) && valid(item.systemImage, bytes: 128)
+    return tabs.enumerated().allSatisfy { index, item in
+      (!item.id.isEmpty || index == 0) && Self.valid(item.id, bytes: 128) && Self.valid(item.title, bytes: 512) && Self.valid(item.systemImage, bytes: 128)
     }
   }
 
@@ -163,13 +158,8 @@ package struct RunnerContents: Codable, Equatable, Sendable {
   }
 
   package var tabs: [Mount]
-  /// The `AppletWindow`s, which only an applet's shell opens.
-  package var windows: [Mount]
 
-  package init(tabs: [Mount], windows: [Mount]) {
-    self.tabs = tabs
-    self.windows = windows
-  }
+  package init(tabs: [Mount]) { self.tabs = tabs }
 }
 
 /// What Claude's tools do to a scene inside the runner, which owns its views. Points are the scene's, from its top left corner.
@@ -257,21 +247,17 @@ package struct RunnerAnswer: Codable, Sendable {
   }
 }
 
-/// The runner's scene for one Viewer tab or applet window. Its id carries the applet's id, surface, item, window and page, so the runner
-/// shows the right view, with that window's context, with no message.
+/// The runner's scene for one Viewer tab. Its id carries the applet's id, item, window and page, so the runner shows the right view,
+/// with that window's context, with no message.
 package struct RunnerScene: Equatable, Sendable {
-  package enum Surface: String, Sendable { case tab, window }
-
   package var applet: String
-  package var surface: Surface
-  /// The tab's or window's id.
+  /// The tab's id.
   package var item: String
   package var window: String
   package var page: String
 
-  package init(applet: String, surface: Surface, item: String, window: String, page: String) {
+  package init(applet: String, item: String, window: String, page: String) {
     self.applet = applet
-    self.surface = surface
     self.item = item
     self.window = window
     self.page = page
@@ -287,18 +273,17 @@ package struct RunnerScene: Equatable, Sendable {
       return nil
     }
 
-    guard parts.count == 5, let surface = Surface(rawValue: parts[1]) else { return nil }
+    guard parts.count == 4 else { return nil }
 
     applet = parts[0]
-    self.surface = surface
-    item = parts[2]
-    window = parts[3]
-    page = parts[4]
+    item = parts[1]
+    window = parts[2]
+    page = parts[3]
   }
 
-  /// Applet, surface, item, window and page as a JSON array, which encoding strings cannot fail to make.
+  /// Applet, item, window and page as a JSON array, which encoding strings cannot fail to make.
   package var id: String {
-    let quoted = [applet, surface.rawValue, item, window, page].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
+    let quoted = [applet, item, window, page].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
 
     return "[\(quoted.joined(separator: ","))]"
   }

@@ -93,12 +93,6 @@ public struct PromptAttachment: Equatable, Codable, Sendable {
   @concurrent
   public static func loading(_ urls: [URL]) async -> [PromptAttachment] { urls.map(PromptAttachment.init(url:)) }
 
-  /// A file that goes to Claude as its path whatever its type, such as one an app imported, which Claude reads with its own tools.
-  public init(pathOf url: URL) {
-    self.url = url
-    content = .path
-  }
-
   /// Text pasted from the clipboard.
   public init(pastedText: String) {
     content = .text(pastedText)

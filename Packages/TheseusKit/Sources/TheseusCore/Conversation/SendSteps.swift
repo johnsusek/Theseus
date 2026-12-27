@@ -6,16 +6,13 @@ public struct SendSteps {
   public var authorize: Workspace.LaunchAuthorization
   /// After a rewind took the conversation back for an edit, with the ids of the edited prompt and of every later turn's prompt.
   public var rewound: @MainActor (_ prompts: [String]) async throws -> Void
-  /// The attachments as the prompt names them.
-  public var importAttachments: @MainActor ([PromptAttachment]) async throws -> [PromptAttachment]
   /// A prompt that did not go out, already out of `sent`, for the draft to take back after `prefix`, with what failed if anything did.
   public var returned: @MainActor (_ prompt: SentPrompt, _ prefix: String, _ failure: SendFailure?) -> Void
 
   /// Makes the steps from one closure per stage.
-  public init(authorize: @escaping Workspace.LaunchAuthorization, rewound: @escaping @MainActor ([String]) async throws -> Void, importAttachments: @escaping @MainActor ([PromptAttachment]) async throws -> [PromptAttachment], returned: @escaping @MainActor (SentPrompt, String, SendFailure?) -> Void) {
+  public init(authorize: @escaping Workspace.LaunchAuthorization, rewound: @escaping @MainActor ([String]) async throws -> Void, returned: @escaping @MainActor (SentPrompt, String, SendFailure?) -> Void) {
     self.authorize = authorize
     self.rewound = rewound
-    self.importAttachments = importAttachments
     self.returned = returned
   }
 }
