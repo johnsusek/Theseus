@@ -259,6 +259,10 @@ for line in sys.stdin:
     if holding:
       held[frame.get("uuid")] = text
     else:
+      # The real CLI echoes every prompt; the tests that need it ask for it.
+      if text.startswith("echoed "):
+        emit({"type": "user", "isReplay": True, "uuid": frame["uuid"], "message": frame["message"], "parent_tool_use_id": None, "session_id": session})
+        text = text[len("echoed "):]
       prompt(text)
 
 # Ignores stdin closing, so only a signal ends the process.

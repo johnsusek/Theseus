@@ -27,11 +27,19 @@ struct ConsentSheetTests {
     #expect(copy.confirm == "Copy")
   }
 
+  @Test func sendPreviewsTheTextWithoutAConversation() throws {
+    let sheet = try #require(try ConsentSheet(request: .sendToClaude("Renew passport"), applet: "Chores", conversation: nil))
+
+    #expect(sheet.message.contains("Chores"))
+    #expect(sheet.preview == "Renew passport")
+    #expect(sheet.confirm == "Send")
+  }
+
   @Test func invalidRequestsNeverReachTheSheet() throws {
     let url = try #require(URL(string: "file:///tmp/sample"))
     let tooLong = String(repeating: "a", count: (64 << 10) + 1)
 
-    for request in [ContextRequest.open(url), .insertIntoPrompt(" "), .insertIntoPrompt(tooLong), .copy(tooLong)] {
+    for request in [ContextRequest.open(url), .insertIntoPrompt(" "), .insertIntoPrompt(tooLong), .copy(tooLong), .sendToClaude(" "), .sendToClaude(tooLong)] {
       #expect(throws: ToolFailure.self) { try ConsentSheet(request: request, applet: "Chores", conversation: "Weekend plans") }
     }
 

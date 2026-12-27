@@ -4,7 +4,7 @@ import TheseusCore
 
 /// Builds applet folders and loads each build into a runner of the pool, one sandboxed process per applet. A runner that
 /// exits without Theseus asking crashed its applet, which is turned off with a notice. It holds what the user decided (`trust`), what
-/// applets ask of Theseus (`context`) and Claude's changes to applets (`changes`).
+/// applets ask of Theseus (`context`), Claude's changes to applets (`changes`) and the conversations that watch them (`watchers`).
 @MainActor @Observable
 public final class AppletRuntime {
   @ObservationIgnored private let builds: AppletBuilds
@@ -14,6 +14,7 @@ public final class AppletRuntime {
   @ObservationIgnored public private(set) lazy var trust = AppletTrust(runtime: self, library: library)
   @ObservationIgnored private(set) lazy var context = ContextService(runtime: self)
   @ObservationIgnored private(set) lazy var changes = AppletChanges(runtime: self)
+  @ObservationIgnored private(set) lazy var watchers = AppletWatches(runtime: self, services: services)
   /// What runners send, filed by their slot.
   @ObservationIgnored private lazy var hostCalls = RunnerHostCalls(
     log: { [weak self] slot, line in self?.logged(slot, line) },
@@ -410,6 +411,9 @@ public final class AppletRuntime {
 
     do {
       let (change, failure) = try await store.write(name, data: data, expected: expected)
+
+      if failure == nil, data != expected { watchers.mark(name, in: folder) }
+
       guard stores[folder.path] === store, pool.folder(in: slot) == folder else { return (nil, "This applet is stopped.") }
 
       if let failure { loaded.print(failure) }
@@ -586,6 +590,7 @@ public final class AppletRuntime {
     stop(path)
     loadedApplets[path] = nil
     changes.forget(path)
+    watchers.forget(path)
     drafts[path] = nil
     library.forget(folder)
     trust.forgetEntry(at: path)

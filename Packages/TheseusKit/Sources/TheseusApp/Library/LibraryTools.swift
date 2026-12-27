@@ -6,13 +6,13 @@ import TheseusCore
 import TheseusUI
 import ToolPages
 
-/// The host tools that show a web artifact or an applet and change an applet's data or code.
+/// The host tools that show a web artifact or an applet, change an applet's data or code and watch applets.
 @MainActor
 enum LibraryTools {
   /// How to write an applet, which show_applet shows, as the theseus server's instructions.
   static let guide = """
     - Give each applet its own applets/<name>/ folder directly under the project, with applet.json, Swift sources and its own data only. Theseus compiles it, subfolders included, and runs it in a sandbox with no access to the user's files, and no network. applet.json names it and draws its icon: `{"name": "Pantry", "icon": {"symbol": "basket.fill", "background": "green"}}`; always give at least those two. `icon` also takes `rendering` (monochrome, hierarchical, palette or multicolor), `colors` (the symbol's, up to three for palette; white by default, near-black on light tiles), `gradient` (true), `variable` (0 to 1) with `variableMode` (color or draw), and `scale` (0.5 to 1.5); `background` takes a color, or two for a gradient. A color is red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black or #RRGGBB. One file declares `struct Main: Applet` with a `body` of mounts: `ViewerTab(systemImage: "symbol") { SomeView() }`, titled with the applet's name unless given a title first. Files `import SwiftUI` and `import TheseusAppletKit`; a view reads `@Environment(\\.theseus) var theseus` and logs with `theseus.log("text")`. It keeps state in JSON files in its folder's `data` subfolder with `@AppletFile("notes") var notes: [Note] = []` (Codable values), which writes `data/notes.json` when set and updates when the file changes on disk, so edit those files to change what it shows; `@AppletText("notes.md") var text: String` does the same with `data/notes.md`. `@AppletCollection("items", query: .where("done", .eq, false).order(by: "name")) var items: [Item]` reads `AppletRecord` values, one file each in `data/items/`; leave `query` out for all of them. `$items.query(.limit(20), after: cursor)` returns a page's `records` and `nextCursor`. show_applet builds an applet and opens its first tab, and a rebuild swaps the running views and resets their @State. Use Write for new files and Edit for changes. Theseus can verify a new applet written in full and open it immediately. Otherwise the user must approve the current sources. Live Rebuild applies only to verified Claude edits during a development session. Other source changes and added capabilities need fresh approval. The tab tools work on its tab as on a page: read_page, find and get_page_text read its elements, computer works in the tab's points, and form_input sets a switch, slider, stepper, field or pop-up button by ref. An open menu, popover or sheet follows the tab's elements in read_page, a menu's items as MenuItem; reach into it with a left_click by ref, form_input or keys, since coordinates point only into the tab. read_console_messages returns what the applet logged; navigate, javascript_tool, read_network_requests, file_upload and resize_window work only on web pages. A tool called right after an edit waits for the build and reports any compiler errors instead of running on an older build, as show_applet does.
-    - Applets can't read conversations or the clipboard. After a click or keystroke, Theseus asks before each action: `insertIntoPrompt(_:)` appends to the current draft without sending, `copy(_:)` replaces the clipboard, and `open(_ url:)` opens an HTTP(S) link in the Viewer. SwiftUI's `Link` and `openURL` use the same confirmation. Failures go to the console. Applets have no network access. Fetch what they need and write it to data files. `"capabilities": {"ask": {}}` in applet.json allows `try await ask(prompt)`, a Haiku answer with no tools, 50 a day. After a click, `try await theseus.pickFiles(types: [.image], multiple: true)` returns copies (`name`, `type`, `data`) of files the user picks, and `.onFileDrop(types: [.image]) { files in }` on a view takes dropped ones, 32 MB at most. `open(tab:)` opens the applet's own tabs by id. `theseus.task { }` runs async work until the applet reloads, is turned off or its window closes.
+    - Applets can't read conversations or the clipboard. After a click or keystroke, Theseus asks before each action: `insertIntoPrompt(_:)` appends to the current draft without sending, `copy(_:)` replaces the clipboard, `open(_ url:)` opens an HTTP(S) link in the Viewer, and `sendToClaude(_:)` sends text, as data, to conversations watching the applet (see watch_applet). SwiftUI's `Link` and `openURL` use the same confirmation. Failures go to the console. Applets have no network access. Fetch what they need and write it to data files. `"capabilities": {"ask": {}}` in applet.json allows `try await ask(prompt)`, a Haiku answer with no tools, 50 a day. After a click, `try await theseus.pickFiles(types: [.image], multiple: true)` returns copies (`name`, `type`, `data`) of files the user picks, and `.onFileDrop(types: [.image]) { files in }` on a view takes dropped ones, 32 MB at most. `open(tab:)` opens the applet's own tabs by id. `theseus.task { }` runs async work until the applet reloads, is turned off or its window closes.
     - Load the theseus:applet-design skill before writing or changing an applet's views.
     """
 
@@ -29,12 +29,11 @@ enum LibraryTools {
         conversation.showInViewer(.page(artifact.url.absoluteString))
         return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
       },
-      hostTool("show_applet", "Shows an applet folder under applets/<name>/ in the Viewer and reports its tabs, compiler errors or pending approval.", HostTools.path, for: session) { [weak services] call, session in
+      appletTool("show_applet", "Shows an applet folder under applets/<name>/ in the Viewer and reports its tabs, compiler errors or pending approval.", HostTools.path, for: session, services: services) { call, session, services in
         let folder = try HostTools.existingFile(call, session)
         let conversation = try HostTools.conversation(for: session, services: services)
         guard conversation.projectWindow.isProject else { throw ToolFailure(Library.Item.appletLocation) }
 
-        let services = conversation.services
         let runtime = services.applets
         let isArtifact = FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path)
         guard Library.Item.isApplet(folder) || !isArtifact else { throw ToolFailure("\(folder.path) holds a web artifact; show_artifact shows it.") }
@@ -61,6 +60,8 @@ enum LibraryTools {
         try runtime.requireCurrent(loaded, generation: loaded.generation)
         guard let contents = loaded.contents else { throw ToolFailure("The applet did not load.") }
 
+        runtime.watchers.start(loaded.folder, by: session)
+
         let lines = contents.tabs.map { tab in
           let address = runtime.address(of: loaded.folder, mount: tab.id).url
           let page = ViewerItems.pageId(address).flatMap(conversation.viewer.appletPages.page(for:))
@@ -72,14 +73,16 @@ enum LibraryTools {
 
         return HostToolResult("Showing \(loaded.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It declares no tab." : "It declares:\n" + lines.joined(separator: "\n")) + icon)
       },
-      hostTool("send_to_applet", "Turns files and text into an applet's data files, in its data folder, through a separate Claude turn and reports the changes.", ["applet": ["type": "string", "description": "The applet's folder, absolute or relative to the working directory; the applet selected in the Viewer when left out."], "files": ["type": "array", "items": ["type": "string"], "description": "Text files to send, absolute or relative to the working directory, with the full request including current applet data limited to 400,000 bytes."], "text": ["type": "string", "description": "Text to send, such as part of the conversation."], "instruction": ["type": "string", "description": "What to do with what is sent, such as \"add these recipes\"."]], optional: ["applet", "files", "text"], asksPermission: true, for: session) { [weak services] call, session in
+      appletTool("send_to_applet", "Turns files and text into an applet's data files, in its data folder, through a separate Claude turn and reports the changes.", ["applet": ["type": "string", "description": "The applet's folder, absolute or relative to the working directory; the applet selected in the Viewer when left out."], "files": ["type": "array", "items": ["type": "string"], "description": "Text files to send, absolute or relative to the working directory, with the full request including current applet data limited to 400,000 bytes."], "text": ["type": "string", "description": "Text to send, such as part of the conversation."], "instruction": ["type": "string", "description": "What to do with what is sent, such as \"add these recipes\"."]], optional: ["applet", "files", "text"], asksPermission: true, for: session, services: services) { call, session, services in
         let conversation = try HostTools.conversation(for: session, services: services)
 
         let instruction = try call.string("instruction")
         let files = (call.arguments["files"]?.array ?? []).compactMap(\.string).map { FilePaths.resolve($0, in: session.workingDirectory) }
 
         let folder = try appletFolder(call, session, conversation)
-        let runtime = conversation.services.applets
+        let runtime = services.applets
+
+        runtime.watchers.start(folder, by: session)
 
         do {
           return HostToolResult(try await runtime.changes.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.projectWindow))
@@ -88,12 +91,14 @@ enum LibraryTools {
           throw ToolFailure("Could not send data to applet \(Library.Item.id(for: folder)).")
         }
       },
-      hostTool("edit_applet", "Edits code in the applet folder through a separate Claude run and reports when the user needs to approve the new version.", ["applet": ["type": "string", "description": "The applet's folder, absolute or relative to the working directory; the applet selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["applet"], asksPermission: true, for: session) { [weak services] call, session in
+      appletTool("edit_applet", "Edits code in the applet folder through a separate Claude run and reports when the user needs to approve the new version.", ["applet": ["type": "string", "description": "The applet's folder, absolute or relative to the working directory; the applet selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["applet"], asksPermission: true, for: session, services: services) { call, session, services in
         let conversation = try HostTools.conversation(for: session, services: services)
 
         let folder = try appletFolder(call, session, conversation)
         let instruction = try call.string("instruction")
-        let runtime = conversation.services.applets
+        let runtime = services.applets
+
+        runtime.watchers.start(folder, by: session)
 
         do {
           return HostToolResult(try await runtime.changes.edit(folder, instruction: instruction))
@@ -101,7 +106,8 @@ enum LibraryTools {
           log.error("Editing applet failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not edit applet \(Library.Item.id(for: folder)).")
         }
-      }
+      },
+      watchTool(for: session, services: services)
     ]
   }
 

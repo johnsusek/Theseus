@@ -132,6 +132,7 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__theseus__notify": ToolPhrase("Sent a notification", "Sending a notification", "Could not send a notification", "sent a notification", "sent %d notifications"),
   "mcp__theseus__show_artifact": ToolPhrase("Showed artifact", "Showing artifact", "Could not show artifact", "showed artifact %@", "showed %d artifacts"),
   "mcp__theseus__show_applet": ToolPhrase("Showed applet", "Showing applet", "Could not show applet", "showed applet %@", "showed %d applets"),
+  "mcp__theseus__watch_applet": ToolPhrase("Checked applet watches", "Checking applet watches", "Could not check applet watches", "checked applet watches", "checked applet watches %d times"),
   "mcp__theseus__viewer_item": ToolPhrase("Checked the Viewer", "Checking the Viewer", "Could not check the Viewer", "checked the Viewer", "checked the Viewer %d times"),
   "mcp__theseus__set_model": ToolPhrase("Switched model to", "Switching model to", "Could not switch model to", "switched model", "switched model %d times"),
   "mcp__theseus__set_effort": ToolPhrase("Changed effort to", "Changing effort to", "Could not change effort to", "changed effort", "changed effort %d times"),

@@ -8,7 +8,7 @@ extension ContextRequest {
   /// Whether the request acts for the user, so Theseus takes it only right after a click or keystroke in the applet.
   package var needsInput: Bool {
     switch self {
-    case .copy, .insertIntoPrompt, .open, .openTab, .pickFiles: true
+    case .copy, .insertIntoPrompt, .open, .openTab, .pickFiles, .sendToClaude: true
     case .ask: false
     }
   }

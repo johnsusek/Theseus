@@ -41,7 +41,9 @@ final class BrowserToolbox {
     // An applet's tab takes the tools that act on a tab itself.
     if BrowserTools.tabTools.contains(tool), let page = viewer.appletTab(tabId, for: conversation) {
       viewer.drive(page, for: conversation)
-      return try await page.run(tool, input)
+      services.applets.watchers.start(page.loaded.folder, by: session)
+
+      return try await services.applets.watchers.reporting(to: session) { try await page.run(tool, input) }
     }
 
     if BrowserTools.tabTools.contains(tool), tool != .navigate, tabId == nil, isFront, viewer.shownMod != nil {

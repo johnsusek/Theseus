@@ -892,6 +892,34 @@ struct WorkspaceTests {
     try await until { !live.isRunning }
   }
 
+  @Test func aStoppedSessionWaitsForTheUsersNextPrompt() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+
+    let session = try await makeWorkspace().start(in: repo)
+    let live = try #require(session.live)
+
+    try await live.interrupt()
+    #expect(!session.isStoppedByUser)
+
+    try await live.send("echoed permission")
+    try await until { live.state == .requiresAction }
+    #expect(!session.isStoppedByUser)
+    try await live.interrupt()
+    #expect(session.isStoppedByUser)
+
+    // A turn the user did not start leaves the stop in force.
+    try await live.send("echoed peer", initiator: .dispatch)
+    try await until { session.transcript.turns.last?.status == .completed || session.transcript.turns.last?.result != nil }
+    #expect(session.isStoppedByUser)
+
+    try await live.send("echoed go on")
+    try await until { !session.isStoppedByUser }
+
+    await live.close()
+  }
+
   @Test func openLoadsHistoryThenAppendsLiveTurns() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")

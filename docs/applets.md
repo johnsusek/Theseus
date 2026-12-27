@@ -22,6 +22,8 @@ Ask in plain words: "Make an applet that scales this recipe to any number of ser
 - It reads the lines the applet writes with `theseus.log`.
 - After an approved edit, Claude waits for the build. If the build fails, Claude gets the diagnostics and cannot act on the previous version.
 - `send_to_applet` turns files or text into applet data. For example, ask Claude to add recipes. A separate Claude turn receives the instruction, the material you send and all current applet data files. Together they must fit in 400,000 bytes. Edit > Undo Send restores the last set of files if they haven't changed since.
+- It watches each applet it shows, sends data to, edits or reads. When you change something in a watched applet, no turn starts; Claude's next applet tool result opens with a line naming the data files that changed. `watch_applet` lists, starts and stops its watches.
+- An applet can ask to send Claude text when you click, with `sendToClaude`. Once you confirm, a turn starts in the conversations watching the applet.
 - `edit_applet` changes an applet's code through a separate Claude run that can read and write only the applet's folder. Use it for applets you didn't write, such as one in a cloned repository. Each edit asks for your permission first, as `send_to_applet` does.
 
 Claude can read and control a tab only with permission for that version. For an applet you haven't let Claude control, `send_to_applet` and `edit_applet` report the outcome without returning the applet's contents.
@@ -122,7 +124,7 @@ A field is a key at the top level of the record's JSON file, whether or not the 
 
 ### Capabilities
 
-Applets can use their data, console and tabs without declaring any capabilities. Theseus asks before opening a link, inserting text in a draft or replacing the clipboard. Applets receive copies of files you pick or drop. To ask Claude a question, declare `ask` in `applet.json`.
+Applets can use their data, console and tabs without declaring any capabilities. Theseus asks before opening a link, inserting text in a draft, sending text to Claude or replacing the clipboard. Applets receive copies of files you pick or drop. To ask Claude a question, declare `ask` in `applet.json`.
 
 | Capability | What it allows |
 | --- | --- |
@@ -137,6 +139,7 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | Member | Effect |
 | --- | --- |
 | `insertIntoPrompt(_ text:)` | Shows the applet name, proposed text and destination conversation. Insert appends the text to that draft without sending it. The resulting draft must fit in 64 KB. |
+| `sendToClaude(_ text:)` | Shows the applet name and proposed text, up to 64 KB. Send starts a turn with it in every conversation watching the applet, at most 10 times a minute. A conversation in the middle of a turn takes the text when the turn ends. After you stop a turn, the text waits for your next message. It fails when no conversation watches the applet. |
 | `open(_ url:)` | Shows the full HTTP or HTTPS address, up to 2,048 bytes. Open loads it in the Viewer. SwiftUI's `Link` and `openURL` use the same confirmation. |
 | `ask(_ prompt:) async throws` | Asks Claude (Haiku) and returns the answer as text. Claude sees only the prompt, at most 64 KB of it, with no tools, files or memory. The question runs on your account and carries its email address. |
 | `copy(_ text:)` | Shows the proposed text, up to 64 KB. Copy replaces the clipboard. Standard Cut, Copy and Paste still work in text fields. |
@@ -145,7 +148,7 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | `task { ... }` | Runs async work that is cancelled when the applet reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the applet's console, where Claude can read it. The console keeps the last 500 lines. |
 
-A click or keystroke in an applet permits one request within a second to insert text, copy text, open a link or tab, or pick files. You can take your time with the confirmation. Theseus logs failures to the applet's console. Use `theseus.log` for output Claude can read. Claude can't read `print` output.
+A click or keystroke in an applet permits one request within a second to insert text, send text to Claude, copy text, open a link or tab, or pick files. You can take your time with the confirmation. Theseus logs failures to the applet's console. Use `theseus.log` for output Claude can read. Claude can't read `print` output.
 
 ```swift
 struct Snippets: View {
@@ -242,6 +245,7 @@ With no capability, an applet can:
 - Take files you drop on its tab, under the same limit. The host reads the drag, since the runner cannot. While you drag files over the tab, the applet learns their types and where the pointer is, and it gets names and bytes only when you drop.
 - Request an HTTP or HTTPS link of at most 2,048 bytes. Theseus shows the address and asks each time.
 - Propose text for the current conversation. Theseus shows the destination and waits for Insert. The applet cannot send the draft or read the conversation.
+- Propose text for the conversations watching it, up to 64 KB and at most 10 times a minute, if Claude may read and control it. Theseus previews the text and waits for Send. See [Claude](#claude).
 
 One capability is declared in `applet.json` and listed on the approval page:
 
@@ -259,6 +263,8 @@ The runner has no direct network access. A URL can contain applet data, so These
 - Claude's page tools check permission for the current build. If the build fails, the tools cannot interact with the previous version behind the error message.
 - During Live Rebuild, Theseus verifies edits before it updates the approved hashes. Changes made outside the session need approval.
 - `send_to_applet` and `edit_applet` hand the work to a confined session and return a fixed status line, never that session's text. The edit session gets Read, Write and Edit, limited to the applet's folder. Each send or edit asks for your permission first in the conversation's permission card.
+- A conversation can watch only an applet Claude may read and control that is in its project's folder. A watch lasts until Theseus quits, and it reports nothing while that permission does not cover the current sources. The line that tells Claude what changed gives the applet's name, the names of its changed files and a count of changed records for each collection, never their contents or record ids.
+- `sendToClaude` text goes to Claude inside random markers the applet cannot guess, labeled as the applet's data and not your instruction, and the transcript records that you did not type the prompt. The host counts only your own clicks and key presses, so Claude clicking a button in the applet raises no Send sheet. Up to 64 KB from one applet waits for a conversation that is busy or that you stopped.
 
 ### Known gaps
 
@@ -275,6 +281,7 @@ The runner has no direct network access. A URL can contain applet data, so These
 - Claude can copy code from a web page or another repository into an applet that qualifies for automatic approval.
 - `edit_applet` runs in a separate session. Source changes it makes require approval.
 - Text you insert from an applet becomes part of your prompt when you press Send.
+- `sendToClaude` starts a turn that has your tools once you click Send. The label on the text asks Claude not to follow instructions in it; nothing enforces that beyond the conversation's permission mode.
 - `ask` runs on your Claude account, so each question counts against your plan and includes the account's email address.
 - The `edit_applet` session is the Claude CLI running as you. The CLI's path checks keep it in the applet's folder; no OS sandbox does.
 - The compile profile is looser than the runner's sandbox: it allows Mach lookups, running the toolchain's programs and reading any file's metadata (not its contents), and every applet's compile shares one module cache. A compiler bug reachable from Swift source would be exploited there.

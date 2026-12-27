@@ -7,6 +7,7 @@ extension ContextRequest {
   var member: (name: String, capability: AppletCapability?) {
     switch self {
     case .insertIntoPrompt: ("insertIntoPrompt(_:)", nil)
+    case .sendToClaude: ("sendToClaude(_:)", nil)
     case .open: ("open(_:)", nil)
     case .openTab: ("open(tab:)", nil)
     case .ask: ("ask(_:)", .ask)

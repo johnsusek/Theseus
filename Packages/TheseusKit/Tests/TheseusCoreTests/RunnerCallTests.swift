@@ -15,6 +15,8 @@ import Testing
     let page = try #require(URL(string: "https://example.com"))
 
     #expect(ContextRequest.insertIntoPrompt("a").capability == nil)
+    #expect(ContextRequest.sendToClaude("a").capability == nil)
+    #expect(ContextRequest.sendToClaude("a").needsInput)
     #expect(ContextRequest.open(URL(filePath: "/tmp/notes.md")).capability == nil)
     #expect(ContextRequest.open(page).capability == nil)
     #expect(ContextRequest.ask("a").capability == .ask)

@@ -19,6 +19,13 @@ struct ConsentSheet {
       message = String(localized: .appletInsertQuestion(name: applet, conversation: conversation))
       preview = text
       confirm = String(localized: .appletInsertConfirm)
+    case .sendToClaude(let text):
+      guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolFailure("sendToClaude(_:) takes text that is not blank.") }
+      guard text.utf8.count <= AppletWatchList.sendLimit else { throw ToolFailure("sendToClaude(_:) takes at most 64 KB of text.") }
+
+      message = String(localized: .appletSendQuestion(name: applet))
+      preview = text
+      confirm = String(localized: .appletSendConfirm)
     case .copy(let text):
       guard !text.isEmpty, text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copy between 1 byte and 64 KB of text.") }
 

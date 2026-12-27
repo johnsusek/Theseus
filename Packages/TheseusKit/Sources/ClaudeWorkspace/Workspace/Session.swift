@@ -119,6 +119,8 @@ public final class Session: Identifiable {
   public internal(set) var owner: SessionOwner?
   /// When this app last showed the session, from `Workspace.markRead`.
   public internal(set) var readAt: Date?
+  /// The user stopped a turn here and has sent nothing since, so nothing but the user starts the next one.
+  public internal(set) var isStoppedByUser = false
   /// When a turn last ended in a process this app ran.
   public internal(set) var turnEndedAt: Date?
   /// The desktop app's view of the session, from `Workspace.readDesktop`. Nil for a session it does not have.

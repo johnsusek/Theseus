@@ -55,7 +55,7 @@ final class ContextService {
     guard let window = windows.first(where: { $0.id == windowId })?.window, AppletRuntime.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The applet's window has closed.") }
 
     if request.needsInput, !loaded.input.take(window: windowId) {
-      throw ToolFailure("Interact with this applet before it can copy text, add to the prompt, pick files or open a link or tab.")
+      throw ToolFailure("Interact with this applet before it can copy text, add to the prompt, send to Claude, pick files or open a link or tab.")
     }
 
     let conversation = window.current
@@ -85,6 +85,8 @@ final class ContextService {
       guard conversation.content.prompt.draft.utf8.count + text.utf8.count <= 64 << 10 else { throw ToolFailure("The applet cannot extend the draft past 64 KB.") }
 
       conversation.content.prompt.draft += text
+    case .sendToClaude(let text):
+      try runtime.watchers.send(text, from: loaded)
     case .open(let url):
       window.viewer.show(.page(url.absoluteString))
     case .openTab(let id):

@@ -227,6 +227,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``AppletGrants``
 - ``AppletCapability``
 - ``AppletDecisions``
+- ``AppletWatchList``
 - ``AppletApproval``
 - ``MountAddress``
 - ``Mount``

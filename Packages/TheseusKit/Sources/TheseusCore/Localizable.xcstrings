@@ -44,6 +44,10 @@
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The files are larger than 32 MB together." } } }
     },
+    "applet.sentToClaude": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Sent from %(names)@" } } }
+    },
     "applet.toolsMissing.detail": {
       "extractionState": "manual",
       "localizations": {

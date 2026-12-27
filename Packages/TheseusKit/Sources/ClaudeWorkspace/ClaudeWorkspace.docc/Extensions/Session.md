@@ -38,6 +38,7 @@
 - ``ask``
 - ``dismissAsk()``
 - ``tail``
+- ``isStoppedByUser``
 - ``modelFallback``
 
 ### Process

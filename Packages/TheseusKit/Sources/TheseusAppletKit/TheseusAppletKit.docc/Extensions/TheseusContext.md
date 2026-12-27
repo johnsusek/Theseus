@@ -5,6 +5,7 @@
 ### Prompt and Clipboard
 
 - ``insertIntoPrompt(_:)``
+- ``sendToClaude(_:)``
 - ``copy(_:)``
 
 ### Files

@@ -23,6 +23,8 @@ public final class LiveSession {
   }
   /// The `turnOrigin` the CLI records for each prompt sent with an initiator, by uuid. The live echo leaves it out.
   @ObservationIgnored private var initiatedOrigins: [String: String] = [:]
+  /// The prompts sent without an initiator that the CLI has not echoed yet.
+  @ObservationIgnored private var ownPrompts: Set<String> = []
   /// The `initialize` reply; nil until it arrives.
   public private(set) var initializeInfo: InitializeInfo?
   /// The CLI's own line on what it is doing now, from `system/task_summary`. Nil between turns, and for a host the CLI sends no summaries.
@@ -176,6 +178,7 @@ public final class LiveSession {
     }
 
 
+    ownPrompts.insert(sent)
     let texts = blocks.compactMap { block in
       guard case .text(let text) = block else { return nil as String? }
       return text
@@ -211,6 +214,8 @@ public final class LiveSession {
 
   /// Stops the running turn. The turn reads `ended` rather than `failed` when the CLI's error result arrives.
   public func interrupt() async throws {
+    if state != .idle { session?.isStoppedByUser = true }
+
     session?.transcript.interruptTurn()
     try await engine.interrupt()
   }
@@ -306,6 +311,9 @@ public final class LiveSession {
   private func handle(_ event: SessionEvent) {
     switch event {
     case .message(var message):
+      // Cleared by the echo and not the send, since a prompt queued before the stop is the user's next message too.
+      if let uuid = message.uuid, ownPrompts.remove(uuid) != nil { session?.isStoppedByUser = false }
+
       if case .user = message.kind, message.turnOrigin == nil, let uuid = message.uuid, let origin = initiatedOrigins.removeValue(forKey: uuid) { message.turnOrigin = origin }
 
       // Both reducers change in one main-actor step, so an observer never sees a block in both or in neither.

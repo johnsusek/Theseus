@@ -31,9 +31,9 @@ public final class Conversation {
   /// Prompts sent and not yet echoed back by the CLI.
   @ObservationIgnored public private(set) var sent: [SentPrompt] = []
   /// The earlier prompt the draft holds to send again. Until it is sent, the conversation shows only what came before its turn.
-  @ObservationIgnored public private(set) var edit: PromptEdit?
+  public private(set) var edit: PromptEdit?
   /// The edit a send is taking the conversation back for, which keeps the later turns out of sight until the session has let them go.
-  @ObservationIgnored public private(set) var rewinding: PromptEdit?
+  public private(set) var rewinding: PromptEdit?
   /// True once the window has closed the conversation.
   @ObservationIgnored public private(set) var isClosed = false
   /// The picks the process has not answered yet, which the prompt bar shows in place of the applied ones.

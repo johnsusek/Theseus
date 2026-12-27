@@ -34,6 +34,8 @@ final class LoadedApplet {
   var lastShown = Date.distantPast
   /// Lines logged in the current second, so a looping applet cannot flood the console.
   var logBudget = (second: 0, count: 0)
+  /// Sends to Claude in the current minute.
+  var sendBudget = (minute: 0, count: 0)
   private var observers: [ObjectIdentifier: () -> Void] = [:]
 
   var folder: URL { build.folder }
