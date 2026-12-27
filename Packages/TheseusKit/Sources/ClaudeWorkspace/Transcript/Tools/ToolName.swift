@@ -8,6 +8,8 @@ public enum ToolName {
   public static let notebookEdit = "NotebookEdit"
   /// The tools whose input names the file they read or change.
   public static let files: Set = [read, write, edit, multiEdit, notebookEdit]
+  /// The txt MCP server's one tool, which reads and edits any number of files in a call.
+  public static let txt = "mcp__txt__tool"
   public static let agent = "Agent"
   /// The Agent tool's earlier name.
   public static let task = "Task"

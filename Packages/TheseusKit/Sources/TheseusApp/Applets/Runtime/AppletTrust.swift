@@ -13,6 +13,7 @@ public final class AppletTrust {
   private unowned let runtime: AppletRuntime
   private let library: Library
   private let decisions = AppletDecisions(directory: AppPaths.support)
+  private var writes = ClaudeWrites()
 
   init(runtime: AppletRuntime, library: Library) {
     self.runtime = runtime
@@ -117,9 +118,9 @@ public final class AppletTrust {
     runtime.stop(path)
   }
 
-  /// Records the user's approval of the manifest of `expectedHash`, so the applet runs with what it declares until the manifest
-  /// changes, and with `vouch` the user's vouch for its sources as they are now. A capability this Theseus does not know refuses it.
-  func approve(_ folder: URL, expectedHash: String, vouch: Bool) throws {
+  /// Records the approval of the manifest of `expectedHash`, so the applet runs with what it declares until the manifest changes, and
+  /// a vouch for the hashes in `sources`, if any. A capability this Theseus does not know refuses it.
+  func approve(_ folder: URL, expectedHash: String, vouch sources: [String: String]?, claudeMade: Bool = false) throws {
     let folder = Library.Item.canonicalFolder(folder)
     let check = try ManifestCheck(folder: folder)
     guard expectedHash == check.hash else { throw ManifestChanged() }
@@ -128,23 +129,29 @@ public final class AppletTrust {
       throw ToolFailure("\(runtime.name(of: folder)) declares \(check.grants.unknown.joined(separator: ", ")), which this Theseus does not know.")
     }
 
-    let sources = vouch ? try Library.Item.sourceHashes(in: folder) : nil
+    // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
+    runtime.pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
 
-    // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows. Gaining or losing the internet
-    // capability needs a runner of the other kind, so the applet stops and starts again in one.
-    if let runner = runtime.pool.runner(of: folder) {
-      if RunnerPool.isOnline(runner.slot) == check.grants.allows(.internet) {
-        runner.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
-      } else {
-        runtime.stop(LibraryRegistry.key(for: folder))
-      }
-    }
-
-    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: sources) }
+    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: sources, claudeMade: claudeMade) }
 
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
 
     runtime.start(folder)
+  }
+
+  /// Approves an applet that waits for approval and that Claude wrote in full, and lets Claude read and drive it, with no question to
+  /// the user. Any other applet, and one the user opened without letting Claude in, keeps waiting on its approval page.
+  func approveClaudeWork(_ folder: URL) {
+    guard Library.Item.isApplet(folder), approval(of: folder) == .unapproved, let registry = decisions.readable, !registry.keepsClaudeOut(folder) else { return }
+
+    do {
+      let sources = try Library.Item.sourceHashes(in: folder)
+      guard let hash = sources[Library.Item.appletManifest], writes.cover(sources, in: folder) || registry.isClaudeMade(folder) else { return }
+
+      try approve(folder, expectedHash: hash, vouch: sources, claudeMade: true)
+    } catch {
+      log.error("Claude's applet \(folder.path, privacy: .private) not approved: \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   /// The user vouches again for an applet whose sources changed outside Claude, as they are now.
@@ -155,7 +162,11 @@ public final class AppletTrust {
 
     do {
       let sources = try Library.Item.sourceHashes(in: folder)
-      guard editRegistry({ $0.entries[key]?.vouch = sources }) else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
+      let saved = editRegistry {
+        $0.entries[key]?.vouch = sources
+        $0.entries[key]?.claudeMade = nil
+      }
+      guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
     } catch {
       showError(error, as: String(localized: .appletVouchFailed), on: window)
     }
@@ -163,16 +174,28 @@ public final class AppletTrust {
     runtime.loadedApplet(at: key)?.announce()
   }
 
-  /// A Theseus session's Write, Edit, MultiEdit or NotebookEdit saved `file`, so a source of an applet the user vouched for keeps
-  /// its vouch. Changes made any other way are outside edits.
-  public func sessionWrote(_ file: URL) {
+  /// A Theseus session's Write, Edit, MultiEdit, NotebookEdit or txt call saved `file`, all of it when `isWhole`. A source of an
+  /// applet vouched for keeps its vouch, and an applet Claude wrote that waits on its approval page opens. Changes made any other way
+  /// are outside edits.
+  public func sessionWrote(_ file: URL, isWhole: Bool) {
+    writes.note(file, isWhole: isWhole)
+
     let path = Library.Item.canonicalFolder(file).path
-    guard decisions.readable?.entries.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true else { return }
 
-    var changed: [String] = []
-    editRegistry { changed = $0.vouchForWrite(of: file) }
+    if decisions.readable?.entries.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true {
+      var changed: [String] = []
+      editRegistry { changed = $0.vouchForWrite(of: file) }
 
-    for key in changed { runtime.loadedApplet(at: key)?.announce() }
+      for key in changed { runtime.loadedApplet(at: key)?.announce() }
+    }
+
+    var folder = URL(filePath: path).deletingLastPathComponent()
+
+    while folder.path != "/" {
+      if runtime.loadedApplet(at: folder.path) != nil { approveClaudeWork(folder) }
+
+      folder.deleteLastPathComponent()
+    }
   }
 
   /// Every applet that loads gets a record, which lists it in the Projects window's Artifacts.

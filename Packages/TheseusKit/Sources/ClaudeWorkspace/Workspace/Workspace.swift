@@ -78,8 +78,9 @@ public final class Workspace {
     set { launcher.onLeftoverStopped = newValue }
   }
 
-  /// Called with each file a session's own Write, Edit, MultiEdit or NotebookEdit call saved, its subagents' calls included.
-  public var onFileWritten: @MainActor (URL) -> Void {
+  /// Called with each file a session's own Write, Edit, MultiEdit, NotebookEdit or txt call saved, its subagents' calls included, and
+  /// whether the call wrote all of it.
+  public var onFileWritten: @MainActor (URL, _ isWhole: Bool) -> Void {
     get { launcher.onFileWritten }
     set { launcher.onFileWritten = newValue }
   }

@@ -5,11 +5,6 @@
 @_spi(Host)
 #endif
 public enum AppletCapability: String, CaseIterable, Codable, Sendable {
-  /// Opening http and https links in the Viewer.
-  case open
-  /// Its own connections to any host and port, this Mac and the local network included, through URLSession, AVPlayer, WKWebView or
-  /// sockets.
-  case internet
   /// Short questions to Claude with no tools, up to 50 a day.
   case ask
 }

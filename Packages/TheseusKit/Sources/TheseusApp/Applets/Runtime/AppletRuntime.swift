@@ -262,16 +262,8 @@ public final class AppletRuntime {
 
     let path = loaded.folder.path
     let started = ContinuousClock.now
-    let online = trust.grants(of: loaded.folder).allows(.internet)
 
-    // Gaining or losing the internet capability needs a runner of the other kind.
-    if let held = pool.runner(of: loaded.folder), RunnerPool.isOnline(held.slot) != online {
-      pool.release(loaded.folder)
-      loaded.runnerExited()
-      loaded.announce()
-    }
-
-    let claim = pool.claim(loaded.folder, online: online) { [loadedApplets] folders in
+    let claim = pool.claim(loaded.folder) { [loadedApplets] folders in
       folders.filter { folder in
         guard let other = loadedApplets[folder.path] else { return true }
 
@@ -280,7 +272,7 @@ public final class AppletRuntime {
     }
 
     guard let (runner, evicted) = claim else {
-      if pool.allFailed(online: online) {
+      if pool.allFailed {
         loaded.failedToLoad(generation: generation, reason: String(localized: .appletRunnersFailed))
         loaded.announce()
         revision += 1
@@ -519,6 +511,9 @@ public final class AppletRuntime {
 
   func start(_ folder: URL) {
     let loaded = load(folder)
+
+    // A manifest Claude saves can be approved while the applet runs, which builds nothing that would read the new name.
+    loaded.name = name(of: loaded.folder)
 
     if loaded.visiblePages.isEmpty {
       monitor(loaded)

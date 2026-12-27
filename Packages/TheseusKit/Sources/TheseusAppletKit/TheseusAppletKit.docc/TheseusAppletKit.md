@@ -8,7 +8,7 @@ An applet is a folder with an `applet.json` and Swift files. Theseus compiles th
 
 - ``Applet`` is the one type named `Main`, whose `body` lists where the applet's views show: each a ``ViewerTab``.
 - ``AppletFile``, ``AppletText`` and ``AppletCollection`` keep the applet's state in files in its `data` folder. Setting a value writes its file, and an edit to the file from outside, by Claude or anyone, updates every view that reads it.
-- ``TheseusContext``, read as `@Environment(\.theseus)`, logs to the console Claude reads, adds text to the prompt, runs tasks, and reaches the network and Claude through the capabilities `applet.json` declares.
+- ``TheseusContext``, read as `@Environment(\.theseus)`, logs to the console Claude reads, adds text to the prompt, opens web pages in the Viewer, runs tasks, and asks Claude questions when `applet.json` declares the `ask` capability.
 - ``RecordBrowser`` shows a collection as a sidebar, a sortable table and an inspector in one declaration.
 
 ## Topics

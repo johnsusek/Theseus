@@ -57,8 +57,8 @@ public final class TheseusContext {
   /// applet. Each interaction permits one request.
   public func insertIntoPrompt(_ text: String) { perform(.insertIntoPrompt(text)) }
 
-  /// Opens an http or https page in the shown conversation's Viewer. Needs the `open` capability. SwiftUI's `Link` and `openURL`
-  /// come here too, since the runner cannot open URLs itself.
+  /// Opens an http or https page in the shown conversation's Viewer, after a click or keystroke in this applet. SwiftUI's `Link` and
+  /// `openURL` come here too, since the runner cannot open URLs itself.
   public func open(_ url: URL) { perform(.open(url)) }
 
   /// Asks Claude a question and returns its answer. Claude has no tools, no files and nothing of the user's projects, only `prompt`.

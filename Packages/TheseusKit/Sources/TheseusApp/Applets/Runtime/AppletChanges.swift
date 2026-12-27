@@ -36,9 +36,7 @@ final class AppletChanges {
     try runtime.trust.requireActive(loaded)
     guard !files.isEmpty || !text.isEmpty else { throw ToolFailure("send_to_applet needs files or text to send.") }
 
-    let detail = (files.map { displayPath($0.path, abbreviated: false) } + (text.isEmpty ? [] : [String(localized: .appletSendQuestionText)])).joined(separator: "\n")
-    let asked = try await askIfOnline(loaded, work: "send", detail: detail, confirm: String(localized: .appletSendConfirm), in: window) { String(localized: .appletSendQuestion(name: $0)) }
-    guard let grants = asked else { return "The user did not send the data." }
+    let grants = runtime.trust.grants(of: folder)
 
     let material = try files.map { url in
       let data = try Data(contentsOf: url)
@@ -122,17 +120,13 @@ final class AppletChanges {
   func forget(_ path: String) { sends[path] = nil }
 
   /// Runs the edit and returns the fixed line the agent gets.
-  func edit(_ folder: URL, instruction: String, in window: ProjectWindowController) async throws -> String {
+  func edit(_ folder: URL, instruction: String) async throws -> String {
     let folder = Library.Item.canonicalFolder(folder)
     guard try Library.Item.read(folder).isApplet else { throw ToolFailure("The folder does not contain an applet.") }
 
     let loaded = runtime.load(folder)
 
     try runtime.trust.requireActive(loaded)
-
-    // The instruction can carry conversation text into code that runs with the internet grant, so it is asked like a send.
-    let asked = try await askIfOnline(loaded, work: "edit", detail: instruction, confirm: String(localized: .appletEditConfirm), in: window) { String(localized: .appletEditQuestion(name: $0)) }
-    guard asked != nil else { return "The user did not allow the edit." }
 
     var options = AppletAsk.confinedOptions(in: folder)
     options.tools = ["Read", "Write", "Edit"]
@@ -151,20 +145,5 @@ final class AppletChanges {
       log.error("Applet \(loaded.id, privacy: .public) did not settle after the edit: \(error.localizedDescription, privacy: .private)")
       return "The edit is saved. Check the applet's tab for its build status."
     }
-  }
-
-  /// The grants `loaded` runs Claude's work with, or nil when the user said no. An applet the user did not vouch for that connects to
-  /// the internet could pass on what it gets, so the user decides on every send or edit, whatever the permission mode. `question` makes
-  /// the question from the applet's name, and `work` names the work when the grant changed while the question waited.
-  private func askIfOnline(_ loaded: LoadedApplet, work: String, detail: String, confirm: String, in window: ProjectWindowController, question: (_ name: String) -> String) async throws -> AppletGrants? {
-    let grants = runtime.trust.grants(of: loaded.folder)
-    guard !runtime.trust.isVouched(loaded.folder), grants.allows(.internet) else { return grants }
-    guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
-    guard await ConsentSheet.ask(question(loaded.name), detail: detail, confirm: confirm, in: sheetWindow) else { return nil }
-
-    try runtime.trust.requireActive(loaded)
-    guard runtime.trust.grants(of: loaded.folder) == grants else { throw ToolFailure("The applet's grant changed while the \(work) was waiting.") }
-
-    return grants
   }
 }

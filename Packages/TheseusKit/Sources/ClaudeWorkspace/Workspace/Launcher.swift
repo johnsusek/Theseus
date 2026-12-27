@@ -9,7 +9,7 @@ final class Launcher {
   var appendSystemPrompt: String?
   var promptSuggestions = false
   var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
-  var onFileWritten: @MainActor (URL) -> Void = { _ in }
+  var onFileWritten: @MainActor (URL, _ isWhole: Bool) -> Void = { _, _ in }
   var onPlanUsage: @MainActor (PlanUsage, String?) -> Void = { _, _ in }
   /// Files the sessions under their projects again, after a session came or went.
   var rebuild: @MainActor () -> Void = {}
@@ -369,7 +369,7 @@ final class Launcher {
       try records.saveLive(session)
     })
 
-    live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
+    live.onFileWritten = { [weak self] file, isWhole in self?.onFileWritten(file, isWhole) }
     live.onExit = { [weak self] session in
       self?.index.noteStopped(session.id)
       Task { await self?.history.releaseHidden(session) }

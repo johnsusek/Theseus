@@ -202,7 +202,8 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     }
 
     do {
-      try runtime.trust.approve(loaded.folder, expectedHash: hash, vouch: vouch != nil && view.vouchChecked)
+      let sources = vouch != nil && view.vouchChecked ? try Library.Item.sourceHashes(in: loaded.folder) : nil
+      try runtime.trust.approve(loaded.folder, expectedHash: hash, vouch: sources)
     } catch is AppletTrust.ManifestChanged {
       view.status = approvalStatus
       return
@@ -322,8 +323,6 @@ extension AppletGrants {
   func approvalLines(marking new: Set<TheseusCore.AppletCapability>) -> [String] {
     let lines = capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
       let line = switch capability {
-      case .open: String(localized: .appletApprovalLinks)
-      case .internet: String(localized: .appletApprovalInternet)
       case .ask: String(localized: .appletApprovalAsk)
       }
 

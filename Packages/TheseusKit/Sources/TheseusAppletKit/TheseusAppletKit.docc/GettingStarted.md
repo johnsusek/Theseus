@@ -4,7 +4,7 @@ Make an applet with one Viewer tab that keeps its state in a data file.
 
 ## Overview
 
-An applet is a folder anywhere in a project. Theseus compiles its Swift files, subfolders included. The first time it shows a folder, it opens on an approval page, where the user clicks Open.
+An applet is a folder anywhere in a project. Theseus compiles its Swift files, subfolders included. An applet Claude wrote in Theseus opens at once. Any other folder opens on an approval page the first time, where the user clicks Open.
 
 This applet lists chores with a switch for each, kept in `data/chores.json`.
 
@@ -16,7 +16,7 @@ This applet lists chores with a switch for each, kept in `data/chores.json`.
 {"name": "Chores", "icon": {"symbol": "checklist", "background": "green"}}
 ```
 
-`icon` draws the applet's icon in its Viewer tab and the Library list. Its keys are `symbol`, an SF Symbol name; `background`, one color or two for a gradient; `rendering`, one of monochrome, hierarchical, palette or multicolor; `colors`, the symbol's colors; `gradient`; `variable`, a value from 0 to 1; `variableMode`, color or draw; and `scale`, 0.5 to 1.5. A color is a system color name, white, black or `#RRGGBB`. An edit to `applet.json` stops the applet on its approval page until the user clicks Open again.
+`icon` draws the applet's icon in its Viewer tab and the Library list. Its keys are `symbol`, an SF Symbol name; `background`, one color or two for a gradient; `rendering`, one of monochrome, hierarchical, palette or multicolor; `colors`, the symbol's colors; `gradient`; `variable`, a value from 0 to 1; `variableMode`, color or draw; and `scale`, 0.5 to 1.5. A color is a system color name, white, black or `#RRGGBB`. An edit to `applet.json` stops the applet on its approval page until the user clicks Open again, unless Claude wrote the applet and made the edit.
 
 ### Declare Main
 
@@ -90,8 +90,9 @@ Every save of a Swift file builds the applet again and swaps its running views, 
 - ``AppletCollection`` keeps many records, one JSON file each, and ``RecordBrowser`` shows them in a table. A ``RecordQuery`` reads only the ones that match.
 - ``TheseusContext/pickFiles(types:multiple:)`` asks the user for files and returns copies of them, and the `onFileDrop` view modifier takes ones they drop.
 - ``TheseusContext/log(_:)`` writes a line to the console Claude reads.
-- ``TheseusContext/ask(_:)`` and ``TheseusContext/open(_:)`` need the `ask` and `open` capabilities, and URLSession, AVPlayer and WKWebView need `internet`, declared in `applet.json`:
+- ``TheseusContext/open(_:)`` shows a web page in the Viewer. URLSession, AVPlayer and WKWebView cannot connect, since an applet has no network.
+- ``TheseusContext/ask(_:)`` needs the `ask` capability, declared in `applet.json`:
 
 ```json
-{"name": "Rates", "capabilities": {"internet": {}, "ask": {}, "open": {}}}
+{"name": "Rates", "capabilities": {"ask": {}}}
 ```

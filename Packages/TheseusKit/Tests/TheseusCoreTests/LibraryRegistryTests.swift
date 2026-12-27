@@ -81,6 +81,50 @@ extension LibraryRegistry {
     #expect(registry.entries[LibraryRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
   }
 
+  @Test func onlyAnAppletOpenedWithoutTheVouchKeepsClaudeOut() throws {
+    let (parent, folder) = try itemFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
+
+    let grants = AppletGrants(declared: [:])
+    var registry = LibraryRegistry()
+    #expect(!registry.keepsClaudeOut(folder))
+
+    // A record made when the applet loads is no decision.
+    registry.entries[LibraryRegistry.key(for: folder)] = .init()
+    #expect(!registry.keepsClaudeOut(folder))
+
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: nil)
+    #expect(registry.keepsClaudeOut(folder))
+
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: try Library.Item.sourceHashes(in: folder))
+    #expect(!registry.keepsClaudeOut(folder))
+  }
+
+  @Test func aClaudeMadeAppletStaysSoOnlyWhileClaudeAloneChangesIt() throws {
+    let (parent, folder) = try itemFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
+
+    let grants = AppletGrants(declared: [:])
+    let manifest = folder.appending(path: Library.Item.appletManifest)
+    var registry = LibraryRegistry()
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: try Library.Item.sourceHashes(in: folder), claudeMade: true)
+    #expect(registry.isClaudeMade(folder))
+
+    try Data(#"{"name": "Renamed"}"#.utf8).write(to: manifest)
+    #expect(!registry.isClaudeMade(folder))
+    registry.vouchForWrite(of: manifest)
+    #expect(registry.isClaudeMade(folder))
+
+    // Someone else's change to a source outlasts Claude's next save of the manifest.
+    try Data("struct Main { var outside = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
+    try Data(#"{"name": "Again"}"#.utf8).write(to: manifest)
+    registry.vouchForWrite(of: manifest)
+    #expect(!registry.isClaudeMade(folder))
+
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: try Library.Item.sourceHashes(in: folder))
+    #expect(registry.isVouched(folder) && !registry.isClaudeMade(folder))
+  }
+
   @Test func anOutsideEditEndsTheVouchUntilTheUserGivesItAgain() throws {
     let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
@@ -154,10 +198,10 @@ extension LibraryRegistry {
     var registry = LibraryRegistry(entries: [folder.path: .init()])
     #expect(registry.entries[folder.path]?.approved == nil)
 
-    let grants = AppletGrants(declared: ["internet": .init(), "open": .init()])
+    let grants = AppletGrants(declared: ["ask": .init()])
     registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: nil)
     #expect(registry.entries[folder.path]?.approved == LibraryRegistry.Approved(grants))
-    #expect(registry.entries[folder.path]?.approved?.capabilities == [.internet, .open])
+    #expect(registry.entries[folder.path]?.approved?.capabilities == [.ask])
 
     let library = temporaryFolder()
     let file = LibraryRegistry.file(in: library)
@@ -168,23 +212,22 @@ extension LibraryRegistry {
   }
 
   @Test func whatAChangedManifestAdds() {
-    let approved = LibraryRegistry.Approved(AppletGrants(declared: ["internet": .init(), "open": .init()]))
+    let approved = LibraryRegistry.Approved(AppletGrants(declared: ["ask": .init()]))
 
     #expect(approved.added(in: AppletGrants(declared: [:])).isEmpty)
-    #expect(approved.added(in: AppletGrants(declared: ["open": .init()])).isEmpty)
-    #expect(approved.added(in: AppletGrants(declared: ["open": .init(), "ask": .init()])) == [.ask])
-    #expect(LibraryRegistry.Approved(AppletGrants(declared: [:])).added(in: AppletGrants(declared: ["internet": .init()])) == [.internet])
+    #expect(approved.added(in: AppletGrants(declared: ["ask": .init()])).isEmpty)
+    #expect(LibraryRegistry.Approved(AppletGrants(declared: [:])).added(in: AppletGrants(declared: ["ask": .init()])) == [.ask])
   }
 
   @Test func aRetiredCapabilityKeepsAnAppletFromOpening() throws {
-    let grants = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)).grants
+    let grants = try JSONDecoder().decode(Library.Item.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"internet": {}}}"#.utf8)).grants
 
     #expect(grants.capabilities.isEmpty)
-    #expect(grants.unknown == ["fetch"])
+    #expect(grants.unknown == ["internet"])
   }
 
   @Test func capabilitiesKeepTheirNamesInManifests() {
-    #expect(AppletCapability.allCases.map(\.rawValue) == ["open", "internet", "ask"])
+    #expect(AppletCapability.allCases.map(\.rawValue) == ["ask"])
   }
 
   @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
@@ -193,10 +236,7 @@ extension LibraryRegistry {
 
     #expect(declared.capabilities == [.ask])
     #expect(declared.unknown == ["teleport"])
-    #expect(declared.allows(.ask))
-    #expect(declared.allows(nil))
-    #expect(!bare.allows(.ask))
-    #expect(bare.allows(nil))
+    #expect(bare.capabilities.isEmpty)
     #expect(bare.unknown.isEmpty)
   }
 
@@ -293,7 +333,7 @@ extension LibraryRegistry {
     #expect(LibraryRegistry().mayServe(folder, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
     #expect(LibraryRegistry().mayServe(link, as: .page) == folder.resolvingSymlinksInPath().standardizedFileURL)
 
-    let (asking, askingFolder) = try pageFolder(manifest: #"{"name": "Board", "capabilities": {"open": {}}}"#)
+    let (asking, askingFolder) = try pageFolder(manifest: #"{"name": "Board", "capabilities": {"ask": {}}}"#)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: asking) } }
     #expect(LibraryRegistry().mayServe(askingFolder, as: .page) == nil)
 

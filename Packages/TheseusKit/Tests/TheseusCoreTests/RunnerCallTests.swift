@@ -8,15 +8,15 @@ import Testing
     let post = try RunnerPost(message: RunnerPost.setCapabilities(applet: "a", capabilities: granted.forRunner).message())
     guard case .setCapabilities(_, let capabilities) = post else { Issue.record("setCapabilities did not round-trip"); return }
 
-    #expect(capabilities.map(\.rawValue) == ["ask", "internet", "open"])
+    #expect(capabilities.map(\.rawValue) == ["ask"])
   }
 
   @Test func eachRequestNeedsTheCapabilityTheAppletChecks() throws {
     let page = try #require(URL(string: "https://example.com"))
 
     #expect(ContextRequest.insertIntoPrompt("a").capability == nil)
-    #expect(ContextRequest.open(URL(filePath: "/tmp/notes.md")).capability == .open)
-    #expect(ContextRequest.open(page).capability == .open)
+    #expect(ContextRequest.open(URL(filePath: "/tmp/notes.md")).capability == nil)
+    #expect(ContextRequest.open(page).capability == nil)
     #expect(ContextRequest.ask("a").capability == .ask)
     #expect(ContextRequest.copy("a").capability == nil)
     #expect(ContextRequest.pickFiles(types: ["public.png"], multiple: true).capability == nil)

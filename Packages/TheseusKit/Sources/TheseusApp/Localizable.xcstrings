@@ -5375,17 +5375,6 @@
         }
       }
     },
-    "applet.approval.links": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens web links in the Viewer once you agree."
-          }
-        }
-      }
-    },
     "applet.files.pick": {
       "extractionState": "manual",
       "localizations": {
@@ -5419,39 +5408,6 @@
         }
       }
     },
-    "applet.send.question": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(name)@ connects to the internet, so what you send can leave this Mac."
-          }
-        }
-      }
-    },
-    "applet.send.questionText": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text from the conversation"
-          }
-        }
-      }
-    },
-    "applet.send.confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send"
-          }
-        }
-      }
-    },
     "applet.send.changedSince": {
       "extractionState": "manual",
       "localizations": {
@@ -5481,28 +5437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The applet’s data couldn’t be read."
-          }
-        }
-      }
-    },
-    "applet.edit.question": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(name)@ connects to the internet, so what this edit puts in its code can leave this Mac."
-          }
-        }
-      }
-    },
-    "applet.edit.confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit"
           }
         }
       }
@@ -5569,17 +5503,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Asks Claude up to 50 questions a day on your plan. Each question carries your account's email address."
-          }
-        }
-      }
-    },
-    "applet.approval.internet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connects to the internet."
           }
         }
       }

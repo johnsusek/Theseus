@@ -65,8 +65,9 @@ public final class LiveSession {
   /// Writes the session's turn end to the workspace's records.
   @ObservationIgnored private let saveTurnEnd: @MainActor (Session) throws -> Void
   @ObservationIgnored var onExit: @MainActor (Session) -> Void = { _ in }
-  /// Called with each file a Write, Edit, MultiEdit or NotebookEdit call of this session or its subagents saved.
-  @ObservationIgnored var onFileWritten: @MainActor (URL) -> Void = { _ in }
+  /// Called with each file a Write, Edit, MultiEdit, NotebookEdit or txt call of this session or its subagents saved, and whether the
+  /// call wrote all of it.
+  @ObservationIgnored var onFileWritten: @MainActor (URL, _ isWhole: Bool) -> Void = { _, _ in }
   /// Takes the account's plan usage and the plan's name, which every session shares.
   @ObservationIgnored private let onPlanUsage: @MainActor (PlanUsage, String?) -> Void
   /// Counts `get_settings` reads, so a reply that a newer read has overtaken is dropped.
@@ -325,10 +326,11 @@ public final class LiveSession {
 
       if case .user(let user) = message.kind, let session {
         for case .toolResult(let id, _, false) in user.content {
-          guard let call = session.transcript.toolCall(id), [.file(.write), .file(.edit)].contains(call.kind),
-                let path = (call.input["file_path"] ?? call.input["notebook_path"])?.string else { continue }
+          guard let call = session.transcript.toolCall(id) else { continue }
 
-          onFileWritten(URL(filePath: path, relativeTo: session.workingDirectory).absoluteURL)
+          for file in WrittenFile.all(name: call.name, input: call.input) {
+            if let url = file.url(in: session.workingDirectory) { onFileWritten(url, file.isWhole) }
+          }
         }
       }
 

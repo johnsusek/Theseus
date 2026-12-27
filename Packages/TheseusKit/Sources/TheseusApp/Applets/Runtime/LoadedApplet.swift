@@ -6,8 +6,8 @@ import TheseusCore
 @MainActor
 final class LoadedApplet {
   let build: AppletBuild
-  /// The manifest's name, read again whenever a build loads.
-  private(set) var name: String
+  /// The manifest's name, read again whenever a build loads or the applet starts.
+  var name: String
   /// The newest build's tabs as the runner read them, nil until a build loads in the running runner.
   private(set) var contents: RunnerContents?
   private(set) var generation = 0

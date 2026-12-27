@@ -10,7 +10,7 @@ import Foundation
 public enum ContextRequest: Codable, Sendable {
   /// Adds text to the shown conversation's prompt without sending it.
   case insertIntoPrompt(String)
-  /// Shows an http or https page in the Viewer; needs ``AppletCapability/open``.
+  /// Shows an http or https page in the Viewer.
   case open(URL)
   /// Opens the applet's own Viewer tab with this mount id.
   case openTab(String)

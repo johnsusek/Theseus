@@ -28,13 +28,16 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
   public struct Entry: Codable, Equatable, Sendable {
     /// Whether the user turned the library item on.
     public var enabled = true
-    /// The hash of the manifest the user approved. Any other manifest opens on the approval page.
+    /// The hash of the approved manifest. Any other manifest opens on the approval page, unless Claude wrote the applet.
     public var manifestHash: String?
     /// What the manifest of `manifestHash` declared, nil before any approval.
     public var approved: Approved?
     /// The sources the user vouched for, letting Claude read and drive the applet while they still match: the hash of applet.json
     /// and of each compiled Swift file, by path inside the folder. Nil when the user did not vouch for it.
     public var vouch: [String: String]?
+    /// True for an applet approved without a question because Claude wrote all of it, so Claude's changes to its manifest need none
+    /// either. Nil once the user decided about it.
+    public var claudeMade: Bool?
     /// The applet's `ask` calls on the last day it made one.
     public var asked: Asked?
 
@@ -144,12 +147,23 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
     return .counted
   }
 
-  /// Records the user's approval of a manifest. `vouch` holds the sources the user vouched for, nil when the user did not.
-  public mutating func recordApproval(of folder: URL, manifestHash: String, grants: AppletGrants, vouch: [String: String]?) {
+  /// Whether Claude wrote the applet in `folder` and nothing outside Claude changed it, so its new manifest needs no question.
+  public func isClaudeMade(_ folder: URL) -> Bool { entries[Self.key(for: folder)]?.claudeMade == true && isVouched(folder) }
+
+  /// Whether the user opened the applet in `folder` without letting Claude in, which nothing Claude writes may undo.
+  public func keepsClaudeOut(_ folder: URL) -> Bool {
+    let entry = entries[Self.key(for: folder)]
+    return entry?.manifestHash != nil && entry?.vouch == nil
+  }
+
+  /// Records the approval of a manifest. `vouch` holds the sources vouched for, nil when the user did not. `claudeMade` is for one
+  /// approved without the user because Claude wrote it.
+  public mutating func recordApproval(of folder: URL, manifestHash: String, grants: AppletGrants, vouch: [String: String]?, claudeMade: Bool = false) {
     let key = Self.key(for: folder)
     entries[key, default: Entry()].manifestHash = manifestHash
     entries[key]?.approved = Approved(grants)
     entries[key]?.vouch = vouch
+    entries[key]?.claudeMade = claudeMade ? true : nil
   }
 
   /// Whether Claude may read and drive the artifact: the user vouched for it and every source still matches. A folder whose sources
