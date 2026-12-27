@@ -7,6 +7,10 @@
 - ``insertIntoPrompt(_:)``
 - ``copy(_:)``
 
+### Files
+
+- ``pickFiles(types:multiple:)``
+
 ### Links and Questions
 
 - ``open(_:)``

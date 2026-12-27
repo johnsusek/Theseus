@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 #if SWIFT_PACKAGE
 import TheseusCore
 #endif
@@ -17,7 +18,7 @@ public protocol AppletHost: AnyObject, Sendable {
   func remove(_ name: String, replacing expected: Data?) async throws
   /// Hands Theseus the encoded unsaved edits, or empty data once none are left.
   func keepDrafts(_ drafts: Data)
-  /// Sends a request to Theseus and returns its JSON reply.
+  /// Sends a request to Theseus and returns its reply: picked files as a property list, anything else as JSON.
   func request(_ request: ContextRequest) async throws -> Data
 }
 
@@ -78,6 +79,20 @@ public final class TheseusContext {
 
   /// Puts up to 64 KB of UTF-8 text on the clipboard after a click or keystroke in this applet. Each interaction permits one request.
   public func copy(_ text: String) { perform(.copy(text)) }
+
+  /// Asks the user for files in an open panel and returns copies of them, empty when they cancel. `types` are the ones they can pick, any
+  /// when empty. Call it after a click or keystroke in this applet; each interaction permits one request. It throws, with no file sent,
+  /// when the files are larger than 32 MB together. Theseus keeps nothing, so write what should last to the applet's data.
+  public func pickFiles(types: [UTType] = [], multiple: Bool = false) async throws -> [PickedFile] {
+    guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
+
+    do {
+      return try await PickedFile.decode(host.request(.pickFiles(types: types.map(\.identifier), multiple: multiple)))
+    } catch {
+      log("pickFiles(types:multiple:) failed: \(error.localizedDescription)")
+      throw error
+    }
+  }
 
   /// Opens one of the applet's own Viewer tabs, by its id, in the shown conversation's Viewer.
   public func open(tab: String) { perform(.openTab(tab)) }

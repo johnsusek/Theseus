@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 @_spi(Host) import TheseusAppletKit
 
 /// The applet this process runs and the scenes its newest build declares. Reloading a build leaves the previous build mapped
@@ -227,6 +228,8 @@ class RunnerService: NSObject, AppletRunnerProtocol, @unchecked Sendable {
     case .load(let load): try JSONEncoder().encode(Runner.shared.load(applet: load.applet, dylib: load.dylib, symbol: load.symbol, generation: load.generation, capabilities: Set(load.capabilities), wipe: load.wipe, files: load.files, drafts: load.drafts))
     case .act(let scene, let action): try JSONEncoder().encode(await SceneTools.tools(for: scene).act(action))
     case .loadReport(let applet): try JSONEncoder().encode(Runner.shared.data(for: applet).loadReport())
+    case .dropTypes(let scene, let x, let y, let dragged): try JSONEncoder().encode(SceneTools.tools(for: scene).dropTypes(x: x, y: y, dragged: dragged.compactMap { UTType($0) }))
+    case .drop(let scene, let x, let y, let files): try SceneTools.tools(for: scene).drop(files, x: x, y: y)
     }
   }
 
@@ -240,6 +243,12 @@ class RunnerService: NSObject, AppletRunnerProtocol, @unchecked Sendable {
       }
     case .closeWindow(let id):
       Runner.shared.closeWindow(id)
+    case .endDrag(let scene):
+      do {
+        try SceneTools.tools(for: scene).endDrag()
+      } catch {
+        // The tab closed during the drag, and its targets with it.
+      }
     case .setCapabilities(let applet, let capabilities):
       Runner.shared.setCapabilities(Set(capabilities), for: applet)
     }

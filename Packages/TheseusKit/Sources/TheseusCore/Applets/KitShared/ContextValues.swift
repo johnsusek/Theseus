@@ -18,5 +18,7 @@ public enum ContextRequest: Codable, Sendable {
   case ask(String)
   /// Puts text on the clipboard.
   case copy(String)
+  /// Shows an open panel for files of these uniform types, any when empty.
+  case pickFiles(types: [String], multiple: Bool)
 }
 

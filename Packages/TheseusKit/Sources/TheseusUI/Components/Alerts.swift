@@ -23,7 +23,7 @@ package func confirm(_ title: String, detail: String = "", confirm: String, on w
 
   guard let window else { return alert.runModal() == .alertFirstButtonReturn }
 
-  return await sheet(alert, on: window) == .alertFirstButtonReturn
+  return await runSheet(alert.window, on: window) { await alert.beginSheetModal(for: window) } == .alertFirstButtonReturn
 }
 
 /// Asks for a line of text in a field starting at `initial`, as a sheet on `window`, and answers nil on Cancel.
@@ -35,7 +35,7 @@ package func askText(_ title: String, detail: String = "", initial: String, conf
   field.frame = NSRect(x: 0, y: 0, width: width, height: 22)
   alert.accessoryView = field
   alert.window.initialFirstResponder = field
-  return await sheet(alert, on: window) == .alertFirstButtonReturn ? field.stringValue : nil
+  return await runSheet(alert.window, on: window) { await alert.beginSheetModal(for: window) } == .alertFirstButtonReturn ? field.stringValue : nil
 }
 
 @MainActor
@@ -49,9 +49,9 @@ private func question(_ title: String, detail: String, confirm: String) -> NSAle
   return alert
 }
 
+/// Shows `sheet` on `window` through `begin`, and ends it as aborted when the window closes or the task is cancelled.
 @MainActor
-private func sheet(_ alert: NSAlert, on window: NSWindow) async -> NSApplication.ModalResponse {
-  let sheet = alert.window
+package func runSheet(_ sheet: NSWindow, on window: NSWindow, begin: @MainActor () async -> NSApplication.ModalResponse) async -> NSApplication.ModalResponse {
   let center = NotificationCenter.default
   let closing = center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak window, weak sheet] _ in
     MainActor.assumeIsolated {
@@ -63,7 +63,7 @@ private func sheet(_ alert: NSAlert, on window: NSWindow) async -> NSApplication
   defer { center.removeObserver(closing) }
 
   return await withTaskCancellationHandler {
-    await alert.beginSheetModal(for: window)
+    await begin()
   } onCancel: {
     Task { @MainActor in
       if sheet.sheetParent === window { window.endSheet(sheet, returnCode: .abort) }

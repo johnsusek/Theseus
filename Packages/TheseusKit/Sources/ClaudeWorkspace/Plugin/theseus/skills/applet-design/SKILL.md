@@ -57,7 +57,7 @@ An applet's views show in Viewer tabs (`ViewerTab`).
 ## Dialogs and settings
 - D1 Confirmations are `.confirmationDialog` or `.alert` with verb buttons (Delete, not OK) and `role: .destructive` where it applies. An action that can be undone needs no confirmation.
 - D2 Settings apply at once, with no OK or Apply button, and live in a data file (`@AppletFile("settings")`). A few options go in a popover or menu from one button; many go in a grouped `Form` (`.formStyle(.grouped)`) in their own `ViewerTab`. Never in a sheet.
-- D3 Applets cannot open the person's files.
+- D3 (C) Applets get copies of files the person picks with `theseus.pickFiles(types:multiple:)` or drops on a view with `.onFileDrop(types:isTargeted:)`, never a path. `.fileImporter`, `.onDrop` and `.dropDestination` get no files. A view that takes drops also has a button that picks, and shows `isTargeted` while files are over it.
 
 ## System integration
 - I1 (C) A tab has no Edit menu of its own: keep the undo history in the applet, with Undo and Redo buttons on Command-Z and Shift-Command-Z, and handle Command-A in custom views, where `.onCommand` for `selectAll` did not fire when tried.

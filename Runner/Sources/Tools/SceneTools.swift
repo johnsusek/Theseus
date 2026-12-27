@@ -15,7 +15,7 @@ final class SceneTools {
     return tools
   }
 
-  private weak var window: NSWindow?
+  private(set) weak var window: NSWindow?
 
   func attach(to window: NSWindow, scene: String) {
     self.window = window
@@ -344,7 +344,7 @@ final class SceneTools {
   }
 
   /// A scene point as a point in its window, or the failure that says it is outside the scene.
-  private func point(_ x: Double, _ y: Double, in content: NSView) throws -> NSPoint {
+  func point(_ x: Double, _ y: Double, in content: NSView) throws -> NSPoint {
     let size = content.bounds.size
     guard x >= 0, y >= 0, x < size.width, y < size.height else { throw RunnerFailure(description: "(\(Int(x)), \(Int(y))) is outside the tab's \(Int(size.width)) x \(Int(size.height)) points.") }
 

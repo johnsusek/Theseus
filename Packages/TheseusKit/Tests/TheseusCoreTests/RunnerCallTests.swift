@@ -19,6 +19,7 @@ import Testing
     #expect(ContextRequest.open(page).capability == .open)
     #expect(ContextRequest.ask("a").capability == .ask)
     #expect(ContextRequest.copy("a").capability == nil)
+    #expect(ContextRequest.pickFiles(types: ["public.png"], multiple: true).capability == nil)
     #expect(ContextRequest.openTab("a").capability == nil)
   }
 

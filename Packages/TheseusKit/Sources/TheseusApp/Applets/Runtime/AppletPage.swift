@@ -63,8 +63,9 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     view.onInput = { [weak self] in
       guard let self, let scene else { return }
 
-      loaded.lastInput[scene.window] = .now
+      loaded.input.note(window: scene.window)
     }
+    acceptDrops()
     view.onClipboard = { [weak self] action in self?.clipboard(action) }
     loaded.observe(self) { [weak self] in self?.refresh() }
   }

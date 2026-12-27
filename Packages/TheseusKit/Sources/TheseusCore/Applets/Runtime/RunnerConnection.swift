@@ -187,17 +187,19 @@ extension HostPost {
 /// How long a host waits for a runner's reply, and the most it takes.
 extension RunnerCall {
   package var timeout: Duration {
-    guard case .load = self else { return .seconds(10) }
-
-    return .seconds(20)
+    switch self {
+    case .load, .drop: .seconds(20)
+    case .probe, .loadReport, .act, .dropTypes: .seconds(10)
+    }
   }
 
   package var replyLimit: (bytes: Int, refusal: String) {
     let tooLarge = "The runner's reply is larger than 32 MB."
 
     return switch self {
-    // The probe is answered with empty data.
-    case .probe: (0, tooLarge)
+    // These are answered with empty data.
+    case .probe, .drop: (0, tooLarge)
+    case .dropTypes: (64 << 10, "The applet takes too many file types.")
     case .load: (RunnerContents.replyLimit, "The applet declared too many tabs.")
     case .loadReport: (1 << 20, "The load report is larger than 1 MB.")
     // The copied text is at most 64 KB, which JSON escaping can grow several times over.

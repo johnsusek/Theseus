@@ -87,7 +87,8 @@ Every save of a Swift file builds the applet again and swaps its running views, 
 ### Go further
 
 - ``AppletText`` keeps the text of a markdown file, such as `data/journal.md`.
-- ``AppletCollection`` keeps many records, one JSON file each, and ``RecordBrowser`` shows them in a table.
+- ``AppletCollection`` keeps many records, one JSON file each, and ``RecordBrowser`` shows them in a table. A ``RecordQuery`` reads only the ones that match.
+- ``TheseusContext/pickFiles(types:multiple:)`` asks the user for files and returns copies of them, and the `onFileDrop` view modifier takes ones they drop.
 - ``TheseusContext/log(_:)`` writes a line to the console Claude reads.
 - ``TheseusContext/ask(_:)`` and ``TheseusContext/open(_:)`` need the `ask` and `open` capabilities, and URLSession, AVPlayer and WKWebView need `internet`, declared in `applet.json`:
 

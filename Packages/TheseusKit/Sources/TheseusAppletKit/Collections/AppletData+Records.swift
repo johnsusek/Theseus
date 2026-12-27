@@ -13,6 +13,8 @@ struct RecordCollection {
   let report: @MainActor (AppletData) -> AppletLoadReport.Collection
   /// The records sorted by id, and the count of changes they were made at.
   var sorted: (changes: Int, records: Any)?
+  /// The JSON of each sorted record's file as queries compare it, and the count of changes it was read at.
+  var fields: (changes: Int, values: [[String: RecordValue]])?
 }
 
 @_spi(Host)

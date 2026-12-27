@@ -5386,6 +5386,28 @@
         }
       }
     },
+    "applet.files.pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%(name)@” gets a copy of what you choose."
+          }
+        }
+      }
+    },
+    "applet.files.dropFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The files did not reach “%(name)@”."
+          }
+        }
+      }
+    },
     "applet.link.question": {
       "extractionState": "manual",
       "localizations": {

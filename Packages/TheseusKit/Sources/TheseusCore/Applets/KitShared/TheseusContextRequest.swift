@@ -11,6 +11,7 @@ extension ContextRequest {
     case .openTab: ("open(tab:)", nil)
     case .ask: ("ask(_:)", .ask)
     case .copy: ("copy(_:)", nil)
+    case .pickFiles: ("pickFiles(types:multiple:)", nil)
     }
   }
 }

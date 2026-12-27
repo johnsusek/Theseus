@@ -4,4 +4,12 @@ extension ContextRequest {
 
   /// Theseus refuses the request unless it granted this capability.
   package var capability: AppletCapability? { member.capability }
+
+  /// Whether the request acts for the user, so Theseus takes it only right after a click or keystroke in the applet.
+  package var needsInput: Bool {
+    switch self {
+    case .copy, .insertIntoPrompt, .open, .openTab, .pickFiles: true
+    case .ask: false
+    }
+  }
 }

@@ -62,6 +62,8 @@ public final class AppletData {
   @ObservationIgnored var collections: [String: RecordCollection] = [:]
   /// Collection names a view read that cannot be one, each logged once.
   @ObservationIgnored var refusedCollections: Set<String> = []
+  /// Queries a view read that cannot run, by collection and reason, each logged once.
+  @ObservationIgnored var refusedQueries: Set<String> = []
   /// The time in an id made last, so the next one sorts after it.
   @ObservationIgnored var lastIdTime = 0
   /// Each collection's report as the console last showed it, and the pending check for a new one.
@@ -121,6 +123,7 @@ public final class AppletData {
     decoded.removeAll()
     collections.removeAll()
     refusedCollections.removeAll()
+    refusedQueries.removeAll()
     loggedReports.removeAll()
 
     if !incompatible.isEmpty {

@@ -102,9 +102,27 @@ Files in subfolders are compiled too, except one whose path inside the folder st
 
 `@AppletFile("percent")` stores a `Codable` value in `data/percent.json` inside the applet's folder, and `@AppletText("notes.md")` keeps text in `data/notes.md`. Setting the value writes the file, making `data` on the first write, and when Claude or an editor changes the file, the view updates to match. A missing file reads as the initial value, and so does one that fails to decode. A name is letters, digits, `_` and `-`. A file can hold 1 MB and the applet's files 10 MB together; a larger one that is already in the folder is not read. Every tab of the applet, in every window, sees the same files. `data` must be a real folder: when it is a link to somewhere else, the applet reads and writes nothing.
 
+`@AppletCollection("items")` keeps many records, each an `AppletRecord` in a file of its own, `data/items/<id>.json`. It reads all of them, or with a query only those that match:
+
+```swift
+@AppletCollection("items", query: .where("done", .eq, false).order(by: "name").limit(50))
+private var open: [Item]
+
+let page = $open.query(.where("price", .gt, 10).limit(20), after: cursor)
+// page.records, page.nextCursor
+```
+
+| Part of a query | Rule |
+| --- | --- |
+| `where(_:_:_:)` | Up to 10, and a record must pass all of them. The operators are `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in`, `notIn` and `arrayContains`. |
+| `order(by:descending:)` | Sorts by one key and leaves out records that lack it. |
+| `limit(_:)` | 1 to 1,000 records, 100 when not set. |
+
+A field is a key at the top level of the record's JSON file, whether or not the Swift type declares it. A key the file lacks passes no clause, `ne` and `notIn` included, even when the type gives it a default. A value of another type than the clause's passes none either. A query without an order returns records by id, and passing `nextCursor` as `after` reads the next page; a sorted query is one page with no cursor. A query that breaks a rule reads as empty and says why in the console.
+
 ### Capabilities
 
-An applet can use its own folder, its console, its own tabs, `copy(_:)` and `insertIntoPrompt(_:)` without asking. It can't read your conversations at all. Anything more is listed under `capabilities` in `applet.json`:
+An applet can use its own folder, its console, its own tabs, `copy(_:)`, `insertIntoPrompt(_:)` and files you pick or drop without asking. It can't read your conversations at all. Anything more is listed under `capabilities` in `applet.json`:
 
 | Capability | What it allows |
 | --- | --- |
@@ -124,6 +142,7 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | `open(_ url:)` | Opens an http or https page in the Viewer. SwiftUI's `Link` and `openURL` come here too. A web address is at most 2,048 bytes. |
 | `ask(_ prompt:) async throws` | Asks Claude (Haiku) and returns the answer as text. Claude sees only the prompt, at most 64 KB of it, with no tools, files or memory. The question runs on your account and carries its email address. |
 | `copy(_ text:)` | Puts text on the clipboard. Applets can't read the clipboard; Command-C, X and V and the Edit menu work in their text fields because Theseus runs them. |
+| `pickFiles(types:multiple:) async throws` | Shows an open panel, within a second of a click or key press in the applet, and returns a copy of each file you pick: its `name`, `type` and `data`. Cancel returns an empty list. |
 | `open(tab:)` | Opens one of the applet's own Viewer tabs by its id. |
 | `task { ... }` | Runs async work that is cancelled when the applet reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the applet's console, where Claude can read it. The console keeps the last 500 lines. |
@@ -142,6 +161,25 @@ struct Snippets: View {
   }
 }
 ```
+
+### Files you pick or drop
+
+`pickFiles` and the `onFileDrop` view modifier hand the applet copies of files, 32 MB together at most:
+
+```swift
+Button("Add Photos") {
+  theseus.task {
+    do {
+      add(try await theseus.pickFiles(types: [.image], multiple: true))
+    } catch {
+      theseus.log("No photos added: \(error.localizedDescription)")
+    }
+  }
+}
+.onFileDrop(types: [.image], isTargeted: $isTargeted) { files in add(files) }
+```
+
+Theseus keeps nothing, so the applet writes what should last to its data files, within their limits. Past 32 MB `pickFiles` throws and a drop shows an error, and no file is sent. Folders and symlinks are refused. SwiftUI's own `fileImporter`, `onDrop` and `dropDestination` get no files in an applet. A drop lands on views in the tab itself, not in a sheet or popover, and takes files that exist on disk, not ones an app such as Photos makes during the drag.
 
 ### Approval
 
@@ -200,6 +238,8 @@ With no capability, an applet can:
 - Read and write JSON and Markdown data files in the `data` subfolder of its folder, through the host, up to 1 MB a file and 10 MB in all, for reading files already there as well as for writes. A file's name is letters, digits, `_` and `-`, so it cannot hold a path. `data` must be a real directory directly inside the folder: the host refuses a symlink there and makes the directory on the first write, so an applet cannot write `CLAUDE.md` or `package.json` beside its sources, even when its folder is a repository's root.
 - Write lines to its console.
 - Put up to 64 KB of text on the clipboard within a second of a click or key press in its view. It cannot read the clipboard; Paste works in its text fields because the host inserts the text when you press Command-V.
+- Show an open panel within a second of a click or key press in its view. The host shows the panel, names the applet in it, reads the files you pick and sends their names, types and bytes, 32 MB together at most. The applet never learns a file's path and cannot read the file again.
+- Take files you drop on its tab, under the same limit. The host reads the drag, since the runner cannot. While you drag files over the tab, the applet learns their types and where the pointer is, and it gets names and bytes only when you drop.
 - Add up to 64 KB of text to the end of the shown conversation's prompt within a second of a click or key press in its view. It cannot send the prompt or read anything from the conversation.
 
 Everything else is declared in `applet.json` and listed on the approval prompt:
@@ -295,4 +335,4 @@ An applet is behind the other rows in three ways:
 
 - Nobody reviews or signs it. Its only reputation is the repository or account it came from.
 - The sandbox around it is young. Apple wrote the App Sandbox, but the deny rules, the XPC connection’s checks and the network rules first shipped in December 2026 and no one outside the project has attacked them, whereas browser sandboxes have had bug bounties on them since about 2010. The compile step also depends on `sandbox-exec`, which Apple marks deprecated.
-- The comparison is unfair to the tools above. They install software that works on your files, and an applet cannot: no capability gives it a file or a folder. A file’s contents reach it only when you ask Claude to send them with `send_to_applet`, which copies text into the applet’s data files. A tool that has to read or change your files cannot be an applet.
+- The comparison is unfair to the tools above. They install software that works on your files, and an applet cannot: no capability gives it a file or a folder. A file’s contents reach it only as a copy, when you pick the file, drop it on the applet’s tab or ask Claude to send it with `send_to_applet`. A tool that has to read or change your files cannot be an applet.

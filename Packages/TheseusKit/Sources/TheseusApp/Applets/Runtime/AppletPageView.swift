@@ -95,6 +95,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
 
   /// ExtensionKit's view of the scene, which takes the keyboard for the applet.
   let remote: NSView
+  let drop = AppletDropView()
   private let spinner = NSProgressIndicator()
   /// Shown under the spinner while the shared module cache is empty, since that first compile takes about 20 seconds.
   private let firstBuild = NSTextField(labelWithString: String(localized: .appletFirstBuild))
@@ -137,7 +138,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     firstBuild.textColor = .secondaryLabelColor
     firstBuild.isHidden = true
 
-    for view in [vouchBar, remote, spinner, firstBuild, notice] {
+    for view in [vouchBar, remote, drop, spinner, firstBuild, notice] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -149,6 +150,8 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     NSLayoutConstraint.activate(fill + [
       vouchBar.leadingAnchor.constraint(equalTo: leadingAnchor), vouchBar.trailingAnchor.constraint(equalTo: trailingAnchor), vouchBar.topAnchor.constraint(equalTo: topAnchor),
       remote.leadingAnchor.constraint(equalTo: leadingAnchor),
+      drop.leadingAnchor.constraint(equalTo: remote.leadingAnchor), drop.trailingAnchor.constraint(equalTo: remote.trailingAnchor),
+      drop.topAnchor.constraint(equalTo: remote.topAnchor), drop.bottomAnchor.constraint(equalTo: remote.bottomAnchor),
       spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
       firstBuild.centerXAnchor.constraint(equalTo: centerXAnchor), firstBuild.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 8),
       notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor),

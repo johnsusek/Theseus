@@ -36,7 +36,7 @@ final class ContextService {
     windows.removeAll { $0 === known }
 
     for (runner, folder) in runtime.pool.busy {
-      runtime.loadedApplet(at: folder.path)?.lastInput[known.id] = nil
+      runtime.loadedApplet(at: folder.path)?.input.forget(window: known.id)
       runner.closeWindow(id: known.id)
     }
   }
@@ -54,13 +54,8 @@ final class ContextService {
 
     guard let window = windows.first(where: { $0.id == windowId })?.window, AppletRuntime.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The applet's window has closed.") }
 
-    switch request {
-    case .copy, .insertIntoPrompt, .open, .openTab:
-      guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
-        throw ToolFailure("Interact with this applet before it can copy text, add to the prompt or open a link or tab.")
-      }
-    default:
-      break
+    if request.needsInput, !loaded.input.take(window: windowId) {
+      throw ToolFailure("Interact with this applet before it can copy text, add to the prompt, pick files or open a link or tab.")
     }
 
     switch request {
@@ -89,6 +84,14 @@ final class ContextService {
       guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
 
       copyToPasteboard(text)
+    case .pickFiles(let types, let multiple):
+      guard let sheetWindow = window.viewer.window else { throw ToolFailure("The applet's window has closed.") }
+
+      let files = try await AppletFiles.pick(types: types, multiple: multiple, for: loaded, on: sheetWindow)
+      // The user can turn the applet off or change it while the panel is up.
+      guard runtime.loadedApplet(at: folder) === loaded, runtime.trust.mayServe(loaded.folder) else { throw ToolFailure("The applet is not running.") }
+
+      return try await PickedFile.encode(files)
     }
 
     return Data("null".utf8)

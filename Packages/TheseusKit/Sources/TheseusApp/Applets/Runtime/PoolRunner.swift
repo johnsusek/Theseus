@@ -3,6 +3,7 @@ import ExtensionFoundation
 import Foundation
 import TheseusCore
 import TheseusStorage
+import UniformTypeIdentifiers
 
 /// Theseus's connection to one runner of the pool, a sandboxed process that runs one applet's code. It starts the process on first
 /// use, loads builds into it and says when it exits; ExtensionKit reports any exit, a crash or not, the same way. Everything the
@@ -98,6 +99,28 @@ final class PoolRunner {
     guard let connection else { throw ToolFailure("The applet's runner is not running.") }
 
     return try JSONDecoder().decode(RunnerAnswer.self, from: await call(.act(scene: scene.id, action: action), on: connection))
+  }
+
+  /// The types the applet takes from a drag of `dragged` files at a point of the scene, empty for any and nil for none. An applet too busy
+  /// to answer takes nothing, and is not stopped for it, since a drag may only pass over its tab.
+  func dropTypes(at point: CGPoint, dragged: [UTType], on scene: RunnerScene) async throws -> [UTType]? {
+    guard let connection else { return nil }
+
+    let reply = try await connection.reply(to: .dropTypes(scene: scene.id, x: point.x, y: point.y, dragged: Array(Set(dragged.map(\.identifier)))))
+    guard let identifiers = try JSONDecoder().decode([String]?.self, from: reply) else { return nil }
+
+    let types = identifiers.compactMap { UTType($0) }
+    // Types this Mac does not know must not read as an empty list, which takes any file.
+    return types.isEmpty && !identifiers.isEmpty ? nil : types
+  }
+
+  func endDrag(on scene: RunnerScene) { connection?.post(.endDrag(scene: scene.id)) }
+
+  /// Hands dropped files to the applet's view at a point of the scene.
+  func drop(_ files: [PickedFile], at point: CGPoint, on scene: RunnerScene) async throws {
+    guard let connection else { throw ToolFailure("The applet's runner is not running.") }
+
+    _ = try await connection.reply(to: .drop(scene: scene.id, x: point.x, y: point.y, files: files))
   }
 
   /// Makes a call of this process, which is stopped when the call times out or the wait for it is cancelled. A reply that arrives after

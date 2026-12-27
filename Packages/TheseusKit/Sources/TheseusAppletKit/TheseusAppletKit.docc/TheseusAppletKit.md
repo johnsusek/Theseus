@@ -38,6 +38,15 @@ An applet is a folder with an `applet.json` and Swift files. Theseus compiles th
 
 - ``AppletRecord``
 - ``AppletCollection``
+- ``RecordQuery``
+- ``RecordPage``
+
+### Files From the User
+
+Both hand the applet a `PickedFile` for each file, with its `name`, `type` and `data`.
+
+- ``TheseusContext/pickFiles(types:multiple:)``
+- ``SwiftUICore/View/onFileDrop(types:isTargeted:perform:)``
 
 ### Record Browser
 

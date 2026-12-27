@@ -27,18 +27,34 @@ public protocol AppletRecord: Codable, Identifiable, Sendable where ID == String
 ///
 /// Button("Add") { $items.insert(Item()) }
 /// ```
+///
+/// With a ``RecordQuery`` it reads only the records that match, in the query's order:
+///
+/// ```swift
+/// @AppletCollection("items", query: .where("value", .gt, 10).order(by: "name")) private var valuable: [Item]
+/// ```
 @MainActor @propertyWrapper
 public struct AppletCollection<Record: AppletRecord>: DynamicProperty {
   @Environment(\.theseus) private var theseus
   private let name: String
+  private let query: RecordQuery?
 
   /// `name` is the collection's folder: lowercase letters, digits, `-` and `_`, at most 64 characters.
-  public init(_ name: String) { self.name = name }
+  public init(_ name: String) {
+    self.name = name
+    query = nil
+  }
 
-  /// The collection's records that decode, with any unsaved edits, sorted by id.
-  public var wrappedValue: [Record] { theseus.data.records(name, as: Record.self) }
+  /// The records of the collection `name` that match `query`, at most its limit.
+  public init(_ name: String, query: RecordQuery) {
+    self.name = name
+    self.query = query
+  }
 
-  /// The changes you make to the collection, as `$items.insert(record)`.
+  /// The collection's records that decode, with any unsaved edits: all of them sorted by id, or those the query reads.
+  public var wrappedValue: [Record] { query.map { theseus.data.page($0, in: name, as: Record.self).records } ?? theseus.data.records(name, as: Record.self) }
+
+  /// The changes you make to the collection, as `$items.insert(record)`, and its pages, as `$items.query(.limit(20))`.
   public var projectedValue: Records { Records(data: theseus.data, collection: name) }
 
   /// Changes to a collection, each written to its record's own file. Keys in a record's file that `Record` does not have are kept.
@@ -63,6 +79,14 @@ public struct AppletCollection<Record: AppletRecord>: DynamicProperty {
 
     /// Removes the record with `id`, deleting its file.
     public func remove(_ id: String) { data.removeRecord(id, from: collection, as: Record.self) }
+
+    /// A page of the records that match `query`, whatever query the property itself has. Without an order they come by id, and the
+    /// page's `nextCursor` passed as `after` reads the ones that follow. A view that calls this in its body follows the files.
+    ///
+    /// ```swift
+    /// let page = $items.query(.where("value", .gt, 10).limit(20), after: cursor)
+    /// ```
+    public func query(_ query: RecordQuery, after cursor: String? = nil) -> RecordPage<Record> { data.page(query, after: cursor, in: collection, as: Record.self) }
 
     /// The record with `id` as a binding, for a field in a table or an inspector. A missing record reads as `Record()` with that id,
     /// and setting it writes the record.

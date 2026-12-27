@@ -85,7 +85,7 @@ public enum RecordCoding {
 
   private static func place(_ path: [any CodingKey]) -> String { path.isEmpty ? "the record" : path.map(\.stringValue).joined(separator: ".") }
 
-  private static func object(_ data: Data) throws -> [String: Any] {
+  static func object(_ data: Data) throws -> [String: Any] {
     guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw RecordFailure() }
 
     return object

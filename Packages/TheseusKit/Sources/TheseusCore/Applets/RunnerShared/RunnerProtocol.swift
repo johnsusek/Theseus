@@ -43,6 +43,11 @@ package enum RunnerCall: RunnerMessage {
   case loadReport(applet: String)
   /// Runs one of Claude's tools on a scene, replied to with a JSON `RunnerAnswer`.
   case act(scene: String, action: RunnerAction)
+  /// Asks which types the applet takes from files of `dragged` types at a point of a scene, from its top left corner. Replied to with a
+  /// JSON array of type identifiers, empty for any type, or null when it takes none of the files there.
+  case dropTypes(scene: String, x: Double, y: Double, dragged: [String])
+  /// Hands the view at a point the files dropped there, answered with empty data.
+  case drop(scene: String, x: Double, y: Double, files: [PickedFile])
 }
 
 /// What a host tells a runner without waiting.
@@ -51,6 +56,8 @@ package enum RunnerPost: RunnerMessage {
   case setFileChanges(applet: String, changes: Data)
   /// A window closed, so the applets' contexts in it end their tasks.
   case closeWindow(id: String)
+  /// The files dragged over a scene left it or were dropped.
+  case endDrag(scene: String)
   /// Replaces the capabilities of an applet the runner already loaded, as when the user approves a changed manifest.
   case setCapabilities(applet: String, capabilities: [AppletCapability])
 }
