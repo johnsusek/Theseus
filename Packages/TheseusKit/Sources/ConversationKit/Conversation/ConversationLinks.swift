@@ -99,7 +99,7 @@ package struct ConversationLinks {
 
     let alert = NSAlert()
     alert.messageText = String(localized: .conversationMissingLink(name: url.lastPathComponent))
-    alert.informativeText = url.path
+    alert.informativeText = displayPath(url.path, abbreviated: false)
     alert.beginSheetModal(for: window)
   }
 }

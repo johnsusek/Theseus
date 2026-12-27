@@ -19,7 +19,9 @@ final class SidebarWindows {
       UserDefaults.standard.set(open.isShown, forKey: Self.shownKey)
     }
   }
-  var isShown: Bool { open.isShown }
+  var isShown: Bool { !shown.isEmpty }
+  /// The lists on screen: the open ones, without Run while the followed project was made by name alone.
+  private var shown: Set<SidebarKind> { followed?.split.state.isFolderless == true ? open.shown.subtracting([.run]) : open.shown }
   /// The project window whose lists the windows hold, nil with no project window open.
   private(set) weak var followed: ProjectWindowController?
   /// The windows opened since launch.
@@ -40,7 +42,7 @@ final class SidebarWindows {
   /// Puts the followed lists in their windows, and opens and closes the windows to match. Open windows keep their order.
   private func place() {
     for kind in SidebarKind.allCases {
-      guard isEnabled, open.shown.contains(kind) else {
+      guard isEnabled, shown.contains(kind) else {
         windows[kind]?.release()
         continue
       }
@@ -69,12 +71,15 @@ final class SidebarWindows {
   func toggle() {
     if isShown { open.hide() } else { open.show(or: .sessions) }
 
+    // Run alone was open, which the followed project does not show.
+    if open.isShown, shown.isEmpty { open.open(.sessions) }
+
     place()
     bringForward()
   }
 
   /// Showing a sidebar, and launch, bring the windows in front of the project windows.
-  func bringForward() { bringForward(open.shown) }
+  func bringForward() { bringForward(shown) }
 
   private func bringForward(_ kinds: Set<SidebarKind>) {
     guard isEnabled, NSApp.isActive else { return }

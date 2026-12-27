@@ -221,6 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
   /// File > New Conversation with no project window in front.
   @objc func newConversation(_ sender: Any?) { services.windows.newConversation() }
 
+  @objc func newProject(_ sender: Any?) { services.windows.newProject() }
+
   @objc func openProject(_ sender: Any?) { services.windows.openProject() }
 
   @objc func openRecentProject(_ sender: NSMenuItem) {

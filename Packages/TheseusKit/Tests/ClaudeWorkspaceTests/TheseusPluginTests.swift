@@ -9,7 +9,7 @@ struct TheseusPluginTests {
 
   func launcher() -> Launcher {
     let index = SessionIndex(projectsDirectory: root.appending(path: "projects"), desktopSessionsDirectory: root.appending(path: "desktop"), summaryCache: nil)
-    return Launcher(index: index, history: HistoryStore(index: index), records: RecordStore(directory: root.appending(path: "records")), customModels: ModelServers(), installation: nil, scratchDirectory: root.appending(path: "Scratch"), sessionsDirectory: root.appending(path: "sessions"))
+    return Launcher(index: index, history: HistoryStore(index: index), records: RecordStore(directory: root.appending(path: "records")), customModels: ModelServers(), installation: nil, scratchDirectory: root.appending(path: "Scratch"), folderless: FolderlessProjects(recordsDirectory: root), sessionsDirectory: root.appending(path: "sessions"))
   }
 
   @Test func theBundleHoldsTheManifestAndBothSkills() throws {

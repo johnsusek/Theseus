@@ -81,7 +81,7 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane,SearchableSe
     let watched = Set(runner.offers.keys.map(\.path))
     var found: [String: PreviewServers.Offer] = [:]
 
-    for project in services.workspace.projects where !watched.contains(project.path.path) {
+    for project in services.workspace.projects where !watched.contains(project.path.path) && !isFolderless(project.path) {
       let offer = PreviewServers.offer(in: project.path)
 
       if let problem = offer.problem { log.error("Servers and tasks of \(project.path.path, privacy: .public) not read: \(problem, privacy: .public)") }

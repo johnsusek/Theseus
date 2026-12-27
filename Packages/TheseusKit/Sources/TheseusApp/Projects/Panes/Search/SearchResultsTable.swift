@@ -315,7 +315,7 @@ final class SearchResultsTable: NSViewController, NSTableViewDataSource, NSTable
     case "project":
       let cell = reused as? TextCellView ?? TextCellView()
       cell.identifier = identifier
-      cell.show(item.projectName, tip: (item.projectPath as NSString).abbreviatingWithTildeInPath)
+      cell.show(item.projectName, tip: displayPath(item.projectPath))
       return cell
     default:
       let cell = reused as? TextCellView ?? {

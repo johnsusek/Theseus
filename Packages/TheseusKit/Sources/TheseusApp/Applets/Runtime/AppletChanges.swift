@@ -36,7 +36,7 @@ final class AppletChanges {
     try runtime.trust.requireActive(loaded)
     guard !files.isEmpty || !text.isEmpty else { throw ToolFailure("send_to_applet needs files or text to send.") }
 
-    let detail = (files.map(\.path) + (text.isEmpty ? [] : [String(localized: .appletSendQuestionText)])).joined(separator: "\n")
+    let detail = (files.map { displayPath($0.path, abbreviated: false) } + (text.isEmpty ? [] : [String(localized: .appletSendQuestionText)])).joined(separator: "\n")
     let asked = try await askIfOnline(loaded, work: "send", detail: detail, confirm: String(localized: .appletSendConfirm), in: window) { String(localized: .appletSendQuestion(name: $0)) }
     guard let grants = asked else { return "The user did not send the data." }
 

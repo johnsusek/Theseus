@@ -150,6 +150,25 @@ final class RecordStore {
     session.readAt = readAt
   }
 
+  /// Archives every one of `sessions` in one save, marking the unread ones read.
+  func archive(_ sessions: [Session]) throws {
+    let now = Date.now
+    let read = sessions.map { ($0, $0.isUnread ? now : $0.readAt) }
+    var proposed = records.value
+
+    for (session, readAt) in read {
+      proposed[session.id, default: Record()].isArchived = true
+      proposed[session.id, default: Record()].readAt = readAt
+    }
+
+    try records.save(proposed)
+
+    for (session, readAt) in read {
+      session.isArchived = true
+      session.readAt = readAt
+    }
+  }
+
   func setPinned(_ session: Session, _ isPinned: Bool) throws {
     try update(session.id) { $0.isPinned = isPinned }
     session.isPinned = isPinned

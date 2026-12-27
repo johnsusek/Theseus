@@ -76,6 +76,8 @@ private struct Examination {
 
     if let project, path.hasPrefix(project.path + "/") { return String(path.dropFirst(project.path.count + 1)) }
 
+    guard canReveal(file) else { return displayPath(path) }
+
     return path.hasPrefix(home.path + "/") ? "~" + path.dropFirst(home.path.count) : path
   }
 

@@ -1,5 +1,6 @@
 import AppKit
 import FolderKit
+import TheseusCore
 import Triggers
 
 /// A project window's trigger commands: New Trigger, and the trigger row's Approve, Revoke, Pause, Run Now and Show File, each of
@@ -100,7 +101,7 @@ final class TriggerApproval: NSObject {
     case .schedule(let schedule):
       let next = schedule.next(after: .now).map { $0.formatted(date: .abbreviated, time: .shortened) } ?? String(localized: .triggerStateDone)
       when = String(localized: .triggerApproveSchedule(time: next))
-    case .file(let target): when = String(localized: .triggerApproveFile(path: target.path))
+    case .file(let target): when = String(localized: .triggerApproveFile(path: displayPath(target.path, abbreviated: false)))
     case .manual: when = String(localized: .triggerStateManual)
     }
 

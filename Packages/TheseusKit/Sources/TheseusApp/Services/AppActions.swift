@@ -8,6 +8,7 @@ public protocol AppActions {
   func showProjects(_ sender: Any?)
   func newConversation(_ sender: Any?)
   func showQuickConversation(_ sender: Any?)
+  func newProject(_ sender: Any?)
   func openProject(_ sender: Any?)
   func showProject(_ sender: NSMenuItem)
   func closeTabOrWindow(_ sender: Any?)

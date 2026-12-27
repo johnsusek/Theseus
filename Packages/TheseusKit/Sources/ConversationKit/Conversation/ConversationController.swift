@@ -222,7 +222,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   private static func showKept(_ kept: ClaudeWorktree.Kept, on window: NSWindow?) async {
     let alert = NSAlert()
     alert.messageText = String(localized: .conversationWorktreeKept)
-    alert.informativeText = String(localized: .conversationWorktreeKeptDetail(path: kept.path.path))
+    alert.informativeText = String(localized: .conversationWorktreeKeptDetail(path: displayPath(kept.path.path, abbreviated: false)))
 
     guard let window else {
       alert.runModal()

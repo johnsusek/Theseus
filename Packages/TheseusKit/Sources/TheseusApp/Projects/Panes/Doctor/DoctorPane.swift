@@ -105,7 +105,7 @@ final class DoctorPane: NSSplitViewController, SectionPane {
 
     if let section = problem.section { items.append(item(String(localized: .projectsDoctorShowIn(list: section.title)), #selector(showProblemSection(_:)))) }
 
-    if problem.file != nil { items += [.separator(), item(String(localized: .changesReveal), #selector(revealProblem(_:)))] }
+    if let file = problem.file, canReveal(file) { items += [.separator(), item(String(localized: .changesReveal), #selector(revealProblem(_:)))] }
 
     return items
   }

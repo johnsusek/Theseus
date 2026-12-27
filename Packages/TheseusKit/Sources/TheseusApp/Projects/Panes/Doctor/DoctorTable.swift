@@ -11,7 +11,7 @@ extension PaneTable where Row == DoctorProblem {
         label.lineBreakMode = .byTruncatingMiddle
       }, tip: { $0.item }) { $0.item },
       .text("area", String(localized: .projectsDoctorColumnArea), width: 100, minimum: 60) { $0.areaTitle },
-      .text("project", String(localized: .projectsColumnProject), width: 160, minimum: 60, tip: { $0.project.map { ($0.path as NSString).abbreviatingWithTildeInPath } }) { $0.projectTitle }
+      .text("project", String(localized: .projectsColumnProject), width: 160, minimum: 60, tip: { $0.project.map { displayPath($0.path) } }) { $0.projectTitle }
     ]
 
     return PaneTable(columns, autosaveName: "ProjectsDoctor", label: String(localized: .projectsDoctorProblems), empty: String(localized: .projectsDoctorNone), id: { $0.id }, typeSelect: \.title)

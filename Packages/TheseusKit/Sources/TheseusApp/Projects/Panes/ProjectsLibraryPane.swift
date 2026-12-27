@@ -105,7 +105,7 @@ final class ProjectsLibraryPane: NSSplitViewController, SectionPane,SearchableSe
     let open = NSMenuItem(title: String(localized: .projectsLibraryOpen), action: #selector(openItem(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealItem(_:)), keyEquivalent: "")
     let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: #selector(trashItem(_:)), keyEquivalent: "")
-    var items = [open, .separator(), reveal, trash]
+    var items = [open, .separator()] + (canReveal(listed.folder) ? [reveal, trash] : [trash])
 
     if let applet {
       let toggle = NSMenuItem(title: String(localized: applet.isOn ? .projectsConfigDisable : .projectsConfigEnable), action: applet.state == .unapproved ? nil : #selector(toggleItem(_:)), keyEquivalent: "")

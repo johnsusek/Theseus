@@ -67,10 +67,12 @@ final class BreadcrumbSegment: PullDownButton {
   }
 }
 
-/// `source` drawn `side` points square with transparent space after it, so the gap to a button's title matches a menu item's.
+/// `source` drawn to fit `side` points square with transparent space after it, so the gap to a button's title matches a menu item's.
 func titledIcon(_ source: NSImage, side: CGFloat) -> NSImage {
   let icon = NSImage(size: NSSize(width: side + 3, height: side), flipped: false) { _ in
-    source.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+    let scale = side / max(source.size.width, source.size.height)
+    let size = NSSize(width: source.size.width * scale, height: source.size.height * scale)
+    source.draw(in: NSRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
     return true
   }
   icon.isTemplate = source.isTemplate

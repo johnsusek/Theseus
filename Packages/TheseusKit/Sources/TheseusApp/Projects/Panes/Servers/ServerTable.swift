@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 extension PaneTable where Row == ProjectsServer {
   /// The Run pane's table: a row per server or task with its kind, its state, its project, its command and a server's port. A
@@ -10,7 +11,7 @@ extension PaneTable where Row == ProjectsServer {
     let columns: [PaneColumn<ProjectsServer>] = [
       kind,
       .name("name", String(localized: .projectsColumnName), width: 120) { ($0.name, $0.mark) },
-      .text("project", String(localized: .projectsColumnProject), width: 100, tip: { ($0.project.path as NSString).abbreviatingWithTildeInPath }) { $0.projectName },
+      .text("project", String(localized: .projectsColumnProject), width: 100, tip: { displayPath($0.project.path) }) { $0.projectName },
       .text("command", String(localized: .projectsColumnCommand), width: 120, fills: true, style: { label in
         label.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         label.lineBreakMode = .byTruncatingMiddle

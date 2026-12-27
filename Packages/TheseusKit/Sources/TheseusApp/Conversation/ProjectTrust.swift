@@ -9,7 +9,7 @@ import TheseusUI
 @MainActor public enum ProjectTrust {
   struct Required: LocalizedError {
     let folder: URL
-    var errorDescription: String? { String(localized: .trustRequired(path: (folder.path as NSString).abbreviatingWithTildeInPath)) }
+    var errorDescription: String? { String(localized: .trustRequired(path: displayPath(folder.path))) }
   }
 
   private static var asking: [String: Task<Void, any Error>] = [:]

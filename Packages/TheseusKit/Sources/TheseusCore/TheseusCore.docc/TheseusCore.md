@@ -133,6 +133,11 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``SavedWindows``
 - ``NavigationHistory``
 - ``PlaceHistory``
+- ``isFolderless(_:)``
+- ``displayPath(_:abbreviated:)``
+- ``displayAddress(_:)``
+- ``projectTip(_:abbreviated:)``
+- ``canReveal(_:)``
 
 ### Viewer Items
 

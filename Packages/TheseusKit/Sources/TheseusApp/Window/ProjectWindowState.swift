@@ -7,6 +7,8 @@ import TheseusCore
 @MainActor @Observable
 final class ProjectWindowState {
   let project: URL
+  /// The project was made by name alone, so the window leaves out what belongs to a folder of code: Run and the changed files.
+  let isFolderless: Bool
   let projectState: ProjectState
   // The sidebar's choices, which the lists and their commands read and set. Each is its own property, so a change to one leaves the
   // observers of the others alone.
@@ -38,6 +40,7 @@ final class ProjectWindowState {
 
   init(project: URL, projectStates: ProjectStates, sidebar: SidebarChoices, servers: WindowServers, discovery: ProjectFiles?, triggers: Triggers, bookmarks: BookmarkStore) {
     self.project = project
+    isFolderless = TheseusCore.isFolderless(project)
     projectState = projectStates.state(of: project)
     sidebarList = sidebar.list
     sessionStyle = sidebar.sessions

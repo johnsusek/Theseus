@@ -114,7 +114,7 @@ final class ViewerContent: NSView {
       shown = page.pageView
       place(page)
     case .cold(let item):
-      placeholder.show(symbol: item.kind.symbolName, title: item.label, detail: item.address)
+      placeholder.show(symbol: item.kind.symbolName, title: item.label, detail: displayAddress(item.address))
     case .file(let url):
       file.show(url)
       shown = file

@@ -40,8 +40,8 @@ public final class Conversation {
   @ObservationIgnored public let pickState = ConversationPickState()
   /// Counts the starts, so only the newest one's session becomes the conversation's.
   @ObservationIgnored public private(set) var generation = 0
-  /// Only a project in a git repository can start a conversation in a worktree.
-  @ObservationIgnored public private(set) lazy var canUseWorktree = project.standardizedFileURL != workspace.scratchDirectory && WorkspaceTrust.gitRoot(of: project) != nil
+  /// Only a project in a git repository can start a conversation in a worktree. A repository above Theseus's own folders does not count.
+  @ObservationIgnored public private(set) lazy var canUseWorktree = project.standardizedFileURL != workspace.scratchDirectory && !workspace.folderless.contains(project) && WorkspaceTrust.gitRoot(of: project) != nil
 
   @ObservationIgnored private let workspace: Workspace
   @ObservationIgnored private let attachedPaths: AttachedPaths

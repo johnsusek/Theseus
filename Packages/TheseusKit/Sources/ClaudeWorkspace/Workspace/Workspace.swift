@@ -31,6 +31,10 @@ public final class Workspace {
   /// The Scratch project. Sessions run in any `scratch-<date>-<hex>` folder, such as the desktop app's "This computer" sessions, file
   /// under it, and `start(in:)` makes it on first use.
   @ObservationIgnored public let scratchDirectory: URL
+  /// The projects made by name alone.
+  @ObservationIgnored public let folderless: FolderlessProjects
+  /// Their folders, as last read from disk, which list as projects before they have a conversation.
+  @ObservationIgnored private var folderlessFolders: [URL] = []
   /// The desktop app's `claude-code-sessions` folder, whose focus times say which sessions were read there.
   @ObservationIgnored public let desktopSessionsDirectory: URL
   /// The CLI's global config, whose `projects` key `remove` takes a project out of.
@@ -93,6 +97,7 @@ public final class Workspace {
     let sessionsDirectory = sessionsDirectory ?? ClaudePaths.configDirectory.appending(path: "sessions")
     let desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     let scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
+    let folderless = FolderlessProjects(recordsDirectory: recordsDirectory)
     let records = RecordStore(directory: recordsDirectory)
     let index = SessionIndex(projectsDirectory: projectsDirectory, desktopSessionsDirectory: desktopSessionsDirectory, summaryCache: summaryCache)
     let history = HistoryStore(index: index)
@@ -100,13 +105,14 @@ public final class Workspace {
     self.sessionsDirectory = sessionsDirectory
     self.launchesURL = recordsDirectory.appending(path: "launches.json")
     self.scratchDirectory = scratchDirectory
+    self.folderless = folderless
     self.desktopSessionsDirectory = desktopSessionsDirectory
     self.globalConfig = globalConfig
     self.installation = installation
     self.records = records
     self.index = index
     self.history = history
-    self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, installation: installation, scratchDirectory: scratchDirectory, sessionsDirectory: sessionsDirectory)
+    self.launcher = Launcher(index: index, history: history, records: records, customModels: customModels, installation: installation, scratchDirectory: scratchDirectory, folderless: folderless, sessionsDirectory: sessionsDirectory)
     launcher.rebuild = { [weak self] in self?.rebuild() }
     launcher.forgetSessions = { [weak self] in try self?.forget($0) }
     launcher.forkedSession = { [weak self] in self?.sessionStores?.forked($0, as: $1) }
@@ -144,8 +150,18 @@ public final class Workspace {
   /// Rescans the transcripts and reloads `records.json` and `folders.json`. Session objects keep their identity across reloads.
   public func reload() async throws {
     records.reload()
+    folderlessFolders = folderless.folders()
 
-    let scan = try await index.scan()
+    let scan: SessionIndex.Scan
+
+    do {
+      scan = try await index.scan()
+    } catch {
+      // The projects made by name list even before the CLI has made its projects folder.
+      rebuild()
+      throw error
+    }
+
     unreadable = scan.unreadable + scan.unlisted
     let seen = index.merge(scan)
 
@@ -325,6 +341,63 @@ public final class Workspace {
     return project
   }
 
+  /// Makes a project by name alone, for work that belongs to no folder. Throws a `FolderlessProjects.NameProblem` for a name it can't have.
+  @discardableResult
+  public func createProject(named name: String) throws -> Project {
+    let folder = try folderless.create(named: name)
+    folderlessFolders = folderless.folders()
+    rebuild()
+    return project(at: folder)
+  }
+
+  /// The sessions whose folder is that of a project made by name or is in it, such as one started in a subfolder, which files under a
+  /// project of its own.
+  private func sessions(inFolderOf project: Project) -> [Session] {
+    index.sessions.values.filter { folderless.project(holding: $0.workingDirectory)?.path == project.path.path }
+  }
+
+  /// Throws why the project can't be deleted now: a conversation in its folder is at work, here or in another process, or `records.json`
+  /// can't be written, which `archiveDeleted` has to do.
+  public func checkDeletion(of project: Project) throws {
+    if let recordsError { throw recordsError }
+
+    let sessions = sessions(inFolderOf: project)
+    let isRunning = { (session: Session) in
+      if session.opening != nil { return true }
+
+      guard let live = session.live, live.isRunning else { return false }
+
+      // A new session's process reads as idle until it has started.
+      return live.initializeInfo == nil || live.state != .idle || !live.pendingPermissions.isEmpty || !session.backgroundWork.isEmpty
+    }
+
+    if sessions.contains(where: isRunning) { throw ProjectDeletionError.running }
+
+    if sessions.contains(where: { $0.owner != nil }) { throw ProjectDeletionError.openElsewhere }
+  }
+
+  /// Moves the folder of a project made by name to the Trash, which takes it off the lists. Refused while `checkDeletion` throws. A
+  /// refusal or a failed move changes nothing. Tests pass a `trash` that deletes.
+  public func trashFolder(of project: Project, trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws {
+    precondition(folderless.contains(project.path), "Only a project made by name keeps its folder in Theseus")
+
+    try checkDeletion(of: project)
+    try trash(project.path)
+    folderlessFolders = folderless.folders()
+    rebuild()
+  }
+
+  /// Archives the conversations of a project whose folder `trashFolder` moved, and closes their idle processes.
+  public func archiveDeleted(_ project: Project) async throws {
+    let sessions = sessions(inFolderOf: project).filter { $0.agent == nil }
+    let ran = sessions.filter { $0.transcriptFile != nil || !$0.transcript.turns.isEmpty }
+    try records.archive(ran)
+
+    for session in sessions where session.live != nil { try await close(session) }
+
+    rebuild()
+  }
+
   /// Takes the project out of the CLI and this app, leaving its own folder alone: closes its processes, moves its transcripts to the
   /// Trash, a whole transcript folder when no other project's session is in it, and drops its entries in the global config and its
   /// conversation folders. Refused while another process has one of its sessions open. Tests pass a `discard` that deletes.
@@ -400,11 +473,11 @@ public final class Workspace {
       if !Self.same(session.children, found) { session.children = found }
     }
 
-    // A project keeps its folders after its last transcript goes.
+    // A project keeps its folders after its last transcript goes, and one made by name lists before its first.
     // Matched by path string, since URL equality counts a trailing slash and would make a second project for the same folder.
     let groupedPaths = Set(grouped.keys.map(\.path))
 
-    for path in records.folderPaths.map({ URL(filePath: $0).standardizedFileURL }) where !groupedPaths.contains(path.path) { grouped[path] = [] }
+    for path in records.folderPaths.map({ URL(filePath: $0).standardizedFileURL }) + folderlessFolders where !groupedPaths.contains(path.path) { grouped[path] = [] }
 
     let filed = grouped.map { path, sessions in
       let project = existing[path] ?? Project(path: path)

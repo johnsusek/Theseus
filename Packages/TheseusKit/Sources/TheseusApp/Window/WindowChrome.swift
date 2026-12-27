@@ -208,7 +208,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// How many files under the project git has uncommitted changes to, which a press pulls down. Hidden while there are none.
+  /// How many files under the project git has uncommitted changes to, which a press pulls down. Hidden while there are none, and in a
+  /// project made by name alone.
   private func uncommittedItem() -> NSToolbarItem {
     let item = NSToolbarItem(itemIdentifier: .uncommitted)
     let button = PullDownButton(action: #selector(ProjectWindowController.showChangedFiles(_:)))
@@ -221,7 +222,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
       let count = files.git.paths.count
       let summary = count == 1 ? String(localized: .toolbarChangedFilesOne) : String(localized: .toolbarChangedFilesMany(count: count))
-      item.isHidden = count == 0
+      item.isHidden = count == 0 || split?.state.isFolderless == true
       button.image = NSImage(systemSymbolName: "text.document", accessibilityDescription: summary)
       item.badge = .count(count)
       item.toolTip = summary

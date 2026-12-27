@@ -270,10 +270,10 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
       guard link.kind != .file else {
         let file = ViewerItem(id: ViewerItems.fileId(URL(filePath: link.key)), origin: .opened, address: link.key)
-        return cell.show(name: file.label, icon: thumbnails.icon(for: file, width: settings.iconSize), toolTip: link.key, settings: settings)
+        return cell.show(name: file.label, icon: thumbnails.icon(for: file, width: settings.iconSize), toolTip: displayAddress(link.key), settings: settings)
       }
 
-      if let look { return cell.show(name: link.title, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: link.key, settings: settings) }
+      if let look { return cell.show(name: link.title, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: displayAddress(link.key), settings: settings) }
 
       let symbol = switch link.kind {
       case .libraryItem: SidebarKind.library.symbol
@@ -281,14 +281,14 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       default: SidebarKind.run.symbol
       }
       let card = ViewerItem(id: "bookmark:" + link.id, origin: .opened, address: link.key)
-      cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: link.key, settings: settings)
+      cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: displayAddress(link.key), settings: settings)
     case .item(let item):
-      if let look { return cell.show(name: item.label, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: item.address, settings: settings) }
+      if let look { return cell.show(name: item.label, icon: AppletIcon.image(look, points: settings.iconSize), toolTip: displayAddress(item.address), settings: settings) }
 
       guard let thumbnails else { return }
 
       let placeholder = item.kind == .mod ? item.kind.symbolName : nil
-      cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize, placeholder: placeholder), toolTip: item.address, settings: settings)
+      cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize, placeholder: placeholder), toolTip: displayAddress(item.address), settings: settings)
     case .server(let server):
       if let thumbnails { cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
     }

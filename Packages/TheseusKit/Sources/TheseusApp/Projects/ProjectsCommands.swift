@@ -26,7 +26,10 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
     guard !sessions.isEmpty else {
       let folders = groups.compactMap { $0.group.project?.path }
-      return folders.isEmpty ? [] : [item(.changesReveal, #selector(revealProjects(_:)), folders)]
+      if folders.count == 1, isFolderless(folders[0]) { return [item(.projectDelete, #selector(deleteProject(_:)), folders[0])] }
+
+      let shown = folders.filter(canReveal)
+      return shown.isEmpty ? [] : [item(.changesReveal, #selector(revealProjects(_:)), shown)]
     }
 
     let requests: [(LocalizedStringResource, Selector)] = [(.Shared.menuConversationAllow, #selector(allowRequest(_:))), (.Shared.menuConversationDeny, #selector(denyRequest(_:)))]
@@ -39,19 +42,34 @@ extension ProjectsWindowController: NSMenuItemValidation {
     return stops.isEmpty ? items : items + [.separator()] + stops.map { item($0.0, $0.1, sessions) }
   }
 
-  /// A project row's context menu in the sidebar.
+  /// A project row's context menu in the sidebar. One made by name alone has no folder to show, and deletes rather than being removed.
   func projectMenuItems(_ project: URL) -> [NSMenuItem] {
     let new = NSMenuItem(title: String(localized: .menuFileNewConversation), action: #selector(newConversationInProject(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealProjects(_:)), keyEquivalent: "")
     let remove = NSMenuItem(title: String(localized: .projectsRemove), action: #selector(removeProject(_:)), keyEquivalent: "")
+    let delete = NSMenuItem(title: String(localized: .projectDelete), action: #selector(deleteProject(_:)), keyEquivalent: "")
     new.representedObject = project
     reveal.representedObject = [project]
     remove.representedObject = project
+    delete.representedObject = project
 
-    for item in [new, reveal, remove] { item.target = self }
+    for item in [new, reveal, remove, delete] { item.target = self }
 
     new.showMenuBarShortcut(of: #selector(newConversation(_:)))
-    return [new, .separator(), reveal, .separator(), remove]
+    return isFolderless(project) ? [new, .separator(), delete] : [new, .separator(), reveal, .separator(), remove]
+  }
+
+  /// The project a context menu opened for, or for the menu bar the sidebar's.
+  private func projectToDelete(_ sender: Any?) -> URL? {
+    let project = (sender as? NSMenuItem)?.representedObject as? URL ?? sidebar.scope?.project.path
+    return project.flatMap { isFolderless($0) ? $0 : nil }
+  }
+
+  /// Project > Delete Project… and the context menus' item, for a project made by name alone.
+  @objc func deleteProject(_ sender: Any?) {
+    guard let project = projectToDelete(sender), let window else { return }
+
+    services.deleteProject(project, in: window)
   }
 
   /// Asks, then takes the project out of Claude: its conversations go to the Trash and its windows close. Its folder stays.
@@ -331,6 +349,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(markSessionsRead(_:)): return sessions.contains(where: \.isUnread)
     case #selector(renameSession(_:)): return sessions.count == 1
     case #selector(showNextNeedingAttention(_:)): return pane == nil && nextNeedingAttention != nil
+    case #selector(deleteProject(_:)): return projectToDelete(menuItem) != nil
     case #selector(goBack(_:)): return navigator.canGoBack
     case #selector(goForward(_:)): return navigator.canGoForward
     case #selector(performTextFinderAction(_:)): return menuItem.tag == NSTextFinder.Action.showFindInterface.rawValue && toolbar?.showsSearch == true

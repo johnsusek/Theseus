@@ -22,8 +22,17 @@ final class SearchRun {
   private(set) var found = Found()
   /// Whether a query is still running, so the popover can show a spinner before its first results.
   private(set) var isSearching = false
-  var scope = Scope(rawValue: UserDefaults.standard.integer(forKey: SearchRun.scopeKey)) ?? .project {
-    didSet { UserDefaults.standard.set(scope.rawValue, forKey: Self.scopeKey) }
+  private var pickedScope = Scope(rawValue: UserDefaults.standard.integer(forKey: SearchRun.scopeKey)) ?? .project
+  /// The window's project was made by name alone, so its search finds nothing outside it.
+  let isProjectOnly: Bool
+  var scope: Scope {
+    get { isProjectOnly ? .project : pickedScope }
+    set {
+      guard !isProjectOnly else { return }
+
+      pickedScope = newValue
+      UserDefaults.standard.set(newValue.rawValue, forKey: Self.scopeKey)
+    }
   }
   /// Held weakly: the sidebar's observations keep the run registered on the app's search progress after its window closes, which must not
   /// keep the window's navigator, panel and servers alive.
@@ -37,6 +46,7 @@ final class SearchRun {
     self.context = context
     search = context.services.search
     project = context.project.path
+    isProjectOnly = isFolderless(context.project)
   }
 
   /// Runs `typed` a moment after the last keystroke through Spotlight, for transcripts, library items and triggers.
@@ -79,7 +89,7 @@ final class SearchRun {
       guard !Task.isCancelled, let self else { return }
 
       isSearching = false
-      found = Found(typed: typed, groups: SearchResults.groups(hits, project: project))
+      found = Found(typed: typed, groups: SearchResults.groups(hits, project: project).filter { !self.isProjectOnly || $0.project == project })
     }
   }
 

@@ -93,7 +93,7 @@ final class LibraryGrid: NSObject, NSCollectionViewDataSource, NSCollectionViewD
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
     let item = collectionView.makeItem(withIdentifier: IconGridItem.identifier, for: indexPath)
     let libraryItem = libraryItem(at: indexPath)
-    (item as? IconGridItem)?.show(name: libraryItem.manifest.name, icon: libraryItem.icon(points: Self.settings.iconSize), toolTip: libraryItem.folder.path, settings: Self.settings)
+    (item as? IconGridItem)?.show(name: libraryItem.manifest.name, icon: libraryItem.icon(points: Self.settings.iconSize), toolTip: displayPath(libraryItem.folder.path, abbreviated: false), settings: Self.settings)
     return item
   }
 

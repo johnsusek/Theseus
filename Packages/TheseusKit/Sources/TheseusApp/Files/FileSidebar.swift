@@ -45,6 +45,17 @@ final class BookmarkedFileRow: SidebarRow {
 final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate, LinkSource {
   let root: URL
   let rootPath: String
+  /// The project was made by name alone. Claude's own files stay out of its list, and an empty one offers to add a folder.
+  private let isFolderlessProject: Bool
+  private static let claudeFileNames: Set<String> = [".claude", ".mcp.json", "CLAUDE.md", "CLAUDE.local.md"]
+  private lazy var emptyState: NSStackView = {
+    let label = NSTextField(labelWithString: String(localized: .filesEmpty))
+    label.textColor = .secondaryLabelColor
+    let stack = NSStackView(views: [label, NSButton(title: String(localized: .filesAddFolder), target: nil, action: #selector(ProjectWindowController.addFolderToProject(_:)))])
+    stack.orientation = .vertical
+    stack.isHidden = true
+    return stack
+  }()
   let discovery: ProjectFiles
   /// The rows of the folders added to the project that exist, in the settings' order.
   private(set) var folderNodes: [FileNode] = []
@@ -103,6 +114,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     self.bookmarks = bookmarks
     self.root = root.standardizedFileURL
     rootPath = self.root.path
+    isFolderlessProject = isFolderless(root)
     super.init(nibName: nil, bundle: nil)
     // The Viewer's jump bar and links read the added folders before the files first show.
     keepCurrent(self) { $0.refreshFolders() }
@@ -152,7 +164,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
       sidebar.reloadFiltered()
     }
     keepCurrent(self) { sidebar in
-      let paths = markedPaths(sidebar.git.paths, root: sidebar.root)
+      // A repository above Theseus's own folder says nothing about a project made by name alone.
+      let paths = sidebar.isFolderlessProject ? [:] : markedPaths(sidebar.git.paths, root: sidebar.root)
       guard paths != sidebar.changed else { return }
 
       sidebar.changed = paths
@@ -165,12 +178,35 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     outline.setDraggingSourceOperationMask(.every, forLocal: true)
 
     let scroll = outline.sidebarScrollView()
-    view = scroll
+    guard isFolderlessProject else { return view = scroll }
+
+    view = NSView()
+
+    for child in [scroll, emptyState] as [NSView] {
+      child.translatesAutoresizingMaskIntoConstraints = false
+      view.addSubview(child)
+    }
+
+    NSLayoutConstraint.activate([
+      scroll.topAnchor.constraint(equalTo: view.topAnchor),
+      scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      emptyState.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      emptyState.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+    ])
   }
 
-  /// New File, and a filter menu with Changed Files Only.
+  /// Shows the empty state once the project has listed with no files and no added folders.
+  private func updateEmptyState() {
+    if isFolderlessProject { emptyState.isHidden = listings[rootPath]?.isEmpty != true || !folderNodes.isEmpty }
+  }
+
+  /// New File, and a filter menu with Changed Files Only, which a project made by name alone has no use for.
   var barContent: FilterBarContent? {
     FilterBarContent(new: (String(localized: .filesNewFile), #selector(FileActions.newFile(_:)), actions)) { [unowned self] in
+      guard !isFolderlessProject else { return nil }
+
       let menu = NSMenu(title: String(localized: .sidebarFilter))
       menu.addItem(withTitle: String(localized: .filesChangedOnly), action: #selector(ProjectSplitController.toggleChangedFiles(_:)), keyEquivalent: "")
       return (menu, projectState.changedFilesOnly)
@@ -239,6 +275,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     for gone in old.keys where !kept.contains(gone) { forget(gone) }
 
     if isActive { reloadFiltered() }
+
+    updateEmptyState()
   }
 
   /// The added folders' rows that show: all of them, except that a filter hides one when nothing in it passes. They have no git changes.
@@ -344,7 +382,8 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   private func apply(_ entries: [DirectoryEntry], to path: String) {
     let selection = selectedNodes
     let old = Dictionary((listings[path] ?? []).map { ($0.path, $0) }) { first, _ in first }
-    let fresh = entries.filter { !skippedFileNames.contains($0.url.lastPathComponent) }.map { entry in
+    let skipped = isFolderlessProject && path == rootPath ? skippedFileNames.union(Self.claudeFileNames) : skippedFileNames
+    let fresh = entries.filter { !skipped.contains($0.url.lastPathComponent) }.map { entry in
       let node = old[entry.url.standardizedFileURL.path] ?? FileNode(entry)
       node.entry = entry
       return node
@@ -373,7 +412,10 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
     expandHeaders()
 
-    if path == rootPath { expandFolders() }
+    if path == rootPath {
+      expandFolders()
+      updateEmptyState()
+    }
 
     let remembered = projectState.expandedFolders
 
@@ -623,7 +665,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
     let isAdded = isAddedFolder(node)
     let ignoredHere = node.path.hasPrefix(rootPath + "/") && isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
     let dimmed = !isAdded && (node.entry.isHidden || node.name.hasPrefix(".") || ignoredHere)
-    let place = isAdded ? (node.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath : nil
+    let place = isAdded ? displayPath(node.url.deletingLastPathComponent().path) : nil
     cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path), detail: place)
     cell.bookmark.isBookmarked = bookmarks.isBookmarked(node, in: root)
   }
@@ -631,7 +673,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
   /// A bookmarked row: its name, then its folder in the secondary color, relative to the project or under an added folder's name.
   private func show(_ bookmarked: BookmarkedFileRow, in cell: FileCell) {
     let folder = bookmarked.url.deletingLastPathComponent().path
-    var place: String? = (folder as NSString).abbreviatingWithTildeInPath
+    var place: String? = displayPath(folder)
 
     if folder == rootPath {
       place = nil
@@ -643,7 +685,7 @@ final class FileSidebar: NSViewController, SidebarList, NSOutlineViewDataSource,
 
     cell.show(name: bookmarked.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: bookmarked.path), dimmed: false, change: changed[bookmarked.path], unwatched: false, detail: place)
     cell.bookmark.isBookmarked = false
-    cell.toolTip = bookmarked.path
+    cell.toolTip = displayPath(bookmarked.path, abbreviated: false)
   }
 
   // MARK: Outline

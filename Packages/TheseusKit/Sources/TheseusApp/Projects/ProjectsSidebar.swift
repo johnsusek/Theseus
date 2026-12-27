@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 import TheseusUI
 
 /// How the Projects window's sidebar lists its rows, which the toolbar's picker switches.
@@ -51,7 +52,7 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   private static let scopeKey = "ProjectsScope"
   private static let sectionKey = "ProjectsSection"
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("ProjectsSidebarRow")
-  let bar = SidebarFilterBar(newTitle: String(localized: .projectsNew), action: #selector(AppActions.openProject(_:)))
+  let bar = SidebarFilterBar(newTitle: String(localized: .projectsNew), action: #selector(AppActions.newProject(_:)))
   /// Every project, whatever the filter leaves out.
   private var projects: [ProjectConversations] = []
   /// The projects the date filter keeps, in the order and groups they list in.
@@ -269,10 +270,12 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
   }
 
   /// The sections a project lists by project: those with things in it, those that count nothing, and the one picked, which stays while
-  /// it empties.
+  /// it empties. A project made by name alone has no servers or tasks.
   private func sections(in path: String) -> [ProjectsSection] {
-    ProjectsSection.allCases.filter { section in
-      (path == scopePath && section == self.section) || count(section, path).map { $0 > 0 } ?? true
+    let hidesRun = isFolderless(URL(filePath: path))
+
+    return ProjectsSection.allCases.filter { section in
+      !(section == .run && hidesRun) && ((path == scopePath && section == self.section) || count(section, path).map { $0 > 0 } ?? true)
     }
   }
 
@@ -311,15 +314,17 @@ final class ProjectsSidebar: SidebarListController<ProjectsSidebarRow> {
     case .project(let project) where arrangement == .projects:
       outline.countCell(Self.cellIdentifier, shown: shown, title: String(localized: .projectsConversations), symbol: "tray.full", count: project.sessions.count)
     case .project(let project):
-      outline.countCell(Self.cellIdentifier, shown: shown, title: project.project.name, symbol: "folder", count: project.sessions.count, tip: (project.project.path.path as NSString).abbreviatingWithTildeInPath)
+      outline.countCell(Self.cellIdentifier, shown: shown, title: project.project.name, symbol: Self.symbol(of: project), count: project.sessions.count, tip: projectTip(project.project.path))
     case .folder(let project):
-      outline.countCell(Self.cellIdentifier, shown: shown, title: project.project.name, symbol: "folder", count: 0, tip: (project.project.path.path as NSString).abbreviatingWithTildeInPath)
+      outline.countCell(Self.cellIdentifier, shown: shown, title: project.project.name, symbol: Self.symbol(of: project), count: 0, tip: projectTip(project.project.path))
     case .section(let section):
       outline.countCell(Self.cellIdentifier, shown: shown, title: section.title, symbol: section.symbol, count: count(section, nil) ?? 0)
     case .projectSection(let project, let section):
       outline.countCell(Self.cellIdentifier, shown: shown, title: section.title, symbol: section.symbol, count: count(section, project.project.path.path) ?? 0)
     }
   }
+
+  private static func symbol(of project: ProjectConversations) -> String { isFolderless(project.project.path) ? "briefcase" : "folder" }
 
   override func menuItems(for row: ProjectsSidebarRow) -> [NSMenuItem] {
     switch row {

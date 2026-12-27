@@ -68,7 +68,7 @@ enum ConversationColumn: String, CaseIterable {
     case .title: (view as? NameCellView)?.show(title: group.title, mark: group.mark)
     case .activity: (view as? ActivityCellView)?.show(ConversationTally(group.sessions).text, request: nil)
     case .worktree:
-      let folder = group.project.map { ($0.path.path as NSString).abbreviatingWithTildeInPath }
+      let folder = group.project.flatMap { projectTip($0.path) }
       (view as? TextCellView)?.show(folder ?? "", tip: folder)
     default: (view as? TextCellView)?.show("")
     }

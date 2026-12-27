@@ -27,6 +27,8 @@ public final class WindowRegistry {
   /// The project window that was main last, which the Viewer and sidebar windows follow.
   @ObservationIgnored private weak var followed: ProjectWindowController?
   @ObservationIgnored private var projectPanel: NSOpenPanel?
+  /// The New Project sheet, or its own window when no project window or Projects window was there to hold it.
+  @ObservationIgnored private var newProjectWindow: NSWindow?
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   @ObservationIgnored private var isRestoring = false
   @ObservationIgnored private var isSaveScheduled = false
@@ -317,6 +319,33 @@ public final class WindowRegistry {
     guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return openProject() }
 
     openConversation(in: URL(filePath: path, directoryHint: .isDirectory))
+  }
+
+  /// File > New Project…: a sheet on the main window when it is a project's or the Projects window, else on the front project window,
+  /// and a small window when neither is open or another sheet is in the way. One already open comes forward.
+  public func newProject() {
+    if let newProjectWindow, newProjectWindow.isVisible { return (newProjectWindow.sheetParent ?? newProjectWindow).makeKeyAndOrderFront(nil) }
+
+    let controller = NewProjectController(services: services)
+    let main = NSApp.mainWindow.flatMap { $0.windowController is ProjectsWindowController ? $0 : nil }
+
+    if let host = main ?? ProjectWindowController.frontProject?.window, host.isVisible, host.attachedSheet == nil {
+      host.makeKeyAndOrderFront(nil)
+      host.contentViewController?.presentAsSheet(controller)
+      newProjectWindow = controller.view.window
+      return
+    }
+
+    let window = NSWindow(contentViewController: controller)
+    window.styleMask = [.titled, .closable]
+    window.titleVisibility = .hidden
+    window.isReleasedWhenClosed = false
+    window.isRestorable = false
+    // Above the floating sidebar lists, as the Open panel is.
+    window.level = .modalPanel
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    newProjectWindow = window
   }
 
   /// The Open panel, brought forward when it is already open.

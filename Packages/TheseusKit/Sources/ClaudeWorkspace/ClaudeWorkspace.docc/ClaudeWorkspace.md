@@ -88,6 +88,8 @@ ClaudeWorkspace sits on top of ClaudeEngine. Its reducers fold each `Message` in
 - ``ClaudeJSONFile``
 - ``WorkspaceTrust``
 - ``ProjectFolders``
+- ``FolderlessProjects``
+- ``ProjectDeletionError``
 - ``ClaudeWorktree``
 - ``git(_:in:limit:)``
 - ``frontmatter(of:)``

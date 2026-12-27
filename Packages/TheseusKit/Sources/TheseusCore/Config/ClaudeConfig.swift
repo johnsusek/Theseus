@@ -8,8 +8,7 @@ public enum ClaudeConfig {
   /// The CLI keeps a project's memory beside its transcripts in `projects`, in a folder named for the project's path with every other
   /// character a dash.
   public static func memoryFolder(of project: URL, in projects: URL) -> URL {
-    let slug = String(project.standardizedFileURL.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
-    return projects.appending(path: "\(slug)/memory", directoryHint: .isDirectory)
+    projects.appending(path: "\(ClaudePaths.projectFolderName(of: project))/memory", directoryHint: .isDirectory)
   }
 
   /// Where an item applies. Project and local items belong to one project; local ones stay out of its repository. The cases run in the

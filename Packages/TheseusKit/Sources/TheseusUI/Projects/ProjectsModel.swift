@@ -69,14 +69,14 @@ package struct ProjectConversations {
 }
 
 package struct ProjectsLayout {
-  /// Every project with conversations to list, by name.
+  /// Every project to list, by name.
   package let projects: [ProjectConversations]
   /// The subagents under each conversation, oldest first.
   package let children: [ObjectIdentifier: [Session]]
 }
 
 /// The Projects window's sidebar rows. A project lists while its folder `exists` and it has a conversation to list, which is one with
-/// a transcript or a turn, or one that waits or works, and is unarchived unless `showsArchived`.
+/// a transcript or a turn, or one that waits or works, and is unarchived unless `showsArchived`. One made by name alone lists without any.
 @MainActor
 package func projectsLayout(_ projects: [Project], showsArchived: Bool = false, exists: (URL) -> Bool) -> ProjectsLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
@@ -94,7 +94,7 @@ package func projectsLayout(_ projects: [Project], showsArchived: Bool = false, 
 
   let listed = projects.compactMap { project -> ProjectConversations? in
     let sessions = project.rootSessions.filter(lists)
-    guard !sessions.isEmpty, exists(project.path) else { return nil }
+    guard !sessions.isEmpty || isFolderless(project.path), exists(project.path) else { return nil }
 
     return ProjectConversations(project: project, sessions: sessions)
   }

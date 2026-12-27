@@ -44,14 +44,23 @@ final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
   private func kind(of menu: NSMenu) -> SessionMenu? { menu.supermenu?.items.first { $0.submenu === menu }.flatMap { SessionMenu(rawValue: $0.tag) } }
 }
 
+/// Hides the View menu's items for the Projects window while another is in front, and the View and Project menus' items for a folder of
+/// code while the project in front was made by name alone.
 @MainActor
 public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
   static let projectsOnly = NSUserInterfaceItemIdentifier("ProjectsOnly")
+  static let foldersOnly = NSUserInterfaceItemIdentifier("FoldersOnly")
 
   public func menuNeedsUpdate(_ menu: NSMenu) {
     let showsProjects = [NSApp.keyWindow, NSApp.mainWindow].contains { $0?.windowController is ProjectsWindowController }
 
-    for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.identifier == Self.projectsOnly { item.isHidden = !showsProjects }
+    let isFolderless = ProjectWindowController.front.map { isFolderless($0.project) } == true
+
+    for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) {
+      if item.identifier == Self.projectsOnly { item.isHidden = !showsProjects }
+
+      if item.identifier == Self.foldersOnly { item.isHidden = isFolderless }
+    }
   }
 }
 
@@ -93,6 +102,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
     menu(.menuFile, [
       item(.menuFileNewConversation, #selector(AppActions.newConversation(_:)), "n"),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .option]),
+      item(.projectsNew, #selector(AppActions.newProject(_:))),
       item(.menuFileQuickConversation, #selector(AppActions.showQuickConversation(_:)), "n", [.command, .shift]),
       item(.filesNewFile, #selector(FileActions.newFile(_:))),
       item(.filesNewFolder, #selector(FileActions.newFolder(_:))),
@@ -198,7 +208,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
-      item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:))),
+      foldersOnly(item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:)))),
       .separator(),
       menu(.Shared.menuViewTranscript, [
         item(.Shared.menuViewTranscriptNormal, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
@@ -267,14 +277,16 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.menuProjectRenameFolder, #selector(SessionCommands.renameFolder(_:))),
       item(.sidebarFolderDelete, #selector(SessionCommands.deleteFolder(_:))),
       .separator(),
-      submenu(servers),
-      .separator(),
+      foldersOnly(submenu(servers)),
+      foldersOnly(.separator()),
       item(.menuProjectNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       .separator(),
       item(.triggerNew, #selector(TriggerApproval.newTrigger(_:))),
-      item(.menuProjectPauseAllTriggers, #selector(AppActions.togglePauseAllTriggers(_:)))
-    ]),
+      item(.menuProjectPauseAllTriggers, #selector(AppActions.togglePauseAllTriggers(_:))),
+      .separator(),
+      item(.projectDelete, #selector(ProjectWindowController.deleteProject(_:)))
+    ], delegate: viewMenus),
     submenu(session),
     submenu(bookmarks),
     submenu(window),
@@ -354,6 +366,12 @@ private func hidden(_ item: NSMenuItem) -> NSMenuItem {
 @MainActor
 private func projectsOnly(_ item: NSMenuItem) -> NSMenuItem {
   item.identifier = ViewMenuDelegate.projectsOnly
+  return item
+}
+
+@MainActor
+private func foldersOnly(_ item: NSMenuItem) -> NSMenuItem {
+  item.identifier = ViewMenuDelegate.foldersOnly
   return item
 }
 

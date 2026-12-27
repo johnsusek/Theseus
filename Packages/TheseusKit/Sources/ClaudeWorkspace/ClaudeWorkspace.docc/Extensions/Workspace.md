@@ -77,6 +77,11 @@
 
 ### Projects
 
+- ``createProject(named:)``
+- ``folderless``
+- ``checkDeletion(of:)``
+- ``trashFolder(of:trash:)``
+- ``archiveDeleted(_:)``
 - ``remove(_:discard:)``
 
 ### Callbacks

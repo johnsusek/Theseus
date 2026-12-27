@@ -176,7 +176,7 @@ struct LensBuilder: TurnBuilding {
 
           linked.insert(path)
           built.linked.append(path)
-          let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: path, copy: CopySource(title: String(localized: .transcriptCopyPath), text: path), file: path)
+          let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: displayPath(path, abbreviated: false), copy: copySource(path: path), file: path)
           add { built.elements.append(TranscriptElement(id: row.id, kind: .tool(row))) }
         }
       case .prompt(let blocks, let origin, let handback, _):

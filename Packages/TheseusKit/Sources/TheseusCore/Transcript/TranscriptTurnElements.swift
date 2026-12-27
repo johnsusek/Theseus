@@ -577,11 +577,11 @@ extension TurnBuilding {
         var row = row(id: sent.id, name: call.name, input: call.input, kind: call.kind, call: call, context: context)
         row.verb = "Sent"
         row.target = file.url.lastPathComponent
-        row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: sent.path)
+        row.copy = copySource(path: sent.path)
         row.file = sent.path
         row.opens = false
         row.isExpanded = false
-        row.tooltip = sent.path
+        row.tooltip = displayPath(sent.path, abbreviated: false)
         built.elements.append(TranscriptElement(id: row.id, kind: .tool(row)))
       }
     }

@@ -117,7 +117,7 @@ final class ProjectSplitController: NSSplitViewController {
   /// Shows `kind`'s list, opening the sidebar first when it is closed. A list's own window comes in front, and takes the keyboard when
   /// `takesKeyboard`.
   func showSidebar(_ kind: SidebarKind, takesKeyboard: Bool = true) {
-    guard let container else { return }
+    guard let container, kind != .run || !state.isFolderless else { return }
 
     if let sidebarWindows, inWindows {
       sidebarWindows.reveal(kind, takesKeyboard: takesKeyboard)
@@ -157,7 +157,7 @@ final class ProjectSplitController: NSSplitViewController {
 
   /// Narrows the files sidebar to the files git has changes to, or shows every file again.
   @objc func toggleChangedFiles(_ sender: Any?) {
-    guard container != nil else { return }
+    guard container != nil, !state.isFolderless else { return }
 
     state.projectState.changedFilesOnly.toggle()
   }
@@ -174,7 +174,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     if item.action == #selector(toggleChangedFiles(_:)) {
       (item as? NSMenuItem)?.state = state.projectState.changedFilesOnly ? .on : .off
-      return shows(.files)
+      return shows(.files) && !state.isFolderless
     }
 
     if item.action == #selector(showSidebarKind(_:)), SidebarKind.allCases.indices.contains(item.tag) {
@@ -183,7 +183,7 @@ final class ProjectSplitController: NSSplitViewController {
 
       menuItem?.state = shows(kind) ? .on : .off
       // A list hidden from the picker leaves the View menu too, and so loses its shortcut. Lists in windows have no picker.
-      menuItem?.isHidden = !inWindows && SidebarSettings.shared.hiddenLists.contains(kind.rawValue)
+      menuItem?.isHidden = (!inWindows && SidebarSettings.shared.hiddenLists.contains(kind.rawValue)) || (kind == .run && state.isFolderless)
       return menuItem?.isHidden != true
     }
 

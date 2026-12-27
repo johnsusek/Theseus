@@ -55,11 +55,11 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
   init(runner: PreviewServers) { self.runner = runner }
 
-  /// Shows the servers of `conversation`'s project, whose Viewer opens a running server's page.
+  /// Shows the servers of `conversation`'s project, whose Viewer opens a running server's page. A project made by name alone shows none.
   func show(_ project: URL, for conversation: ConversationController) {
     self.conversation = conversation
     let key = project.standardizedFileURL
-    guard key != self.project else { return }
+    guard key != self.project, !isFolderless(key) else { return }
 
     if let previous = self.project { runner.unwatch(previous) }
 

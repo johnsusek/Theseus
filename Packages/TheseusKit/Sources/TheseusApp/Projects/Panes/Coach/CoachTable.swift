@@ -28,7 +28,7 @@ extension PaneTable where Row == CoachRow {
       .text("friction", String(localized: .projectsCoachColumnFriction), width: 200, minimum: 80, sortsAscending: false, style: { $0.textColor = .labelColor }, tip: { $0.session?.frictionText }) { $0.session?.frictionText ?? "" },
       .text("toolErrors", String(localized: .projectsCoachColumnToolErrors), width: 80, sortsAscending: false, style: digits) { count($0.session?.toolErrors) },
       .text("interruptions", String(localized: .projectsCoachColumnInterruptions), width: 90, sortsAscending: false, style: digits) { count($0.session?.interruptions) },
-      .text("project", String(localized: .projectsColumnProject), width: 120, minimum: 80, sortsAscending: true, tip: { $0.session.map { ($0.project as NSString).abbreviatingWithTildeInPath } }) { $0.session?.projectName ?? "" },
+      .text("project", String(localized: .projectsColumnProject), width: 120, minimum: 80, sortsAscending: true, tip: { $0.session.map { displayPath($0.project) } }) { $0.session?.projectName ?? "" },
       .text("started", String(localized: .projectsCoachColumnStarted), width: 110, minimum: 80, sortsAscending: false, tip: { $0.session?.start?.formatted(date: .abbreviated, time: .shortened) }) { $0.session?.start.map { updatedText($0, now: .now) } ?? "" }
     ]
 

@@ -64,7 +64,7 @@ struct ConfigRow: Equatable, Sendable {
         Memory.all(in: ClaudeConfig.memoryFolder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url, category: $0.type) }
       }
     case .instructions:
-      return ClaudeConfig.instructions(config: config, managed: ClaudePaths.managedDirectory, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url, scope: $0.scope) }
+      return ClaudeConfig.instructions(config: config, managed: ClaudePaths.managedDirectory, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: displayPath($0.url.path), date: $0.modified, file: $0.url, scope: $0.scope) }
     case .plugins:
       let plugins = ClaudeConfig.plugins(config: config, projects: projects)
       let states = ClaudeConfig.pluginStates(plugins, files: files)
@@ -94,7 +94,7 @@ struct ConfigRow: Equatable, Sendable {
         let entries = [ClaudeConfig.Scope.managed, .local, .project, .user].compactMap { scope -> String? in
           guard let behavior = rule.levels[scope], let file = rule.files[scope] else { return nil }
 
-          return String(localized: .projectsPermissionsEntry(behavior: behavior.title, file: (file.path as NSString).abbreviatingWithTildeInPath))
+          return String(localized: .projectsPermissionsEntry(behavior: behavior.title, file: displayPath(file.path)))
         }
 
         return ConfigRow(id: rule.id, name: rule.rule, kind: rule.resolved?.title ?? "", project: rule.project, detail: rule.sources.map(section.scopeTitle).formatted(.list(type: .and)), file: rule.sources.first.flatMap { rule.files[$0] }, text: entries.joined(separator: "\n"), category: rule.resolved?.key ?? "", permission: rule)

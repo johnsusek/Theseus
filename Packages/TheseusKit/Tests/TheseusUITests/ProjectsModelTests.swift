@@ -3,6 +3,7 @@ import ClaudeEngine
 import Foundation
 import Testing
 import TheseusCore
+import TheseusStorage
 @testable import TheseusUI
 
 @MainActor
@@ -40,6 +41,13 @@ struct ProjectsModelTests {
     let layout = projectsLayout([project("Zeta", [("z", 1)]), project("app", [("a", 1)]), project("beta", [("b", 2)])]) { _ in true }
 
     #expect(layout.projects.map(\.project.name) == ["app", "beta", "Zeta"])
+  }
+
+  @Test func aProjectMadeByNameListsWithNoConversations() {
+    let made = Project(path: FolderlessProjects(recordsDirectory: AppPaths.support).directory.appending(path: "Trip"))
+
+    #expect(projectsLayout([project("empty", []), made]) { _ in true }.projects.map(\.project.name) == ["Trip"])
+    #expect(projectsLayout([made]) { _ in false }.projects.isEmpty)
   }
 
   @Test func groupsByProjectWithPinnedThenAttentionOrder() {
@@ -190,6 +198,14 @@ struct ProjectsModelTests {
 
     #expect(listed.groups.flatMap(\.projects).map(\.project.name) == ["beta", "app"])
     #expect(listed.projects.map(\.project.name) == ["app", "beta"])
+  }
+
+  @Test func aProjectWithNoConversationsPassesTheDateFilter() {
+    let made = Project(path: FolderlessProjects(recordsDirectory: AppPaths.support).directory.appending(path: "Trip"))
+    var style = ProjectsListStyle()
+    style.recency = .today
+
+    #expect(projectsList(projectsLayout([project("old", [("a", 5 * 24 * 60)]), made]) { _ in true }.projects, style: style, now: now).projects.map(\.project.name) == ["Trip"])
   }
 
   @Test func filtersTheSidebarsProjectsByDate() {

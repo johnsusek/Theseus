@@ -12,7 +12,7 @@ struct ProjectsBookmark {
   var projectName: String { URL(filePath: link.project).lastPathComponent }
   /// A file-backed thing's path, or a page's address.
   var location: String {
-    if link.isFileBacked { return path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "" }
+    if link.isFileBacked { return path.map { displayPath($0) } ?? "" }
 
     return link.kind == .page ? link.key : ""
   }
@@ -27,10 +27,10 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane,SearchableSecti
   init(services: AppServices) {
     self.services = services
     let columns: [PaneColumn<ProjectsBookmark>] = [
-      .name("name", String(localized: .projectsColumnName), width: 220, fills: false, isDimmed: \.isMissing, tip: { $0.path ?? $0.link.key }) { bookmark in
+      .name("name", String(localized: .projectsColumnName), width: 220, fills: false, isDimmed: \.isMissing, tip: { displayAddress($0.path ?? $0.link.key) }) { bookmark in
         (bookmark.title, Mark(symbol: bookmark.isMissing ? "exclamationmark.triangle" : bookmark.link.symbol, label: bookmark.isMissing ? String(localized: .bookmarkMissing(name: bookmark.title)) : nil))
       },
-      .text("project", String(localized: .projectsColumnProject), width: 140, tip: { ($0.link.project as NSString).abbreviatingWithTildeInPath }) { $0.projectName },
+      .text("project", String(localized: .projectsColumnProject), width: 140, tip: { displayPath($0.link.project) }) { $0.projectName },
       .text("location", String(localized: .projectsConfigColumnPath), width: 300, fills: true, tip: { $0.location.isEmpty ? nil : $0.location }) { $0.location }
     ]
     table = PaneTable(columns, autosaveName: "ProjectsBookmarks", label: String(localized: .projectsSectionBookmarks), empty: String(localized: .bookmarksEmpty), id: { $0.link.id }, typeSelect: \.title)
@@ -114,7 +114,7 @@ final class ProjectsBookmarksPane: NSViewController, SectionPane,SearchableSecti
   private func menuItems(_ bookmark: ProjectsBookmark) -> [NSMenuItem] {
     var items = [item(.changesOpen, #selector(open(_:)), bookmark)]
 
-    if bookmark.link.isFileBacked, bookmark.path != nil { items.append(item(.changesReveal, #selector(reveal(_:)), bookmark)) }
+    if bookmark.link.isFileBacked, let path = bookmark.path, canReveal(URL(filePath: path)) { items.append(item(.changesReveal, #selector(reveal(_:)), bookmark)) }
 
     return items + [.separator(), item(.bookmarkRemove, #selector(removeItem(_:)), bookmark)]
   }

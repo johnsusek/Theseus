@@ -3,11 +3,11 @@ import TheseusCore
 import TheseusUI
 
 /// The projects pull-down: every project with its folder icon and the count of its sessions that need input, a check on the window's
-/// own. Picking one brings its window forward or opens one; the + button opens a folder. One is made per opening, so it stops
+/// own. Picking one brings its window forward or opens one; the + button makes a new project. One is made per opening, so it stops
 /// following the projects once it closes.
 final class ProjectPicker: NSViewController, PullDownList, NSTableViewDataSource, NSTableViewDelegate {
   let table = NSTableView()
-  let bar = SidebarFilterBar(newTitle: String(localized: .projectOpen), action: #selector(openProject(_:)))
+  let bar = SidebarFilterBar(newTitle: String(localized: .projectsNew), action: #selector(newProject(_:)))
   /// The project of the window the pull-down belongs to.
   private let current: URL
   /// The projects whose names hold the filter text.
@@ -47,7 +47,7 @@ final class ProjectPicker: NSViewController, PullDownList, NSTableViewDataSource
     scroll.autohidesScrollers = true
     view = scroll
 
-    bar.setNew(title: String(localized: .projectOpen), action: #selector(openProject(_:)), target: self)
+    bar.setNew(title: String(localized: .projectsNew), action: #selector(newProject(_:)), target: self)
     bar.show(query: "", sortMenu: nil) { nil }
     bar.onQuery = { [unowned self] query in
       self.query = query
@@ -88,7 +88,7 @@ final class ProjectPicker: NSViewController, PullDownList, NSTableViewDataSource
     onPick(entry.path)
   }
 
-  @objc private func openProject(_ sender: Any?) { onNew() }
+  @objc private func newProject(_ sender: Any?) { onNew() }
 
   func numberOfRows(in tableView: NSTableView) -> Int { rows?.count ?? 0 }
 
@@ -147,7 +147,7 @@ private final class ProjectCell: NSTableCellView {
     name.stringValue = entry.name
     waiting.stringValue = entry.waiting > 0 ? String(entry.waiting) : ""
     waiting.isHidden = entry.waiting == 0
-    toolTip = entry.path.path
+    toolTip = projectTip(entry.path, abbreviated: false)
     setAccessibilityLabel(entry.name)
   }
 }

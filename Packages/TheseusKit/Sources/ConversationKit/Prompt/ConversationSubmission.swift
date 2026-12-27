@@ -93,7 +93,7 @@ extension ConversationController {
 /// A conversation's folder that was moved or deleted, which the CLI cannot start in.
 private struct FolderMissing: LocalizedError {
   let path: String
-  var errorDescription: String? { String(localized: .conversationFolderMissing(path: (path as NSString).abbreviatingWithTildeInPath)) }
+  var errorDescription: String? { String(localized: .conversationFolderMissing(path: displayPath(path))) }
 }
 
 /// An image attached for a custom model whose server reports it reads only text.

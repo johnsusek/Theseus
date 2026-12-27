@@ -128,6 +128,9 @@ package final class TranscriptTextView: NSTextView {
 
   private func showPath(of file: URL, at point: NSPoint) {
     let menu = NSMenu()
+    // A project made by name alone never shows where its folder is.
+    guard canReveal(file) else { return }
+
     let chain = Array(sequence(first: file) { $0.path == "/" ? nil : $0.deletingLastPathComponent() })
 
     for (index, folder) in chain.enumerated() {

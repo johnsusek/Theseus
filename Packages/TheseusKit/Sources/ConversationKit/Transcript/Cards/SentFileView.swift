@@ -16,7 +16,7 @@ final class SentFileView: RoundedFrame, NSDraggingSource {
     self.menuItems = menuItems
     exists = FileManager.default.fileExists(atPath: file.path)
     super.init(corner: .tile, frame: NSRect(origin: .zero, size: Self.size))
-    toolTip = file.path
+    toolTip = displayPath(file.path, abbreviated: false)
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
     setAccessibilityLabel(url.lastPathComponent)

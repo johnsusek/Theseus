@@ -122,7 +122,11 @@ final class ProjectsTriggersPane: NSSplitViewController, SectionPane,SearchableS
 
     if trigger.latestSession != nil { items.append(item(.projectsTriggersOpenConversation, #selector(openLatest(_:)), trigger)) }
 
-    items += [item(.triggerMenuShowFile, #selector(showFile(_:)), trigger), item(.changesReveal, #selector(revealFile(_:)), trigger), .separator()]
+    items.append(item(.triggerMenuShowFile, #selector(showFile(_:)), trigger))
+
+    if canReveal(trigger.project) { items.append(item(.changesReveal, #selector(revealFile(_:)), trigger)) }
+
+    items.append(.separator())
     items.append(NSMenuItem(title: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppActions.togglePauseAllTriggers(_:)), keyEquivalent: ""))
     return items
   }

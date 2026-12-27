@@ -35,7 +35,7 @@ extension TurnBuilding {
       let took = notice.duration.map { "took " + durationText($0) }
       let branch = notice.worktreeBranch.map { "on " + $0 }
       var row = ToolRow(id: rowId(), verb: [ending.verb, task.description, took, branch].compactMap { $0 }.joined(separator: " \u{B7} "), target: "", isExpanded: isOpen(rowId()))
-      row.tooltip = notice.worktreePath ?? ""
+      row.tooltip = notice.worktreePath.map { displayPath($0, abbreviated: false) } ?? ""
 
       guard notice.report.isEmpty || context.handedBack.contains(notice.taskId) else {
         rows.append((row, [.report(notice.report)], ending.name))
@@ -231,14 +231,14 @@ extension TurnBuilding {
       row.copy = CopySource(title: String(localized: .transcriptCopyCommand), text: command)
       tips.append(command)
     } else if let path = toolPath(kind, input: input) {
-      row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
-      tips.append(path)
+      row.copy = copySource(path: path)
+      tips.append(displayPath(path, abbreviated: false))
     } else if kind == .shownFile, let path = input["path"]?.string {
-      row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
+      row.copy = copySource(path: path)
       row.file = path
       row.opens = false
       row.isExpanded = false
-      tips.append(path)
+      tips.append(displayPath(path, abbreviated: false))
     } else if !target.isEmpty {
       tips.append(target)
     }

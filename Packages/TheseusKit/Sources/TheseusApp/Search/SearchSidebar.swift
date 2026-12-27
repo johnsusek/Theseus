@@ -23,7 +23,9 @@ enum SearchListRow {
 /// in this project or all projects. Option-clicking a disclosure triangle opens or closes every conversation.
 final class SearchSidebar: SidebarListController<SearchListRow>, SidebarList, NSSearchFieldDelegate {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("searchListRow")
-  var run: SearchRun?
+  var run: SearchRun? {
+    didSet { scope.isHidden = run?.isProjectOnly == true }
+  }
   private var presented: (found: SearchRun.Found, scope: SearchRun.Scope, project: String)?
   let field: NSSearchField
   private let scope: NSSegmentedControl
@@ -55,24 +57,14 @@ final class SearchSidebar: SidebarListController<SearchListRow>, SidebarList, NS
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SearchSidebar is built in code") }
 
-  /// The field over the scope picker.
+  /// The field over the scope picker, which gives up its room while hidden.
   private static func searchBar(_ field: NSSearchField, _ scope: NSSegmentedControl) -> NSView {
-    let bar = NSView()
+    let bar = NSStackView(views: [field, scope])
+    bar.orientation = .vertical
+    bar.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 4, right: 10)
 
-    for view in [field, scope] as [NSView] {
-      view.translatesAutoresizingMaskIntoConstraints = false
-      bar.addSubview(view)
-    }
+    for view in [field, scope] as [NSView] { view.widthAnchor.constraint(equalTo: bar.widthAnchor, constant: -20).isActive = true }
 
-    NSLayoutConstraint.activate([
-      field.topAnchor.constraint(equalTo: bar.topAnchor),
-      field.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 10),
-      field.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -10),
-      scope.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
-      scope.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 10),
-      scope.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -10),
-      scope.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -4)
-    ])
     return bar
   }
 

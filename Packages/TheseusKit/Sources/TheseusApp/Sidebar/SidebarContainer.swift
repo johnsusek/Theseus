@@ -19,6 +19,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   private var segments: [SidebarKind] = []
   /// The column is open.
   private(set) var isShown = false
+  /// The lists the window's project can show, whether or not the user hid them: all but Run in a project made by name alone.
+  private var offered: [SidebarKind] { SidebarKind.allCases.filter { $0 != .run || !window.isFolderless } }
   private let picker = NSSegmentedControl()
 
   init(window: ProjectWindowState, sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, library: LibrarySidebar, servers: ServerSidebar) {
@@ -31,7 +33,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     panes = Dictionary(uniqueKeysWithValues: lists.map { ($0, SidebarPane($0, list: $1, window: window)) })
     super.init(nibName: nil, bundle: nil)
 
-    if let saved = window.sidebarList.flatMap(SidebarKind.init(rawValue:)) { kind = saved }
+    if let saved = window.sidebarList.flatMap(SidebarKind.init(rawValue:)), offered.contains(saved) { kind = saved }
   }
 
   @available(*, unavailable)
@@ -76,7 +78,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   /// The lists the user has not hidden. One always stays, so the picker is never empty.
   private func visibleKinds() -> [SidebarKind] {
     let hidden = SidebarSettings.shared.hiddenLists
-    let visible = SidebarKind.allCases.filter { !hidden.contains($0.rawValue) }
+    let visible = offered.filter { !hidden.contains($0.rawValue) }
 
     return visible.isEmpty ? [.sessions] : visible
   }
@@ -97,7 +99,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     menu.removeAllItems()
 
-    for kind in SidebarKind.allCases {
+    for kind in offered {
       let item = NSMenuItem(title: kind.title, action: #selector(toggleShown(_:)), keyEquivalent: "")
       let shown = !hidden.contains(kind.rawValue)
 
@@ -148,6 +150,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
   /// Shows `kind`'s list and moves the keyboard to it. A hidden list asked for by name gets its segment back.
   func show(_ kind: SidebarKind) {
+    guard offered.contains(kind) else { return }
+
     SidebarSettings.shared.hiddenLists.remove(kind.rawValue)
     select(kind)
     pane(kind).list.focus()

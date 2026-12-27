@@ -186,7 +186,7 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
   override func cell(for item: Library.Item, shown: NSView?) -> NSView? {
     let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true)
     let folder = item.folder.path
-    var place = (folder as NSString).abbreviatingWithTildeInPath
+    var place = displayPath(folder)
 
     if folder == project.path {
       place = "."
@@ -202,7 +202,7 @@ final class LibrarySidebar: SidebarListController<Library.Item>, SidebarList, Li
     cell.show(title: item.manifest.name, subtitle: place)
     cell.subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     cell.subtitle.lineBreakMode = .byTruncatingMiddle
-    cell.toolTip = folder
+    cell.toolTip = displayPath(folder, abbreviated: false)
     return cell
   }
 

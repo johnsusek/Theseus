@@ -89,7 +89,7 @@ final class TriggerSidebar: SidebarListController<TriggerListRow>, SidebarList, 
       let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.triggerCell)
       cell.show(mark: item.mark(agentOn: agentOn))
       cell.show(title: item.name, subtitle: triggerStateText(item, agentOn: agentOn))
-      cell.toolTip = item.registryError ?? item.path
+      cell.toolTip = item.registryError ?? displayPath(item.path, abbreviated: false)
       return cell
     case .run(let run):
       let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.runCell, followsRowSize: true)

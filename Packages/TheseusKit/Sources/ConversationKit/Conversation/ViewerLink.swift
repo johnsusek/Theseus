@@ -24,6 +24,9 @@ package enum ViewerLink {
 
       // Revealed rather than opened, because opening a package such as an app launches it.
       if isDirectory.boolValue {
+        // The Viewer passes on a folder Finder may not show to the files sidebar.
+        guard canReveal(url) else { return show(.file(url, place: nil)) }
+
         NSWorkspace.shared.activateFileViewerSelecting([url])
       } else if externally {
         NSWorkspace.shared.open(url)

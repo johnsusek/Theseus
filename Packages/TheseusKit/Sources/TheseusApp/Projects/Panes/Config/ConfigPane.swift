@@ -146,7 +146,7 @@ final class ConfigPane: NSSplitViewController, SectionPane,SearchableSection {
   private func menuItems(_ row: ConfigRow) -> [NSMenuItem] {
     let show = NSMenuItem(title: String(localized: .Shared.transcriptShowInViewer), action: row.project == nil || row.file == nil ? nil : #selector(showInViewer(_:)), keyEquivalent: "")
     let reveal = NSMenuItem(title: String(localized: .changesReveal), action: row.file == nil ? nil : #selector(revealInFinder(_:)), keyEquivalent: "")
-    var items = [show, reveal]
+    var items = row.file.map(canReveal) == false ? [show] : [show, reveal]
 
     if let state = row.switchState {
       let toggle = NSMenuItem(title: String(localized: state.value == .on ? .projectsConfigDisable : .projectsConfigEnable), action: state.isLocked ? nil : #selector(toggleClicked(_:)), keyEquivalent: "")

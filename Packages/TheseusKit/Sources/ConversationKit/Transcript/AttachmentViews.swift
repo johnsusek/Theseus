@@ -223,7 +223,7 @@ final class SentImageView: RoundedFrame {
     path = image.path
     self.open = open
     super.init(corner: .tile, frame: NSRect(origin: .zero, size: size))
-    toolTip = image.path
+    toolTip = displayPath(image.path, abbreviated: false)
 
     guard let picture = NSImage(contentsOfFile: image.path) else {
       log.error("Could not read the sent image \(image.path, privacy: .public)")

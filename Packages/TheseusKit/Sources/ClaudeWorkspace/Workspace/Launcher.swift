@@ -24,15 +24,17 @@ final class Launcher {
   private let customModels: any CustomModelSource
   private let installation: ClaudeInstallation?
   private let scratchDirectory: URL
+  private let folderless: FolderlessProjects
   private let sessionsDirectory: URL
 
-  init(index: SessionIndex, history: HistoryStore, records: RecordStore, customModels: any CustomModelSource, installation: ClaudeInstallation?, scratchDirectory: URL, sessionsDirectory: URL) {
+  init(index: SessionIndex, history: HistoryStore, records: RecordStore, customModels: any CustomModelSource, installation: ClaudeInstallation?, scratchDirectory: URL, folderless: FolderlessProjects, sessionsDirectory: URL) {
     self.index = index
     self.history = history
     self.records = records
     self.customModels = customModels
     self.installation = installation
     self.scratchDirectory = scratchDirectory
+    self.folderless = folderless
     self.sessionsDirectory = sessionsDirectory
   }
 
@@ -252,7 +254,7 @@ final class Launcher {
   private func authorizedDirectory(_ directory: URL, using authorize: Workspace.LaunchAuthorization?) async throws -> URL {
     let actual = directory.resolvingSymlinksInPath().standardizedFileURL
     let scratch = records.recordsURL.deletingLastPathComponent().resolvingSymlinksInPath().appending(path: scratchDirectory.lastPathComponent)
-    if actual.path != scratch.path { try await (authorize ?? authorizeLaunch)(actual) }
+    if actual.path != scratch.path, !folderless.isTrusted(actual) { try await (authorize ?? authorizeLaunch)(actual) }
 
     return actual
   }

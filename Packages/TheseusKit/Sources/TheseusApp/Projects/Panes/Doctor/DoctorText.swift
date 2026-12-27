@@ -92,7 +92,11 @@ extension DoctorProblem {
   /// The draft a fix conversation starts with: the problem, then the file and the reason as they are.
   var prompt: String {
     // Every copy of claude is the fact, not only the first, which is the file.
-    let files = kind == .claudeDuplicate ? text : file.map { ($0.path as NSString).abbreviatingWithTildeInPath }
+    let files = kind == .claudeDuplicate ? text : file.map { file in
+      let path = displayPath(file.path)
+      // The conversation starts in the project, so Claude finds the file without the name the path shows first.
+      return canReveal(file) ? path : path.split(separator: "/").dropFirst().joined(separator: "/")
+    }
     let facts = [files, reasonText].compactMap { $0 }
     var parts = [String(localized: .projectsDoctorPrompt(title: title, item: item, explanation: explanation))]
 

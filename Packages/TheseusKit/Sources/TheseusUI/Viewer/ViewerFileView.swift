@@ -442,7 +442,7 @@ package final class ViewerFileView: NSView {
 
     if isMissing {
       log.error("The Viewer's file \(url.path, privacy: .public) is gone")
-      placeholder.show(symbol: "doc.questionmark", title: String(localized: .Components.viewerFileMissing), detail: url.path)
+      placeholder.show(symbol: "doc.questionmark", title: String(localized: .Components.viewerFileMissing), detail: displayPath(url.path, abbreviated: false))
       return display(placeholder)
     }
 
@@ -458,7 +458,7 @@ package final class ViewerFileView: NSView {
       quickLook.show(url)
     } catch {
       log.error("Could not read the Viewer's file \(url.path, privacy: .public): \(error)")
-      placeholder.show(symbol: "doc.questionmark", title: String(localized: .Components.viewerFileUnreadable(path: url.path)), detail: error.localizedDescription)
+      placeholder.show(symbol: "doc.questionmark", title: String(localized: .Components.viewerFileUnreadable(path: displayPath(url.path, abbreviated: false))), detail: error.localizedDescription)
       display(placeholder)
     }
   }

@@ -53,7 +53,8 @@ package struct ProjectsList {
   package let groups: [ProjectsListGroup]
 }
 
-/// The sidebar's projects in `style`'s order and groups, without those last active before its recency. `projects` come by name, which
+/// The sidebar's projects in `style`'s order and groups, without those last active before its recency. One with no
+/// conversations yet always lists. `projects` come by name, which
 /// also orders projects that tie. A project takes the status of its conversation that most needs attention.
 @MainActor
 package func projectsList(_ projects: [ProjectConversations], style: ProjectsListStyle, now: Date, calendar: Calendar = .current) -> ProjectsList {
@@ -66,7 +67,7 @@ package func projectsList(_ projects: [ProjectConversations], style: ProjectsLis
       status: project.sessions.map { SidebarStatus($0) }.min { $0.rawValue < $1.rawValue } ?? .idle,
       active: project.sessions.map(\.lastActive).max() ?? .distantPast
     )
-  }.filter { $0.active >= start }
+  }.filter { $0.project.sessions.isEmpty || $0.active >= start }
   let ordered = keyed.sorted { first, second in
     switch style.order {
     case .name: first.index < second.index

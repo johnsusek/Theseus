@@ -22,7 +22,7 @@ final class PageCardView: CardView, CardContent {
 
     place.font = NSFont.systemFont(ofSize: 13, weight: .medium)
     place.lineBreakMode = .byTruncatingMiddle
-    place.toolTip = page.address
+    place.toolTip = displayAddress(page.address)
     button.target = self
     button.action = #selector(pressed)
     button.setAccessibilityLabel(String(localized: .cardPageOpenLabel(page: page.place)))

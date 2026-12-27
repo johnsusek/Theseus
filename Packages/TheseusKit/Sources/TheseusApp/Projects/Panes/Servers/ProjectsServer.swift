@@ -58,7 +58,7 @@ func projectsServers(_ projects: [Project], runner: PreviewServers, scanned: [St
   for url in Array(runner.offers.keys) + runner.runs.map(\.project) { folders[url.path] = (url, folders[url.path]?.name ?? url.lastPathComponent) }
 
   let offers = scanned.merging(runner.offers.map { ($0.key.path, $0.value) }) { _, watched in watched }
-  let ordered = folders.sorted { first, second in
+  let ordered = folders.filter { !isFolderless($0.value.url) }.sorted { first, second in
     let order = first.value.name.localizedStandardCompare(second.value.name)
     return order == .orderedSame ? first.key < second.key : order == .orderedAscending
   }

@@ -291,7 +291,7 @@ final class Viewer: NSObject {
     let title = item.label.isEmpty ? String(localized: .viewerUntitled) : item.label
     let isEdited = drafts.hasUnsaved && drafts.unsaved(at: item.fileURL) != nil
 
-    return TabItem(id: id, title: title, icon: icon, toolTip: item.address, isEdited: isEdited, fieldText: item.address, buttons: buttons, isPinned: pinned)
+    return TabItem(id: id, title: title, icon: icon, toolTip: displayAddress(item.address), isEdited: isEdited, fieldText: displayAddress(item.address), buttons: buttons, isPinned: pinned)
   }
 
   // MARK: Window
@@ -342,8 +342,8 @@ final class Viewer: NSObject {
   // MARK: Tabs
 
   /// Selects a tab, opening one when the item has none, loads its page when that has gone cold, and selects its file in the files
-  /// sidebar. A folder opens in the Finder instead. Without `selecting`, for a conversation off screen, the tab opens behind the one
-  /// selected and is marked.
+  /// sidebar. A folder opens in the Finder instead, or in the files sidebar when Finder may not show it. Without
+  /// `selecting`, for a conversation off screen, the tab opens behind the one selected and is marked.
   func present(_ id: String, selecting: Bool = true) {
     guard id != ViewerTabs.homeId else {
       tabs.openHome()
@@ -363,6 +363,9 @@ final class Viewer: NSObject {
 
       // Revealed rather than opened, because opening a package such as an app launches it.
       if isFolder {
+        let folder = URL(filePath: item.address)
+        guard canReveal(folder) else { return projectWindow.revealInSidebar(folder) }
+
         NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: item.address)])
         return
       }
@@ -395,8 +398,10 @@ final class Viewer: NSObject {
     if case .select(let id) = action { return present(id) }
 
     if case .submit(let id, let text) = action {
-      // A file's own path, submitted unchanged, would load the file as a page.
-      if item(id)?.kind != .file || text != item(id)?.address { openTyped(text) }
+      // A file's own path, submitted unchanged, would load the file as a page, and the shortened address of an item in a project made by
+      // name alone leads nowhere.
+      let isUnchanged = item(id).map { text == displayAddress($0.address) && ($0.kind == .file || text != $0.address) } ?? false
+      if !isUnchanged { openTyped(text) }
 
       return viewController.focusContent()
     }
@@ -558,6 +563,11 @@ final class Viewer: NSObject {
       open(url, reloads: false, selecting: selecting)
       guard selecting else { return }
     case .file(let url, let place):
+      var isFolder: ObjCBool = false
+
+      // A folder Finder may not show goes to the files sidebar, with no tab.
+      if !canReveal(url), FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue { return projectWindow.revealInSidebar(url) }
+
       let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
 
       if !hasTab(entry.id) { record.history.setPlace(entry) }

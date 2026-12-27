@@ -26,6 +26,9 @@ final class FileActions: NSObject, NSMenuItemValidation {
     (.filesMoveToTrash, #selector(moveFilesToTrash(_:)))
   ]
 
+  /// The commands that give away where a file is, left out for one in a project made by name alone.
+  private static let pathCommands: Set<Selector> = [#selector(revealFiles(_:)), #selector(copyFilePaths(_:))]
+
   let undoStack = UndoManager()
   var window: () -> NSWindow? = { nil }
   var selection: () -> [URL] = { [] }
@@ -64,6 +67,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
     let entries = Self.contextItems.filter { entry in
       guard let action = entry?.1 else { return true }
 
+      if Self.pathCommands.contains(action), !urls.allSatisfy(canReveal) { return false }
+
       return kept?.contains(action) != false && (action != #selector(revealFilesInSidebar(_:)) || revealInSidebar != nil)
     }
     // A separator stays only between two groups that both kept a command.
@@ -91,6 +96,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     // A context menu's item carries its rows; the menu bar's acts on the selection, which holds the row being renamed.
     if menuItem.action == #selector(moveFilesToTrash(_:)), menuItem.representedObject == nil, isRenaming() { return false }
+
+    if let action = menuItem.action, Self.pathCommands.contains(action), !targets(menuItem).allSatisfy(canReveal) { return false }
 
     let count = targets(menuItem).count
     let movesFixed = targets(menuItem).contains { url in fixed.contains { $0.path == url.standardizedFileURL.path } }

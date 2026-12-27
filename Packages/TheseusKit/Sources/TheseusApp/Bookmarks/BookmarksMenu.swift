@@ -36,7 +36,7 @@ public final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
     let isMissing = services.isMissing(link, path: path)
     let item = NSMenuItem(title: services.title(of: link, path: path), action: nil, keyEquivalent: "")
     item.representedObject = BookmarkChoice(link: link, path: path)
-    item.toolTip = path ?? link.key
+    item.toolTip = displayAddress(path ?? link.key)
     let icon = isMissing ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil) : image(link, path: path)
     icon?.size = NSSize(width: 16, height: 16)
     item.showImage(icon)

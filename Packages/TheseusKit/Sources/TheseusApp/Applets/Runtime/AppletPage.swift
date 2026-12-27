@@ -120,11 +120,11 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
       return
     case .off:
       show(nil)
-      view.status = .stopped(title: AppletEntry.State.off.title, detail: runtime.trust.registryNotice ?? loaded.folder.path)
+      view.status = .stopped(title: AppletEntry.State.off.title, detail: runtime.trust.registryNotice ?? displayPath(loaded.folder.path, abbreviated: false))
       return
     case .crashed:
       show(nil)
-      view.status = .crashed(detail: loaded.folder.path)
+      view.status = .crashed(detail: displayPath(loaded.folder.path, abbreviated: false))
       return
     case .on:
       break
@@ -174,19 +174,19 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     do {
       check = try ManifestCheck(folder: loaded.folder)
     } catch {
-      return .stopped(title: String(localized: .appletCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
+      return .stopped(title: String(localized: .appletCannotRun), detail: "\(displayPath(loaded.folder.path, abbreviated: false))\n\(error.localizedDescription)")
     }
 
     let name = check.manifest.name
     let reason = runtime.trust.approved(loaded.folder) == nil ? String(localized: .appletApprovalReason) : String(localized: .appletApprovalReasonChanged)
 
     guard check.grants.unknown.isEmpty else {
-      return .approval(name: name, lines: [String(localized: .appletApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
+      return .approval(name: name, lines: [String(localized: .appletApprovalNewer)], reason: reason, folder: displayPath(loaded.folder.path, abbreviated: false), manifestHash: nil, vouch: nil)
     }
 
     // The checkbox starts checked only while the applet is vouched for.
     let lines = runtime.trust.approvalLines(for: loaded.folder, grants: check.grants)
-    return .approval(name: name, lines: lines, reason: reason, folder: loaded.folder.path, manifestHash: check.hash, vouch: runtime.trust.isVouched(loaded.folder))
+    return .approval(name: name, lines: lines, reason: reason, folder: displayPath(loaded.folder.path, abbreviated: false), manifestHash: check.hash, vouch: runtime.trust.isVouched(loaded.folder))
   }
 
   /// Records the manifest as approved, and the user's vouch when the checkbox is on.

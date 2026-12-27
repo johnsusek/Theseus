@@ -343,7 +343,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
         _ = services.windows.showProject(at: path)
       }, onNew: { [unowned self] in
         projectPopover.close()
-        services.windows.openProject()
+        services.windows.newProject()
       })
     }
   }
@@ -458,12 +458,22 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     panel.canChooseFiles = false
     panel.canChooseDirectories = true
     panel.allowsMultipleSelection = true
-    panel.directoryURL = project.deletingLastPathComponent()
+
+    // A project made by name alone has no place on disk to start from, so the panel opens where it was last.
+    if !isFolderless(project) { panel.directoryURL = project.deletingLastPathComponent() }
+
     panel.beginSheetModal(for: window) { [weak files, panel] response in
       guard response == .OK else { return }
 
       files?.addFolders(panel.urls)
     }
+  }
+
+  /// Project > Delete Project…, for a project made by name alone.
+  @objc func deleteProject(_ sender: Any?) {
+    guard let window else { return }
+
+    services.deleteProject(project, in: window)
   }
 
   @objc func newTerminal(_ sender: Any?) {
@@ -514,7 +524,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case .changedFiles:
       guard shown else { return split.closeSidebar(.files) }
 
-      split.state.projectState.changedFilesOnly = true
+      if !split.state.isFolderless { split.state.projectState.changedFilesOnly = true }
+
       split.showSidebar(.files, takesKeyboard: false)
     case .sidebar: split.toggleSidebar(nil)
     }
@@ -678,6 +689,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
     case #selector(addFolderToProject(_:)): return files != nil
+    case #selector(deleteProject(_:)): return isProject && isFolderless(project)
+    case #selector(searchAllProjects(_:)): menuItem.title = String(localized: isFolderless(project) ? .menuFindSearchProject : .menuFindSearchAllProjects)
     case #selector(showLens(_:)):
       menuItem.state = current.flatMap { TranscriptLens.allCases.firstIndex(of: $0.lens) } == menuItem.tag ? .on : .off
       return current?.session != nil
