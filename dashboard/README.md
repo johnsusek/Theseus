@@ -24,4 +24,4 @@ With [claude-code-tracker](https://github.com/johnsusek/claude-code-tracker) clo
 
 ## Publish
 
-Set the repository’s Pages source to **GitHub Actions**. The **Parity dashboard** workflow builds `dashboard/dist/` on pushes to `main` and deploys it.
+Set the repository’s Pages source to **GitHub Actions**. The **Pages** workflow builds `dashboard/dist/` on pushes to `main` and deploys it, with TheseusKit's DocC site under `docs/`.
