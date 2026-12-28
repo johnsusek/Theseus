@@ -58,21 +58,32 @@ final class ContextService {
       throw ToolFailure("Interact with this applet before it can copy text, add to the prompt, pick files or open a link or tab.")
     }
 
+    let conversation = window.current
+    let generation = loaded.generation
+
+    if let sheet = try ConsentSheet(request: request, applet: loaded.name, conversation: conversation?.conversationTitle) {
+      guard let parent = window.window else { throw ToolFailure("The applet's window has closed.") }
+      guard !loaded.isAskingForConsent else { throw ToolFailure("This applet already has a question open.") }
+
+      let session = conversation?.session
+      loaded.isAskingForConsent = true
+      defer { loaded.isAskingForConsent = false }
+
+      guard await sheet.ask(in: parent) else { throw ToolFailure("The user cancelled the applet's request.") }
+
+      try runtime.requireCurrent(loaded, generation: generation)
+      guard windows.contains(where: { $0.id == windowId && $0.window === window }), window.window === parent,
+            window.current === conversation, conversation?.session === session else { throw ToolFailure("The destination conversation changed.") }
+    }
+
     switch request {
     case .insertIntoPrompt(let text):
-      guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolFailure("insertIntoPrompt(_:) takes text that is not blank.") }
-      guard let conversation = window.current else { throw ToolFailure("The window shows no conversation.") }
+      guard let conversation else { throw ToolFailure("The window shows no conversation.") }
       guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
-      guard conversation.content.prompt.draft.utf8.count + text.utf8.count <= 64 << 10 else {
-        throw ToolFailure("The applet cannot extend the draft past 64 KB.")
-      }
+      guard conversation.content.prompt.draft.utf8.count + text.utf8.count <= 64 << 10 else { throw ToolFailure("The applet cannot extend the draft past 64 KB.") }
 
       conversation.content.prompt.draft += text
     case .open(let url):
-      guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("open(_:) takes an http or https address.") }
-      guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
-      guard try await mayOpen(url, for: loaded, in: window) else { throw ToolFailure("The user did not open \(url.absoluteString).") }
-
       window.viewer.show(.page(url.absoluteString))
     case .openTab(let id):
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The applet has no tab with the id \(id).") }
@@ -81,8 +92,6 @@ final class ContextService {
     case .ask(let prompt):
       return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded.folder) { try runtime.trust.spendAsk(by: loaded) })
     case .copy(let text):
-      guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
-
       copyToPasteboard(text)
     case .pickFiles(let types, let multiple):
       guard let sheetWindow = window.viewer.window else { throw ToolFailure("The applet's window has closed.") }
@@ -95,18 +104,5 @@ final class ContextService {
     }
 
     return Data("null".utf8)
-  }
-
-  /// An applet the user vouched for opens links without a question. Any other applet's link shows its full address first, since the address
-  /// can carry anything the applet read.
-  private func mayOpen(_ url: URL, for loaded: LoadedApplet, in window: ProjectWindowController) async throws -> Bool {
-    guard !runtime.trust.isVouched(loaded.folder) else { return true }
-    guard let sheetWindow = window.window else { throw ToolFailure("The applet's window has closed.") }
-    guard !loaded.askingToOpenLink else { throw ToolFailure("This applet already has a link question open.") }
-
-    loaded.askingToOpenLink = true
-    defer { loaded.askingToOpenLink = false }
-
-    return await ConsentSheet.ask(String(localized: .appletLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .appletApprovalOpen), in: sheetWindow)
   }
 }

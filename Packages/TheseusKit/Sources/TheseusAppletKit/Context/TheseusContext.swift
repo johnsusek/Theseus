@@ -53,12 +53,10 @@ public final class TheseusContext {
     set { granted = newValue }
   }
 
-  /// Adds up to 64 KB of text to the end of the shown conversation's prompt without sending it, after a click or keystroke in this
-  /// applet. Each interaction permits one request.
+  /// After a click or keystroke, asks the user to insert text in the current draft. The draft can hold up to 64 KB.
   public func insertIntoPrompt(_ text: String) { perform(.insertIntoPrompt(text)) }
 
-  /// Opens an http or https page in the shown conversation's Viewer, after a click or keystroke in this applet. SwiftUI's `Link` and
-  /// `openURL` come here too, since the runner cannot open URLs itself.
+  /// After a click or keystroke, asks the user to open an HTTP or HTTPS link in the Viewer. SwiftUI's `Link` and `openURL` use the same sheet.
   public func open(_ url: URL) { perform(.open(url)) }
 
   /// Asks Claude a question and returns its answer. Claude has no tools, no files and nothing of the user's projects, only `prompt`.
@@ -77,7 +75,7 @@ public final class TheseusContext {
     }
   }
 
-  /// Puts up to 64 KB of UTF-8 text on the clipboard after a click or keystroke in this applet. Each interaction permits one request.
+  /// After a click or keystroke, asks the user to replace the clipboard with up to 64 KB of UTF-8 text.
   public func copy(_ text: String) { perform(.copy(text)) }
 
   /// Asks the user for files in an open panel and returns copies of them, empty when they cancel. `types` are the ones they can pick, any

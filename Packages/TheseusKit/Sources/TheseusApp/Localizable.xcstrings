@@ -5331,13 +5331,13 @@
         }
       }
     },
-    "applet.approval.nothing": {
+    "applet.approval.base": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses only its own folder."
+            "value": "Uses its data folder and files you choose or drop. Theseus asks before opening links, copying text or adding to a draft."
           }
         }
       }
@@ -5396,6 +5396,18 @@
           }
         }
       }
+    },
+    "applet.insert.question": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Insert text from “%(name)@” into the draft for “%(conversation)@”?" } } }
+    },
+    "applet.insert.confirm": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Insert" } } }
+    },
+    "applet.copy.question": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Replace the clipboard with text from “%(name)@”?" } } }
     },
     "applet.link.question": {
       "extractionState": "manual",

@@ -27,7 +27,7 @@ final class LoadedApplet {
   var idleTask: Task<Void, Never>?
   var inUse: Bool { pages > 0 || toolUses > 0 }
   var input = AppletInputGate()
-  var askingToOpenLink = false
+  var isAskingForConsent = false
   var isPickingFiles = false
   /// When a tab last showed it, which picks the applet that gives up its runner when every runner is taken.
   var lastShown = Date.distantPast

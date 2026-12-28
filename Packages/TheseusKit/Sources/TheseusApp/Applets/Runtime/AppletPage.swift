@@ -329,6 +329,6 @@ extension AppletGrants {
       return new.contains(capability) ? String(localized: .appletApprovalNew(line: line)) : line
     }
 
-    return lines.isEmpty ? [String(localized: .appletApprovalNothing)] : lines
+    return [String(localized: .appletApprovalBase)] + lines
   }
 }
