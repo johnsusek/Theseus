@@ -65,9 +65,8 @@ public final class LiveSession {
   /// Writes the session's turn end to the workspace's records.
   @ObservationIgnored private let saveTurnEnd: @MainActor (Session) throws -> Void
   @ObservationIgnored var onExit: @MainActor (Session) -> Void = { _ in }
-  /// Called with each file a Write, Edit, MultiEdit, NotebookEdit or txt call of this session or its subagents saved, and whether the
-  /// call wrote all of it.
-  @ObservationIgnored var onFileWritten: @MainActor (URL, _ isWhole: Bool) -> Void = { _, _ in }
+  @ObservationIgnored private var pendingWrites: [String: WrittenFile] = [:]
+  @ObservationIgnored var onFileWritten: @MainActor (URL, _ original: Data?, _ result: Data) -> Void = { _, _, _ in }
   /// Takes the account's plan usage and the plan's name, which every session shares.
   @ObservationIgnored private let onPlanUsage: @MainActor (PlanUsage, String?) -> Void
   /// Counts `get_settings` reads, so a reply that a newer read has overtaken is dropped.
@@ -324,14 +323,21 @@ public final class LiveSession {
       taskList.apply(message)
       applyStreaming(message)
 
-      if case .user(let user) = message.kind, let session {
-        for case .toolResult(let id, _, false) in user.content {
-          guard let call = session.transcript.toolCall(id) else { continue }
+      switch message.kind {
+      case .assistant(let assistant):
+        guard let session else { break }
 
-          for file in WrittenFile.all(name: call.name, input: call.input) {
-            if let url = file.url(in: session.workingDirectory) { onFileWritten(url, file.isWhole) }
-          }
+        for case .toolUse(let id, let name, let input) in assistant.message.content {
+          pendingWrites[id] = WrittenFile(name: name, input: input, directory: session.workingDirectory)
         }
+      case .user(let user):
+        for case .toolResult(let id, _, let failed) in user.content {
+          guard let saved = pendingWrites.removeValue(forKey: id), !failed, let file = saved.verify() else { continue }
+
+          onFileWritten(file, saved.original, saved.expected)
+        }
+      default:
+        break
       }
 
       // The transcript file changes with every frame, but only a rescan reads its date, so a long turn would keep its start date.

@@ -111,6 +111,8 @@ extension Library {
     /// The hash of the manifest and of each Swift file the build compiles, by path inside the folder.
     public static func sourceHashes(in folder: URL) throws -> [String: String] {
       let folder = canonicalFolder(folder)
+      if isApplet(folder) { return try AppletSnapshot(in: folder).hashes }
+
       let root = folder.path + "/"
       var hashes = [manifestFilename(in: folder): hash(try manifestData(in: folder))]
 
@@ -124,7 +126,7 @@ extension Library {
     /// The bytes of the folder's manifest, refused by its size before any read when it passes 64 KB.
     public static func manifestData(in folder: URL) throws -> Data {
       let name = manifestFilename(in: folder)
-      let descriptor = Darwin.open(folder.appending(path: name).path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
+      let descriptor = Darwin.open(folder.appending(path: name).path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | (name == appletManifest ? O_NOFOLLOW : 0))
       guard descriptor >= 0 else { throw ArtifactRoutes.fileAccessError(errno) }
 
       let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
@@ -144,15 +146,15 @@ extension Library {
       Library.Item(folder: folder, manifest: try JSONDecoder().decode(Manifest.self, from: try manifestData(in: folder)))
     }
 
-    public static let appletLocation = "Move the applet into its own applets/<name>/ folder inside this project and open it there."
+    public static let appletLocation = String(localized: .appletFolderRequired)
 
-  public static func isAppletFolder(_ folder: URL, in project: URL) -> Bool {
-    let resolved = canonicalFolder(folder)
-    let expected = canonicalFolder(project).appending(path: "applets", directoryHint: .isDirectory)
-    return resolved.deletingLastPathComponent().path == expected.path && !resolved.lastPathComponent.hasPrefix(".")
-  }
+    public static func isAppletFolder(_ folder: URL, in project: URL) -> Bool {
+      let resolved = canonicalFolder(folder)
+      let expected = canonicalFolder(project).appending(path: "applets", directoryHint: .isDirectory)
+      return resolved.deletingLastPathComponent().path == expected.path && !resolved.lastPathComponent.hasPrefix(".")
+    }
 
-  /// Reads the folder's manifest, or writes one named after the folder, leaving out what a manifest's name may not hold: `applet.json`
+    /// Reads the folder's manifest, or writes one named after the folder, leaving out what a manifest's name may not hold: `applet.json`
     /// for an applet, `artifact.json` for a web artifact, which needs an `index.html`.
     public static func adopt(_ folder: URL, applet: Bool) throws -> Library.Item {
       let file = folder.appending(path: applet ? appletManifest : artifactManifest)

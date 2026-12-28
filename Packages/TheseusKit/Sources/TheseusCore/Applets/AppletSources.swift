@@ -61,18 +61,6 @@ public enum AppletSources {
     return found.sorted { $0.path < $1.path }
   }
 
-  /// Changes whenever a file is added, removed or saved.
-  public static func stamp(of files: [URL]) -> String {
-    files.map { url in
-      var values: URLResourceValues?
-
-      // A file removed since the listing counts as changed.
-      do { values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]) } catch {}
-
-      return "\(url.path)@\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)+\(values?.fileSize ?? -1)"
-    }.joined(separator: "|")
-  }
-
   /// The function Theseus calls in a compiled folder, which hands it the type of the applet's `Main`.
   public static let entrySource = """
     import \(kitName)

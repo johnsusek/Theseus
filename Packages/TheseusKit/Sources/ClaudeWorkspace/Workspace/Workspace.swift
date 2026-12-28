@@ -78,9 +78,8 @@ public final class Workspace {
     set { launcher.onLeftoverStopped = newValue }
   }
 
-  /// Called with each file a session's own Write, Edit, MultiEdit, NotebookEdit or txt call saved, its subagents' calls included, and
-  /// whether the call wrote all of it.
-  public var onFileWritten: @MainActor (URL, _ isWhole: Bool) -> Void {
+  /// Verified source writes, with nil original bytes only for a newly created file.
+  public var onFileWritten: @MainActor (URL, _ original: Data?, _ result: Data) -> Void {
     get { launcher.onFileWritten }
     set { launcher.onFileWritten = newValue }
   }

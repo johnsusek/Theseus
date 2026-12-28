@@ -17,7 +17,7 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
 
   /// The commands that apply to the library item in `folder`, shown on the tab `tabId` when they come from one.
   func menuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
-    let actions: [(LocalizedStringResource, Selector)] = [(.appletMenuUndoSend, #selector(undoSend(_:))), (.appletVouchAllow, #selector(vouchForApplet(_:)))]
+    let actions: [(LocalizedStringResource, Selector)] = [(.appletMenuUndoSend, #selector(undoSend(_:))), (.appletVouchAllow, #selector(vouchForApplet(_:))), (.appletMenuLive, #selector(liveRebuild(_:)))]
 
     return actions.compactMap { title, action in
       let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
@@ -61,12 +61,24 @@ final class LibraryCommands: NSObject, NSMenuItemValidation {
     services.applets.trust.vouch(for: folder, window: viewer.window)
   }
 
+  @objc func liveRebuild(_ sender: Any?) {
+    guard let folder = folder(sender) else { return }
+
+    let trust = services.applets.trust
+    trust.setLive(!trust.isLive(folder), for: folder)
+  }
+
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let runtime = services.applets
 
     switch menuItem.action {
     case #selector(undoSend(_:)):
       return folder(menuItem).map(runtime.changes.canUndoSend) == true
+    case #selector(liveRebuild(_:)):
+      guard let folder = folder(menuItem), let loaded = runtime.loadedApplet(at: folder.path), loaded.pages > 0 else { return false }
+
+      menuItem.state = runtime.trust.isLive(folder) ? .on : .off
+      return runtime.trust.mayServe(folder)
     case #selector(vouchForApplet(_:)):
       return folder(menuItem).map { runtime.trust.mayServe($0) && runtime.trust.vouchIsStale($0) } == true
     default:

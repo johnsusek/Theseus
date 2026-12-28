@@ -17,7 +17,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     case toolsMissing
     /// The approval page of an applet the user has not approved: a line per capability, then why it asks. `vouch` is how the
     /// checkbox that lets Claude read and control the applet starts, nil for a manifest that cannot be approved.
-    case approval(name: String, lines: [String], reason: String, folder: String, manifestHash: String?, vouch: Bool?)
+    case approval(name: String, lines: [String], reason: String, folder: String, hashes: [String: String]?, vouch: Bool?)
   }
 
   var status = Status.building {
@@ -36,6 +36,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
   var onVouch: () -> Void = {}
   /// Whether the approval page's checkbox lets Claude read and control the applet.
   var vouchChecked: Bool { notice.vouchChecked }
+  var liveChecked: Bool { notice.liveChecked }
   /// Opens a source file at a line of a compiler error.
   var onOpen: (URL, Int?) -> Void = { _, _ in }
   var onRestart: () -> Void = {}
@@ -248,9 +249,9 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     case .toolsMissing:
       spinner.stopAnimation(nil)
       notice.showToolsMissing()
-    case .approval(let name, let lines, let reason, let folder, let manifestHash, let vouch):
+    case .approval(let name, let lines, let reason, let folder, let hashes, let vouch):
       spinner.stopAnimation(nil)
-      notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: manifestHash != nil, vouch: manifestHash == nil ? nil : vouch)
+      notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: hashes != nil, vouch: hashes == nil ? nil : vouch)
     }
   }
 

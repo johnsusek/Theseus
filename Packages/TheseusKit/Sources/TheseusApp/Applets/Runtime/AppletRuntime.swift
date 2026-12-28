@@ -134,6 +134,9 @@ public final class AppletRuntime {
     guard approval == .on, stores[path] == nil else { return }
 
     stores[path] = AppletDataStore(folder: folder)
+    loaded.build.authorized = { [weak self] hashes in
+      self?.trust.permits(hashes, in: folder) == true
+    }
     loaded.build.observe(self) { [weak self, weak loaded] in
       guard let self, let loaded else { return }
 
@@ -183,6 +186,8 @@ public final class AppletRuntime {
   /// A tab stopped showing the applet.
   func detach(_ loaded: LoadedApplet) {
     loaded.pages -= 1
+    if loaded.pages == 0 { trust.setLive(false, for: loaded.folder) }
+
     parkWhenIdle(loaded)
   }
 
@@ -213,7 +218,23 @@ public final class AppletRuntime {
     revision += 1
   }
 
-  func withSettled<Result>(_ loaded: LoadedApplet, evenIfHeld: Bool = false, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
+  func requireCurrent(_ loaded: LoadedApplet, generation: Int) throws {
+    guard loadedApplets[loaded.folder.path] === loaded,
+          loaded.build.isCurrent, case .built(_, let newest) = loaded.build.result, newest == generation,
+          loaded.generation == generation, loaded.failure == nil, loaded.contents != nil,
+          let hashes = loaded.loadedHashes, hashes == loaded.build.sourceHashes, trust.permits(hashes, in: loaded.folder) else {
+      throw ToolFailure("The applet changed or stopped.")
+    }
+  }
+
+  func requireVouchedBuild(_ loaded: LoadedApplet) throws {
+    guard loadedApplets[loaded.folder.path] === loaded, loaded.build.isCurrent, let hashes = loaded.build.sourceHashes,
+          trust.permits(hashes, in: loaded.folder), trust.vouchedHashes(loaded.folder) == hashes else {
+      throw ToolFailure("Claude's page tools are unavailable for applet \(loaded.id).")
+    }
+  }
+
+  func withSettled<Result>(_ loaded: LoadedApplet, evenIfHeld: Bool = false, forClaude: Bool = false, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
     try trust.requireActive(loaded)
     loaded.toolUses += 1
     loaded.idleTask?.cancel()
@@ -224,16 +245,36 @@ public final class AppletRuntime {
     }
 
     wake(loaded)
-    let errors = try await loaded.settle(evenIfHeld: evenIfHeld) {
-      try self.trust.requireActive(loaded)
-      guard !loaded.capacityLimited else { throw ToolFailure("All applet runners are in use.") }
+    do {
+      let errors = try await loaded.settle(evenIfHeld: evenIfHeld) {
+        try self.trust.requireActive(loaded)
+        guard !loaded.capacityLimited else { throw ToolFailure("All applet runners are in use.") }
+      }
+
+      if forClaude { try requireVouchedBuild(loaded) }
+
+      return try await loaded.withBuildResult(errors, forClaude: forClaude, work: work)
+    } catch {
+      // Compiler output and runner failures can contain source text or applet data.
+      if forClaude, loaded.build.result != .toolsMissing { try requireVouchedBuild(loaded) }
+
+      throw error
     }
-    return try await work(errors)
   }
 
-  /// Sends a new build to the applet's runner as soon as it is made; one that fails to load leaves the one before running.
+  /// Retire the old process before a new source set can supply actions or console messages.
   private func buildChanged(_ loaded: LoadedApplet) {
-    guard trust.mayServe(loaded.folder) else { return }
+    guard trust.mayServe(loaded.folder) else {
+      if stores[loaded.folder.path] != nil { stopBuilding(loaded) }
+
+      return
+    }
+
+    if let running = loaded.loadedHashes, running != trust.runHashes(loaded.folder) {
+      drafts[loaded.folder.path] = nil
+      pool.release(loaded.folder)
+      loaded.runnerExited()
+    }
 
     // A build that is running or whose sources are unchecked since a cold start waits, so stale code never loads into a fresh runner.
     if !loaded.parked, !quitting, loaded.build.isCurrent, case .built(let dylib, let generation) = loaded.build.result,
@@ -250,7 +291,14 @@ public final class AppletRuntime {
   }
 
   private func send(_ loaded: LoadedApplet, dylib: URL, generation: Int) async {
-    guard trust.mayServe(loaded.folder), !loaded.parked else {
+    func authorized() -> Bool {
+      guard loaded.build.isCurrent, case .built(_, let newest) = loaded.build.result, newest == generation, loaded.requested == generation,
+            let hashes = loaded.build.sourceHashes, !loaded.parked else { return false }
+
+      return trust.permits(hashes, in: loaded.folder)
+    }
+
+    guard authorized() else {
       if loaded.requested == generation { loaded.requested = loaded.generation }
 
       return
@@ -294,18 +342,24 @@ public final class AppletRuntime {
     do {
       let capabilities = trust.grants(of: loaded.folder).capabilities
       let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: AppletSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
-        guard pool.runner(of: loaded.folder) === runner, trust.mayServe(loaded.folder),
+        guard pool.runner(of: loaded.folder) === runner, authorized(),
               let store = stores[path] else { throw CancellationError() }
 
         let files = try await store.files()
-        guard stores[path] === store, trust.mayServe(loaded.folder) else { throw CancellationError() }
+        guard stores[path] === store, authorized() else { throw CancellationError() }
 
         return files
       }
 
       guard pool.runner(of: loaded.folder) === runner else { return }
 
-      if trust.mayServe(loaded.folder), generation > loaded.generation {
+      guard authorized() else {
+        if loaded.requested == generation { park(loaded) }
+
+        return
+      }
+
+      if generation > loaded.generation {
         loaded.loaded(contents, generation: generation, name: name(of: loaded.folder))
         log.info("Applet \(loaded.id, privacy: .public) build \(generation) loaded in runner \(runner.slot) in \(started.duration(to: .now), privacy: .public)")
         trust.record(loaded)
@@ -509,7 +563,10 @@ public final class AppletRuntime {
   func start(_ folder: URL) {
     let loaded = load(folder)
 
-    // A manifest Claude saves can be approved while the applet runs, which builds nothing that would read the new name.
+    if stores[loaded.folder.path] != nil, loaded.build.sourceHashes != trust.runHashes(loaded.folder) {
+      stopBuilding(loaded)
+    }
+
     loaded.name = name(of: loaded.folder)
 
     if loaded.visiblePages.isEmpty {
@@ -540,6 +597,8 @@ public final class AppletRuntime {
     watches.removeValue(forKey: path)?.cancel()
 
     if let loaded = loadedApplets[path] {
+      if !loaded.inUse { trust.setLive(false, for: loaded.folder) }
+
       loaded.idleTask?.cancel()
       loaded.idleTask = nil
       stopBuilding(loaded)
@@ -549,6 +608,7 @@ public final class AppletRuntime {
   }
 
   private func stopBuilding(_ loaded: LoadedApplet) {
+    drafts[loaded.folder.path] = nil
     stores.removeValue(forKey: loaded.folder.path)?.stop()
     loaded.build.stopObserving(self)
     park(loaded)

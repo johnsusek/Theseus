@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "applet.approval.live": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rebuild verified Claude edits until I close this applet"
+          }
+        }
+      }
+    },
+    "applet.menu.live": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Rebuild"
+          }
+        }
+      }
+    },
     "menu.window.projects": {
       "extractionState": "manual",
       "localizations": {
@@ -5326,7 +5348,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its applet.json changed since it last ran."
+            "value": "The code or settings changed. Open this version to run it."
           }
         }
       }

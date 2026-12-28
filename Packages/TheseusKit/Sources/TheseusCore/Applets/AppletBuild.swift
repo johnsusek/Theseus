@@ -39,9 +39,11 @@ public final class AppletBuild {
   public var isCurrent: Bool { verified && !isBuilding }
   private var latestBuild: URL?
   private var retained: [URL: Int] = [:]
-  private var builtStamp: String?
+  public private(set) var sourceHashes: [String: String]?
+  public var authorized: @MainActor ([String: String]) -> Bool = { _ in false }
+  private var needsRebuild = false
   private var needsBuild = false
-  /// The sources were compared with `builtStamp` since observing began, so `result` matches the folder as of that check.
+  /// The sources were compared with the approved hashes since observing began, so `result` matches the folder as of that check.
   private var verified = false
   private var observers: [ObjectIdentifier: () -> Void] = [:]
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
@@ -76,13 +78,8 @@ public final class AppletBuild {
   public func current(evenIfHeld: Bool = false) async {
     guard !observers.isEmpty, evenIfHeld || !isHeld else { return }
 
-    if isBuilding {
-      needsBuild = true
-    } else if AppletSources.stamp(of: AppletSources.files(in: folder)) != builtStamp {
+    if isBuilding || needsRebuild || !verified || (try? Library.Item.sourceHashes(in: folder)) != sourceHashes {
       folderChanged()
-    } else if !verified {
-      verified = true
-      announce()
     }
 
     guard isBuilding else { return }
@@ -92,7 +89,7 @@ public final class AppletBuild {
 
   /// Compiles the folder again even when its sources did not change, unless ``isHeld``.
   public func rebuild() {
-    builtStamp = nil
+    needsRebuild = true
     guard !isHeld else { return }
 
     folderChanged()
@@ -114,12 +111,35 @@ public final class AppletBuild {
     while needsBuild {
       needsBuild = false
 
-      let files = AppletSources.files(in: folder)
-      let stamp = AppletSources.stamp(of: files)
-      guard stamp != builtStamp else { continue }
+      let snapshot: AppletSnapshot
 
-      builtStamp = stamp
-      let next = await compile(files, generation: builds.nextGeneration())
+      do {
+        snapshot = try AppletSnapshot(in: folder)
+      } catch {
+        sourceHashes = nil
+        result = .unavailable(error.localizedDescription)
+        break
+      }
+
+      guard authorized(snapshot.hashes) else {
+        sourceHashes = nil
+        result = nil
+        break
+      }
+
+      guard needsRebuild || snapshot.hashes != sourceHashes else { continue }
+
+      needsRebuild = false
+      sourceHashes = snapshot.hashes
+      let next = await compile(snapshot, generation: builds.nextGeneration())
+
+      guard authorized(snapshot.hashes), (try? Library.Item.sourceHashes(in: folder)) == snapshot.hashes else {
+        if case .built(let dylib, _) = next { prune(dylib) }
+
+        sourceHashes = nil
+        result = nil
+        continue
+      }
 
       if case .built(let dylib, _) = next {
         let previous = latestBuild
@@ -128,7 +148,7 @@ public final class AppletBuild {
       }
 
       switch next {
-      case .unavailable, .toolsMissing: builtStamp = nil
+      case .unavailable, .toolsMissing: sourceHashes = nil
       case .built, .failed: break
       }
 
@@ -161,7 +181,7 @@ public final class AppletBuild {
     guard latestBuild == dylib else { return }
 
     latestBuild = nil
-    if !isBuilding { builtStamp = nil }
+    if !isBuilding { sourceHashes = nil }
     prune(dylib)
   }
 
@@ -180,7 +200,7 @@ public final class AppletBuild {
     for changed in observers.values { changed() }
   }
 
-  private func compile(_ files: [URL], generation: Int) async -> AppletBuildResult {
+  private func compile(_ snapshot: AppletSnapshot, generation: Int) async -> AppletBuildResult {
     let entry = directory.appending(path: AppletSources.entryFilename)
     let output = directory.appending(path: "\(generation).dylib")
 
@@ -188,6 +208,7 @@ public final class AppletBuild {
     defer { if !compiledSuccessfully { prune(output) } }
 
     // swiftc drops the "./" before a file's path when it starts the frontend, which then reads a leading - or @ as an option.
+    let files = snapshot.files.keys.filter { $0 != Library.Item.appletManifest }.map { folder.appending(path: $0) }
     let optionLike = files.filter { file in file.path.dropFirst(folder.path.count + 1).first.map { "-@".contains($0) } == true }
 
     if !optionLike.isEmpty {
@@ -208,11 +229,21 @@ public final class AppletBuild {
         return .unavailable(error.localizedDescription)
       }
 
+      let staging = directory.appending(path: "Sources-\(generation)", directoryHint: .isDirectory)
+      let staged = try snapshot.stage(in: staging)
+      defer {
+        do {
+          try FileManager.default.removeItem(at: staging)
+        } catch {
+          log.error("Could not remove staged applet sources: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+
       let profile = try builds.profile()
       let module = AppletSources.moduleName(id: id, generation: generation)
-      let arguments = AppletSources.compilerArguments(files: files, entry: entry, output: output, module: module, sdk: builds.sdk, toolchain: toolchain, profile: profile, sources: folder, cache: builds.moduleCache)
+      let arguments = AppletSources.compilerArguments(files: staged, entry: entry, output: output, module: module, sdk: builds.sdk, toolchain: toolchain, profile: profile, sources: staging, cache: builds.moduleCache)
       let environment = Environment.inherit.updating(["TMPDIR": directory.path + "/"])
-      let sources = FilePath(folder.path)
+      let sources = FilePath(staging.path)
 
       let compiled = try await withThrowingTaskGroup { group in
         group.addTask { try await Subprocess.run(.path("/usr/bin/sandbox-exec"), arguments: Arguments(arguments), environment: environment, workingDirectory: sources, output: .string(limit: 1 << 20), error: .string(limit: 1 << 20)) }

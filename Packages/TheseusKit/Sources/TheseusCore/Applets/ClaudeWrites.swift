@@ -7,17 +7,17 @@ public struct ClaudeWrites: Sendable {
 
   public init() {}
 
-  /// Notes a file a session saved. An edit counts only for a file Claude wrote before, since it keeps the rest of what was there.
-  public mutating func note(_ file: URL, isWhole: Bool) {
-    let path = Library.Item.canonicalFolder(file).path
-    guard file.pathExtension == "swift" || file.lastPathComponent == Library.Item.appletManifest, isWhole || hashes[path] != nil else { return }
+  /// Only a new file or an edit of the last verified bytes counts towards a first opening.
+  public mutating func note(_ file: URL, original: Data?, result: Data) {
+    let key = Library.Item.canonicalFolder(file).path
+    let before = original.map(Library.Item.hash)
 
-    do {
-      hashes[path] = Library.Item.hash(try Data(contentsOf: file))
-    } catch {
-      hashes[path] = nil
-      log.error("Claude's save of \(path, privacy: .private) not read: \(error.localizedDescription, privacy: .public)")
+    guard hashes[key] == before else {
+      hashes[key] = nil
+      return
     }
+
+    hashes[key] = Library.Item.hash(result)
   }
 
   /// Whether Claude wrote every one of `sources`, the hashes of the applet in `folder`, as they are.

@@ -28,23 +28,23 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
   public struct Entry: Codable, Equatable, Sendable {
     /// Whether the user turned the library item on.
     public var enabled = true
-    /// The hash of the approved manifest. Any other manifest opens on the approval page, unless Claude wrote the applet.
+    /// The Swift source and manifest hashes permitted to run, independent of Claude's access.
+    public var runHashes: [String: String]?
+    /// The hash of the approved manifest.
     public var manifestHash: String?
     /// What the manifest of `manifestHash` declared, nil before any approval.
     public var approved: Approved?
     /// The sources the user vouched for, letting Claude read and drive the applet while they still match: the hash of applet.json
     /// and of each compiled Swift file, by path inside the folder. Nil when the user did not vouch for it.
     public var vouch: [String: String]?
-    /// True for an applet approved without a question because Claude wrote all of it, so Claude's changes to its manifest need none
-    /// either. Nil once the user decided about it.
-    public var claudeMade: Bool?
     /// The applet's `ask` calls on the last day it made one.
     public var asked: Asked?
 
     /// Makes an entry; the defaults are an enabled library item with no approval.
-    public init(enabled: Bool = true, manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, asked: Asked? = nil) {
+    public init(enabled: Bool = true, manifestHash: String? = nil, runHashes: [String: String]? = nil, approved: Approved? = nil, vouch: [String: String]? = nil, asked: Asked? = nil) {
       self.enabled = enabled
       self.manifestHash = manifestHash
+      self.runHashes = runHashes
       self.approved = approved
       self.vouch = vouch
       self.asked = asked
@@ -110,6 +110,8 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
         return nil
       }
     case .applet:
+      guard Library.Item.isApplet(folder) else { return nil }
+
       return approval(of: folder) == .on ? Library.Item.canonicalFolder(folder) : nil
     }
   }
@@ -147,23 +149,13 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
     return .counted
   }
 
-  /// Whether Claude wrote the applet in `folder` and nothing outside Claude changed it, so its new manifest needs no question.
-  public func isClaudeMade(_ folder: URL) -> Bool { entries[Self.key(for: folder)]?.claudeMade == true && isVouched(folder) }
-
-  /// Whether the user opened the applet in `folder` without letting Claude in, which nothing Claude writes may undo.
-  public func keepsClaudeOut(_ folder: URL) -> Bool {
-    let entry = entries[Self.key(for: folder)]
-    return entry?.manifestHash != nil && entry?.vouch == nil
-  }
-
-  /// Records the approval of a manifest. `vouch` holds the sources vouched for, nil when the user did not. `claudeMade` is for one
-  /// approved without the user because Claude wrote it.
-  public mutating func recordApproval(of folder: URL, manifestHash: String, grants: AppletGrants, vouch: [String: String]?, claudeMade: Bool = false) {
+  /// Run approval and Claude control are separate decisions about the same snapshot.
+  public mutating func recordApproval(of folder: URL, manifestHash: String, grants: AppletGrants, runHashes: [String: String]?, vouch: [String: String]?) {
     let key = Self.key(for: folder)
     entries[key, default: Entry()].manifestHash = manifestHash
     entries[key]?.approved = Approved(grants)
+    entries[key]?.runHashes = runHashes
     entries[key]?.vouch = vouch
-    entries[key]?.claudeMade = claudeMade ? true : nil
   }
 
   /// Whether Claude may read and drive the artifact: the user vouched for it and every source still matches. A folder whose sources
@@ -183,33 +175,34 @@ public struct LibraryRegistry: Codable, Equatable, Sendable {
   /// Whether the user vouched for the library item and a source changed since outside Claude, so only the user can vouch for it again.
   public func vouchIsStale(_ folder: URL) -> Bool { entries[Self.key(for: folder)]?.vouch != nil && !isVouched(folder) }
 
-  /// Keeps each vouch current after a Theseus session wrote `file`: when it is a source of a library item the user vouched for, its hash
-  /// joins the vouch. Returns the folders whose vouch changed.
-  @discardableResult
-  public mutating func vouchForWrite(of file: URL) -> [String] {
+  /// The host predicts the result from the pre-edit bytes. No other file may join this approval.
+  public mutating func verifyEdit(in folder: URL, file: URL, original: Data?, result: Data) throws -> Bool {
+    let key = Self.key(for: folder)
     let path = Library.Item.canonicalFolder(file).path
-    var changed: [String] = []
+    guard path.hasPrefix(key + "/"), let entry = entries[key], entry.enabled, var expected = entry.runHashes else { return false }
 
-    for (key, entry) in entries where entry.vouch != nil && path.hasPrefix(key + "/") {
-      let source = String(path.dropFirst(key.count + 1))
+    let source = String(path.dropFirst(key.count + 1))
+    guard expected[source] == original.map(Library.Item.hash) else { return false }
 
-      do {
-        guard let hash = try Library.Item.sourceHashes(in: URL(filePath: key, directoryHint: .isDirectory))[source], entry.vouch?[source] != hash else { continue }
+    expected[source] = Library.Item.hash(result)
+    let snapshot = try AppletSnapshot(in: folder)
 
-        entries[key]?.vouch?[source] = hash
-        changed.append(key)
-      } catch {
-        log.error("Sources of \(key, privacy: .public) not hashed: \(error.localizedDescription, privacy: .public)")
-      }
-    }
+    guard expected == snapshot.hashes, snapshot.check.grants.unknown.isEmpty,
+          entry.approved?.added(in: snapshot.check.grants).isEmpty == true else { return false }
 
-    return changed
+    recordApproval(of: folder, manifestHash: snapshot.check.hash, grants: snapshot.check.grants, runHashes: expected, vouch: entry.vouch == entry.runHashes ? expected : nil)
+    return true
   }
 
   /// Whether the library item in `folder` may run, given its manifest now, nil when that does not read or decode.
   public func approval(of folder: URL, check: ManifestCheck?) -> AppletApproval {
     guard let check, let entry = entries[Self.key(for: folder)] else { return .unapproved }
     guard entry.manifestHash == check.hash, check.grants.unknown.isEmpty else { return .unapproved }
+
+    if Library.Item.isApplet(folder) {
+      guard let approved = entry.runHashes, approved[Library.Item.appletManifest] == check.hash,
+            let current = try? Library.Item.sourceHashes(in: folder), approved == current else { return .unapproved }
+    }
 
     return entry.enabled ? .on : .off
   }

@@ -14,7 +14,9 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
   private let cancel = NSButton(title: String(localized: .commonCancel), target: nil, action: nil)
   private let approve = NSButton(title: String(localized: .appletApprovalOpen), target: nil, action: nil)
   private let vouch = NSButton(checkboxWithTitle: String(localized: .appletApprovalVouch), target: nil, action: nil)
+  private let live = NSButton(checkboxWithTitle: String(localized: .appletApprovalLive), target: nil, action: nil)
   private let text = NSTextView()
+  var liveChecked: Bool { !live.isHidden && live.state == .on }
   /// Whether the approval page's checkbox lets Claude read and control the applet.
   var vouchChecked: Bool { !vouch.isHidden && vouch.state == .on }
   private let scroll = NSScrollView()
@@ -52,9 +54,10 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
     approve.action = #selector(approveClicked)
     approve.isHidden = true
     vouch.isHidden = true
+    live.isHidden = true
 
     let heading = NSStackView(views: [title, restart, install, cancel, approve])
-    let column = NSStackView(views: [heading, vouch, scroll])
+    let column = NSStackView(views: [heading, vouch, live, scroll])
 
     heading.spacing = 12
 
@@ -116,6 +119,8 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
     show(String(localized: .appletApprovalTitle(name: name)), body, approvable: canOpen, cancellable: true)
     vouch.state = checked == true ? .on : .off
     vouch.isHidden = checked == nil
+    live.state = .off
+    live.isHidden = !canOpen
   }
 
   /// Missing developer tools, beside the button that opens Apple's installer.
@@ -139,6 +144,7 @@ final class AppletNotice: NSVisualEffectView, NSTextViewDelegate {
     approve.isHidden = !approvable
     cancel.isHidden = !cancellable
     vouch.isHidden = true
+    live.isHidden = true
     text.textStorage?.setAttributedString(body)
     isHidden = false
   }

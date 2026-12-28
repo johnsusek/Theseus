@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned quit] session in quit.resumeCutOffTurn(session) }
     // Claude's own saves approve the applets Claude writes, and keep the vouch of the ones the user lets Claude read and control.
-    workspace.onFileWritten = { [unowned services] file, isWhole in services.applets.trust.sessionWrote(file, isWhole: isWhole) }
+    workspace.onFileWritten = { [unowned services] file, original, result in services.applets.trust.sessionWrote(file, original: original, result: result) }
     services.triggers.start()
     notifications.start()
     services.headGestures.start()

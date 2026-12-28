@@ -1,43 +1,94 @@
 import ClaudeEngine
+import Darwin
 import Foundation
 
-/// A file a tool call saved, as its input names it.
-public struct WrittenFile: Equatable, Sendable {
-  public let path: String
-  /// Whether the call wrote the file's whole text; false for an edit, which keeps the rest of what was there.
-  public let isWhole: Bool
+/// An applet source captured before a tool runs, with the exact bytes its edits should produce.
+struct WrittenFile: Sendable {
+  let path: String
+  let original: Data?
+  let expected: Data
+
+  init?(name: String, input: JSONValue, directory: URL) {
+    guard name == ToolName.write || name == ToolName.edit || name == ToolName.multiEdit,
+          let path = input["file_path"]?.string, let file = Self.url(path, in: directory),
+          file.pathComponents.contains("applets"), file.lastPathComponent == "applet.json" || file.pathExtension == "swift" else { return nil }
+
+    self.path = file.path
+    let original: Data?
+
+    do {
+      original = try Self.read(file)
+    } catch POSIXError.ENOENT {
+      original = nil
+    } catch {
+      return nil
+    }
+
+    self.original = original
+
+    if name == ToolName.write {
+      guard let content = input["content"]?.string, content.utf8.count <= Self.limit else { return nil }
+
+      expected = Data(content.utf8)
+      return
+    }
+
+    guard var bytes = original, let edits = name == ToolName.edit ? [input] : input["edits"]?.array, !edits.isEmpty else { return nil }
+
+    for edit in edits {
+      guard let old = edit["old_string"]?.string, !old.isEmpty, let replacement = edit["new_string"]?.string else { return nil }
+
+      let needle = Data(old.utf8)
+      var spans: [Range<Data.Index>] = []
+      var start = bytes.startIndex
+
+      while let span = bytes.range(of: needle, in: start..<bytes.endIndex) {
+        spans.append(span)
+        start = span.upperBound
+      }
+
+      guard !spans.isEmpty, spans.count == 1 || edit["replace_all"]?.bool == true,
+            replacement.utf8.count <= (Self.limit - bytes.count + spans.count * needle.count) / spans.count else { return nil }
+
+      for span in spans.reversed() { bytes.replaceSubrange(span, with: replacement.utf8) }
+    }
+
+    expected = bytes
+  }
 
   /// The file, with a relative path taken from `directory`, the session's. Nil for a relative path in a worktree: the txt server takes
   /// it from the folder it started in, which can be the project's own checkout, so the file here may not be the one Claude saved.
-  func url(in directory: URL) -> URL? {
+  static func url(_ path: String, in directory: URL) -> URL? {
     guard path.hasPrefix("/") || ClaudePaths.worktree(of: directory) == nil else { return nil }
 
     return URL(filePath: path, relativeTo: directory).absoluteURL
   }
 
-  /// The files a successful call to the tool `name` with `input` saved: one for Write and the edit tools, any number for txt.
-  /// Files that txt changed through a find (`@@ %`) are not named in its input, so they are left out.
-  static func all(name: String, input: JSONValue) -> [WrittenFile] {
-    if name == ToolName.txt { return txt(input["spec"]?.string ?? "") }
+  private static let limit = 4 << 20
 
-    switch ToolKind(name: name, input: input) {
-    case .file(.write), .file(.edit):
-      guard let path = (input["file_path"] ?? input["notebook_path"])?.string else { return [] }
+  private static func read(_ file: URL) throws -> Data {
+    let descriptor = Darwin.open(file.path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW)
+    guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
 
-      return [WrittenFile(path: path, isWhole: name == ToolName.write)]
-    default:
-      return []
-    }
+    let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    var info = stat()
+    guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= limit else { throw POSIXError(.EINVAL) }
+
+    let bytes = try handle.read(upToCount: limit + 1) ?? Data()
+    guard bytes.count <= limit else { throw POSIXError(.EFBIG) }
+
+    return bytes
   }
 
-  /// A header line is `@@ write PATH`, or `@@ PATH` and where the edit goes: `swap`, `0+`, `$+`, `*~` or line numbers. A header with
-  /// no path edits the file of the header before.
-  private static func txt(_ spec: String) -> [WrittenFile] {
-    spec.split(whereSeparator: \.isNewline).compactMap { line in
-      if let write = line.wholeMatch(of: /@@ write (.+)/) { return WrittenFile(path: String(write.1), isWhole: true) }
-      guard line.prefixMatch(of: #/@@ (?:read|find/?|%) /#) == nil else { return nil }
+  func verify() -> URL? {
+    let file = URL(filePath: path)
 
-      return line.wholeMatch(of: #/@@ (.+?) (?:swap|\$\+|\*~/?|\d+(?:-\d*)?[+~]?/?(?: .*)?)/#).map { WrittenFile(path: String($0.1), isWhole: false) }
+    do {
+      guard try Self.read(file) == expected else { return nil }
+
+      return file
+    } catch {
+      return nil
     }
   }
 }

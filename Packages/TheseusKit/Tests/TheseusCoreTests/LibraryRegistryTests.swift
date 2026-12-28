@@ -61,6 +61,38 @@ extension LibraryRegistry {
     return (parent, folder)
   }
 
+  @Test func openingCoversExactlyTheManifestAndCompiledSources() throws {
+    let (parent, folder) = try itemFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
+
+    let snapshot = try AppletSnapshot(in: folder)
+    let key = LibraryRegistry.key(for: folder)
+    var registry = LibraryRegistry(entries: [key: .init(manifestHash: snapshot.check.hash)])
+    #expect(registry.approval(of: folder) == .unapproved)
+
+    registry.recordApproval(of: folder, manifestHash: snapshot.check.hash, grants: snapshot.check.grants, runHashes: snapshot.hashes, vouch: nil)
+    #expect(registry.approval(of: folder) == .on)
+    #expect(!registry.isVouched(folder))
+
+    let main = folder.appending(path: "Main.swift")
+    let added = folder.appending(path: "Views/Added.swift")
+    try Data("struct Next {}".utf8).write(to: main)
+    #expect(registry.approval(of: folder) == .unapproved)
+
+    let staging = parent.appending(path: "Compiler")
+    let staged = try snapshot.stage(in: staging)
+    #expect(try staged.map { try Data(contentsOf: $0) } == [Data("struct Main {}".utf8)])
+
+    try Data("struct Main {}".utf8).write(to: main)
+    try Data().write(to: added)
+    #expect(registry.approval(of: folder) == .unapproved)
+    try FileManager.default.removeItem(at: added)
+    #expect(registry.approval(of: folder) == .on)
+
+    try FileManager.default.removeItem(at: main)
+    #expect(registry.approval(of: folder) == .unapproved)
+  }
+
   @Test func onlyTheUsersVouchLetsClaudeIn() throws {
     let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
@@ -71,58 +103,50 @@ extension LibraryRegistry {
 
     #expect(!registry.isVouched(folder))
 
-    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(manifest), grants: grants, vouch: nil)
+    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(manifest), grants: grants, runHashes: try Library.Item.sourceHashes(in: folder), vouch: nil)
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
     #expect(!registry.isVouched(folder))
     #expect(!registry.vouchIsStale(folder))
 
-    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(manifest), grants: grants, vouch: try Library.Item.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(manifest), grants: grants, runHashes: try Library.Item.sourceHashes(in: folder), vouch: try Library.Item.sourceHashes(in: folder))
     #expect(registry.isVouched(folder))
     #expect(registry.entries[LibraryRegistry.key(for: folder)]?.vouch?.keys.sorted() == ["Main.swift", "applet.json"])
   }
 
-  @Test func onlyAnAppletOpenedWithoutTheVouchKeepsClaudeOut() throws {
+  @Test func verifiedWritesRequireBothVersionsAndNoAddedGrants() throws {
     let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
-    let grants = AppletGrants(declared: [:])
+    let check = try ManifestCheck(folder: folder)
+    let original = try Library.Item.sourceHashes(in: folder)
+    let main = folder.appending(path: "Main.swift")
+    let before = try Data(contentsOf: main)
+    let after = Data("struct Main { var edited = 1 }".utf8)
     var registry = LibraryRegistry()
-    #expect(!registry.keepsClaudeOut(folder))
+    registry.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, runHashes: original, vouch: original)
 
-    // A record made when the applet loads is no decision.
-    registry.entries[LibraryRegistry.key(for: folder)] = .init()
-    #expect(!registry.keepsClaudeOut(folder))
+    try after.write(to: main)
+    #expect(try !registry.verifyEdit(in: folder, file: main, original: nil, result: after))
+    #expect(try !registry.verifyEdit(in: folder, file: main, original: Data("outside".utf8), result: after))
+    #expect(try !registry.verifyEdit(in: folder, file: main, original: before, result: Data("unexpected".utf8)))
+    #expect(!registry.isVouched(folder))
+    #expect(registry.approval(of: folder) == .unapproved)
 
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: nil)
-    #expect(registry.keepsClaudeOut(folder))
+    let added = folder.appending(path: "Views/Added.swift")
+    try Data().write(to: added)
+    #expect(try !registry.verifyEdit(in: folder, file: main, original: before, result: after))
+    try FileManager.default.removeItem(at: added)
+    #expect(try registry.verifyEdit(in: folder, file: main, original: before, result: after))
+    #expect(registry.isVouched(folder))
+    #expect(registry.approval(of: folder) == .on)
 
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: try Library.Item.sourceHashes(in: folder))
-    #expect(!registry.keepsClaudeOut(folder))
-  }
-
-  @Test func aClaudeMadeAppletStaysSoOnlyWhileClaudeAloneChangesIt() throws {
-    let (parent, folder) = try itemFolder()
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
-
-    let grants = AppletGrants(declared: [:])
     let manifest = folder.appending(path: Library.Item.appletManifest)
-    var registry = LibraryRegistry()
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: try Library.Item.sourceHashes(in: folder), claudeMade: true)
-    #expect(registry.isClaudeMade(folder))
-
-    try Data(#"{"name": "Renamed"}"#.utf8).write(to: manifest)
-    #expect(!registry.isClaudeMade(folder))
-    registry.vouchForWrite(of: manifest)
-    #expect(registry.isClaudeMade(folder))
-
-    // Someone else's change to a source outlasts Claude's next save of the manifest.
-    try Data("struct Main { var outside = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
-    try Data(#"{"name": "Again"}"#.utf8).write(to: manifest)
-    registry.vouchForWrite(of: manifest)
-    #expect(!registry.isClaudeMade(folder))
-
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: try Library.Item.sourceHashes(in: folder))
-    #expect(registry.isVouched(folder) && !registry.isClaudeMade(folder))
+    let previous = try Data(contentsOf: manifest)
+    let requesting = Data(#"{"name":"Pantry","capabilities":{"ask":{}}}"#.utf8)
+    try requesting.write(to: manifest)
+    #expect(try !registry.verifyEdit(in: folder, file: manifest, original: previous, result: requesting))
+    #expect(registry.approval(of: folder) == .unapproved)
+    #expect(!registry.isVouched(folder))
   }
 
   @Test func anOutsideEditEndsTheVouchUntilTheUserGivesItAgain() throws {
@@ -130,7 +154,7 @@ extension LibraryRegistry {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
     var registry = LibraryRegistry()
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), runHashes: try Library.Item.sourceHashes(in: folder), vouch: try Library.Item.sourceHashes(in: folder))
 
     try Data("struct Main { var changed = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
     #expect(!registry.isVouched(folder))
@@ -143,30 +167,20 @@ extension LibraryRegistry {
     #expect(!registry.isVouched(folder))
   }
 
-  @Test func aWriteByClaudeKeepsTheVouchCurrent() throws {
+  @Test func verifiedNewFilesDoNotGrantClaudeControl() throws {
     let (parent, folder) = try itemFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 
+    let check = try ManifestCheck(folder: folder)
     var registry = LibraryRegistry()
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, runHashes: try Library.Item.sourceHashes(in: folder), vouch: nil)
 
     let added = folder.appending(path: "Views/Added.swift")
-    try Data("struct Added {}".utf8).write(to: added)
-    #expect(registry.vouchForWrite(of: added) == [LibraryRegistry.key(for: folder)])
-    #expect(registry.isVouched(folder))
-
-    // A data file and an outside edit to another source are not Claude's write of a source.
-    try Data("[]".utf8).write(to: folder.appending(path: "notes.json"))
-    #expect(registry.vouchForWrite(of: folder.appending(path: "notes.json")).isEmpty)
-    try Data("struct Main { var outside = 1 }".utf8).write(to: folder.appending(path: "Main.swift"))
-    try Data("struct Added { var mine = 1 }".utf8).write(to: added)
-    registry.vouchForWrite(of: added)
+    let contents = Data("struct Added {}".utf8)
+    try contents.write(to: added)
+    #expect(try registry.verifyEdit(in: folder, file: added, original: nil, result: contents))
     #expect(!registry.isVouched(folder))
-
-    var unvouched = LibraryRegistry()
-    unvouched.recordApproval(of: folder, manifestHash: "hash", grants: AppletGrants(declared: [:]), vouch: nil)
-    #expect(unvouched.vouchForWrite(of: added).isEmpty)
-    #expect(unvouched.entries[LibraryRegistry.key(for: folder)]?.vouch == nil)
+    #expect(registry.approval(of: folder) == .on)
   }
 
   @Test func everySpellingOfAFolderIsOneEntry() throws {
@@ -177,7 +191,7 @@ extension LibraryRegistry {
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
     let manifest = try Library.Item.manifestData(in: folder)
     var registry = LibraryRegistry()
-    registry.recordApproval(of: link, manifestHash: Library.Item.hash(manifest), grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: link))
+    registry.recordApproval(of: link, manifestHash: Library.Item.hash(manifest), grants: AppletGrants(declared: [:]), runHashes: try Library.Item.sourceHashes(in: link), vouch: try Library.Item.sourceHashes(in: link))
 
     let caseSensitive = try folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true
     let spellings = [folder, link, folder.appending(path: "Views/..", directoryHint: .isDirectory)] + (caseSensitive ? [] : [parent.appending(path: "pantry")])
@@ -199,7 +213,7 @@ extension LibraryRegistry {
     #expect(registry.entries[folder.path]?.approved == nil)
 
     let grants = AppletGrants(declared: ["ask": .init()])
-    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, vouch: nil)
+    registry.recordApproval(of: folder, manifestHash: "hash", grants: grants, runHashes: nil, vouch: nil)
     #expect(registry.entries[folder.path]?.approved == LibraryRegistry.Approved(grants))
     #expect(registry.entries[folder.path]?.approved?.capabilities == [.ask])
 
@@ -250,7 +264,7 @@ extension LibraryRegistry {
     let manifest = Data(#"{"name": "Probe"}"#.utf8)
 
     try manifest.write(to: folder.appending(path: Library.Item.appletManifest))
-    try LibraryRegistry.file(in: library).write(LibraryRegistry(entries: [LibraryRegistry.key(for: folder): .init(manifestHash: Library.Item.hash(manifest))]))
+    try LibraryRegistry.file(in: library).write(LibraryRegistry(entries: [LibraryRegistry.key(for: folder): .init(manifestHash: Library.Item.hash(manifest), runHashes: try Library.Item.sourceHashes(in: folder))]))
 
     let decisions = AppletDecisions(directory: library)
 
@@ -293,7 +307,7 @@ extension LibraryRegistry {
 
     let file = LibraryRegistry.file(in: library)
     var registry = LibraryRegistry()
-    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(try Library.Item.manifestData(in: folder)), grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: Library.Item.hash(try Library.Item.manifestData(in: folder)), grants: AppletGrants(declared: [:]), runHashes: try Library.Item.sourceHashes(in: folder), vouch: try Library.Item.sourceHashes(in: folder))
     try file.write(registry)
 
     let decisions = AppletDecisions(directory: library)
@@ -352,10 +366,10 @@ extension LibraryRegistry {
 
     let hash = Library.Item.hash(try Library.Item.manifestData(in: folder))
     var registry = LibraryRegistry()
-    registry.recordApproval(of: folder, manifestHash: hash, grants: AppletGrants(declared: [:]), vouch: nil)
+    registry.recordApproval(of: folder, manifestHash: hash, grants: AppletGrants(declared: [:]), runHashes: nil, vouch: nil)
     #expect(registry.mayServe(folder, as: .page) == nil)
 
-    registry.recordApproval(of: folder, manifestHash: hash, grants: AppletGrants(declared: [:]), vouch: try Library.Item.sourceHashes(in: folder))
+    registry.recordApproval(of: folder, manifestHash: hash, grants: AppletGrants(declared: [:]), runHashes: try Library.Item.sourceHashes(in: folder), vouch: try Library.Item.sourceHashes(in: folder))
     #expect(registry.mayServe(folder, as: .page) != nil)
 
     registry.entries[LibraryRegistry.key(for: folder)]?.enabled = false

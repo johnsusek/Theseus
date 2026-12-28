@@ -14,6 +14,17 @@ public final class AppletTrust {
   private let library: Library
   private let decisions = AppletDecisions(directory: AppPaths.support)
   private var writes = ClaudeWrites()
+  private var liveFolders: Set<String> = []
+
+  func isLive(_ folder: URL) -> Bool { liveFolders.contains(folder.path) }
+
+  func setLive(_ live: Bool, for folder: URL) {
+    if live, mayServe(folder) {
+      liveFolders.insert(folder.path)
+    } else {
+      liveFolders.remove(folder.path)
+    }
+  }
 
   init(runtime: AppletRuntime, library: Library) {
     self.runtime = runtime
@@ -30,7 +41,15 @@ public final class AppletTrust {
   /// Whether the applet may build, load, run and be answered now. Every gate on running an applet asks this.
   func mayServe(_ folder: URL) -> Bool { runtime.isInProject(folder) && decisions.mayServe(folder) }
 
+  func runHashes(_ folder: URL) -> [String: String]? { decisions.readable?.entries[LibraryRegistry.key(for: folder)]?.runHashes }
+
+  func permits(_ hashes: [String: String], in folder: URL) -> Bool {
+    runHashes(folder) == hashes && mayServe(folder)
+  }
+
   /// Whether the user lets Claude read and drive the applet, with its sources as they were when the user vouched for them.
+  func vouchedHashes(_ folder: URL) -> [String: String]? { decisions.readable?.entries[LibraryRegistry.key(for: folder)]?.vouch }
+
   func isVouched(_ folder: URL) -> Bool { decisions.readable?.isVouched(folder) ?? false }
 
   /// Whether a source changed outside Claude since the user vouched for the applet.
@@ -118,39 +137,40 @@ public final class AppletTrust {
     runtime.stop(path)
   }
 
-  /// Records the approval of the manifest of `expectedHash`, so the applet runs with what it declares until the manifest changes, and
-  /// a vouch for the hashes in `sources`, if any. A capability this Theseus does not know refuses it.
-  func approve(_ folder: URL, expectedHash: String, vouch sources: [String: String]?, claudeMade: Bool = false) throws {
+  func approve(_ folder: URL, expected: [String: String], vouch: Bool) throws {
     let folder = Library.Item.canonicalFolder(folder)
     guard runtime.isInProject(folder) else { throw ToolFailure(Library.Item.appletLocation) }
 
-    let check = try ManifestCheck(folder: folder)
-    guard expectedHash == check.hash else { throw ManifestChanged() }
+    let snapshot = try AppletSnapshot(in: folder)
+    let check = snapshot.check
+    guard snapshot.hashes == expected else { throw ManifestChanged() }
 
     guard check.grants.unknown.isEmpty else {
       throw ToolFailure("\(runtime.name(of: folder)) declares \(check.grants.unknown.joined(separator: ", ")), which this Theseus does not know.")
     }
 
-    // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
-    runtime.pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: check.grants.capabilities)
+    setLive(false, for: folder)
+    runtime.stop(folder.path)
 
-    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, vouch: sources, claudeMade: claudeMade) }
-
-    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
+    let saved = editRegistry {
+      $0.recordApproval(of: folder, manifestHash: check.hash, grants: check.grants, runHashes: snapshot.hashes, vouch: vouch ? snapshot.hashes : nil)
+    }
 
     runtime.start(folder)
+    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
   }
 
   /// Approves an applet that waits for approval and that Claude wrote in full, and lets Claude read and drive it, with no question to
   /// the user. Any other applet, and one the user opened without letting Claude in, keeps waiting on its approval page.
   func approveClaudeWork(_ folder: URL) {
-    guard runtime.isInProject(folder), Library.Item.isApplet(folder), approval(of: folder) == .unapproved, let registry = decisions.readable, !registry.keepsClaudeOut(folder) else { return }
+    guard runtime.isInProject(folder), Library.Item.isApplet(folder), approval(of: folder) == .unapproved, let registry = decisions.readable, registry.entries[LibraryRegistry.key(for: folder)]?.manifestHash == nil else { return }
 
     do {
       let sources = try Library.Item.sourceHashes(in: folder)
-      guard let hash = sources[Library.Item.appletManifest], writes.cover(sources, in: folder) || registry.isClaudeMade(folder) else { return }
+      guard writes.cover(sources, in: folder), sources.keys.contains(where: { $0.hasSuffix(".swift") }),
+            try ManifestCheck(folder: folder).grants.capabilities.isEmpty else { return }
 
-      try approve(folder, expectedHash: hash, vouch: sources, claudeMade: true)
+      try approve(folder, expected: sources, vouch: true)
     } catch {
       log.error("Claude's applet \(folder.path, privacy: .private) not approved: \(error.localizedDescription, privacy: .public)")
     }
@@ -164,10 +184,11 @@ public final class AppletTrust {
 
     do {
       let sources = try Library.Item.sourceHashes(in: folder)
-      let saved = editRegistry {
-        $0.entries[key]?.vouch = sources
-        $0.entries[key]?.claudeMade = nil
-      }
+      guard sources == runHashes(folder) else { throw ManifestChanged() }
+
+      runtime.stop(folder.path)
+      let saved = editRegistry { $0.entries[key]?.vouch = sources }
+      runtime.start(folder)
       guard saved else { throw ToolFailure(registryNotice ?? String(localized: .appletApprovalNotSaved)) }
     } catch {
       showError(error, as: String(localized: .appletVouchFailed), on: window)
@@ -176,28 +197,59 @@ public final class AppletTrust {
     runtime.loadedApplet(at: key)?.announce()
   }
 
-  /// A Theseus session's Write, Edit, MultiEdit, NotebookEdit or txt call saved `file`, all of it when `isWhole`. A source of an
-  /// applet vouched for keeps its vouch, and an applet Claude wrote that waits on its approval page opens. Changes made any other way
-  /// are outside edits.
-  public func sessionWrote(_ file: URL, isWhole: Bool) {
-    writes.note(file, isWhole: isWhole)
+  func createdManifest(for folder: URL) {
+    do {
+      let data = try Library.Item.manifestData(in: folder)
+      let check = try ManifestCheck(data: data)
+      guard check.manifest == Library.Item.Manifest(name: Library.Item.manifestName(folder.lastPathComponent)) else { return }
 
-    let path = Library.Item.canonicalFolder(file).path
-
-    if decisions.readable?.entries.contains(where: { $0.value.vouch != nil && path.hasPrefix($0.key + "/") }) == true {
-      var changed: [String] = []
-      editRegistry { changed = $0.vouchForWrite(of: file) }
-
-      for key in changed { runtime.loadedApplet(at: key)?.announce() }
+      writes.note(folder.appending(path: Library.Item.appletManifest), original: nil, result: data)
+    } catch {
+      log.error("Created manifest could not be verified: \(error.localizedDescription, privacy: .public)")
     }
+  }
 
-    var folder = URL(filePath: path).deletingLastPathComponent()
+  public func sessionWrote(_ file: URL, original: Data?, result: Data) {
+    guard file.pathExtension == "swift" || file.lastPathComponent == Library.Item.appletManifest else { return }
 
-    while folder.path != "/" {
-      if runtime.loadedApplet(at: folder.path) != nil { approveClaudeWork(folder) }
+    let file = Library.Item.canonicalFolder(file)
+    writes.note(file, original: original, result: result)
+    var folder = file.deletingLastPathComponent()
+
+    while folder.path != "/", folder.pathComponents.count > 2 {
+      if folder.deletingLastPathComponent().lastPathComponent == "applets", runtime.isInProject(folder), Library.Item.isApplet(folder) {
+        if isLive(folder) {
+          verify(file, original: original, result: result, in: folder)
+        } else if runtime.loadedApplet(at: folder.path) != nil {
+          approveClaudeWork(folder)
+        }
+
+        return
+      }
 
       folder.deleteLastPathComponent()
     }
+  }
+
+  private func verify(_ file: URL, original: Data?, result: Data, in folder: URL) {
+    let key = folder.path
+    var accepted = false
+    let saved = editRegistry { registry in
+      do {
+        accepted = try registry.verifyEdit(in: folder, file: file, original: original, result: result)
+      } catch {
+        log.error("Could not verify \(file.path, privacy: .private): \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    guard saved, accepted else {
+      liveFolders.remove(key)
+      runtime.loadedApplet(at: key)?.announce()
+      return
+    }
+
+    runtime.start(folder)
+    if let loaded = runtime.loadedApplet(at: key) { Task { await loaded.build.current() } }
   }
 
   /// Every applet that loads gets a record, which lists it in the Projects window's Artifacts.

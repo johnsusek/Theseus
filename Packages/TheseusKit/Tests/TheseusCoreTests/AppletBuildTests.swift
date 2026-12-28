@@ -26,14 +26,14 @@ import Testing
     #expect(AppletSources.files(in: folder).map { String($0.path.dropFirst(root.count + 1)) } == ["Main.swift", "Shared/Deep/Cell.swift", "Shared/Row.swift", "data/Kept.swift"])
   }
 
-  @Test func theStampChangesWithAFile() throws {
-    let folder = try folder(["Main.swift": main])
+  @Test func theDigestChangesWithAFile() throws {
+    let folder = try folder(["Main.swift": main, "applet.json": #"{"name":"Board"}"#])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let before = AppletSources.stamp(of: AppletSources.files(in: folder))
+    let before = try Library.Item.sourceHashes(in: folder)
     try Data((main + "// more\n").utf8).write(to: folder.appending(path: "Main.swift"))
 
-    #expect(AppletSources.stamp(of: AppletSources.files(in: folder)) != before)
+    #expect(try Library.Item.sourceHashes(in: folder) != before)
   }
 
   @Test func moduleNamesAreIdentifiers() {
@@ -131,7 +131,7 @@ import Testing
     let file = LibraryRegistry.file(in: folder)
     let itemFolder = Library.Item.canonicalFolder(folder.appending(path: "first", directoryHint: .isDirectory))
     let manifest = Data(text.utf8)
-    try file.write(.init(entries: [LibraryRegistry.key(for: itemFolder): .init(manifestHash: Library.Item.hash(manifest))]))
+    try file.write(.init(entries: [LibraryRegistry.key(for: itemFolder): .init(manifestHash: Library.Item.hash(manifest), runHashes: try Library.Item.sourceHashes(in: itemFolder))]))
     let decisions = AppletDecisions(directory: folder)
 
     let key = LibraryRegistry.key(for: itemFolder)
@@ -261,13 +261,35 @@ import Testing
     return build.result
   }
 
+  @Test func refusingTheSourceSnapshotStartsNoBuild() async throws {
+    let folder = try folder(["Main.swift": main, "applet.json": #"{"name":"Board"}"#])
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "RefusedBuild-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let builds = AppletBuilds(sdk: AppletSDK(modules: scratch, frameworks: scratch), directory: scratch, moduleCache: scratch)
+    let build = builds.build(for: folder)
+    let approved = try Library.Item.sourceHashes(in: folder)
+    build.authorized = { $0 == approved }
+    let observer = NSObject()
+    build.observe(observer) {}
+    defer { build.stopObserving(observer) }
+
+    try Data("outside".utf8).write(to: folder.appending(path: "Main.swift"))
+    await build.current()
+    #expect(build.result == nil)
+    #expect(build.sourceHashes == nil)
+    #expect(!FileManager.default.fileExists(atPath: scratch.path))
+  }
+
   @Test func aBuildCompilesAndThenReportsAnError() async throws {
     let folder = try folder(["Main.swift": main, "Shared/Where.swift": "public let here = #filePath\n"])
     let scratch = FileManager.default.temporaryDirectory.appending(path: "AppletBuildTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
     let builds = AppletBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    try Data(#"{"name":"Board"}"#.utf8).write(to: folder.appending(path: "applet.json"))
     let build = builds.build(for: folder)
+    build.authorized = { _ in true }
     let observer = NSObject()
     var changes = 0
 
@@ -302,7 +324,9 @@ import Testing
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let builds = AppletBuilds(sdk: AppletSDK(modules: scratch, frameworks: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    try Data(#"{"name":"Board"}"#.utf8).write(to: folder.appending(path: "applet.json"))
     let build = builds.build(for: folder)
+    build.authorized = { _ in true }
     let observer = NSObject()
 
     build.observe(observer) {}
@@ -321,7 +345,9 @@ import Testing
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
     let builds = AppletBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    try Data(#"{"name":"Board"}"#.utf8).write(to: folder.appending(path: "applet.json"))
     let build = builds.build(for: folder)
+    build.authorized = { _ in true }
     let observer = NSObject()
 
     build.observe(observer) {}
@@ -350,7 +376,9 @@ import Testing
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
     let builds = AppletBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    try Data(#"{"name":"Board"}"#.utf8).write(to: folder.appending(path: "applet.json"))
     let build = builds.build(for: folder)
+    build.authorized = { _ in true }
     let observer = NSObject()
 
     build.observe(observer) {}
@@ -388,7 +416,9 @@ import Testing
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
     let builds = AppletBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    try Data(#"{"name":"Board"}"#.utf8).write(to: folder.appending(path: "applet.json"))
     let build = builds.build(for: folder)
+    build.authorized = { _ in true }
     let observer = NSObject()
 
     build.observe(observer) {}

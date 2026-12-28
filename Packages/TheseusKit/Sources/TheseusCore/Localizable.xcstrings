@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "applet.folder.required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move the applet into its own applets/<name>/ folder inside this project and open it there."
+          }
+        }
+      }
+    },
     "skill.group.project": {
       "extractionState": "manual",
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Project" } } }

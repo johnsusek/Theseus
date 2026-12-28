@@ -107,6 +107,8 @@ enum LibraryTools {
 
   /// The applet folder a call names, or the applet the Viewer shows.
   private static func appletFolder(_ call: HostToolCall, _ session: Session, _ conversation: ConversationController) throws -> URL {
+    guard conversation.projectWindow.isProject else { throw ToolFailure(Library.Item.appletLocation) }
+
     if let path = call.arguments["applet"]?.string {
       let folder = FilePaths.resolve(path, in: session.workingDirectory)
       guard Library.Item.isAppletFolder(folder, in: conversation.projectWindow.project) else { throw ToolFailure(Library.Item.appletLocation) }

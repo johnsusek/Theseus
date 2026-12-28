@@ -17,20 +17,25 @@ import Testing
     var writes = ClaudeWrites()
     func isCovered() throws -> Bool { writes.cover(try Library.Item.sourceHashes(in: folder), in: folder) }
 
-    writes.note(try save(#"{"name": "Pantry"}"#, "applet.json", in: folder), isWhole: true)
+    let manifest = try save(#"{"name": "Pantry"}"#, "applet.json", in: folder)
+    writes.note(manifest, original: nil, result: try Data(contentsOf: manifest))
     let main = try save("struct Main {}", "Main.swift", in: folder)
     #expect(try !isCovered())
 
-    // An edit of a file someone else wrote does not make it Claude's.
-    writes.note(main, isWhole: false)
+    writes.note(main, original: Data("unverified".utf8), result: try Data(contentsOf: main))
     #expect(try !isCovered())
 
-    writes.note(main, isWhole: true)
+    let original = try Data(contentsOf: main)
+    writes.note(main, original: nil, result: original)
     #expect(try isCovered())
 
     _ = try save("struct Main { var edited = 1 }", "Main.swift", in: folder)
     #expect(try !isCovered())
-    writes.note(main, isWhole: false)
+    let edited = try Data(contentsOf: main)
+    var stale = writes
+    stale.note(main, original: Data("outside".utf8), result: edited)
+    #expect(try !stale.cover(Library.Item.sourceHashes(in: folder), in: folder))
+    writes.note(main, original: original, result: edited)
     #expect(try isCovered())
 
     _ = try save("struct Other {}", "Other.swift", in: folder)

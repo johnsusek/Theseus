@@ -23,7 +23,7 @@ final class ViewerAppletPages: ViewerPageFactory {
 
     guard let folder = runtime.folder(for: address) else { return log.error("No applet has the id in \(address.url.absoluteString, privacy: .public)") }
 
-    guard Library.Item.isAppletFolder(folder, in: viewer.projectWindow.project) else {
+    guard viewer.projectWindow.isProject, Library.Item.isAppletFolder(folder, in: viewer.projectWindow.project) else {
       viewer.projectWindow.presentError(ToolFailure(Library.Item.appletLocation))
       return
     }

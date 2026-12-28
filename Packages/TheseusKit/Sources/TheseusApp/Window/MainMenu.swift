@@ -122,6 +122,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       item(.filesMoveToTrash, #selector(FileActions.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
       item(.appletVouchAllow, #selector(LibraryCommands.vouchForApplet(_:))),
+      item(.appletMenuLive, #selector(LibraryCommands.liveRebuild(_:))),
       .separator(),
       item(.menuFileClose, #selector(AppActions.closeTabOrWindow(_:)), "w")
     ]),
