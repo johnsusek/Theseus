@@ -48,40 +48,18 @@ final class AppletPageView: NSView, NSMenuItemValidation {
   /// Copy, Cut or Paste while the applet has focus. The runner has no clipboard, so Theseus runs them.
   var onClipboard: (ClipboardAction) -> Void = { _ in }
 
-  var onInput: () -> Void = {}
-
-  /// Every page alive, so the input monitor passes over windows that hold none.
+  /// Every page alive, so the clipboard monitor passes over windows that hold none.
   private static let livePages = NSHashTable<AppletPageView>.weakObjects()
 
-  /// The runner can't see input in its remote view, so a click or key aimed at a scene is timed here.
-  private static let inputMonitor: Any? = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
-    guard let window = event.window else { return event }
-
-    let pages = livePages.allObjects.filter { $0.window === window }
-    guard !pages.isEmpty else { return event }
-
-    var target: NSView?
-
-    if event.type == .keyDown {
-      target = window.firstResponder as? NSView
-    } else if let content = window.contentView {
-      let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
-      target = content.hitTest(point)
-    }
-
-    guard let target, let page = pages.first(where: { target.isDescendant(of: $0.remote) }) else { return event }
-
-    // ExtensionKit's remote view takes Command-C, X and V before the responder chain, so `copy(_:)` never sees them from the keyboard.
+  /// ExtensionKit's remote view takes Command-C, X and V before the responder chain, so `copy(_:)` never sees them from the keyboard.
+  private static let clipboardMonitor: Any? = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
     let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+    guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }),
+          let window = event.window, let target = window.firstResponder as? NSView,
+          let page = livePages.allObjects.first(where: { $0.window === window && target.isDescendant(of: $0.remote) }) else { return event }
 
-    if event.type == .keyDown, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) {
-      page.onClipboard(action)
-      return nil
-    }
-
-    if event.type != .keyDown || !event.isARepeat { page.onInput() }
-
-    return event
+    page.onClipboard(action)
+    return nil
   }
 
   @objc func copy(_ sender: Any?) { onClipboard(.copy) }
@@ -163,7 +141,7 @@ final class AppletPageView: NSView, NSMenuItemValidation {
     notice.onRestart = { [unowned self] in onRestart() }
     notice.onApprove = { [unowned self] in onApprove() }
     notice.onCancel = { [unowned self] in onCancel() }
-    _ = Self.inputMonitor
+    _ = Self.clipboardMonitor
     Self.livePages.add(self)
     setAccessibilityElement(true)
     setAccessibilityRole(.group)

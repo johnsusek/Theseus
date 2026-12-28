@@ -70,22 +70,4 @@ import UniformTypeIdentifiers
     #expect(x == 1.5)
     #expect(files.map(\.data) == [file.data])
   }
-
-  @Test func aRequestNeedsAnInteractionOfItsOwnWithinASecond() {
-    var gate = AppletInputGate()
-    let now = ContinuousClock.now
-
-    let untouched = gate.take(window: "a", at: now)
-    gate.note(window: "a", at: now)
-    let otherWindow = gate.take(window: "b", at: now)
-    let first = gate.take(window: "a", at: now + .seconds(1))
-    let second = gate.take(window: "a", at: now + .seconds(1))
-    gate.note(window: "a", at: now)
-    let late = gate.take(window: "a", at: now + .milliseconds(1_001))
-
-    #expect(first)
-    #expect(!untouched && !otherWindow && !second && !late)
-    #expect(ContextRequest.pickFiles(types: [], multiple: false).needsInput)
-    #expect(!ContextRequest.ask("a").needsInput)
-  }
 }

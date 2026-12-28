@@ -35,8 +35,7 @@ final class ContextService {
 
     windows.removeAll { $0 === known }
 
-    for (runner, folder) in runtime.pool.busy {
-      runtime.loadedApplet(at: folder.path)?.input.forget(window: known.id)
+    for (runner, _) in runtime.pool.busy {
       runner.closeWindow(id: known.id)
     }
   }
@@ -54,14 +53,11 @@ final class ContextService {
 
     guard let window = windows.first(where: { $0.id == windowId })?.window, AppletRuntime.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The applet's window has closed.") }
 
-    if request.needsInput, !loaded.input.take(window: windowId) {
-      throw ToolFailure("Interact with this applet before it can copy text, add to the prompt, send to Claude, pick files or open a link or tab.")
-    }
-
     let conversation = window.current
     let generation = loaded.generation
 
-    if request.needsInput { try runtime.requireCurrent(loaded, generation: generation) }
+    // A question touches nothing of the user's, so the running build still gets its answer while a newer one compiles or loads.
+    if request.capability != .ask { try runtime.requireCurrent(loaded, generation: generation) }
 
     if let sheet = try ConsentSheet(request: request, applet: loaded.name, conversation: conversation?.conversationTitle) {
       guard let parent = window.window else { throw ToolFailure("The applet's window has closed.") }

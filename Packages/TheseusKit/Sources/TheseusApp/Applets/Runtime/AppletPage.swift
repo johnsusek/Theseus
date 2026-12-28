@@ -60,11 +60,6 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
       runtime.trust.vouch(for: loaded.folder, window: self?.window()?.window)
     }
     view.onPresentationChange = { [weak self] in self?.presentationChanged() }
-    view.onInput = { [weak self] in
-      guard let self, let scene else { return }
-
-      loaded.input.note(window: scene.window)
-    }
     acceptDrops()
     view.onClipboard = { [weak self] action in self?.clipboard(action) }
     loaded.observe(self) { [weak self] in self?.refresh() }

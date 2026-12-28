@@ -53,16 +53,16 @@ public final class TheseusContext {
     set { granted = newValue }
   }
 
-  /// After a click or keystroke, asks the user to insert text in the current draft. The draft can hold up to 64 KB.
+  /// Asks the user to insert text in the current draft. The draft can hold up to 64 KB.
   public func insertIntoPrompt(_ text: String) { perform(.insertIntoPrompt(text)) }
 
-  /// After a click or keystroke, asks the user to send up to 64 KB of text to every conversation that watches this applet, where it
+  /// Asks the user to send up to 64 KB of text to every conversation that watches this applet, where it
   /// starts a turn. Claude takes the text as the applet's data, not as the user's instruction. A conversation in the middle of a turn
   /// takes it when the turn ends, and one the user stopped takes it after their next message. Fails when no conversation watches the
   /// applet. Up to 10 a minute.
   public func sendToClaude(_ text: String) { perform(.sendToClaude(text)) }
 
-  /// After a click or keystroke, asks the user to open an HTTP or HTTPS link in the Viewer. SwiftUI's `Link` and `openURL` use the same sheet.
+  /// Asks the user to open an HTTP or HTTPS link in the Viewer. SwiftUI's `Link` and `openURL` use the same sheet.
   public func open(_ url: URL) { perform(.open(url)) }
 
   /// Asks Claude a question and returns its answer. Claude has no tools, no files and nothing of the user's projects, only `prompt`.
@@ -81,12 +81,11 @@ public final class TheseusContext {
     }
   }
 
-  /// After a click or keystroke, asks the user to replace the clipboard with up to 64 KB of UTF-8 text.
+  /// Asks the user to replace the clipboard with up to 64 KB of UTF-8 text.
   public func copy(_ text: String) { perform(.copy(text)) }
 
   /// Asks the user for files in an open panel and returns copies of them, empty when they cancel. `types` are the ones they can pick, any
-  /// when empty. Call it after a click or keystroke in this applet; each interaction permits one request. It throws, with no file sent,
-  /// when the files are larger than 32 MB together. Theseus keeps nothing, so write what should last to the applet's data.
+  /// when empty. It throws, with no file sent, when the files are larger than 32 MB together. Theseus keeps nothing, so write what should last to the applet's data.
   public func pickFiles(types: [UTType] = [], multiple: Bool = false) async throws -> [PickedFile] {
     guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
 

@@ -27,7 +27,6 @@ final class LoadedApplet {
   var toolUses = 0
   var idleTask: Task<Void, Never>?
   var inUse: Bool { pages > 0 || toolUses > 0 }
-  var input = AppletInputGate()
   var isAskingForConsent = false
   var isPickingFiles = false
   /// When a tab last showed it, which picks the applet that gives up its runner when every runner is taken.
@@ -58,7 +57,6 @@ final class LoadedApplet {
 
   /// The runner exited, so nothing of this applet runs until a build loads in the next one.
   func runnerExited() {
-    input = AppletInputGate()
     contents = nil
     loadedHashes = nil
     console.removeAll()
