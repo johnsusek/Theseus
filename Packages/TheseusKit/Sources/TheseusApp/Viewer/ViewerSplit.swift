@@ -29,6 +29,8 @@ final class ViewerSplit: NSSplitViewController {
     viewerItem.minimumThickness = 480
     viewerItem.preferredThicknessFraction = 0.4
     viewerItem.canCollapse = true
+    // Closing or opening the panel resizes the window, so the conversation keeps its width.
+    viewerItem.collapseBehavior = .preferResizingSplitViewWithFixedSiblings
     viewerItem.canCollapseFromWindowResize = true
     viewerItem.isCollapsed = true
     addSplitViewItem(conversationItem)
