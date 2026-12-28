@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import TheseusCore
+import TheseusStorage
 
 /// Where a link clicked in a conversation's transcript goes: a mentioned session, a turn, the CLI's model switch-back, Local Network
 /// settings, or a page or file in the Viewer.
@@ -38,9 +39,10 @@ package struct ConversationLinks {
   }
 
   /// A web link shows its page in the Viewer and a path link its file; a folder opens in Finder. Command-click opens the link in its
-  /// default app instead.
+  /// default app instead. The `linksOpenExternally` setting swaps the two. A file that opening could run always shows in the Viewer.
   func open(_ link: Any) -> Bool {
     let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
+    let isExternal = isCommand != (AppSettings.shared.read(.linksOpenExternally) ?? false)
     let folder = conversation.folder
 
     if let url = link as? URL, url.scheme == sessionLinkScheme {
@@ -72,14 +74,20 @@ package struct ConversationLinks {
     guard let target = FilePaths.target(ofLink: link, in: folder) else {
       guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
 
-      ViewerLink.address(web).open(externally: isCommand, show: show, missing: showMissing)
+      ViewerLink.address(web).open(externally: isExternal, show: show, missing: showMissing)
       return true
     }
 
     let url = Self.file(ofLink: link, in: folder) ?? target
-    ViewerLink.file(url, place: FilePaths.place(ofLink: link)).open(externally: isCommand, show: show, missing: showMissing)
+    ViewerLink.file(url, place: FilePaths.place(ofLink: link)).open(externally: isExternal && !Self.canRun(url), show: show, missing: showMissing)
 
     return true
+  }
+
+  /// Whether opening `file` in its default app could run it, as Terminal does with a script.
+  static func canRun(_ file: URL) -> Bool {
+    let runnable: Set = ["bash", "command", "csh", "jar", "ksh", "sh", "terminal", "tool", "zsh"]
+    return runnable.contains(file.pathExtension.lowercased()) || FileManager.default.isExecutableFile(atPath: file.path)
   }
 
   /// The session a prompt @-mentions, matched by title, in this project first.

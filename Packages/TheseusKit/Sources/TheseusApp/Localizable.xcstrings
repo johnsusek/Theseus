@@ -5695,6 +5695,28 @@
         }
       }
     },
+    "settings.linksOpenExternally": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open transcript links in their default apps"
+          }
+        }
+      }
+    },
+    "settings.linksOpenExternally.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command-click opens a link in the Viewer."
+          }
+        }
+      }
+    },
     "settings.models": {
       "extractionState": "manual",
       "localizations": {

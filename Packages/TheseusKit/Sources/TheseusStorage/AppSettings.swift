@@ -10,6 +10,8 @@ public struct AppSettings {
     case promptSuggestions
     /// Whether a double nod in AirPods allows the permission request on screen and a double shake denies it.
     case headGestures
+    /// Whether a link clicked in the transcript opens in its default app, and Command-click in the Viewer.
+    case linksOpenExternally
     /// Whether the sidebar's lists, and the Viewer, show in windows of their own instead of in each project window.
     case sidebarDetached, viewerDetached
     /// The keys of the sidebar lists hidden from the picker, sorted.
@@ -33,6 +35,7 @@ public struct AppSettings {
       switch self {
       case .promptSuggestions: "PromptSuggestions"
       case .headGestures: "HeadGestures"
+      case .linksOpenExternally: "LinksOpenExternally"
       case .sidebarDetached: "SidebarDetached"
       case .viewerDetached: "ViewerDetached"
       case .sidebarHiddenLists: "SidebarHiddenLists"

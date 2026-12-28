@@ -2,6 +2,7 @@ import AppKit
 import Quartz
 import TheseusCore
 import TheseusRenderer
+import TheseusStorage
 
 /// The transcript's text. A click on a tool sentence opens or closes it, a right-click offers Copy for what is under it,
 /// and Copy leaves out the characters that stand in for attached views.
@@ -107,9 +108,12 @@ package final class TranscriptTextView: NSTextView {
   }
 
   /// A link to an existing file or folder acts as its proxy, as a window's title icon does: a drag carries the file and a
-  /// Command-click shows the folders that hold it. A click without a drag opens the link as usual.
+  /// Command-click shows the folders that hold it, unless `linksOpenExternally` gives Command-click to the Viewer. A click without a
+  /// drag opens the link as usual.
   private func trackProxy(_ file: URL, link: Any, event: NSEvent) {
-    if event.modifierFlags.contains(.command) { return showPath(of: file, at: convert(event.locationInWindow, from: nil)) }
+    let opensExternally = AppSettings.shared.read(.linksOpenExternally) ?? false
+
+    if event.modifierFlags.contains(.command), !opensExternally { return showPath(of: file, at: convert(event.locationInWindow, from: nil)) }
 
     guard let window else { return }
 

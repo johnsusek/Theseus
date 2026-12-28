@@ -11,6 +11,12 @@ public final class GeneralSettings {
     didSet { AppSettings.shared.write(promptSuggestions, .promptSuggestions) }
   }
 
+  /// A link clicked in the transcript opens in its default app, and Command-click opens it in the Viewer. Read where the link is
+  /// clicked, so a change applies to the next click.
+  public var linksOpenExternally = AppSettings.shared.read(.linksOpenExternally) ?? false {
+    didSet { AppSettings.shared.write(linksOpenExternally, .linksOpenExternally) }
+  }
+
   /// The sidebar's lists show in windows of their own, not in each project window.
   public var sidebarDetached = AppSettings.shared.read(.sidebarDetached) ?? true {
     didSet { AppSettings.shared.write(sidebarDetached, .sidebarDetached) }

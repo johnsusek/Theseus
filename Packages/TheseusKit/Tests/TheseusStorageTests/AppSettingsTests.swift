@@ -22,6 +22,7 @@ struct AppSettingsTests {
 
   @Test(arguments: [
     (AppSettings.Key.promptSuggestions, "PromptSuggestions"),
+    (.linksOpenExternally, "LinksOpenExternally"),
     (.sidebarDetached, "SidebarDetached"),
     (.viewerDetached, "ViewerDetached"),
     (.sidebarHiddenLists, "SidebarHiddenLists"),
