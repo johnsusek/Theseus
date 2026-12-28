@@ -16,7 +16,7 @@ package struct SceneDriver: ToolPage {
   let name: String
   /// The first line of read_page and get_page_text.
   package let heading: String
-  /// What the applet logged, the newest last, then the compiler's output when its newest sources do not build.
+  /// What the applet logged, the newest last.
   let console: () async throws -> [String]
   /// Runs Command-C, X and V typed with the computer tool, for a process kept off the clipboard; nil sends them as keys.
   let clipboard: ((ClipboardAction) async throws -> Void)?

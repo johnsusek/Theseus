@@ -47,7 +47,7 @@ final class ContextService {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
     guard let loaded = runtime.loadedApplet(at: folder), runtime.trust.mayServe(loaded.folder) else { throw ToolFailure("The applet is not running.") }
 
-    // Running means the manifest is the approved one, so what it declares now is what was granted.
+    // Read the grants from the approved manifest.
     if let needed = request.capability {
       guard runtime.trust.grants(of: loaded.folder).capabilities.contains(needed) else { throw ToolFailure("\(loaded.name) was not granted \(needed.rawValue).") }
     }
@@ -60,6 +60,8 @@ final class ContextService {
 
     let conversation = window.current
     let generation = loaded.generation
+
+    if request.needsInput { try runtime.requireCurrent(loaded, generation: generation) }
 
     if let sheet = try ConsentSheet(request: request, applet: loaded.name, conversation: conversation?.conversationTitle) {
       guard let parent = window.window else { throw ToolFailure("The applet's window has closed.") }
@@ -97,10 +99,9 @@ final class ContextService {
       guard let sheetWindow = window.viewer.window else { throw ToolFailure("The applet's window has closed.") }
 
       let files = try await AppletFiles.pick(types: types, multiple: multiple, for: loaded, on: sheetWindow)
-      // The user can turn the applet off or change it while the panel is up.
-      guard runtime.loadedApplet(at: folder) === loaded, runtime.trust.mayServe(loaded.folder) else { throw ToolFailure("The applet is not running.") }
-
-      return try await PickedFile.encode(files)
+      let encoded = try await PickedFile.encode(files)
+      try runtime.requireCurrent(loaded, generation: generation)
+      return encoded
     }
 
     return Data("null".utf8)

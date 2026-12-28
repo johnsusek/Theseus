@@ -11,6 +11,7 @@ final class LoadedApplet {
   /// The newest build's tabs as the runner read them, nil until a build loads in the running runner.
   private(set) var contents: RunnerContents?
   private(set) var generation = 0
+  private(set) var loadedHashes: [String: String]?
   /// The newest build sent to the runner, loaded or not.
   var requested = 0
   /// The build that failed to load, and why; the build before it keeps running.
@@ -45,6 +46,7 @@ final class LoadedApplet {
 
   func loaded(_ contents: RunnerContents, generation: Int, name: String) {
     self.contents = contents
+    loadedHashes = build.sourceHashes
     self.name = name
     self.generation = generation
     failure = nil
@@ -56,6 +58,9 @@ final class LoadedApplet {
   func runnerExited() {
     input = AppletInputGate()
     contents = nil
+    loadedHashes = nil
+    console.removeAll()
+    logBudget = (second: 0, count: 0)
     generation = 0
     requested = 0
     failure = nil
@@ -76,8 +81,14 @@ final class LoadedApplet {
     for changed in observers.values { changed() }
   }
 
-  /// Waits until the newest files are built and that build is loaded. Returns the compiler's errors when the build failed, in which
-  /// case the build before keeps running; throws when nothing runs at all. `evenIfHeld` builds an applet whose builds wait for a turn.
+  /// Only local callers can display diagnostics in place of the applet. Page tools must stop before accessing a scene.
+  func withBuildResult<Result>(_ errors: [CompilerDiagnostic], forClaude: Bool, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
+    if forClaude, !errors.isEmpty { throw ToolFailure("The newest build failed:\n\(errors.toolText)") }
+
+    return try await work(errors)
+  }
+
+  /// Waits for the newest build to load or returns its compiler errors.
   func settle(evenIfHeld: Bool = false, check: () throws -> Void) async throws -> [CompilerDiagnostic] {
     await build.current(evenIfHeld: evenIfHeld)
 
@@ -95,9 +106,10 @@ final class LoadedApplet {
 
       return []
     case .failed(let diagnostics, let output):
-      guard contents != nil else { throw ToolFailure("The applet does not build:\n\(output)") }
+      let errors = diagnostics.filter { $0.severity == .error }
+      guard !errors.isEmpty else { throw ToolFailure("The applet does not build:\n\(output)") }
 
-      return diagnostics.filter { $0.severity == .error }
+      return errors
     case .unavailable(let reason):
       throw ToolFailure("The applet cannot be built: \(reason)")
     case .toolsMissing:

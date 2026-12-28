@@ -67,8 +67,8 @@ extension ConversationController {
 
   /// Loads an applet and shows its first Viewer tab, returning the newest build's errors.
   @discardableResult
-  func showApplet(_ folder: URL) async throws -> (loaded: LoadedApplet, errors: [CompilerDiagnostic]) {
-    guard Library.Item.isAppletFolder(folder, in: projectWindow.project) else { throw ToolFailure(Library.Item.appletLocation) }
+  func showApplet(_ folder: URL, forClaude: Bool = false) async throws -> LoadedApplet {
+    guard projectWindow.isProject, Library.Item.isAppletFolder(folder, in: projectWindow.project) else { throw ToolFailure(Library.Item.appletLocation) }
 
     let runtime = services.applets
 
@@ -80,10 +80,10 @@ extension ConversationController {
     // The first tab shows the build's progress; an applet with no tab closes it once it loads.
     if loaded.contents?.tabs.isEmpty != true { viewer.show(runtime.address(of: loaded.folder, mount: ""), title: loaded.name, selecting: isShown) }
 
-    return try await runtime.withSettled(loaded) { errors in
-      guard loaded.contents != nil else { throw ToolFailure("The applet did not load.") }
+    return try await runtime.withSettled(loaded, forClaude: forClaude) { errors in
+      if errors.isEmpty { try runtime.requireCurrent(loaded, generation: loaded.generation) }
 
-      return (loaded, errors)
+      return loaded
     }
   }
 }

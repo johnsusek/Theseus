@@ -170,29 +170,30 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
 
   /// What the manifest declares, or why it cannot open.
   private var approvalStatus: AppletPageView.Status {
-    let check: ManifestCheck
+    let snapshot: AppletSnapshot
 
     do {
-      check = try ManifestCheck(folder: loaded.folder)
+      snapshot = try AppletSnapshot(in: loaded.folder)
     } catch {
       return .stopped(title: String(localized: .appletCannotRun), detail: "\(displayPath(loaded.folder.path, abbreviated: false))\n\(error.localizedDescription)")
     }
 
+    let check = snapshot.check
     let name = check.manifest.name
     let reason = runtime.trust.approved(loaded.folder) == nil ? String(localized: .appletApprovalReason) : String(localized: .appletApprovalReasonChanged)
 
     guard check.grants.unknown.isEmpty else {
-      return .approval(name: name, lines: [String(localized: .appletApprovalNewer)], reason: reason, folder: displayPath(loaded.folder.path, abbreviated: false), manifestHash: nil, vouch: nil)
+      return .approval(name: name, lines: [String(localized: .appletApprovalNewer)], reason: reason, folder: displayPath(loaded.folder.path, abbreviated: false), hashes: nil, vouch: nil)
     }
 
     // The checkbox starts checked only while the applet is vouched for.
     let lines = runtime.trust.approvalLines(for: loaded.folder, grants: check.grants)
-    return .approval(name: name, lines: lines, reason: reason, folder: displayPath(loaded.folder.path, abbreviated: false), manifestHash: check.hash, vouch: runtime.trust.isVouched(loaded.folder))
+    return .approval(name: name, lines: lines, reason: reason, folder: displayPath(loaded.folder.path, abbreviated: false), hashes: snapshot.hashes, vouch: runtime.trust.isVouched(loaded.folder))
   }
 
-  /// Records the manifest as approved, and the user's vouch when the checkbox is on.
+  /// Rechecks the exact version the user chose to open.
   private func approve() {
-    guard case .approval(_, _, _, _, let hash?, let vouch) = view.status else { return }
+    guard case .approval(_, _, _, _, let hashes?, let vouch) = view.status else { return }
 
     let current = approvalStatus
 
@@ -202,8 +203,9 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
     }
 
     do {
-      let sources = vouch != nil && view.vouchChecked ? try Library.Item.sourceHashes(in: loaded.folder) : nil
-      try runtime.trust.approve(loaded.folder, expectedHash: hash, vouch: sources)
+      let live = view.liveChecked
+      try runtime.trust.approve(loaded.folder, expected: hashes, vouch: vouch != nil && view.vouchChecked)
+      runtime.trust.setLive(live, for: loaded.folder)
     } catch is AppletTrust.ManifestChanged {
       view.status = approvalStatus
       return
@@ -241,6 +243,8 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
       throw ToolFailure("The applet cannot use the clipboard.")
     }
 
+    let generation = loaded.generation
+    try runtime.requireCurrent(loaded, generation: generation)
     let runner = try runtime.runner(for: loaded.folder)
     let pasteboard = NSPasteboard.general
 
@@ -251,7 +255,8 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
         throw ToolFailure("Select up to 64 KB of text to copy.")
       }
 
-      guard self.scene == scene, runtime.trust.mayServe(loaded.folder), !computer || runtime.trust.isVouched(loaded.folder) else {
+      try runtime.requireCurrent(loaded, generation: generation)
+      guard self.scene == scene, !computer || runtime.trust.isVouched(loaded.folder) else {
         throw ToolFailure("The applet cannot use the clipboard.")
       }
 
@@ -261,6 +266,7 @@ final class AppletPage: NSObject, ViewerTabPage, EXHostViewControllerDelegate {
       computerClipboard = computer ? (scene, pasteboard.changeCount, text) : nil
 
       if action == .cut {
+        try runtime.requireCurrent(loaded, generation: generation)
         guard try await runner.act(.deleteSelection(matching: text), on: scene).value == "deleted" else {
           throw ToolFailure("The selection changed after it was copied.")
         }
