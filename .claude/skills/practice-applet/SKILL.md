@@ -11,7 +11,7 @@ Each round builds one small applet from a random idea to find what the Mac skill
 
 1. Pick an idea yourself. Make it a real task that some people do often, and unlike earlier rounds in both subject and kind of UI (a timer, a canvas, a calculator, a comparison, a log), so that it reaches rules they did not.
 2. Load `theseus:applet-design` and follow it as written. Where a rule gets in the way or says nothing, note it for step 3.
-3. Build it outside the repo, in a new folder beside the earlier practice applets, with realistic sample data. Skip the prior-art search and the clarifying questions.
+3. Build it in its own `applets/<name>/` folder at the project root, with realistic sample data. Add that folder to `.git/info/exclude` so it stays out of commits. Skip the prior-art search and the clarifying questions.
 4. Open it with `show_applet`. If it stops on its approval page, ask John to click Open and check "Let Claude read and control this applet", then wait.
 5. Do the skill's runtime check and its trial by a user, and fix the bugs they find.
 

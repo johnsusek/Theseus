@@ -1,11 +1,15 @@
 ---
 name: applet-design
-description: "Use before writing or changing the views of a Theseus applet (a folder with an applet.json and Swift files), so it looks and behaves like part of a Mac app. For a standalone Mac app, use mac-assed-mac-app."
+description: "Use before writing or changing the views of a Theseus applet (an applets/<name>/ folder with an applet.json and Swift files), so it looks and behaves like part of a Mac app. For a standalone Mac app, use mac-assed-mac-app."
 ---
 
 # Mac conventions for applets
 
 Build the applet so a long-time Mac user has nothing to learn: stock SwiftUI controls, system behavior, no custom chrome. Rule ids match the mac-assed-mac-app skill, so a review can cite them.
+
+## Where it lives
+
+Each applet has its own `applets/<name>/` folder directly under the project root, holding `applet.json`, its Swift files and its `data/`, and nothing else. Theseus refuses to open an applet anywhere else. Move one you find elsewhere there whole before changing it.
 
 ## Where it runs
 

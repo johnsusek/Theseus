@@ -1,6 +1,6 @@
 # Artifacts
 
-An artifact is a folder with an `artifact.json` that names it and an `index.html`, which the Viewer shows as a page. Claude can write one, so you can ask for a small page in a conversation and have it beside that conversation a few seconds later. A folder with an `applet.json` and Swift files is a Theseus Applet instead; see [Theseus Applets](applets.md).
+An artifact is a folder with an `artifact.json` that names it and an `index.html`, which the Viewer shows as a page. Claude can write one, so you can ask for a small page in a conversation and have it beside that conversation a few seconds later. A folder in `applets/` with an `applet.json` and Swift files is a Theseus Applet instead; see [Theseus Applets](applets.md).
 
 ### Features
 
