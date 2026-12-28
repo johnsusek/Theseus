@@ -1,6 +1,6 @@
 # Theseus Applets
 
-A Theseus Applet is a folder with an `applet.json` that names it and Swift files. Theseus compiles it, runs it in a sandboxed process and shows its SwiftUI views in Viewer tabs of the project window. Claude can write one, so you can ask for a small tool in a conversation and have it running beside that conversation a few seconds later.
+A Theseus applet lives in `applets/<name>/` under your project. Keep `applet.json` beside the Swift files and store applet data in `data/`. Theseus compiles the Swift files, runs the applet in a sandboxed process and shows its views in Viewer tabs.
 
 A folder with an `index.html` is a web artifact instead; see [Artifacts](artifacts.md).
 
@@ -10,25 +10,25 @@ A folder with an `index.html` is a web artifact instead; see [Artifacts](artifac
 
 - The Library sidebar lists every applet and web artifact in the project.
 - An applet adds Viewer tabs, each showing a SwiftUI view. Buttons, menus, popovers and sheets behave as they do in any Mac app.
-- Saving a file recompiles an applet in about two seconds and swaps the running views, which resets their `@State`.
+- Live Rebuild lets you try verified Claude edits while you work on an applet. Rebuilding resets the views' `@State`.
 - An applet's data lives in JSON and Markdown files in the `data` folder inside its folder, so Claude can change what it shows by editing those files.
 
 ### With Claude
 
 Ask in plain words: "Make an applet that scales this recipe to any number of servings." Claude then works in a loop you can watch:
 
-- It writes the folder and calls `show_applet`, which compiles it and opens its first tab, or replies with the compiler's errors. An applet Claude did not write opens on its [approval page](#approval) first.
+- Claude writes the files and calls `show_applet` to build and open the first tab. If the applet needs [approval](#approval), Theseus shows the approval page first.
 - It reads the text and controls of a tab, takes screenshots, and clicks, types and sets sliders, fields and pop-up menus with the same tools it uses on web pages.
 - It reads the lines the applet writes with `theseus.log`.
-- After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
-- `send_to_applet` turns files or text into an applet's data: "add these recipes to this applet". A separate Claude turn sees only what is sent and the applet's data files, and writes the new data. Undo Send on the tab's menu puts the old data back.
+- After an approved edit, Claude waits for the build. If the build fails, Claude gets the diagnostics and cannot act on the previous version.
+- `send_to_applet` turns files or text into applet data. For example, ask Claude to add recipes. A separate Claude turn receives the instruction, the material you send and all current applet data files. Together they must fit in 400,000 bytes. Edit > Undo Send restores the last set of files if they haven't changed since.
 - `edit_applet` changes an applet's code through a separate Claude run that can read and write only the applet's folder. Use it for applets you didn't write, such as one in a cloned repository. Each edit asks for your permission first, as `send_to_applet` does.
 
-Claude's page tools and `show_applet` read and open only an applet you let Claude read and control. Any other applet, such as one from a cloned repository, stays yours: `send_to_applet` and `edit_applet` tell Claude only which data files changed or whether the build passed, so text in the applet's files never reaches your conversation.
+Claude can read and control a tab only with permission for that version. For an applet you haven't let Claude control, `send_to_applet` and `edit_applet` report the outcome without returning the applet's contents.
 
 ### Creating an applet
 
-1. Make a folder anywhere in the project, such as `applets/<name>/`.
+1. Create `applets/<name>/` directly under the project root, for example `applets/TipCalculator/`. If an existing applet lives elsewhere, move its manifest, Swift files and data together. Keep unrelated files outside this folder.
 2. Add an `applet.json`:
 
 ```json
@@ -122,7 +122,7 @@ A field is a key at the top level of the record's JSON file, whether or not the 
 
 ### Capabilities
 
-An applet can use its own folder, its console, its own tabs, `copy(_:)`, `insertIntoPrompt(_:)`, `open(_:)` and files you pick or drop without declaring anything. It can't read your conversations or connect to the network at all. One thing more is listed under `capabilities` in `applet.json`:
+Applets can use their data, console and tabs without declaring any capabilities. Theseus asks before opening a link, inserting text in a draft or replacing the clipboard. Applets receive copies of files you pick or drop. To ask Claude a question, declare `ask` in `applet.json`.
 
 | Capability | What it allows |
 | --- | --- |
@@ -136,16 +136,16 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 
 | Member | Effect |
 | --- | --- |
-| `insertIntoPrompt(_ text:)` | Adds up to 64 KB of text to the end of the shown conversation's prompt without sending it, within a second of a click or key press in the applet. |
-| `open(_ url:)` | Opens an http or https page in the Viewer, within a second of a click or key press in the applet. SwiftUI's `Link` and `openURL` come here too. A web address is at most 2,048 bytes. An applet you have not let Claude read and control shows the full address and asks before each one opens. |
+| `insertIntoPrompt(_ text:)` | Shows the applet name, proposed text and destination conversation. Insert appends the text to that draft without sending it. The resulting draft must fit in 64 KB. |
+| `open(_ url:)` | Shows the full HTTP or HTTPS address, up to 2,048 bytes. Open loads it in the Viewer. SwiftUI's `Link` and `openURL` use the same confirmation. |
 | `ask(_ prompt:) async throws` | Asks Claude (Haiku) and returns the answer as text. Claude sees only the prompt, at most 64 KB of it, with no tools, files or memory. The question runs on your account and carries its email address. |
-| `copy(_ text:)` | Puts text on the clipboard. Applets can't read the clipboard; Command-C, X and V and the Edit menu work in their text fields because Theseus runs them. |
+| `copy(_ text:)` | Shows the proposed text, up to 64 KB. Copy replaces the clipboard. Standard Cut, Copy and Paste still work in text fields. |
 | `pickFiles(types:multiple:) async throws` | Shows an open panel, within a second of a click or key press in the applet, and returns a copy of each file you pick: its `name`, `type` and `data`. Cancel returns an empty list. |
 | `open(tab:)` | Opens one of the applet's own Viewer tabs by its id. |
 | `task { ... }` | Runs async work that is cancelled when the applet reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the applet's console, where Claude can read it. The console keeps the last 500 lines. |
 
-The actions (`insertIntoPrompt` and both `open`s) return immediately; if one fails, the reason goes to the console. Output from `print` goes to the applet's log, which Claude cannot read, so use `log` for anything Claude should see.
+A click or keystroke in an applet permits one request within a second to insert text, copy text, open a link or tab, or pick files. You can take your time with the confirmation. Theseus logs failures to the applet's console. Use `theseus.log` for output Claude can read. Claude can't read `print` output.
 
 ```swift
 struct Snippets: View {
@@ -181,13 +181,13 @@ Theseus keeps nothing, so the applet writes what should last to its data files, 
 
 ### Approval
 
-An applet Claude wrote in a Theseus conversation opens without a question, and Claude may read and control it. Theseus counts it as Claude's when Claude's Write, Edit or `txt` calls saved `applet.json` and every Swift file since Theseus last launched, and nothing changed them since. An `applet.json` that `show_applet` made counts too. After that, Claude's own changes to `applet.json` need no question either. An applet you opened without letting Claude in keeps asking, whoever changes it.
+Open approves the current `applet.json` and Swift files. The page lists the applet's folder and capabilities. Check **Let Claude read and control this applet** to allow Claude to inspect and use its tabs. Theseus still asks before opening each link, inserting text or replacing the clipboard.
 
-Any other applet, such as one in a repository you cloned or one Claude wrote with a shell command, opens on an approval page in its tab, however it was opened: its name, a line for each capability, a checkbox "Let Claude read and control this applet" (off at first), and Open. Nothing in the folder compiles until you click Open. Theseus records the approval, and the checkbox decides whether Claude may read the applet's tabs, drive them and open it with `show_applet`.
+A new applet can open immediately with Claude control if it requests no extra capabilities and Theseus verifies that Claude created every Swift source and the manifest during this launch. Theseus can also supply a default manifest. Applets from a cloned repository need approval first.
 
-Editing `applet.json` outside Theseus, by hand or with `git pull`, stops the applet and shows the page again, because the new manifest may ask for more. The page marks each capability the new manifest adds. Edits to the Swift files and data files run without a question.
+An external source edit, including a `git pull`, pauses the applet until you approve it again. Changes to JSON and Markdown data appear immediately. If your previous approval covered only the manifest, Theseus asks you to approve the sources once.
 
-Letting Claude in covers the Swift files and `applet.json` as they were when you checked the box or Claude wrote them. Claude's own saves (its Write, Edit and `txt` tools) keep that current, except a `txt` edit that names its files with a search and one that gives a relative path in a worktree. When anything else changes a Swift file, such as an editor, `git pull` or a shell command, the applet keeps running but Claude loses access to it, and a bar at the top of its tab says so. Allow Claude, on the bar or in the File menu, lets Claude back in with the files as they are now.
+Choose **File > Live Rebuild** or check the rebuild option on the approval page to try verified Claude edits while you work. Theseus checks the original file and the result of the edit. An edit it can't verify or a request for more capabilities needs fresh approval. Closing the last tab for that applet ends the development session.
 
 Theseus keys each record by the folder's real path, so a symlink or another letter case reaches the same record.
 
@@ -203,15 +203,15 @@ Xcode or the Command Line Tools must be installed, because applets are compiled 
 
 # Applet security
 
-An applet is Swift source that Theseus compiles and runs on your Mac. One found in a repository you cloned was written by someone else and is treated as hostile code, with the exceptions under Known gaps. One Claude wrote for you runs in the same sandbox but skips the approval page. Each layer between that code and your Mac is listed here, and then what the layers leave open. “The host” below is the Theseus app, which runs an applet from outside its sandbox.
+Theseus compiles and runs applets on your Mac. The host is the Theseus app. Each runner is a separate sandboxed process. The [known gaps](#known-gaps) describe what an applet can still do.
 
 ### Before any code runs
 
 - The host draws the approval page, with one line for each capability `applet.json` asks for. Nothing in a folder that waits there compiles until you click Open.
 - The host refuses an `applet.json` over 64 KB, and a name longer than 64 characters or holding a line break, control or format character, because it prints the name in its own prompts.
-- On the sheet that asks about a link, Return does not confirm, and the confirming button stays disabled for the first half second.
-- An applet folder with no approval opens on the approval page, however it was opened, and `show_applet` compiles nothing for it. The one exception is an applet whose `applet.json` and Swift files all match, by SHA-256, what Claude's Write, Edit or `txt` calls saved in this launch of Theseus. That applet is approved and vouched for without a question. An edit counts only when Claude wrote the whole file earlier in the launch, so editing a cloned applet does not make it Claude's. An applet approved this way keeps its approval across launches, and Claude's later saves of its `applet.json` are approved too while every source still matches its vouch. An applet you opened without vouching for it is never approved this way.
-- An approval is the SHA-256 of `applet.json`, kept in `~/Library/Application Support/Theseus/registry.json`, outside every project, keyed by the folder’s real path (symlinks resolved, letter case as the volume keeps it). If the manifest changes, by `git pull` or by hand, the applet does not run until you approve it again, and the approval page marks each capability the new manifest adds.
+- On link, Insert and Copy sheets, Return does not confirm. The confirmation button stays disabled for half a second so input meant for the applet does not confirm a request.
+- Theseus records the real folder path and SHA-256 hashes of the manifest and compiled Swift sources in `~/Library/Application Support/Theseus/registry.json`. A new applet can qualify for [automatic approval](#approval).
+- The compiler reads a private copy of the approved Swift files. Theseus checks that the sources still match before using the build.
 
 ### Compiling
 
@@ -235,13 +235,13 @@ The sandbox leaves an applet one way out, an XPC connection to the host. The hos
 
 With no capability, an applet can:
 
-- Read and write JSON and Markdown data files in the `data` subfolder of its folder, through the host, up to 1 MB a file and 10 MB in all, for reading files already there as well as for writes. A file's name is letters, digits, `_` and `-`, so it cannot hold a path. `data` must be a real directory directly inside the folder: the host refuses a symlink there and makes the directory on the first write, so an applet cannot write `CLAUDE.md` or `package.json` beside its sources, even when its folder is a repository's root.
+- Read and write JSON and Markdown in its own `data` folder, up to 1 MB per file and 10 MB in total. Theseus creates the folder on the first write and refuses a symlink in its place.
 - Write lines to its console.
-- Put up to 64 KB of text on the clipboard within a second of a click or key press in its view. It cannot read the clipboard; Paste works in its text fields because the host inserts the text when you press Command-V.
+- Request a clipboard replacement of up to 64 KB. Theseus previews the text and waits for Copy. The runner cannot read the clipboard. Theseus inserts text when you choose Paste.
 - Show an open panel within a second of a click or key press in its view. The host shows the panel, names the applet in it, reads the files you pick and sends their names, types and bytes, 32 MB together at most. The applet never learns a file's path and cannot read the file again.
 - Take files you drop on its tab, under the same limit. The host reads the drag, since the runner cannot. While you drag files over the tab, the applet learns their types and where the pointer is, and it gets names and bytes only when you drop.
-- Open an http or https page of at most 2,048 bytes in the Viewer within a second of a click or key press in its view. For an applet you did not vouch for, a sheet shows the full address and asks each time.
-- Add up to 64 KB of text to the end of the shown conversation's prompt within a second of a click or key press in its view. It cannot send the prompt or read anything from the conversation.
+- Request an HTTP or HTTPS link of at most 2,048 bytes. Theseus shows the address and asks each time.
+- Propose text for the current conversation. Theseus shows the destination and waits for Insert. The applet cannot send the draft or read the conversation.
 
 One capability is declared in `applet.json` and listed on the approval page:
 
@@ -251,13 +251,13 @@ One capability is declared in `applet.json` and listed on the approval page:
 
 ### Network
 
-An applet runs in a process with no network: every connection fails, this Mac's own services included, and names do not resolve. Data can still leave through a web page the applet opens in the Viewer, since the address can carry it. A link from an applet you vouched for, or that Claude wrote, opens with no question.
+The runner has no direct network access. A URL can contain applet data, so Theseus asks before opening it in the Viewer, even when Claude can control the applet.
 
 ### Claude
 
 - `ask` starts a separate Haiku session in an empty temporary folder, with no tools, MCP servers, settings files, project instructions, memory or saved transcript. An applet gets 50 calls a day, one at a time.
-- Claude in your conversation reads and drives only an applet you vouched for, with the checkbox "Let Claude read and control this applet" on its approval page, or one Claude wrote. Its page tools (read, screenshot, click) and `show_applet` refuse any other applet's tabs, so text it shows does not reach a session that has your tools. Links it opens show their address first.
-- A vouch covers the applet's sources as they were: the hash of `applet.json` and of each compiled Swift file, kept in the registry. When a source no longer matches, the applet keeps running but counts as not vouched for until you click Allow Claude on its tab. The host keeps the vouch current for the files Claude's own Write, Edit, MultiEdit, NotebookEdit and `txt` calls save, as their tool results arrive; any other change is an outside edit.
+- Claude's page tools check permission for the current build. If the build fails, the tools cannot interact with the previous version behind the error message.
+- During Live Rebuild, Theseus verifies edits before it updates the approved hashes. Changes made outside the session need approval.
 - `send_to_applet` and `edit_applet` hand the work to a confined session and return a fixed status line, never that session's text. The edit session gets Read, Write and Edit, limited to the applet's folder. Each send or edit asks for your permission first in the conversation's permission card.
 
 ### Known gaps
@@ -272,11 +272,9 @@ An applet runs in a process with no network: every connection fails, this Mac's 
 - For a path it guesses, it can learn whether a file exists, its size and when it changed. It cannot list your folders or read the file.
 - Nothing limits its CPU or memory.
 - macOS refuses to start a runner whose container has a wrong link at its top level. The host removes such links before each start, and a runner that still won't start is left out of the pool until Theseus quits, so the eight-applet limit drops by one. Whether an applet can plant such a link from inside the sandbox has not been tested.
-- When Claude's Edit tool changes a source that someone else changed first, the host re-hashes the whole file into the vouch, outside change included. In an applet Claude wrote, that covers `applet.json` too, so a capability someone else added there is approved without a question. Claude's Write, Edit and `txt` calls are the only signal; the host does not check what the file held before.
-- Swift files run without a question once an applet is approved, whoever changed them. For an applet Claude wrote, that means someone else's later change, such as one from `git pull`, compiles and runs though you never clicked Open. Claude loses access to the applet until you allow it again.
-- Theseus knows that Claude wrote an applet, not where its code came from. Code Claude copied from a web page or another repository with its Write tool opens without a question.
-- `edit_applet` runs outside the conversation's session, so its saves count as outside edits and end the vouch of an applet you vouched for.
-- Text an applet adds to a prompt reaches Claude with your tools when you press Send, so read a draft before sending it.
+- Claude can copy code from a web page or another repository into an applet that qualifies for automatic approval.
+- `edit_applet` runs in a separate session. Source changes it makes require approval.
+- Text you insert from an applet becomes part of your prompt when you press Send.
 - `ask` runs on your Claude account, so each question counts against your plan and includes the account's email address.
 - The `edit_applet` session is the Claude CLI running as you. The CLI's path checks keep it in the applet's folder; no OS sandbox does.
 - The compile profile is looser than the runner's sandbox: it allows Mach lookups, running the toolchain's programs and reading any file's metadata (not its contents), and every applet's compile shares one module cache. A compiler bug reachable from Swift source would be exploited there.
@@ -311,7 +309,7 @@ The source for each layer:
 | `npm install` | Before [npm 12](https://github.blog/changelog/2026-06-24-upcoming-breaking-changes-for-npm-v12/), every dependency’s install script ran with your account’s access. Version 12 skips those scripts unless you allow them. The package’s code still gets that access the first time you import it or run its command. | The lockfile, when there is one. |
 | `pip install` | A source distribution runs its build code with your account’s access during the install. A wheel runs nothing until it is imported, and then gets the same access. | Version pins and hashes, if you wrote them. |
 | `cargo build` | Every dependency’s `build.rs` and procedural macros run with your account’s access during the build. | `Cargo.lock`, when there is one. |
-| An applet in a cloned repository | Its own data files and the capabilities you approved. Every step is sandboxed, the compile included. | The commit you cloned and the SHA-256 of its manifest. |
+| An applet in a cloned repository | Its own data files and the capabilities you approved. The compiler and runner each have a sandbox. | SHA-256 hashes of the manifest and each compiled Swift file. |
 
 #### Eight things the other methods can reach and an applet cannot
 
@@ -323,7 +321,7 @@ An applet has less access to your Mac than every other method, **because no step
 4. Other programs. It cannot start a shell, `osascript`, `curl`, `git`, `ssh` or `sudo`, and it cannot open a URL or another app.
 5. What is on the clipboard, unless you paste it into one of the applet’s text fields.
 6. Camera, microphone, contacts, calendars, photos and location. The runner has no entitlement for any of them, while a script in a terminal gets whatever that terminal was granted, up to Full Disk Access.
-7. Your Claude sessions in `~/.claude/`: its tools, its connectors, the project’s files and its conversations. Claude reads what an applet shows only after you vouch for it, unless Claude wrote it.
+7. Your Claude sessions in `~/.claude/`: its tools, its connectors, the project’s files and its conversations. Claude can read a tab only if you grant control or the applet qualifies for [automatic approval](#approval).
 8. Other applets: their processes, containers and data files.
 
 An applet is behind the other rows in three ways:

@@ -4,7 +4,7 @@ Make an applet with one Viewer tab that keeps its state in a data file.
 
 ## Overview
 
-An applet is a folder anywhere in a project. Theseus compiles its Swift files, subfolders included. An applet Claude wrote in Theseus opens at once. Any other folder opens on an approval page the first time, where the user clicks Open.
+Create `applets/Chores/` directly under your project root. Keep the applet's Swift files, manifest and data together in this folder. Theseus also compiles Swift files in its subfolders.
 
 This applet lists chores with a switch for each, kept in `data/chores.json`.
 
@@ -16,7 +16,7 @@ This applet lists chores with a switch for each, kept in `data/chores.json`.
 {"name": "Chores", "icon": {"symbol": "checklist", "background": "green"}}
 ```
 
-`icon` draws the applet's icon in its Viewer tab and the Library list. Its keys are `symbol`, an SF Symbol name; `background`, one color or two for a gradient; `rendering`, one of monochrome, hierarchical, palette or multicolor; `colors`, the symbol's colors; `gradient`; `variable`, a value from 0 to 1; `variableMode`, color or draw; and `scale`, 0.5 to 1.5. A color is a system color name, white, black or `#RRGGBB`. An edit to `applet.json` stops the applet on its approval page until the user clicks Open again, unless Claude wrote the applet and made the edit.
+`icon` draws the applet's icon in its Viewer tab and the Library list. Its keys are `symbol`, an SF Symbol name; `background`, one color or two for a gradient; `rendering`, one of monochrome, hierarchical, palette or multicolor; `colors`, the symbol's colors; `gradient`; `variable`, a value from 0 to 1; `variableMode`, color or draw; and `scale`, 0.5 to 1.5. A color is a system color name, white, black or `#RRGGBB`.
 
 ### Declare Main
 
@@ -82,7 +82,7 @@ The file reads as the initial value, here an empty list, while it is missing or 
 ]
 ```
 
-Every save of a Swift file builds the applet again and swaps its running views, which resets their `@State`. Keep what must survive in data files.
+Open Chores from the Library and approve its files. Turn on Live Rebuild to try verified Claude edits until you close the last tab. External edits need fresh approval. Rebuilding resets `@State`, so keep anything that must survive in data files.
 
 ### Go further
 
@@ -90,7 +90,7 @@ Every save of a Swift file builds the applet again and swaps its running views, 
 - ``AppletCollection`` keeps many records, one JSON file each, and ``RecordBrowser`` shows them in a table. A ``RecordQuery`` reads only the ones that match.
 - ``TheseusContext/pickFiles(types:multiple:)`` asks the user for files and returns copies of them, and the `onFileDrop` view modifier takes ones they drop.
 - ``TheseusContext/log(_:)`` writes a line to the console Claude reads.
-- ``TheseusContext/open(_:)`` shows a web page in the Viewer. URLSession, AVPlayer and WKWebView cannot connect, since an applet has no network.
+- ``TheseusContext/open(_:)`` asks the user to open a web page in the Viewer. The runner has no direct network access.
 - ``TheseusContext/ask(_:)`` needs the `ask` capability, declared in `applet.json`:
 
 ```json
