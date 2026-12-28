@@ -19,6 +19,7 @@ extension NSToolbarItem.Identifier {
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let search = NSToolbarItem.Identifier("search")
   static let statusSessions = NSToolbarItem.Identifier("statusSessions")
+  static let library = NSToolbarItem.Identifier("library")
   static let sidebarSeparator = NSToolbarItem.Identifier("sidebarSeparator")
   static let sidebarToggle = NSToolbarItem.Identifier("sidebarToggle")
 }
@@ -27,14 +28,14 @@ extension NSToolbarItem.Identifier {
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb stands in for the hidden window title, with Back and
 /// Forward before it; the Project and Session breadcrumbs can join from Customize Toolbar. The toolbar runs the full width of the
 /// window, with the sidebar below it and the sidebar toggle after the window buttons; a separator tracks the sidebar's divider so items
-/// before it stay over the sidebar. New Conversation and the sidebar's sort menu live in its bottom
+/// before it stay over the sidebar, the Library menu at its right edge. New Conversation and the sidebar's sort menu live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .space, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .sidebarSeparator] + contentItems
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .flexibleSpace, .library, .sidebarSeparator] + contentItems
   private unowned let window: NSWindow
-  private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar5")
+  private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar6")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
   let sessionCrumb = TitleBreadcrumb(project: false)
@@ -126,6 +127,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       return NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.splitView, dividerIndex: 0)
     }
 
+    if itemIdentifier == .library { return libraryItem() }
+
     if itemIdentifier == .viewerTrackingSeparator {
       let item = NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.slot.viewerSplit.splitView, dividerIndex: 0)
 
@@ -206,6 +209,56 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.isHidden = servers.offer == PreviewServers.Offer()
     }
     return item
+  }
+
+  /// The project's applets, then its artifacts, pulled down as a Dock folder's contents are: the button's icon is the first applet's,
+  /// or the Library symbol while there are none.
+  private func libraryItem() -> NSToolbarItem {
+    let item = NSMenuToolbarItem(itemIdentifier: .library)
+    let title = String(localized: .sidebarLibrary)
+    item.label = title
+    item.toolTip = title
+    let files = context.services.files(in: context.project)
+    keepCurrent(item) { [weak self] item in
+      guard let self else { return }
+
+      let found = files.libraryItems ?? []
+      let applets = found.filter(\.isApplet)
+      let icon = applets.first?.icon(points: 22).copy() as? NSImage
+      icon?.accessibilityDescription = title
+      item.image = icon ?? NSImage(systemSymbolName: SidebarKind.library.symbol, accessibilityDescription: title)
+      item.menu = libraryMenu(applets: applets, artifacts: found.filter { !$0.isApplet })
+    }
+    return item
+  }
+
+  private func libraryMenu(applets: [Library.Item], artifacts: [Library.Item]) -> NSMenu {
+    let menu = NSMenu()
+
+    guard !applets.isEmpty || !artifacts.isEmpty else {
+      menu.addItem(withTitle: String(localized: .libraryEmpty), action: nil, keyEquivalent: "").isEnabled = false
+      return menu
+    }
+
+    for (title, listed) in [(String(localized: .sidebarApplets), applets), (String(localized: .sidebarArtifacts), artifacts)] where !listed.isEmpty {
+      menu.addItem(.sectionHeader(title: title))
+
+      for libraryItem in listed {
+        let item = menu.addItem(withTitle: libraryItem.manifest.name, action: #selector(openLibraryItem(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = libraryItem.folder
+        item.toolTip = displayPath(libraryItem.folder.path)
+        item.showImage(libraryItem.icon(points: 16))
+      }
+    }
+
+    return menu
+  }
+
+  @objc private func openLibraryItem(_ sender: NSMenuItem) {
+    guard let folder = sender.representedObject as? URL else { return }
+
+    host.showLibraryItem(folder)
   }
 
   /// How many files under the project git has uncommitted changes to, which a press pulls down. Hidden while there are none, and in a
