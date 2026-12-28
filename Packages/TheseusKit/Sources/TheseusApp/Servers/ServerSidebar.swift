@@ -6,6 +6,9 @@ import TheseusCore
 /// and starts anything else; the context menu has the rest.
 final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarList, LinkSource {
   private static let cellIdentifier = NSUserInterfaceItemIdentifier("ServerSidebarCell")
+  private static let runningDot = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: .statusRunning))?.withSymbolConfiguration(.init(pointSize: 8, weight: .regular))
+  /// Keeps the dot's column in a row without one, so names line up.
+  private static let noDot = NSImage(size: NSSize(width: 8, height: 8))
   unowned let servers: WindowServers
   private let problem = NSButton(title: String(localized: .serverProblemMenu), target: nil, action: nil)
   private var shown: [WindowServers.Entry] = []
@@ -81,16 +84,24 @@ final class ServerSidebar: SidebarListController<WindowServers.Entry>, SidebarLi
 
   override func lines(of row: WindowServers.Entry) -> Int { 2 }
 
-  /// The status mark, the name, and under it the entry's detail, with the command as the tooltip.
+  /// A green dot while the entry runs, the name, under it the entry's detail, red after a failure, and at the end the button that
+  /// starts or stops it, with the command as the tooltip.
   override func cell(for row: WindowServers.Entry, shown: NSView?) -> NSView? {
-    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true)
-    let mark = row.mark
-    cell.iconWidth = 16
-    cell.show(icon: NSImage(systemSymbolName: mark.symbol, accessibilityDescription: mark.label)?.withSymbolConfiguration(.init(scale: .small)), tint: mark.color)
+    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier, followsRowSize: true) { RunButton() }
+    cell.iconWidth = 10
+    cell.show(icon: row.state == .running ? Self.runningDot : Self.noDot, tint: .systemGreen)
     cell.show(title: row.name, subtitle: row.detail)
     cell.subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    cell.subtitleColor = row.state == .failed ? .systemRed : .secondaryLabelColor
     cell.subtitle.lineBreakMode = .byTruncatingMiddle
     cell.toolTip = row.command.isEmpty ? nil : row.command
+    cell.setAccessibilityValue(row.mark.label)
+
+    if let button = cell.trailing as? RunButton {
+      button.show(row, in: cell)
+      button.onClick = { [weak self] in self?.servers.toggle(row.id) }
+    }
+
     return cell
   }
 }

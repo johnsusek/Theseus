@@ -11,6 +11,15 @@ final class SidebarRowCell: NSTableCellView {
   let title = NSTextField(labelWithString: "")
   /// Secondary text on a second line; hidden while empty.
   let subtitle = NSTextField(labelWithString: "")
+  /// The subtitle's color, which gives way to the selection's own text color on a highlighted row.
+  var subtitleColor = NSColor.secondaryLabelColor {
+    didSet { colorSubtitle() }
+  }
+
+  override var backgroundStyle: NSView.BackgroundStyle {
+    didSet { colorSubtitle() }
+  }
+
   /// The view at the row's end, fixed when the cell is made.
   let trailing: NSView?
   private var shownTitle = ""
@@ -46,7 +55,7 @@ final class SidebarRowCell: NSTableCellView {
     self.identifier = identifier
     icon.isHidden = true
     icon.setContentHuggingPriority(.required, for: .horizontal)
-    subtitle.textColor = .secondaryLabelColor
+    colorSubtitle()
     subtitle.isHidden = true
 
     if followsRowSize {
@@ -83,6 +92,8 @@ final class SidebarRowCell: NSTableCellView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SidebarRowCell is built in code") }
+
+  private func colorSubtitle() { subtitle.textColor = backgroundStyle == .emphasized ? .secondaryLabelColor : subtitleColor }
 
   /// Shows `text` as the title, except while it is being renamed, and `detail` under it; an empty `detail` hides the second line.
   func show(title text: String, subtitle detail: String = "") {
