@@ -246,7 +246,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, AppAct
 
   @objc func togglePromptSuggestions(_ sender: Any?) { GeneralSettings.shared.promptSuggestions.toggle() }
 
-  @objc func toggleSingleWindow(_ sender: Any?) { services.windows.setSingleWindow(!GeneralSettings.shared.singleWindow) }
+  @objc func toggleSidebarDetached(_ sender: Any?) { services.windows.setSidebarDetached(!GeneralSettings.shared.sidebarDetached) }
+
+  @objc func toggleViewerDetached(_ sender: Any?) { services.windows.setViewerDetached(!GeneralSettings.shared.viewerDetached) }
 
   @objc func togglePauseAllTriggers(_ sender: Any?) { services.triggers.togglePausedAll() }
 
@@ -283,8 +285,6 @@ extension AppDelegate: NSMenuItemValidation {
     if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = services.triggers.registry.pausedAll ? .on : .off }
 
     if menuItem.action == #selector(togglePromptSuggestions(_:)) { menuItem.state = GeneralSettings.shared.promptSuggestions ? .on : .off }
-
-    if menuItem.action == #selector(toggleSingleWindow(_:)) { menuItem.state = GeneralSettings.shared.singleWindow ? .on : .off }
 
     if menuItem.action == #selector(increaseImageSize(_:)) { return TranscriptSettings.shared.imageSize < TranscriptSettings.imageSizes.upperBound }
 

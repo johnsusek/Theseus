@@ -4,7 +4,7 @@ import TheseusCore
 
 /// A project window's sidebar: a segmented control picking sessions, files, library, triggers, servers and tasks or search results, as
 /// Xcode picks its navigators, over the chosen list and its filter bar. The choice is the window's own, saved with it. The picker's context
-/// menu hides any list from it, in every window. The container keeps every list's pane, also while Single Window Mode is off and the lists
+/// menu hides any list from it, in every window. The container keeps every list's pane, also while the sidebar is detached and the lists
 /// show in windows of their own.
 final class SidebarContainer: NSViewController, NSMenuDelegate {
   private unowned let window: ProjectWindowState

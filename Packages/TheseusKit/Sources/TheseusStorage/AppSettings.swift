@@ -10,8 +10,8 @@ public struct AppSettings {
     case promptSuggestions
     /// Whether a double nod in AirPods allows the permission request on screen and a double shake denies it.
     case headGestures
-    /// Whether the sidebar and the Viewer show in each project window instead of windows of their own.
-    case singleWindow
+    /// Whether the sidebar's lists, and the Viewer, show in windows of their own instead of in each project window.
+    case sidebarDetached, viewerDetached
     /// The keys of the sidebar lists hidden from the picker, sorted.
     case sidebarHiddenLists
     /// The keys of the sidebar lists whose own windows are open, sorted.
@@ -33,7 +33,8 @@ public struct AppSettings {
       switch self {
       case .promptSuggestions: "PromptSuggestions"
       case .headGestures: "HeadGestures"
-      case .singleWindow: "SingleWindow"
+      case .sidebarDetached: "SidebarDetached"
+      case .viewerDetached: "ViewerDetached"
       case .sidebarHiddenLists: "SidebarHiddenLists"
       case .sidebarOpenLists: "SidebarOpenLists"
       case .promptHiddenControls: "PromptHiddenControls"

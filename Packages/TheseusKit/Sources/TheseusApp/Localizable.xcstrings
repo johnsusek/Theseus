@@ -2654,6 +2654,50 @@
         }
       }
     },
+    "menu.view.attachSidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach Sidebar"
+          }
+        }
+      }
+    },
+    "menu.view.attachViewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach Viewer"
+          }
+        }
+      }
+    },
+    "menu.view.detachSidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detach Sidebar"
+          }
+        }
+      }
+    },
+    "menu.view.detachViewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detach Viewer"
+          }
+        }
+      }
+    },
     "menu.view.customizeToolbar": {
       "extractionState": "manual",
       "localizations": {
@@ -2982,17 +3026,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Toolbar"
-          }
-        }
-      }
-    },
-    "menu.view.singleWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Single Window Mode"
           }
         }
       }

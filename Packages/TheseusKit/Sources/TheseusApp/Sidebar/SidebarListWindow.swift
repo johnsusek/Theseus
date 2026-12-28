@@ -1,7 +1,7 @@
 import AppKit
 import TheseusUI
 
-/// One sidebar list in a window of its own, with Single Window Mode off. It is a utility panel: it floats over the project windows, hides
+/// One sidebar list in a window of its own, with the sidebar detached. It is a utility panel: it floats over the project windows, hides
 /// while the app is inactive, and takes the keyboard but never becomes main, so the followed window stays main for the menu bar and for
 /// marking a picked conversation read.
 @MainActor

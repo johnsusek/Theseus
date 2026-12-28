@@ -11,9 +11,14 @@ public final class GeneralSettings {
     didSet { AppSettings.shared.write(promptSuggestions, .promptSuggestions) }
   }
 
-  /// The sidebar and the Viewer show in each project window, not in windows of their own.
-  public var singleWindow = AppSettings.shared.read(.singleWindow) ?? false {
-    didSet { AppSettings.shared.write(singleWindow, .singleWindow) }
+  /// The sidebar's lists show in windows of their own, not in each project window.
+  public var sidebarDetached = AppSettings.shared.read(.sidebarDetached) ?? true {
+    didSet { AppSettings.shared.write(sidebarDetached, .sidebarDetached) }
+  }
+
+  /// The Viewer shows in a window of its own, not in each project window.
+  public var viewerDetached = AppSettings.shared.read(.viewerDetached) ?? true {
+    didSet { AppSettings.shared.write(viewerDetached, .viewerDetached) }
   }
 
   /// Off until asked for, since turning it on brings up the system's request for motion access.

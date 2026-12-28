@@ -251,8 +251,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   func focusAddress() {
     loadViewIfNeeded()
 
-    // The Viewer window takes the keyboard for the address; the panel's window already has it.
-    if let window = view.window, window.windowController is ViewerWindow { window.makeKeyAndOrderFront(nil) }
+    // The keyboard can be in another window, such as a sidebar list's.
+    if viewer?.isOnScreen == true { view.window?.makeKeyAndOrderFront(nil) }
 
     Task { strip.beginEditing() }
   }

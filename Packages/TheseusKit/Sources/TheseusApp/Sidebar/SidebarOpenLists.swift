@@ -1,4 +1,4 @@
-/// Which sidebar lists have their windows open with Single Window Mode off. Hide Sidebar keeps the set, so Show Sidebar opens the same
+/// Which sidebar lists have their windows open with the sidebar detached. Hide Sidebar keeps the set, so Show Sidebar opens the same
 /// windows again.
 struct SidebarOpenLists: Equatable {
   private(set) var kinds: Set<SidebarKind>

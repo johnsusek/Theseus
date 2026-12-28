@@ -54,11 +54,16 @@ public final class WindowRegistry {
     sidebarWindows.follow(host)
   }
 
-  /// View > Single Window Mode: puts the sidebar and the Viewer back in each project window, or out in windows of their own.
-  public func setSingleWindow(_ isOn: Bool) {
-    GeneralSettings.shared.singleWindow = isOn
-    viewerWindow.setEnabled(!isOn)
-    sidebarWindows.setEnabled(!isOn)
+  /// View > Detach Sidebar: moves the sidebar's lists into windows of their own, or back into each project window.
+  public func setSidebarDetached(_ isDetached: Bool) {
+    GeneralSettings.shared.sidebarDetached = isDetached
+    sidebarWindows.setEnabled(isDetached)
+  }
+
+  /// View > Detach Viewer: moves the Viewer into a window of its own, or back into each project window.
+  public func setViewerDetached(_ isDetached: Bool) {
+    GeneralSettings.shared.viewerDetached = isDetached
+    viewerWindow.setEnabled(isDetached)
   }
 
   /// A closing window that was main last hands the Viewer and sidebar windows to the front project window left, since AppKit can

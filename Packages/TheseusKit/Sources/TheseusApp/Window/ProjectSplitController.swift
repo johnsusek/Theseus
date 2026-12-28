@@ -3,7 +3,7 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// A project window's content: the sidebar of sessions, files and the other lists, and a slot that holds the conversation on screen
-/// and the Viewer over the bottom panel. The quick conversation has no sidebar. With Single Window Mode off, the sidebar column stays
+/// and the Viewer over the bottom panel. The quick conversation has no sidebar. With the sidebar detached, its column stays
 /// collapsed and its lists show in windows of their own while those follow this window.
 final class ProjectSplitController: NSSplitViewController {
   private static let autosaveName = "ProjectPanels"
@@ -114,7 +114,7 @@ final class ProjectSplitController: NSSplitViewController {
   /// `kind`'s list is on screen, in the sidebar or in a window of its own.
   func shows(_ kind: SidebarKind) -> Bool { state.shownLists.contains(kind) }
 
-  /// Shows `kind`'s list, opening the sidebar first when it is closed. A list's own window comes in front, and takes the keyboard when
+  /// Shows `kind`'s list, opening the sidebar first when it is closed. The window the list shows in comes in front with the keyboard when
   /// `takesKeyboard`.
   func showSidebar(_ kind: SidebarKind, takesKeyboard: Bool = true) {
     guard let container, kind != .run || !state.isFolderless else { return }
@@ -123,6 +123,9 @@ final class ProjectSplitController: NSSplitViewController {
       sidebarWindows.reveal(kind, takesKeyboard: takesKeyboard)
       return container.pane(kind).list.focus()
     }
+
+    // The keyboard can be in the Viewer's own window, in front of this one.
+    if takesKeyboard { view.window?.makeKeyAndOrderFront(nil) }
 
     let opensSidebar = !isSidebarShown
     container.show(kind)

@@ -3,7 +3,7 @@ import TheseusCore
 import TheseusStorage
 import TheseusUI
 
-/// With Single Window Mode off: a window for each sidebar list, in place of the project windows' sidebar columns. They are app-wide and
+/// With the sidebar detached: a window for each sidebar list, in place of the project windows' sidebar columns. They are app-wide and
 /// show the lists of the project window that was main last. Any other window becoming main, such as Projects or Settings, changes nothing;
 /// with no project window open they are empty under a watermark.
 @MainActor
@@ -11,7 +11,7 @@ final class SidebarWindows {
   private static let shownKey = "SidebarWindowShown"
 
   /// The lists show here, not in the project windows' columns.
-  private(set) var isEnabled = !GeneralSettings.shared.singleWindow
+  private(set) var isEnabled = GeneralSettings.shared.sidebarDetached
   /// The lists whose windows are open, which come back open at launch.
   private var open = SidebarOpenLists(kinds: Set((AppSettings.shared.read(.sidebarOpenLists) ?? [SidebarKind.sessions.rawValue]).compactMap(SidebarKind.init(rawValue:))), isShown: UserDefaults.standard.object(forKey: SidebarWindows.shownKey) as? Bool ?? true) {
     didSet {
@@ -95,7 +95,7 @@ final class SidebarWindows {
     return windows.values.first { $0.window?.isKeyWindow == true }?.window
   }
 
-  /// Moves the lists between the project windows' columns and these windows as Single Window Mode turns on or off. The front window's
+  /// Moves the lists between the project windows' columns and these windows as the sidebar detaches or attaches. The front window's
   /// sidebar stays open or closed as it was.
   func setEnabled(_ enabled: Bool) {
     guard enabled != isEnabled else { return }

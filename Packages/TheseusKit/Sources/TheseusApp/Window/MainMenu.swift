@@ -45,7 +45,7 @@ final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
 }
 
 /// Hides the View menu's items for the Projects window while another is in front, and the View and Project menus' items for a folder of
-/// code while the project in front was made by name alone.
+/// code while the project in front was made by name alone. Titles the items that detach or attach the sidebar and the Viewer.
 @MainActor
 public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
   static let projectsOnly = NSUserInterfaceItemIdentifier("ProjectsOnly")
@@ -60,6 +60,10 @@ public final class ViewMenuDelegate: NSObject, NSMenuDelegate {
       if item.identifier == Self.projectsOnly { item.isHidden = !showsProjects }
 
       if item.identifier == Self.foldersOnly { item.isHidden = isFolderless }
+
+      if item.action == #selector(AppActions.toggleSidebarDetached(_:)) { item.title = String(localized: GeneralSettings.shared.sidebarDetached ? .menuViewAttachSidebar : .menuViewDetachSidebar) }
+
+      if item.action == #selector(AppActions.toggleViewerDetached(_:)) { item.title = String(localized: GeneralSettings.shared.viewerDetached ? .menuViewAttachViewer : .menuViewDetachViewer) }
     }
   }
 }
@@ -176,9 +180,8 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       ])
     ]),
     menu(.menuView, [
-      item(.menuViewSingleWindow, #selector(AppActions.toggleSingleWindow(_:))),
-      .separator(),
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
+      item(.menuViewDetachSidebar, #selector(AppActions.toggleSidebarDetached(_:))),
       .separator(),
       item(SidebarSection.sessionsTitle, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.tag),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.tag),
@@ -243,6 +246,7 @@ public func makeMainMenu(checkForUpdates: NSMenuItem, recentMenus: any NSMenuDel
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
+      item(.menuViewDetachViewer, #selector(AppActions.toggleViewerDetached(_:))),
       .separator(),
       item(.menuViewShowJumpBar, #selector(ProjectWindowController.toggleJumpBar(_:))),
       item(.menuViewShowHistoryBar, #selector(ProjectWindowController.toggleHistoryBar(_:))),

@@ -22,7 +22,8 @@ struct AppSettingsTests {
 
   @Test(arguments: [
     (AppSettings.Key.promptSuggestions, "PromptSuggestions"),
-    (.singleWindow, "SingleWindow"),
+    (.sidebarDetached, "SidebarDetached"),
+    (.viewerDetached, "ViewerDetached"),
     (.sidebarHiddenLists, "SidebarHiddenLists"),
     (.transcriptFontSize, "TranscriptFontSize"),
     (.lensImageSize, "LensImageSize"),

@@ -1,7 +1,7 @@
 import AppKit
 import TheseusUI
 
-/// With Single Window Mode off: one window for the app that holds, in place of the project windows' right panels, the Viewer of the
+/// With the Viewer detached: one window for the app that holds, in place of the project windows' right panels, the Viewer of the
 /// project window that was main last. Any other window becoming main, such as Projects or Settings, changes
 /// nothing; with no project window open it is empty under a watermark. Its close button hides the Viewer and keeps its tabs.
 @MainActor
@@ -10,7 +10,7 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   private static let items: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab]
 
   /// The Viewer shows here, not in the project windows' panels.
-  private(set) var isEnabled = !GeneralSettings.shared.singleWindow
+  private(set) var isEnabled = GeneralSettings.shared.viewerDetached
   /// The window is open, whichever Viewer it holds, and comes back open at launch.
   var isShown = UserDefaults.standard.bool(forKey: ViewerWindow.shownKey) {
     didSet { UserDefaults.standard.set(isShown, forKey: Self.shownKey) }
@@ -100,7 +100,7 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
   /// The Window menu lists the window under the project it shows.
   func retitle() { window?.title = followedViewer.map { $0.projectWindow.projectName } ?? String(localized: .viewerWindowTitle) }
 
-  /// Moves the Viewer between the project windows' right panels and this window as Single Window Mode turns on or off. The front
+  /// Moves the Viewer between the project windows' right panels and this window as it detaches or attaches. The front
   /// window's Viewer stays open or closed as it was.
   func setEnabled(_ enabled: Bool) {
     guard enabled != isEnabled else { return }
@@ -113,6 +113,9 @@ final class ViewerWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
     }
 
     isEnabled = enabled
+
+    // The keyboard goes with the Viewer, not to a sidebar list's window.
+    if !enabled, window?.isKeyWindow == true { followed?.window?.makeKeyAndOrderFront(nil) }
 
     for host in hosts() {
       host.viewer.place()
