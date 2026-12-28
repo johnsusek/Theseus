@@ -74,13 +74,9 @@ public final class AppletRuntime {
   /// The folder an address names, nil when no applet Theseus knows has its id.
   func folder(for address: MountAddress) -> URL? { loadedApplets.values.first { $0.id == address.applet }?.folder ?? library.folder(id: address.applet) }
 
-  /// Whether a project window shows the applet in `folder`, which is the project or inside it.
-  static func isInScope(_ folder: URL, project: URL) -> Bool {
-    let folderPath = Library.Item.canonicalFolder(folder).path
-    let projectPath = Library.Item.canonicalFolder(project).path
-    let descendantPrefix = projectPath.hasSuffix("/") ? projectPath : projectPath + "/"
-    return folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
-  }
+  static func isInScope(_ folder: URL, project: URL) -> Bool { Library.Item.isAppletFolder(folder, in: project) }
+
+  func isInProject(_ folder: URL) -> Bool { projects.contains { Self.isInScope(folder, project: $0) } }
 
   func loadedApplet(at path: String) -> LoadedApplet? { loadedApplets[path] }
 
@@ -444,20 +440,21 @@ public final class AppletRuntime {
 
   // MARK: Windows
 
-  /// A project window joins the runtime's windows the first time it comes to the front; every time, it shows any crash notice waiting
-  /// for an applet in its scope. Restored windows and new ones both pass here.
-  func windowBecameMain(_ window: ProjectWindowController) {
+  func registerWindow(_ window: ProjectWindowController) {
     if !windows.contains(where: { $0 === window }) {
       windows.append(window)
       revision += 1
     }
-
-    showNotice(in: window)
   }
+
+  func windowBecameMain(_ window: ProjectWindowController) { showNotice(in: window) }
 
   func closeWindow(_ window: ProjectWindowController) {
     windows.removeAll { $0 === window }
     context.forgetWindow(window)
+
+    for (path, loaded) in loadedApplets where !isInProject(loaded.folder) { stop(path) }
+
     revision += 1
   }
 

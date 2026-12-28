@@ -25,10 +25,10 @@ public final class AppletTrust {
   // MARK: Queries
 
   /// The approval's state, for what shows it: the tab's status, Settings, menus and the messages that name why an applet is stopped.
-  func approval(of folder: URL) -> AppletApproval { decisions.approval(of: folder) }
+  func approval(of folder: URL) -> AppletApproval { runtime.isInProject(folder) ? decisions.approval(of: folder) : .unapproved }
 
   /// Whether the applet may build, load, run and be answered now. Every gate on running an applet asks this.
-  func mayServe(_ folder: URL) -> Bool { decisions.mayServe(folder) }
+  func mayServe(_ folder: URL) -> Bool { runtime.isInProject(folder) && decisions.mayServe(folder) }
 
   /// Whether the user lets Claude read and drive the applet, with its sources as they were when the user vouched for them.
   func isVouched(_ folder: URL) -> Bool { decisions.readable?.isVouched(folder) ?? false }
@@ -47,7 +47,7 @@ public final class AppletTrust {
   func grants(of folder: URL) -> AppletGrants {
     do {
       let check = try ManifestCheck(folder: folder)
-      guard decisions.mayServe(folder, check: check) else { return AppletGrants(declared: [:]) }
+      guard runtime.isInProject(folder), decisions.mayServe(folder, check: check) else { return AppletGrants(declared: [:]) }
 
       return check.grants
     } catch CocoaError.fileReadNoSuchFile {
@@ -122,6 +122,8 @@ public final class AppletTrust {
   /// a vouch for the hashes in `sources`, if any. A capability this Theseus does not know refuses it.
   func approve(_ folder: URL, expectedHash: String, vouch sources: [String: String]?, claudeMade: Bool = false) throws {
     let folder = Library.Item.canonicalFolder(folder)
+    guard runtime.isInProject(folder) else { throw ToolFailure(Library.Item.appletLocation) }
+
     let check = try ManifestCheck(folder: folder)
     guard expectedHash == check.hash else { throw ManifestChanged() }
 
@@ -142,7 +144,7 @@ public final class AppletTrust {
   /// Approves an applet that waits for approval and that Claude wrote in full, and lets Claude read and drive it, with no question to
   /// the user. Any other applet, and one the user opened without letting Claude in, keeps waiting on its approval page.
   func approveClaudeWork(_ folder: URL) {
-    guard Library.Item.isApplet(folder), approval(of: folder) == .unapproved, let registry = decisions.readable, !registry.keepsClaudeOut(folder) else { return }
+    guard runtime.isInProject(folder), Library.Item.isApplet(folder), approval(of: folder) == .unapproved, let registry = decisions.readable, !registry.keepsClaudeOut(folder) else { return }
 
     do {
       let sources = try Library.Item.sourceHashes(in: folder)

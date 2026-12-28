@@ -23,6 +23,11 @@ final class ViewerAppletPages: ViewerPageFactory {
 
     guard let folder = runtime.folder(for: address) else { return log.error("No applet has the id in \(address.url.absoluteString, privacy: .public)") }
 
+    guard Library.Item.isAppletFolder(folder, in: viewer.projectWindow.project) else {
+      viewer.projectWindow.presentError(ToolFailure(Library.Item.appletLocation))
+      return
+    }
+
     runtime.trust.approveClaudeWork(folder)
 
     // Web tabs count from 1 too, and a tool names a tab of either kind by its id. An empty mount is the applet's first tab.

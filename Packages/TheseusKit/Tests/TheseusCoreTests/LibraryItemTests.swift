@@ -27,6 +27,25 @@ import Testing
     return status
   }
 
+  @Test func appletsNeedTheirOwnProjectSubfolder() throws {
+    let project = FileManager.default.temporaryDirectory.appending(path: "AppletLocation-\(UUID().uuidString)")
+    let folder = project.appending(path: "applets/Pantry")
+    let elsewhere = project.appending(path: "Other")
+
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: project) } }
+
+    try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    let link = project.appending(path: "applets/Link")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: elsewhere)
+
+    #expect(Library.Item.isAppletFolder(folder, in: project))
+    #expect(!Library.Item.isAppletFolder(project, in: project))
+    #expect(!Library.Item.isAppletFolder(elsewhere, in: project))
+    #expect(!Library.Item.isAppletFolder(link, in: project))
+    #expect(!Library.Item.isAppletFolder(folder.appending(path: "Nested"), in: project))
+  }
+
   @Test func manifestIconRoundTrips() throws {
     let icon = Library.Item.Manifest.Icon(symbol: "carrot.fill", rendering: "palette", colors: ["white", "#FF9500"], gradient: true, variable: 0.4, variableMode: "draw", background: ["orange", "red"], scale: 1.1)
     let manifest = Library.Item.Manifest(name: "Pantry", icon: icon)

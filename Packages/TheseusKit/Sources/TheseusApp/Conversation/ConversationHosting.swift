@@ -68,6 +68,8 @@ extension ConversationController {
   /// Loads an applet and shows its first Viewer tab, returning the newest build's errors.
   @discardableResult
   func showApplet(_ folder: URL) async throws -> (loaded: LoadedApplet, errors: [CompilerDiagnostic]) {
+    guard Library.Item.isAppletFolder(folder, in: projectWindow.project) else { throw ToolFailure(Library.Item.appletLocation) }
+
     let runtime = services.applets
 
     // Showing an applet again after an edit restarts one that crashed.

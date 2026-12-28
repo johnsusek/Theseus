@@ -100,6 +100,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     savedFrame = isProject ? nil : SavedFrame(window, name: "Quick Conversation")
     super.init(window: window)
     context.controller = self
+    if isProject { services.applets.registerWindow(self) }
+
     navigator.onPresent = { [unowned self] in present($0) }
     navigator.onEmpty = { [unowned self] in newConversation(nil) }
 
@@ -648,7 +650,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     guard let current else { return }
 
     do {
-      let item = try services.library.open(folder, applet: Library.Item.isApplet(folder))
+      let item = try services.library.open(folder, applet: Library.Item.isApplet(folder), in: project)
       guard item.isApplet else { return current.showInViewer(.page(item.url.absoluteString)) }
 
       let runtime = services.applets

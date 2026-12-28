@@ -144,7 +144,15 @@ extension Library {
       Library.Item(folder: folder, manifest: try JSONDecoder().decode(Manifest.self, from: try manifestData(in: folder)))
     }
 
-    /// Reads the folder's manifest, or writes one named after the folder, leaving out what a manifest's name may not hold: `applet.json`
+    public static let appletLocation = "Move the applet into its own applets/<name>/ folder inside this project and open it there."
+
+  public static func isAppletFolder(_ folder: URL, in project: URL) -> Bool {
+    let resolved = canonicalFolder(folder)
+    let expected = canonicalFolder(project).appending(path: "applets", directoryHint: .isDirectory)
+    return resolved.deletingLastPathComponent().path == expected.path && !resolved.lastPathComponent.hasPrefix(".")
+  }
+
+  /// Reads the folder's manifest, or writes one named after the folder, leaving out what a manifest's name may not hold: `applet.json`
     /// for an applet, `artifact.json` for a web artifact, which needs an `index.html`.
     public static func adopt(_ folder: URL, applet: Bool) throws -> Library.Item {
       let file = folder.appending(path: applet ? appletManifest : artifactManifest)

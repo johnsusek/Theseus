@@ -10,8 +10,14 @@ public final class Library {
   private var byId: [String: URL] = [:]
 
   /// Registers a folder as an applet or a web artifact, writing its manifest when it has none.
-  public func open(_ folder: URL, applet: Bool) throws -> Library.Item {
-    register(try Library.Item.adopt(Library.Item.canonicalFolder(folder), applet: applet))
+  public func open(_ folder: URL, applet: Bool, in project: URL) throws -> Library.Item {
+    let canonical = Library.Item.canonicalFolder(folder)
+
+    if applet || Library.Item.isApplet(canonical) {
+      guard Library.Item.isAppletFolder(canonical, in: project) else { throw ToolFailure(Library.Item.appletLocation) }
+    }
+
+    return register(try Library.Item.adopt(canonical, applet: applet))
   }
 
   /// Registers an existing item without writing its manifest.
