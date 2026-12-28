@@ -90,6 +90,25 @@ import TheseusCore
     #expect((60...68).contains(white.count))
   }
 
+  @Test(arguments: ["circle.fill", "square.fill", "plus"], [28, 32, 128])
+  func theGlyphIsCentered(symbol: String, pixels: Int) throws {
+    let black = AppletColor.rgb(red: 0, green: 0, blue: 0)
+    let bitmap = NSBitmapImageRep(cgImage: try AppletIcon.tile(.tile(.init(symbol: symbol, background: [black, black])), pixels: pixels))
+    var (sum, sumX, sumY) = (0.0, 0.0, 0.0)
+
+    for row in 0..<pixels {
+      for column in 0..<pixels {
+        let value = bitmap.colorAt(x: column, y: row)?.redComponent ?? 0
+        sum += value
+        sumX += value * (Double(column) + 0.5)
+        sumY += value * (Double(row) + 0.5)
+      }
+    }
+
+    #expect(abs(sumX / sum - Double(pixels) / 2) < 0.25)
+    #expect(abs(sumY / sum - Double(pixels) / 2) < 0.25)
+  }
+
   @Test func aDrawnVariableValueKeepsTheFullGlyphsBounds() {
     let full = AppletIcon.ink(.init(symbol: "wifi"))
 

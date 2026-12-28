@@ -41,6 +41,7 @@ package enum AppletIcon {
   /// The symbol of an icon that names none.
   static let standardSymbol = "app.fill"
   static let scales = 0.5...1.5
+  private static let inkPointSize = 128.0
 
   @MainActor private static var images: [Key: NSImage] = [:]
   private static let inks = Mutex<[Tile: Ink]>([:])
@@ -222,7 +223,7 @@ package enum AppletIcon {
 
     if let known = inks.withLock({ $0[shape] }) { return known }
 
-    guard let image = symbolImage(shape, pointSize: 128) else { return whole }
+    guard let image = symbolImage(shape, pointSize: inkPointSize) else { return whole }
 
     let width = Int(image.size.width.rounded(.up))
     let height = Int(image.size.height.rounded(.up))
@@ -259,7 +260,12 @@ package enum AppletIcon {
   }
 
   private static func drawSymbol(_ tile: Tile, in rect: CGRect) {
-    guard let image = symbolImage(tile, pointSize: max(rect.height * 0.7, 8)), image.size.width > 0, image.size.height > 0 else { return }
+    guard let context = NSGraphicsContext.current?.cgContext, let image = symbolImage(tile, pointSize: inkPointSize), image.size.width > 0, image.size.height > 0 else { return }
+
+    // Drawn as a bitmap at the size its ink was measured: a small symbol's image is padded to whole points, which moves its ink, and
+    // a symbol drawn directly snaps to whole pixels.
+    var source = CGRect(x: 0, y: 0, width: image.size.width * 2, height: image.size.height * 2)
+    guard let glyph = image.cgImage(forProposedRect: &source, context: nil, hints: nil) else { return }
 
     let ink = ink(tile)
     let longer = max(image.size.width * ink.bounds.width, image.size.height * ink.bounds.height)
@@ -269,7 +275,8 @@ package enum AppletIcon {
     let fitted = min(reach * tile.scale, 0.96) * rect.width / longer
     let size = NSSize(width: image.size.width * fitted, height: image.size.height * fitted)
 
-    image.draw(in: NSRect(x: rect.midX - ink.bounds.midX * size.width, y: rect.midY - ink.bounds.midY * size.height, width: size.width, height: size.height))
+    context.interpolationQuality = .high
+    context.draw(glyph, in: CGRect(x: rect.midX - ink.bounds.midX * size.width, y: rect.midY - ink.bounds.midY * size.height, width: size.width, height: size.height))
   }
 
   /// The color in the light appearance, so an icon looks the same whatever the appearance when it is drawn.
