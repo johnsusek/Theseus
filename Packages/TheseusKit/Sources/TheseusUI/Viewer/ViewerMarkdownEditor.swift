@@ -43,8 +43,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       }
     }
 
-    /// Hands a link to the host, but leaves a plain `#anchor` to the engine, which scrolls to it. A `[[name]]` link is `name.md` beside
-    /// this file, as memory files link each other.
+    /// Hands a link to the host. A `[[name]]` link is `name.md` beside this file, as memory files link each other.
     private func follow(_ activation: MarkdownLinkActivation) -> Bool {
       let external = activation.modifierFlags.contains(.command)
 
@@ -52,8 +51,6 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
         onLink(SiblingWikiLinks.file(activation.destination, beside: documentId).absoluteString, external)
         return true
       }
-
-      if activation.destination.hasPrefix("#") && !external { return false }
 
       var destination = activation.destination
 

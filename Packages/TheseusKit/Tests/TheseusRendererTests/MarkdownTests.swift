@@ -90,6 +90,13 @@ struct MarkdownTests {
     #expect(link("file") != nil)
   }
 
+  @Test(arguments: ["Package.swift:12", "Package.swift:12:3", "Makefile:3", "App/Foo.swift:42", "my_file.swift:42"])
+  func aFileLinkWithALineStaysALink(path: String) {
+    let rendered = Markdown.paragraphs("[file](\(path))").joined(terminated: false)
+
+    #expect((rendered.attribute(.link, at: 0, effectiveRange: nil) as? URL)?.absoluteString == path)
+  }
+
   @Test func inlineStylesMapToAttributes() {
     let rendered = Markdown.paragraphs("Plain **bold** *italic* `code` ~~gone~~ [link](https://example.com)").joined(terminated: false)
     let string = rendered.string as NSString

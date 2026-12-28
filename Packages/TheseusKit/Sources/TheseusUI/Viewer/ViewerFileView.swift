@@ -58,6 +58,16 @@ extension ViewerQuickLookView: ViewerFileContent {
 
 extension ViewerPlaceholder: ViewerFileContent {}
 
+extension NSTextView {
+  /// Lays out the text up to `offset`. TextKit 2 estimates the height of text it has not laid out, and correcting it later moves
+  /// everything below.
+  func layOut(through offset: Int) {
+    guard let layout = textLayoutManager, let content = layout.textContentManager, let end = content.location(content.documentRange.location, offsetBy: offset), let above = NSTextRange(location: content.documentRange.location, end: end) else { return }
+
+    layout.ensureLayout(for: above)
+  }
+}
+
 extension NSScrollView {
   /// Insets the content for what covers the top, keeping a document that showed its start showing it.
   func setTopInset(_ inset: CGFloat) {
@@ -364,49 +374,60 @@ package final class ViewerFileView: NSView {
     shown = nil
   }
 
-  /// Scrolls to `place` once the text view has its size: a line is selected and centered, a Markdown heading anchor is left to the
-  /// engine, which puts the caret at its heading.
+  /// Scrolls `place` to the middle of the view: a line is selected, and the caret goes to a Markdown heading anchor.
   package func reveal(_ place: FilePlace) {
-    guard let textView = shown?.editingText else { return }
+    let url = url
 
-    switch place {
-    case .line(let line):
-      reveal(line: line, in: textView)
-    case .anchor(let anchor):
-      DispatchQueue.main.async {
-        if !textView.revealMarkdownAnchor(anchor) { NSSound.beep() }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.url == url else { return }
+
+      // A file that just opened has no size yet, and the Markdown editor makes its text view on its first layout.
+      window?.layoutIfNeeded()
+      guard let textView = shown?.editingText else { return }
+
+      switch place {
+      case .line(let line):
+        reveal(line: line, in: textView)
+      case .anchor(let anchor):
+        guard textView.revealMarkdownAnchor(anchor) else { return NSSound.beep() }
+
+        // The engine moves the caret on the next turn of the main queue.
+        DispatchQueue.main.async { Self.center(textView.selectedRange(), in: textView) }
       }
     }
   }
 
   private func reveal(line: Int, in textView: NSTextView) {
-    DispatchQueue.main.async {
-      let text = textView.string as NSString
-      var range = NSRange(location: 0, length: 0)
+    let text = textView.string as NSString
+    var range = NSRange(location: 0, length: 0)
 
-      for _ in 0..<line {
-        guard range.upperBound < text.length || range.upperBound == 0 else { break }
+    for _ in 0..<line {
+      guard range.upperBound < text.length || range.upperBound == 0 else { break }
 
-        range = text.lineRange(for: NSRange(location: range.upperBound, length: 0))
-      }
-
-      let content = text.substring(with: range).trimmingCharacters(in: .newlines) as NSString
-      let selection = NSRange(location: range.location, length: content.length)
-      textView.setSelectedRange(selection)
-      textView.scrollRangeToVisible(selection)
-
-      // `firstRect` answers in screen coordinates, so the line comes back into the text view's own to center it in the clip view.
-      if let scroll = textView.enclosingScrollView, let window = textView.window {
-        let screenRect = textView.firstRect(forCharacterRange: selection, actualRange: nil)
-        let rect = textView.convert(window.convertFromScreen(screenRect), from: nil)
-        let clip = scroll.contentView
-        let top = min(max(rect.midY - clip.bounds.height / 2, -scroll.contentInsets.top), max(textView.frame.height - clip.bounds.height, 0))
-        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: top))
-        scroll.reflectScrolledClipView(clip)
-      }
-
-      textView.showFindIndicator(for: selection)
+      range = text.lineRange(for: NSRange(location: range.upperBound, length: 0))
     }
+
+    let content = text.substring(with: range).trimmingCharacters(in: .newlines) as NSString
+    let selection = NSRange(location: range.location, length: content.length)
+    textView.setSelectedRange(selection)
+    Self.center(selection, in: textView)
+    textView.showFindIndicator(for: selection)
+  }
+
+  /// Scrolls the start of `range` to the middle of what the toolbar leaves uncovered, or as near as the text's ends allow.
+  private static func center(_ range: NSRange, in textView: NSTextView) {
+    textView.layOut(through: range.upperBound)
+    textView.scrollRangeToVisible(range)
+    guard let scroll = textView.enclosingScrollView, let window = textView.window else { return }
+
+    // `firstRect` answers in screen coordinates, so the line comes back into the text view's own.
+    let screenRect = textView.firstRect(forCharacterRange: range, actualRange: nil)
+    let rect = textView.convert(window.convertFromScreen(screenRect), from: nil)
+    let clip = scroll.contentView
+    let inset = scroll.contentInsets.top
+    let top = min(max(rect.midY - (clip.bounds.height + inset) / 2, -inset), max(textView.frame.height - clip.bounds.height, -inset))
+    clip.scroll(to: NSPoint(x: clip.bounds.minX, y: top))
+    scroll.reflectScrolledClipView(clip)
   }
 
   /// Reads a disk change into a clean draft. Local edits survive even if the path disappears.

@@ -237,6 +237,10 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
       let colors = text.utf8.count <= Self.largestHighlight ? await CodeHighlighter.editorRuns(text, language: language) : []
       guard !Task.isCancelled, !textView.hasMarkedText(), let storage = textView.textStorage else { return }
 
+      // The colors drop the layout, so a file opened at a line, whose selection is on screen, gets it back or the line would move.
+      let selection = textView.selectedRange()
+      let isRevealed = delay == .zero && selection.length > 0
+
       updatingStorage = true
       storage.beginEditing()
       storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: NSRange(location: 0, length: storage.length))
@@ -245,6 +249,8 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 
       storage.endEditing()
       updatingStorage = false
+
+      if isRevealed { textView.layOut(through: selection.upperBound) }
     }
   }
 }

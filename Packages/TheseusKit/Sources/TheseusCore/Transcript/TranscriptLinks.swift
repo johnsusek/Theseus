@@ -21,5 +21,8 @@ public let externalLinkSchemes: Set = ["http", "https", "mailto"]
 public func isAllowedLink(_ url: URL) -> Bool {
   guard let scheme = url.scheme?.lowercased() else { return true }
 
+  // `Package.swift:12` parses as a URL with the scheme `package.swift`.
+  if url.absoluteString.wholeMatch(of: /[^:\/]+:\d+(:\d+)?/) != nil { return true }
+
   return externalLinkSchemes.contains(scheme) || ["file", sessionLinkScheme, toggleScheme, turnLinkScheme, shellLinkScheme].contains(scheme)
 }

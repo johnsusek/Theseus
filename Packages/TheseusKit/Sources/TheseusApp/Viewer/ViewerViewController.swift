@@ -144,24 +144,17 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   func endSwipe() { content.endSwipe() }
 
   private func openFileLink(_ target: String, from source: URL, external: Bool) {
-    guard let link = URL(string: target) else { return NSSound.beep() }
-
     let resolved: ViewerLink
 
-    switch link.scheme?.lowercased() {
-    case "http", "https", "mailto":
-      resolved = .address(link)
-    case nil, "file":
-      if target.hasPrefix("#") {
-        guard external else { return NSSound.beep() }
+    if target.hasPrefix("#") {
+      guard external else { return content.file.reveal(.anchor(String(target.dropFirst()))) }
 
-        resolved = .file(source, place: nil)
-      } else {
-        guard let file = FilePaths.target(ofLink: link, in: source.deletingLastPathComponent()) else { return NSSound.beep() }
-
-        resolved = .file(file, place: FilePaths.place(ofLink: link))
-      }
-    default:
+      resolved = .file(source, place: nil)
+    } else if let file = FilePaths.target(ofLink: target, in: source.deletingLastPathComponent()) {
+      resolved = .file(file, place: FilePaths.place(ofLink: target))
+    } else if let address = URL(string: target) {
+      resolved = .address(address)
+    } else {
       return NSSound.beep()
     }
 
