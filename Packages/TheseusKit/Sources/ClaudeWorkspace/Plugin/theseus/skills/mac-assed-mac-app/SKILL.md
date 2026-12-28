@@ -37,6 +37,9 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - M6 Standard shortcuts work and are never reassigned: ⌘N O S W Q Z ⇧⌘Z A C X V F G H M, ⌘, and ⌃⌘F.
 - M7 (C) Open Recent in file-based apps.
 - M8 (C) Services work, including from context menus.
+- M9 Menus and pop-ups are grouped: separators between groups of related items, a header over each group in a long list, a checkmark on the current choice, and after a last separator the commands that manage the listed things (Edit Destinations…). An empty group shows a disabled placeholder (No Recent Searches).
+- M10 A command with variants is one button with a pull-down attached. Rarely used commands for a pane or an item go behind one ellipsis button at its trailing edge, as well as in the menu bar.
+- M11 (O) Buttons in sheets and popovers show their shortcut in the title (Add Time Entry ⌘↩).
 
 ## Keyboard
 - K1 Every action reachable by keyboard; Tab moves focus; Return and Esc hit default and cancel.
@@ -57,8 +60,6 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - S2 (C) Right-click on an unselected item draws a focus ring on that item, acts on that item, and does NOT change the selection. Right-click inside the selection acts on the whole selection.
 - S3 A focus ring shows which view takes keystrokes.
 - S4 (C) Hierarchies use an outline view: disclosure triangles in one list, with selection and keyboard behavior shared across levels.
-- S5 (C) A sidebar listing entries always has a filter field that matches on the title, and a sort/group pulldown. Pick the sort and group fields per content (date, name, kind, status, source); offer None as a group choice and an ascending/descending toggle. Persist the choice per window.
-- S6 (C) Editable details of the selection go in an inspector beside the content that follows the selection, not in a popover, which covers the content and closes on a click elsewhere.
 - S7 (C) Objects on a custom canvas behave like list rows: click selects, ⌘-click adds or removes, ⌘A selects all, arrows nudge, Delete removes, right-click opens the same menu as elsewhere, and selection is gray when the canvas is unfocused.
 - S8 (C) Commands that move or space several items keep items that belong together, such as a stack, in their arrangement.
 
@@ -66,6 +67,8 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - B1 (C) Work in progress, such as a timer, a download or playback, runs whatever is selected. It belongs to the app's model, never to a detail view that goes away with the selection, and starting another one never silently replaces it.
 - B2 (C) When people use the app while looking away from the screen (a timer, a recipe, a workout), its cues have sound: a warning early enough to act on before the deadline, and a different sound for each thing to do. Text on screen alone is not a cue.
 - B3 (C) A process with an end shows that it finished. It does not go back to its first step looking ready to start.
+- B4 (C) Running work shows on the item that runs: a state word, the elapsed time or amount, and Stop in place of Start. A busy row shows its progress in place of its usual value. Idle is drawn too, never left blank.
+- B5 (C) How far along a set of items is shows small and inline, with numbers: a fraction (1/4), a pie, or a thin bar with "61,475 of 75,000 words" under it.
 
 ## Look
 - L1 System controls, SF font, SF Symbols. Take the current system design from standard controls; never hard-code chrome, materials or corner radii.
@@ -75,15 +78,39 @@ Rule ids (M1, K2 and so on) are stable. Cite them in reviews.
 - L5 Lay out toolbar items per pane on purpose in split views; let users customize the toolbar.
 - L6 Static text worth copying (values, paths, errors) is selectable.
 - L7 Controls look the way the system draws them. When a request (often a screenshot or mockup) needs custom drawing or overrides a stock control's look, say so before building and offer the closest stock control; Apple's design wins over the request's particulars unless the user insists. Custom views that remain are shared components in one folder, built once and reused.
-- L8 Two to four choices are a segmented control; more are a pop-up button.
-- L9 Words cost. Labels are as short as stays clear. No eyebrow, footer or summary text, no subtitle restating the title, and no explanatory text unless asked.
-- L10 (C) Icon-only table columns, such as a status or an On switch, go first and are as narrow as their header.
+- L10 (C) Icon-only state columns, such as a status or an On switch, go first and are as narrow as their header. Row action buttons go last.
 - L11 Layout is declarative: sizing only as constraints and values set once on properties (init, class constants, enums), such as `minimumThickness`, `holdingPriority` or `preferredThicknessFraction`. No layout math in `viewDidAppear`, `viewWillAppear`, resize callbacks or per-frame code; when a layout seems to need code, say so before writing it. A drawing to scale is a custom SwiftUI `Layout` that places each item from its real measurements, with `onGeometryChange` only to convert drag distances.
+- L12 (C) Color beyond the system roles carries data and nothing else: a status dot, a tinted capsule for a tag or a code, a stripe for a label the user assigned, a chart series. One color means one thing throughout, and it always comes with text or a glyph. Text stays primary or secondary.
+- L13 (C) Empty is designed. An empty pane shows one gray line naming what is missing ("No Filter Selected"), a field with a computed default shows it as its placeholder ("Automatic"), and an empty drop target is a dashed outline with one line saying what to drop.
+
+## Panes
+- P1 (C) Each pane says what it shows, with a count or scope in secondary text ("297 rules", "7 of 1,119 records"): the window title and subtitle for the main pane, a header row for the others. A segmented control there switches views of the same subject (Content | Structure | DDL), and its segments may carry counts.
+- P2 (C) Selection and totals go in one line of small secondary text under the content ("1 of 37 selected", "433 words").
+- P3 (C) Add, Remove and an action menu sit in a bar under the list they act on, at its leading end, with Remove disabled while nothing is selected. View toggles and zoom go at the trailing end, and the P2 line shares the bar.
+- P4 (C) A sidebar lists fixed rows first (Today, Inbox), then groups under small gray headers. Each row is an icon, a one-line title and an optional trailing count. Folders disclose in place.
+- P5 (C) An inspector is a narrow pane beside the content: titled sections that collapse, small controls, paired fields two to a row (X and Y), and the unit inside or after each number field. A section with nothing to edit stays visible and disabled.
+- P6 Each side pane has its own Show / Hide command and button. A narrow window drops text labels and column headings first and keeps icons, values and controls.
+
+## Rows and data views
+- R1 (C) A row that needs more than a title has a leading icon or thumbnail, the title on line one, a secondary line under it (path, source, preview) and a trailing right-aligned value in secondary color (count, time, size).
+- R2 (C) A row's most frequent action sits on the row as a control: a switch, a Run button, a slider or a trailing ellipsis menu. It works without selecting the row first.
+- R3 (C) Table columns fit their values: numbers right-aligned with their unit in monospaced digits, code-like values (hashes, URLs, paths) monospaced, dates in one short format, empty cells a dimmed dash, the sorted column marked in its header, and spare width given to the title column.
+- R4 (C) Items that are pictures show as a grid of equal thumbnails with a caption under each, a ring on the selection, and a grid / list switch.
+- R5 (C) A diff has a line-number gutter with +, - or ~ marks, a tint across each changed line (green added, red removed) with a stronger tint on the changed words, unchanged runs folded into one row ("40 Unchanged Lines"), and a "Change 1 of 2" stepper.
+- R6 (C) A chart comes with a list of its values: the series color as a dot, the name, and the exact value right-aligned, largest first. The headline figure is a large number with a small gray caption.
+
+## Forms
+- F1 A form has labels right-aligned in one column, each ending in a colon, and controls on one shared leading edge. Groups are set apart by space or a hairline, not boxes. Checkbox labels use sentence case; buttons and pop-up items use title case.
+- F2 An option that depends on another sits indented under it and is disabled, not hidden, while its parent is off. A number or pop-up that completes a sentence sits inside it, with its unit after it (Prune log after [30] days).
+- F3 A slider shows its value as text with its unit at the trailing end, and labels at both ends when the directions need naming (Shorter / Longer).
+- F4 (C) In a rule editor each condition is a row of attribute pop-up, operator pop-up and value field, with - and + at its trailing edge, under a heading sentence that holds the All / Any pop-up. Nested groups indent. Show a live example of the result where there is one ("Example: item-2020-10-18.pdf").
 
 ## Dialogs and settings
 - D1 Alerts and confirmations are sheets on their window, with verb-labeled buttons (Delete, not OK), a destructive role where it applies, and Return/Esc wired.
 - D2 Settings apply instantly (no OK or Apply), live in UserDefaults, and use toolbar-tabbed panes when there is more than one group.
 - D3 Open and save go through the system panels; files live where the user puts them.
+- D4 In a sheet, Cancel and the default button sit at the bottom trailing edge, default last. Actions that don't dismiss it (Reset, Validate) and the help button sit at the bottom leading edge. A sheet that edits one thing starts with its name field.
+- D5 (C) A short pick or set on one item (a date, a tag, a color, one parameter) is a popover anchored to the item. A long list in it starts with a field that filters it, with the first match highlighted.
 
 ## System integration
 - I1 (C) Undo/Redo everywhere, with named actions (Undo Rename).
@@ -119,7 +146,11 @@ Assumes macOS 14 or later; check the project's deployment target before using a 
 | Commands follow the key window (M3) | `focusedSceneValue` with `@FocusedValue` / `@FocusedBinding`; `.disabled` when the value is nil |
 | Settings (M5, D2) | `Settings { TabView { } }`, `@AppStorage`, `SettingsLink` |
 | List behavior (K2, S1, S2) | `List` / `Table` with `selection:` and `contextMenu(forSelectionType:menu:primaryAction:)`, `.onDeleteCommand`, `.quickLookPreview`; `.onMoveCommand` for arrows in a custom container |
-| Sidebar filter, sort, group (S5) | `.searchable(text:placement: .sidebar)` filtering on title; a `Menu` with `Picker`s for Sort By and Group By in the sidebar's toolbar item; `Section` per group; `@SceneStorage` for the choices |
+| Sidebar rows (P4) | `List` with `Section`, `Label` and `.badge` |
+| Empty pane (L13) | `ContentUnavailableView` |
+| Table columns (R3) | `Table` with `sortOrder`, `.monospacedDigit()`, `.font(.body.monospaced())` |
+| Split button (M10) | `Menu` with `primaryAction` |
+| Forms (F1) | `Form` with `LabeledContent`, the default `.columns` style |
 | Hierarchies (S4) | `Table(_:children:)`, or `OutlineGroup` in `List`; NSOutlineView when those fall short |
 | Default and cancel (K1) | `.keyboardShortcut(.defaultAction)`, `.keyboardShortcut(.cancelAction)`, `.onExitCommand` |
 | Arrows while typing (K3) | AppKit only: a focused SwiftUI text field eats the arrows, so wrap NSSearchField and handle `moveUp:` / `moveDown:` in the delegate's `control(_:textView:doCommandBy:)` |
@@ -128,13 +159,13 @@ Assumes macOS 14 or later; check the project's deployment target before using a 
 | Quit on last window (W5) | free when `Window` is the only scene; otherwise `applicationShouldTerminateAfterLastWindowClosed` via `NSApplicationDelegateAdaptor` |
 | Toolbar (L5) | `.toolbar(id:)` with `ToolbarItem(id:)` |
 | Tooltips, selectable text (L3, L6) | `.help()`, `.textSelection(.enabled)` |
-| Few choices (L8) | `Picker` with `.pickerStyle(.segmented)` |
+| View switch (P1) | `Picker` with `.pickerStyle(.segmented)` |
 | Declarative sizing (L11) | `.frame(minWidth:idealWidth:maxWidth:)`, `.layoutPriority`, `Grid`, `ViewThatFits`; `NSSplitViewItem` properties in AppKit |
 | Alerts (D1) | `.alert` / `.confirmationDialog` with `Button(role: .destructive)`, `.dialogSuppressionToggle` |
 | File panels (D3) | `.fileImporter`, `.fileExporter` |
 | Undo (I1) | `@Environment(\.undoManager)`, `setActionName` |
 | Copy/paste, drag and drop (I2, I3) | `Transferable`, `.copyable`, `.pasteDestination`, `.draggable`, `.dropDestination`, `.onMove` |
-| Share, inspector (I4) | `ShareLink`, `.inspector(isPresented:)` |
+| Share (I4), inspector (P5) | `ShareLink`, `.inspector(isPresented:)`, `.controlSize(.small)` |
 | Sudden termination (I6) | `NSSupportsSuddenTermination` in Info.plist; `disableSuddenTermination()` around unsaved work |
 
 - Prefer List / Table: they give the system selection states and the context-menu ring for free.
@@ -214,9 +245,9 @@ If `$dir/window` stays empty, read `$dir/log`.
 - Use real system containers: `NavigationSplitView`, `Table`, `List`, `Form`, `.toolbar`, `.inspector`, `.commands`.
 - Visible controls work against the hardcoded data: search filters, selection drives the detail pane, a sidebar choice changes the list. Actions that would write data stay stubs.
 - Don't name a type `Task`; it shadows Swift Concurrency.
-- Required in every sketch: all Tells; M1, M2, M3, M4, M6; K1, K2; S1, S2, S3; L1, L2, L3, L5, L6, L8, L9, L10, L11; D1; W3.
-- Required when the sketch shows that surface: M5 for Settings, W2 for documents or multiple windows, S6 for details of a selection, S7 for a canvas, I3 and I4 when the UI implies dragging, sharing or previewing.
-- Skipped: W1 (the template pins the window on purpose), M7, M8, K3, K4, K5, S8, D2, D3, I1, I2, I5, I6, I7, E1, B1, B2, B3, and the trial by a user.
+- Required in every sketch: all Tells; M1, M2, M3, M4, M6, M9; K1, K2; S1, S2, S3; L1, L2, L3, L5, L6, L10, L11, L13; D1; W3.
+- Required when the sketch shows that surface: M5 for Settings, W2 for documents or multiple windows, the P, R and F rules for the panes, rows and forms it shows, D4 and D5 for sheets and popovers, S7 for a canvas, I3 and I4 when the UI implies dragging, sharing or previewing.
+- Skipped: W1 (the template pins the window on purpose), M7, M8, M11, K3, K4, K5, S8, D2, D3, I1, I2, I5, I6, I7, E1, B1, B2, B3, B4, B5, and the trial by a user.
 - When the user is choosing between layouts, put the alternatives in one sketch behind a toolbar `Picker` plus View menu items on ⌘1, ⌘2 and so on.
 
 ### Limits
