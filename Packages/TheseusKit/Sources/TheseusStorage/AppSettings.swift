@@ -30,6 +30,8 @@ public struct AppSettings {
     case projectsLibraryOrder
     /// The project windows' `SavedWindows`, as JSON.
     case windows
+    /// The values last given to each project's tasks, by project path, task and variable, as JSON.
+    case taskValues
 
     var name: String {
       switch self {
@@ -47,10 +49,11 @@ public struct AppSettings {
       case .projectsStyle: "ProjectsStyle"
       case .projectsLibraryOrder: "ProjectsLibraryOrder"
       case .windows: "Windows"
+      case .taskValues: "TaskValues"
       }
     }
 
-    var isJSON: Bool { [.projectsStyle, .projectsLibraryOrder, .windows].contains(self) }
+    var isJSON: Bool { [.projectsStyle, .projectsLibraryOrder, .windows, .taskValues].contains(self) }
   }
 
   /// The settings in the standard UserDefaults.

@@ -38,7 +38,8 @@ public final class PreviewServers {
 
   private enum Launch {
     case server(LaunchFiles.Configuration, URL)
-    case task(VSCodeTask)
+    /// A task with its values filled in, and as its log shows it.
+    case task(VSCodeTask, logged: VSCodeTask)
   }
 
   /// What a project's launch.json offers: its configurations, or why it cannot be read.
@@ -202,12 +203,12 @@ public final class PreviewServers {
     try await start(.server(name), in: folder, approve: approve)
   }
 
-  /// Starts the named task and returns once it runs.
-  public func runTask(_ name: String, in folder: URL) async throws -> Run {
-    try await start(.task(name), in: folder, approve: nil)
+  /// Starts the named task with a value for each of its variables, by key, and returns once it runs.
+  public func runTask(_ name: String, in folder: URL, values: [String: String] = [:]) async throws -> Run {
+    try await start(.task(name), in: folder, values: values, approve: nil)
   }
 
-  private func start(_ job: JobID, in folder: URL, approve: Approval?) async throws -> Run {
+  private func start(_ job: JobID, in folder: URL, values: [String: String] = [:], approve: Approval?) async throws -> Run {
     let project = folder.standardizedFileURL
     let key = StartKey(project: project, job: job)
 
@@ -245,7 +246,7 @@ public final class PreviewServers {
         throw ToolFailure("tasks.json has no task named \(name). It has: \(tasks.map(\.name).joined(separator: ", ")).")
       }
 
-      launch = .task(task)
+      launch = .task(try task.filled(with: values, in: project), logged: try task.masked(with: values, in: project))
     }
 
     let startup = Task { try await start(launch, job: job, in: project, approve: approve) }
@@ -317,10 +318,10 @@ public final class PreviewServers {
         }
 
         try await waitForAnswer(server, at: address, followsOutput: followsOutput)
-      case .task(let task):
+      case .task(let task, let logged):
         let directory = task.directory(in: project)
-        let command = try prepareLog(for: server, command: task.command, in: directory)
-        try await spawn(command, in: directory, environment: task.env ?? [:], for: server)
+        _ = try prepareLog(for: server, command: logged.command, in: logged.directory(in: project))
+        try await spawn(task.command, in: directory, environment: task.env ?? [:], for: server)
       }
     } catch is CancellationError {
       stop(server)

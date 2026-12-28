@@ -38,7 +38,7 @@ struct AppSettingsTests {
     #expect(settings.read(key) == 7)
   }
 
-  @Test(arguments: [(AppSettings.Key.projectsStyle, "ProjectsStyle"), (.projectsLibraryOrder, "ProjectsLibraryOrder"), (.windows, "Windows")])
+  @Test(arguments: [(AppSettings.Key.projectsStyle, "ProjectsStyle"), (.projectsLibraryOrder, "ProjectsLibraryOrder"), (.windows, "Windows"), (.taskValues, "TaskValues")])
   func aJSONKeyKeepsItsNameAndEncoding(key: AppSettings.Key, name: String) throws {
     #expect(settings.read(key) as Style? == nil)
 

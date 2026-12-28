@@ -95,7 +95,8 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
   }
 
   /// A server opens its page and a task opens its log. A start failure opens the log or, if no run was created, a sheet.
-  private func start(_ job: PreviewServers.JobID) async {
+  /// A task asks for its values first, unless `values` has them.
+  private func start(_ job: PreviewServers.JobID, values: [String: String]? = nil) async {
     guard let project else { return }
 
     // A start already in progress is shared.
@@ -106,7 +107,14 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
       switch job {
       case .server(let name): run = try await runner.start(name, in: project)
-      case .task(let name): run = try await runner.runTask(name, in: project)
+      case .task(let name):
+        var values = values
+
+        if values == nil { values = try await askTaskValues(name, in: project, on: window) }
+
+        guard let values else { return }
+
+        run = try await runner.runTask(name, in: project, values: values)
       }
 
       guard self.project == project else { return }
@@ -157,11 +165,24 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
     guard let server = run(sender) else { return }
 
     Task {
+      var values: [String: String]?
+
+      // Asked before the stop, so Cancel leaves the task running.
+      if server.job.isTask {
+        do {
+          values = try await askTaskValues(server.name, in: server.project, on: window)
+        } catch {
+          return await report(String(localized: .serverStartFailed(server: server.name)), error.localizedDescription)
+        }
+
+        guard values != nil else { return }
+      }
+
       runner.stop(server)
       await runner.wait(for: server, limit: .seconds(10))
       guard project == server.project else { return }
 
-      await start(server.job)
+      await start(server.job, values: values)
     }
   }
 

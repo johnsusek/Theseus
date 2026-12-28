@@ -261,6 +261,7 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 - ``PreviewServers``
 - ``LaunchFiles``
 - ``VSCodeTask``
+- ``TaskVariable``
 - ``ServerActivity``
 - ``ServerLog``
 - ``ProcessMark``

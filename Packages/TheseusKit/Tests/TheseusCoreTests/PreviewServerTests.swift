@@ -197,6 +197,22 @@ import TheseusCore
     await #expect(throws: ToolFailure.self) { try await runner.start("ok", in: folder) }
   }
 
+  @Test func aTaskRunsWithItsValuesAndLogsNoPassword() async throws {
+    let folder = try tasksProject(#"""
+      {"tasks": [{"label": "greet", "type": "shell", "command": "test ${input:token} = secret && echo", "args": ["hello ${name}"]}],
+       "inputs": [{"id": "token", "type": "promptString", "password": true}]}
+      """#)
+    let runner = PreviewServers(records: records())
+    await #expect(throws: ToolFailure.self) { try await runner.runTask("greet", in: folder) }
+    #expect(runner.runs.isEmpty)
+
+    let run = try await runner.runTask("greet", in: folder, values: ["name": "Ann  Lee", "input:token": "secret"])
+    await runner.wait(for: run, limit: .seconds(10))
+    #expect(run.succeeded)
+    #expect(await ServerLog(run.log).tail(lines: 1, onlyErrors: false, search: nil) == "hello Ann  Lee")
+    #expect(run.commandLine?.contains("••••") == true && run.commandLine?.contains("secret = secret") == false)
+  }
+
   @Test func serverAndTaskWithSameNameCanStartConcurrently() async throws {
     let port = try #require(PreviewServers.freePort())
     let folder = try project("""

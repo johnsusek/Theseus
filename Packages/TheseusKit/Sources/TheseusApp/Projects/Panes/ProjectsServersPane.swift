@@ -133,15 +133,24 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane,SearchableSe
     if !server.entry.isRunning { start(server) }
   }
 
-  /// A start that fails once it has a run says why in that run's output; one that fails before gets a sheet.
-  private func start(_ server: ProjectsServer) {
+  /// A start that fails once it has a run says why in that run's output; one that fails before gets a sheet. A task asks for its
+  /// values first, and `running`, the run a restart replaces, stops only once they are given.
+  private func start(_ server: ProjectsServer, replacing running: PreviewServers.Run? = nil) {
     let previous = latestRun(server)
 
     Task {
       do {
+        let values = server.job.isTask ? try await askTaskValues(server.name, in: server.project, on: view.window) : [:]
+        guard let values else { return }
+
+        if let running {
+          runner.stop(running)
+          await runner.wait(for: running, limit: .seconds(10))
+        }
+
         switch server.job {
         case .server(let name): _ = try await runner.start(name, in: server.project)
-        case .task(let name): _ = try await runner.runTask(name, in: server.project)
+        case .task(let name): _ = try await runner.runTask(name, in: server.project, values: values)
         }
       } catch {
         guard latestRun(server) === previous, let window = view.window else { return }
@@ -182,11 +191,7 @@ final class ProjectsServersPane: NSSplitViewController, SectionPane,SearchableSe
   @objc private func restartServer(_ sender: NSMenuItem) {
     guard let server = server(sender), let run = latestRun(server) else { return }
 
-    Task {
-      runner.stop(run)
-      await runner.wait(for: run, limit: .seconds(10))
-      start(server)
-    }
+    start(server, replacing: run)
   }
 
   @objc private func openServerPage(_ sender: NSMenuItem) {
