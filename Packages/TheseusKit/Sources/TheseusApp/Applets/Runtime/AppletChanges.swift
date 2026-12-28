@@ -8,9 +8,6 @@ import TheseusCore
 /// confined to the applet's folder changes its code, and the save rebuilds it.
 @MainActor
 final class AppletChanges {
-  /// The largest file sent, in bytes.
-  static let sentFileLimit = 1 << 20
-
   private static let editPrompt = """
     You edit a Theseus applet in the working directory: SwiftUI files that import SwiftUI and TheseusAppletKit, one declaring \
     `struct Main: Applet` whose body lists `ViewerTab` mounts, with Codable data in JSON files in the folder's \
@@ -38,14 +35,6 @@ final class AppletChanges {
 
     let grants = runtime.trust.grants(of: folder)
 
-    let material = try files.map { url in
-      let data = try Data(contentsOf: url)
-      guard data.count <= Self.sentFileLimit else { throw ToolFailure("\(url.lastPathComponent) is larger than 1 MB.") }
-      guard let contents = String(data: data, encoding: .utf8) else { throw ToolFailure("\(url.lastPathComponent) is not UTF-8 text.") }
-
-      return AppletConvert.Material(name: url.lastPathComponent, text: contents)
-    } + (text.isEmpty ? [] : [AppletConvert.Material(name: "text", text: text)])
-
     let snapshot = await Task.detached { ArtifactRoutes.dataFiles(in: folder) }.value
     let readFailures = snapshot.listingFailure.map { [$0] }
       ?? snapshot.failures.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
@@ -68,7 +57,10 @@ final class AppletChanges {
     let current = snapshot.files
     guard !current.isEmpty else { throw ToolFailure("The applet has no data files to fill.") }
 
-    let reply = try await AppletAsk.confined(try AppletConvert.prompt(instruction: instruction, material: material, data: current), systemPrompt: AppletConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
+    let prompt = try await AppletConvert.prompt(instruction: instruction, files: files, text: text, data: current)
+    guard runtime.loadedApplet(at: folder.path) === loaded, runtime.trust.mayServe(folder) else { throw ToolFailure("The applet is not running.") }
+
+    let reply = try await AppletAsk.confined(prompt, systemPrompt: AppletConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
     guard runtime.loadedApplet(at: folder.path) === loaded else { throw ToolFailure("This applet was removed.") }
     try runtime.trust.requireActive(loaded)
     guard runtime.trust.grants(of: folder) == grants else { throw ToolFailure("The applet's grant changed while the send was running.") }

@@ -14,34 +14,54 @@ public enum AppletConvert {
   /// The most UTF-8 bytes of text sent into one Convert turn.
   public static let promptLimit = 400_000
 
-  /// One piece of text to convert, such as a file's contents.
-  public struct Material: Sendable {
-    /// The heading the text goes under in the prompt, such as a file name.
-    public let name: String
-    /// The text itself.
-    public let text: String
+  /// Reserve the instruction, data and separators before reading any supplied file.
+  @concurrent public static func prompt(instruction: String, files: [URL], text: String, data: [String: Data]) async throws -> String {
+    let tooLarge = ToolFailure("The files, text and the applet's data come to more than \(promptLimit) bytes.")
+    var remaining = promptLimit
 
-    /// Makes a piece of material.
-    public init(name: String, text: String) {
-      self.name = name
-      self.text = text
+    func append(_ value: String, to part: inout String) throws {
+      guard value.utf8.count <= remaining else { throw tooLarge }
+
+      remaining -= value.utf8.count
+      part += value
     }
-  }
 
-  /// The turn's message: the instruction, then each piece of material, then each current data file by name. Throws when it passes
-  /// ``promptLimit`` bytes.
-  public static func prompt(instruction: String, material: [Material], data: [String: Data]) throws -> String {
-    var prompt = "Instruction:\n\(instruction)\n\nMaterial:\n"
+    var prompt = ""
+    var tail = ""
+    try append("Instruction:\n", to: &prompt)
+    try append(instruction, to: &prompt)
+    try append("\n\nMaterial:\n", to: &prompt)
 
-    for item in material { prompt += "--- \(item.name) ---\n\(item.text)\n" }
+    if !text.isEmpty {
+      try append("--- text ---\n", to: &tail)
+      try append(text, to: &tail)
+      try append("\n", to: &tail)
+    }
 
-    prompt += "\nCurrent data files:\n"
+    try append("\nCurrent data files:\n", to: &tail)
 
-    for name in data.keys.sorted() { prompt += "--- \(name) ---\n\(String(decoding: data[name] ?? Data(), as: UTF8.self))\n" }
+    for name in data.keys.sorted() {
+      try append("--- \(name) ---\n", to: &tail)
+      guard let bytes = data[name], bytes.count <= remaining else { throw tooLarge }
 
-    guard prompt.utf8.count <= promptLimit else { throw ToolFailure("The files, text and the applet's data come to more than \(promptLimit) bytes.") }
+      try append(String(decoding: bytes, as: UTF8.self), to: &tail)
+      try append("\n", to: &tail)
+    }
 
-    return prompt
+    for url in files {
+      try Task.checkCancellation()
+      let name = url.lastPathComponent
+      try append("--- \(name) ---\n", to: &prompt)
+      guard remaining > 0 else { throw tooLarge }
+
+      let bytes = try PickedFile.readBytes(url, limit: remaining - 1, tooLarge: tooLarge)
+      guard let value = String(data: bytes, encoding: .utf8) else { throw ToolFailure("\(name) is not UTF-8 text.") }
+
+      try append(value, to: &prompt)
+      try append("\n", to: &prompt)
+    }
+
+    return prompt + tail
   }
 
   /// The new contents of each data file the reply changes. The reply must be one JSON object, optionally in a code fence, naming only
