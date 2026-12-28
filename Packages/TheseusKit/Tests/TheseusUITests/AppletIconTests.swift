@@ -86,8 +86,8 @@ import TheseusCore
     let bitmap = NSBitmapImageRep(cgImage: image)
     let white = (10..<90).filter { column in (10..<90).contains { row in (bitmap.colorAt(x: column, y: row)?.blueComponent ?? 0) > 0.97 && (bitmap.colorAt(x: column, y: row)?.redComponent ?? 0) > 0.97 } }
 
-    // The tile is 80 pixels wide; a sparse glyph's longer side reaches about 80% of it.
-    #expect((60...68).contains(white.count))
+    // The tile is 80 pixels wide; the glyph's longer side reaches about three quarters of it.
+    #expect((56...64).contains(white.count))
   }
 
   @Test(arguments: ["circle.fill", "square.fill", "plus"], [28, 32, 128])
@@ -107,12 +107,6 @@ import TheseusCore
 
     #expect(abs(sumX / sum - Double(pixels) / 2) < 0.25)
     #expect(abs(sumY / sum - Double(pixels) / 2) < 0.25)
-  }
-
-  @Test func aDrawnVariableValueKeepsTheFullGlyphsBounds() {
-    let full = AppletIcon.ink(.init(symbol: "wifi"))
-
-    #expect(AppletIcon.ink(.init(symbol: "wifi", variable: 0.1, variableMode: .draw)) == full)
   }
 
   @Test func aLightTileGetsDarkInk() throws {

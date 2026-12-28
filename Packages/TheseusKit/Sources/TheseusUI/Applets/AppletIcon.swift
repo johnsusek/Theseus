@@ -1,5 +1,4 @@
 import AppKit
-import Synchronization
 import TheseusCore
 
 /// An applet's icon: a rounded tile with an SF Symbol on it, as the manifest's `icon` describes, or the gray template with a dashed
@@ -41,16 +40,8 @@ package enum AppletIcon {
   /// The symbol of an icon that names none.
   static let standardSymbol = "app.fill"
   static let scales = 0.5...1.5
-  private static let inkPointSize = 128.0
 
   @MainActor private static var images: [Key: NSImage] = [:]
-  private static let inks = Mutex<[Tile: Ink]>([:])
-
-  /// Where a symbol's ink sits in its image, as fractions of the image, and how much of that box the ink covers.
-  struct Ink: Equatable, Sendable {
-    var bounds: CGRect
-    var coverage: Double
-  }
 
   /// The look the manifest asks for, and what is wrong with its icon, which then gives the template.
   package static func look(for manifest: Library.Item.Manifest) -> (look: Look, problems: [String]) {
@@ -146,7 +137,7 @@ package enum AppletIcon {
   }
 
   static func tile(_ look: Look, pixels: Int) throws -> CGImage {
-    guard let context = bitmap(width: pixels, height: pixels) else { throw ToolFailure("The icon could not be drawn at \(pixels) pixels.") }
+    guard let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ToolFailure("The icon could not be drawn at \(pixels) pixels.") }
 
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
@@ -156,10 +147,6 @@ package enum AppletIcon {
     guard let image = context.makeImage() else { throw ToolFailure("The icon could not be drawn at \(pixels) pixels.") }
 
     return image
-  }
-
-  private static func bitmap(width: Int, height: Int) -> CGContext? {
-    CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
   }
 
   /// Draws the icon into the current graphics context, filling `canvas`.
@@ -215,68 +202,19 @@ package enum AppletIcon {
     return image?.withSymbolConfiguration(configuration)
   }
 
-  /// The symbol's ink, so the glyph is fitted and centered by what shows rather than by the image's padding. The whole symbol is
-  /// measured, without its variable value, so a glyph whose `draw` mode leaves parts out keeps the size and place of the full glyph.
-  static func ink(_ tile: Tile) -> Ink {
-    let whole = Ink(bounds: CGRect(x: 0, y: 0, width: 1, height: 1), coverage: 0.5)
-    let shape = Tile(symbol: tile.symbol, rendering: tile.rendering)
-
-    if let known = inks.withLock({ $0[shape] }) { return known }
-
-    guard let image = symbolImage(shape, pointSize: inkPointSize) else { return whole }
-
-    let width = Int(image.size.width.rounded(.up))
-    let height = Int(image.size.height.rounded(.up))
-    guard width > 0, height > 0, let context = bitmap(width: width, height: height) else { return whole }
-
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-    image.draw(in: NSRect(x: 0, y: 0, width: width, height: height))
-    NSGraphicsContext.restoreGraphicsState()
-    guard let data = context.data else { return whole }
-
-    let bytes = data.bindMemory(to: UInt8.self, capacity: context.bytesPerRow * height)
-    var (minX, minY, maxX, maxY) = (width, height, -1, -1)
-    var inked = 0
-
-    for row in 0..<height {
-      for column in 0..<width where bytes[row * context.bytesPerRow + column * 4 + 3] > 12 {
-        inked += 1
-        minX = min(minX, column)
-        maxX = max(maxX, column)
-        minY = min(minY, row)
-        maxY = max(maxY, row)
-      }
-    }
-
-    guard maxX >= minX else { return whole }
-
-    // The bitmap's first row is the image's top.
-    let bounds = CGRect(x: Double(minX) / Double(width), y: Double(height - 1 - maxY) / Double(height), width: Double(maxX - minX + 1) / Double(width), height: Double(maxY - minY + 1) / Double(height))
-    let ink = Ink(bounds: bounds, coverage: Double(inked) / Double((maxX - minX + 1) * (maxY - minY + 1)))
-
-    inks.withLock { $0[shape] = ink }
-    return ink
-  }
-
   private static func drawSymbol(_ tile: Tile, in rect: CGRect) {
-    guard let context = NSGraphicsContext.current?.cgContext, let image = symbolImage(tile, pointSize: inkPointSize), image.size.width > 0, image.size.height > 0 else { return }
+    guard let context = NSGraphicsContext.current?.cgContext, let image = symbolImage(tile, pointSize: 128), image.size.width > 0, image.size.height > 0 else { return }
 
-    // Drawn as a bitmap at the size its ink was measured: a small symbol's image is padded to whole points, which moves its ink, and
-    // a symbol drawn directly snaps to whole pixels.
+    // A large symbol scaled down as a bitmap, because AppKit rounds a small symbol's size and place to whole points and pixels.
     var source = CGRect(x: 0, y: 0, width: image.size.width * 2, height: image.size.height * 2)
     guard let glyph = image.cgImage(forProposedRect: &source, context: nil, hints: nil) else { return }
 
-    let ink = ink(tile)
-    let longer = max(image.size.width * ink.bounds.width, image.size.height * ink.bounds.height)
-    // A sparse glyph such as a diagonal hammer reaches 80% of the tile, as stock glyph icons do; a solid one such as a heart fills
-    // most of its box and stops at 68%, so both carry the same weight.
-    let reach = min(max(0.8 - (ink.coverage - 0.35) * 0.3, 0.68), 0.8)
-    let fitted = min(reach * tile.scale, 0.96) * rect.width / longer
+    // The image has some padding, so at 0.9 of the tile the glyph itself reaches about three quarters of it.
+    let fitted = min(0.9 * tile.scale, 1.1) * rect.width / max(image.size.width, image.size.height)
     let size = NSSize(width: image.size.width * fitted, height: image.size.height * fitted)
 
     context.interpolationQuality = .high
-    context.draw(glyph, in: CGRect(x: rect.midX - ink.bounds.midX * size.width, y: rect.midY - ink.bounds.midY * size.height, width: size.width, height: size.height))
+    context.draw(glyph, in: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
   }
 
   /// The color in the light appearance, so an icon looks the same whatever the appearance when it is drawn.
