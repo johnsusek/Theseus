@@ -228,7 +228,7 @@ package final class TranscriptAttachments: AttachmentSource {
     return ViewAttachment(size: NSSize(width: max(ceil(size.width), 18), height: max(ceil(size.height), 14))) { MarkView(mark) }
   }
 
-  package func clock(since: Date, chevron: Bool?) -> NSTextAttachment { ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
+  package func clock(since: Date, chevron: Bool?) -> NSTextAttachment { ViewAttachment(size: ClockView.size, descent: ClockView.descent) { ClockView(since: since, chevron: chevron) } }
 
   package func thumbnail(_ thumbnail: Thumbnail, size: NSSize) -> NSTextAttachment {
     ViewAttachment(size: size) { [unowned self] in

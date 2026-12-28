@@ -23,11 +23,13 @@ extension CardContent {
 final class ViewAttachment: NSTextAttachment {
   private let makeView: @MainActor () -> NSView
   private let size: NSSize?
+  private let descent: CGFloat
 
-  /// `size` fixes the view's size, a little under the baseline. Without it the view is a card.
-  init(size: NSSize? = nil, makeView: @escaping @MainActor () -> NSView) {
+  /// `size` fixes the view's size, and `descent` how far it reaches under the baseline. Without a size the view is a card.
+  init(size: NSSize? = nil, descent: CGFloat = 3, makeView: @escaping @MainActor () -> NSView) {
     self.makeView = makeView
     self.size = size
+    self.descent = descent
     super.init(data: nil, ofType: nil)
     // An attachment with no image draws a document icon under its view.
     image = NSImage(size: NSSize(width: 1, height: 1))
@@ -43,6 +45,7 @@ final class ViewAttachment: NSTextAttachment {
     let provider = Provider(textAttachment: self, parentView: parentView, textLayoutManager: textContainer?.textLayoutManager, location: location)
     provider.makeView = makeView
     provider.size = size
+    provider.descent = descent
     provider.tracksTextAttachmentViewBounds = true
     return provider
   }
@@ -51,6 +54,7 @@ final class ViewAttachment: NSTextAttachment {
   private final class Provider: NSTextAttachmentViewProvider {
     var makeView: @MainActor () -> NSView = { NSView() }
     var size: NSSize?
+    var descent: CGFloat = 0
 
     override func loadView() {
       let make = makeView
@@ -58,7 +62,7 @@ final class ViewAttachment: NSTextAttachment {
     }
 
     override func attachmentBounds(for attributes: [NSAttributedString.Key: Any], location: any NSTextLocation, textContainer: NSTextContainer?, proposedLineFragment: CGRect, position: CGPoint) -> CGRect {
-      if let size { return CGRect(x: 0, y: -3, width: size.width, height: size.height) }
+      if let size { return CGRect(x: 0, y: -descent, width: size.width, height: size.height) }
 
       let column = proposedLineFragment.width - position.x
       let card = Unchecked(value: view)
@@ -98,6 +102,8 @@ final class ClockView: NSTextField {
   static var font: NSFont { TranscriptStyle.digits }
   /// Room for "10h 59m" and a chevron, so the view keeps its size as the time grows.
   static var size: NSSize { NSSize(width: ceil(NSAttributedString(string: "10h 59m  ", attributes: [.font: font]).size().width) + 14, height: ceil(font.ascender - font.descender) - 1) }
+  /// How far the view reaches under its text's baseline. A text field draws its first baseline the rounded ascender below its top.
+  static var descent: CGFloat { size.height - font.ascender.rounded() }
 
   private let since: Date
   private let chevron: Bool?
