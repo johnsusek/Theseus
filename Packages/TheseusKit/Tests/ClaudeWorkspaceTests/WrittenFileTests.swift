@@ -22,7 +22,7 @@ struct WrittenFileTests {
     try Data("three two".utf8).write(to: file)
     #expect(edit.verify() != nil)
     #expect(WrittenFile(name: "Edit", input: ["file_path": .string(file.path)], directory: directory) == nil)
-    #expect(WrittenFile(name: "mcp__txt__tool", input: ["spec": .string("@@ write \(file.path)\nunknown")], directory: directory) == nil)
+    #expect(WrittenFile(name: "mcp__txt__search_read_edit_files", input: ["spec": .string("@@ write \(file.path)\nunknown")], directory: directory) == nil)
   }
 
   @Test func aRelativePathInAWorktreeNamesNoFile() {
