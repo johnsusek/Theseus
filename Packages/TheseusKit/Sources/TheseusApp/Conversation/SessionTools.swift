@@ -201,8 +201,8 @@ enum SessionTools {
     let conversation = try HostTools.conversation(for: session, services: services)
     guard let pane = ProjectWindowController.Pane(rawValue: try call.string("pane")) else { throw ToolFailure("No pane named \(try call.string("pane")).") }
 
-    conversation.projectWindow.setPane(pane, shown: shown, for: conversation)
-    let open = ProjectWindowController.Pane.allCases.filter { conversation.projectWindow.isShown($0, for: conversation) }.map(\.rawValue)
+    conversation.projectWindow.setPane(pane, shown: shown)
+    let open = ProjectWindowController.Pane.allCases.filter { conversation.projectWindow.isShown($0) }.map(\.rawValue)
     return "Open panes: \(open.isEmpty ? "none" : open.joined(separator: ", "))."
   }
 

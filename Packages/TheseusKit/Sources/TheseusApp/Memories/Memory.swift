@@ -9,13 +9,9 @@ struct Memory: Equatable {
   let summary: String
   let type: String
   let modified: Date
-  /// The conversation that wrote the memory, by session id.
-  let origin: String?
 
-  /// The types in the order Group By Type lists them; any other type groups as the last.
+  /// The types in the order the Memories section's type filter lists them.
   static let types = ["user", "feedback", "project", "reference"]
-
-  var symbol: String { Self.symbol(ofType: type) }
 
   static func symbol(ofType type: String) -> String {
     switch type {
@@ -73,6 +69,6 @@ struct Memory: Equatable {
       log.error("Could not read the memory's date \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 
-    return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["metadata.type"] ?? fields["type"] ?? "", modified: modified, origin: fields["metadata.originSessionId"] ?? fields["originSessionId"])
+    return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["metadata.type"] ?? fields["type"] ?? "", modified: modified)
   }
 }

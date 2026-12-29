@@ -25,7 +25,6 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
     get { conversation.folderId }
     set { conversation.folderId = newValue }
   }
-  var sending: Task<Void, Never>? { conversation.sending }
   var sent: [SentPrompt] { conversation.sent }
   package var edit: PromptEdit? { conversation.edit }
   package var rewinding: PromptEdit? { conversation.rewinding }
@@ -478,8 +477,7 @@ package final class ConversationController: NSObject, NSMenuItemValidation {
   }
 
   /// The running process's commands, or what the CLI last reported for the project before this conversation's process starts. The
-  /// process reports its loadable skills only with context usage, so until then the saved ones stand in. The prompt's slash menu and
-  /// the start screen's Commands panel both read it.
+  /// process reports its loadable skills only with context usage, so until then the saved ones stand in.
   private var commandSnapshot: SkillSnapshot {
     guard let live = session?.live, !live.commands.isEmpty else { return SkillSnapshot.load(for: project) ?? SkillSnapshot(loadable: [], commands: []) }
 

@@ -33,15 +33,8 @@ final class PoolRunner {
     self.host = host
   }
 
-  var isConnected: Bool { connection != nil }
-
   /// Nothing is sent while the runner is not running, which has no contexts then.
   func closeWindow(id: String) { connection?.post(.closeWindow(id: id)) }
-
-  /// Nothing is sent while the runner is not running; the next load carries the capabilities.
-  func setCapabilities(folder: URL, capabilities: Set<AppletCapability>) {
-    connection?.post(.setCapabilities(applet: Library.Item.id(for: folder), capabilities: capabilities.forRunner))
-  }
 
   /// Hands the applet the data files that changed. Nothing is sent while the runner is not running; the runtime sends every file
   /// before a build loads in the next one.

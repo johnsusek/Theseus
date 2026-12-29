@@ -1,7 +1,6 @@
 import AppKit
 import TheseusCore
 import TheseusStorage
-import TheseusUI
 
 /// With the sidebar detached: a window for each sidebar list, in place of the project windows' sidebar columns. They are app-wide and
 /// show the lists of the project window that was main last. Any other window becoming main, such as Projects or Settings, changes nothing;

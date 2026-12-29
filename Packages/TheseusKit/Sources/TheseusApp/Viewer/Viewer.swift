@@ -239,7 +239,7 @@ final class Viewer: NSObject {
     }
   }
 
-  func refreshPageMetadata(for id: String) {
+  func refreshPageMetadata() {
     viewController.strip.group = tabGroup
     save()
     refreshHome()

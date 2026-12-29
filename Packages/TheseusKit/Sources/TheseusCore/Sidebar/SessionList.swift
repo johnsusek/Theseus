@@ -31,30 +31,3 @@ public func updatedText(_ date: Date, now: Date, calendar: Calendar = .current) 
 
   return date.formatted(date: .numeric, time: .omitted)
 }
-
-/// Sessions grouped by the calendar day they were last active. Sessions of one day must be next to each other, as a sort by date leaves them.
-@MainActor
-public func sessionsByDay(_ sessions: [Session], calendar: Calendar = .current) -> [(day: Date, sessions: [Session])] {
-  var days: [(day: Date, sessions: [Session])] = []
-
-  for session in sessions {
-    let day = calendar.startOfDay(for: session.lastActive)
-
-    if days.last?.day == day {
-      days[days.count - 1].sessions.append(session)
-    } else {
-      days.append((day, [session]))
-    }
-  }
-
-  return days
-}
-
-/// "Today", "Yesterday", then "Monday, November 23, 2026".
-public func dayTitle(_ day: Date, now: Date, calendar: Calendar = .current) -> String {
-  if calendar.isDate(day, inSameDayAs: now) { return String(localized: .dateToday) }
-
-  if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) { return String(localized: .dateYesterday) }
-
-  return day.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
-}

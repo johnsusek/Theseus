@@ -534,7 +534,7 @@ public final class AppletRuntime {
       // An applet is listed before it has any Swift files.
       guard seen.insert(folder.path).inserted, Library.Item.isApplet(folder) else { return nil }
 
-      return AppletEntry(folder: folder, name: name(of: folder), state: state(of: folder))
+      return AppletEntry(folder: folder, state: state(of: folder))
     }
   }
 
@@ -732,7 +732,6 @@ struct AppletEntry: Identifiable {
   }
 
   let folder: URL
-  let name: String
   let state: State
 
   var id: String { folder.path }

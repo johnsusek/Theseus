@@ -1,17 +1,8 @@
 import AppKit
 
-/// Lasts as long as a sidebar list is shown, so observations it owns stop when the list hides, and runs what the list asked to run then.
+/// Lasts as long as a sidebar list is shown, so observations it owns stop when the list hides.
 @MainActor
-final class SidebarActivation {
-  private var ends: [@MainActor () -> Void] = []
-
-  /// Runs `end` once the list stops showing.
-  func onEnd(_ end: @escaping @MainActor () -> Void) { ends.append(end) }
-
-  isolated deinit {
-    for end in ends { end() }
-  }
-}
+final class SidebarActivation {}
 
 /// What a list's filter bar shows besides its text.
 struct FilterBarContent {

@@ -107,7 +107,7 @@ final class Runner {
     for context in contexts[applet, default: [:]].values { context.cancelTasks() }
   }
 
-  func setCapabilities(_ capabilities: Set<AppletCapability>, for applet: String) {
+  private func setCapabilities(_ capabilities: Set<AppletCapability>, for applet: String) {
     grants[applet] = capabilities
 
     for context in contexts[applet, default: [:]].values { context.capabilities = capabilities }
@@ -249,8 +249,6 @@ class RunnerService: NSObject, AppletRunnerProtocol, @unchecked Sendable {
       } catch {
         // The tab closed during the drag, and its targets with it.
       }
-    case .setCapabilities(let applet, let capabilities):
-      Runner.shared.setCapabilities(Set(capabilities), for: applet)
     }
   }
 }

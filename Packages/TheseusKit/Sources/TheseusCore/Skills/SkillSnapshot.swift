@@ -5,7 +5,7 @@ import TheseusStorage
 
 /// What the CLI last reported about a project's skills, saved so a window with no process running still lists them.
 public struct SkillSnapshot: Codable, Equatable, Sendable {
-  /// An `initialize` or `commands_changed` entry, trimmed to the fields the catalog uses.
+  /// An `initialize` or `commands_changed` entry, trimmed to the fields Theseus uses.
   public struct Command: Codable, Equatable, Sendable {
     /// The command's name, without the slash.
     public let name: String

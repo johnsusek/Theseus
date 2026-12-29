@@ -15,9 +15,6 @@ public struct TranscriptBuilder {
     }
   }
 
-  /// What of each turn the builder shows.
-  public let lens: TranscriptLens
-
   /// The next-step cards the user closed, which stay closed in the lens shown next.
   public var dismissed: Set<String> {
     get { turnBuilder.dismissed }
@@ -41,7 +38,6 @@ public struct TranscriptBuilder {
       turnBuilder = LensBuilder(lens, locale: locale, fileExists: fileExists)
     }
 
-    self.lens = lens
     self.calendar = calendar
   }
 

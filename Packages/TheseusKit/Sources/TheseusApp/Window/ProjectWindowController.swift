@@ -504,7 +504,7 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
     case viewer, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
   }
 
-  func isShown(_ pane: Pane, for conversation: ConversationController) -> Bool {
+  func isShown(_ pane: Pane) -> Bool {
     switch pane {
     case .viewer: viewer.isVisible
     case .bottomPanel: panel.isShown
@@ -516,8 +516,8 @@ public final class ProjectWindowController: NSWindowController, NSWindowDelegate
 
   /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files closes the sidebar, or
   /// closes the Files window.
-  func setPane(_ pane: Pane, shown: Bool, for conversation: ConversationController) {
-    guard isShown(pane, for: conversation) != shown else { return }
+  func setPane(_ pane: Pane, shown: Bool) {
+    guard isShown(pane) != shown else { return }
 
     switch pane {
     case .viewer: shown ? viewer.show() : viewer.hide()

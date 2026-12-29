@@ -23,7 +23,6 @@ private struct Invocable {
   let name: String
   let file: URL
   let text: String
-  let isCommand: Bool
 }
 
 /// One run of the checks, gathering problems as it reads.
@@ -288,14 +287,14 @@ private struct Examination {
       guard let text = DoctorChecks.text(of: file) else { return nil }
 
       let named = frontmatter(of: text)["name", default: ""]
-      return Invocable(name: named.isEmpty ? folder.lastPathComponent : named, file: file, text: text, isCommand: false)
+      return Invocable(name: named.isEmpty ? folder.lastPathComponent : named, file: file, text: text)
     }
 
     let commands = claude.appending(path: "commands")
 
     return skills + DoctorChecks.markdownFiles(under: commands).compactMap { path in
       let file = commands.appending(path: path)
-      return DoctorChecks.text(of: file).map { Invocable(name: String(path.dropLast(3)).replacing("/", with: ":"), file: file, text: $0, isCommand: true) }
+      return DoctorChecks.text(of: file).map { Invocable(name: String(path.dropLast(3)).replacing("/", with: ":"), file: file, text: $0) }
     }
   }
 

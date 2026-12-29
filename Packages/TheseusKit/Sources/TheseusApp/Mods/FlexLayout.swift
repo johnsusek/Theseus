@@ -47,7 +47,6 @@ struct FlexLayout: Layout {
   private struct Arrangement {
     var lines: [Line]
     var size: CGSize
-    var availableMain: CGFloat?
   }
 
   private func proposal(main: CGFloat?, cross: CGFloat?) -> ProposedViewSize { isRow ? ProposedViewSize(width: main, height: cross) : ProposedViewSize(width: cross, height: main) }
@@ -121,7 +120,7 @@ struct FlexLayout: Layout {
     let mainSize = fillsMain ? availableMain ?? contentMain : contentMain
     let size = isRow ? CGSize(width: mainSize, height: contentCross) : CGSize(width: contentCross, height: mainSize)
 
-    return Arrangement(lines: lines, size: size, availableMain: availableMain)
+    return Arrangement(lines: lines, size: size)
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { arrange(proposal, subviews).size }

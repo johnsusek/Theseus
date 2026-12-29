@@ -5015,72 +5015,6 @@
         }
       }
     },
-    "memories.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Memories"
-          }
-        }
-      }
-    },
-    "memories.grouping.date": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Date"
-          }
-        }
-      }
-    },
-    "memories.grouping.type": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type"
-          }
-        }
-      }
-    },
-    "memories.openConversation": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Conversation"
-          }
-        }
-      }
-    },
-    "memories.order.modified": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Date Modified"
-          }
-        }
-      }
-    },
-    "memories.order.name": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        }
-      }
-    },
     "memories.type.feedback": {
       "extractionState": "manual",
       "localizations": {
@@ -5941,39 +5875,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t Save Model Servers"
-          }
-        }
-      }
-    },
-    "memories.instructions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instructions"
-          }
-        }
-      }
-    },
-    "memories.noSession": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Running Conversation"
-          }
-        }
-      }
-    },
-    "memories.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "None"
           }
         }
       }

@@ -41,9 +41,6 @@ public struct ItemLink: Codable, Equatable, Sendable {
   /// A library item folder's link with the given title.
   public static func libraryItem(_ folder: URL, project: URL, title: String) -> ItemLink { ItemLink(.libraryItem, project: project, key: folder.path, title: title) }
 
-  /// A slash command's link, keyed by its full name and titled with the name after its last colon.
-  public static func command(_ skill: Skill, project: URL) -> ItemLink { ItemLink(.command, project: project, key: skill.name, title: skill.title) }
-
   private static func bookmark(_ path: String) -> Data? {
     do {
       return try URL(filePath: path).bookmarkData()

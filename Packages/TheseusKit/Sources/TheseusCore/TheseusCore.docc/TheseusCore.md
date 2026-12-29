@@ -193,11 +193,8 @@ TheseusCore holds what the app's windows show, worked out apart from AppKit and 
 ### Claude's Setup
 
 - ``ClaudeConfig``
-- ``Skill``
-- ``SkillCatalog``
 - ``SkillSnapshot``
 - ``SlashCompletion``
-- ``MemoryIndexRemoval``
 
 ### Doctor
 

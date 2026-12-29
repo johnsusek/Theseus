@@ -68,8 +68,8 @@ public enum SlashCompletion {
   ]
 
   /// The CLI's own commands whose name or an alias starts with what follows the slash, by name, those matched by name ahead of those
-  /// matched by an alias. Skills are left out, counted as the Skills list counts them: ones Claude can load, and ones the CLI didn't
-  /// build in. Names starting with `__` are the CLI's own plumbing. A name typed in full lists nothing, so Return sends it.
+  /// matched by an alias. Skills are left out: ones Claude can load, and ones the CLI didn't build in. Names starting
+  /// with `__` are the CLI's own plumbing. A name typed in full lists nothing, so Return sends it.
   public static func rows(for partial: String, in snapshot: SkillSnapshot) -> [Row] {
     let typed = partial.drop { $0 == "/" }.lowercased()
     let listed = listed(in: snapshot)
@@ -87,7 +87,7 @@ public enum SlashCompletion {
   }
 
   /// The CLI's own commands the menu can list: built in, not a skill, not plumbing and not hidden.
-  public static func listed(in snapshot: SkillSnapshot) -> [SkillSnapshot.Command] {
+  private static func listed(in snapshot: SkillSnapshot) -> [SkillSnapshot.Command] {
     let skills = Set(snapshot.loadable.map(\.name))
     return snapshot.commands.filter { $0.builtin && !skills.contains($0.name) && !$0.name.hasPrefix("__") && !hidden.contains($0.name) }
   }

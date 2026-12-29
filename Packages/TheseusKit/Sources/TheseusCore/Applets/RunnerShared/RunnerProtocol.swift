@@ -58,8 +58,6 @@ package enum RunnerPost: RunnerMessage {
   case closeWindow(id: String)
   /// The files dragged over a scene left it or were dropped.
   case endDrag(scene: String)
-  /// Replaces the capabilities of an applet the runner already loaded, as when the user approves a changed manifest.
-  case setCapabilities(applet: String, capabilities: [AppletCapability])
 }
 
 /// Loads a build of `applet`, the applet's id, and makes its `Main()`, with the capabilities it was granted. `drafts` are the

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Rebuilds Packages/TheseusKit/Sources/TheseusRenderer/Highlight from highlight.js's npm release: every grammar in one script, plus the themes the transcript and the markdown preview use.
+# Rebuilds Packages/TheseusKit/Sources/TheseusRenderer/Highlight from highlight.js's npm release: every grammar in one script, plus the light and dark themes code is colored with.
 set -euo pipefail
 
 root="${0:A:h:h}"
@@ -12,7 +12,7 @@ out="$root/Packages/TheseusKit/Sources/TheseusRenderer/Highlight"
 mkdir -p "$out"
 cat "$work/package/highlight.min.js" "$work/package/languages/"*.min.js >"$out/highlight.min.js"
 
-for theme in github github-dark atom-one-light atom-one-dark; do
+for theme in atom-one-light atom-one-dark; do
   cp "$work/package/styles/$theme.min.css" "$out/$theme.css"
 done
 

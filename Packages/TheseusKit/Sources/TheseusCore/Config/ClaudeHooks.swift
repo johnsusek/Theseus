@@ -9,8 +9,6 @@ extension ClaudeConfig {
     public let event: String
     /// Empty when the group has none, which matches every occurrence of the event.
     public let matcher: String
-    /// command, http, mcp_tool, prompt or agent.
-    public let type: String
     /// What the handler runs: a command and its arguments, an address, a server's tool or a prompt.
     public let command: String
     /// The scope of the settings file it is in.
@@ -57,6 +55,6 @@ extension ClaudeConfig {
 
     if !matcher.isEmpty { definition["matcher"] = matcher }
 
-    return Hook(event: event, matcher: matcher, type: type, command: command, scope: file.scope, project: file.project, file: file.url, definition: prettyJSON(definition), group: group, index: index)
+    return Hook(event: event, matcher: matcher, command: command, scope: file.scope, project: file.project, file: file.url, definition: prettyJSON(definition), group: group, index: index)
   }
 }

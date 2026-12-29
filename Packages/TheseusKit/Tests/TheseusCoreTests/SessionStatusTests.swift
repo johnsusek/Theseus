@@ -38,16 +38,6 @@ struct SessionStatusTests {
     #expect(listsSession(blank, archived: true))
   }
 
-  @Test func historyGroupsByDay() {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
-    // 2027-01-15 08:00 UTC, so 3 and 6 hours ago are today and 10 hours ago is yesterday.
-    let days = sessionsByDay(sessions([("a", 3 * 60), ("b", 6 * 60), ("c", 10 * 60), ("d", 40 * 60)]), calendar: calendar)
-
-    #expect(days.map { $0.sessions.map(\.id) } == [["a", "b"], ["c"], ["d"]])
-    #expect(days.map { dayTitle($0.day, now: now, calendar: calendar) }.prefix(2) == ["Today", "Yesterday"])
-  }
-
   @Test func failedLastTurnReadsAsFailed() throws {
     let all = sessions([("a", 10), ("b", 20)])
     all[1].transcript = try transcript([prompt("Go"), said("No"), ["type": "result", "subtype": "error_during_execution", "is_error": true, "num_turns": 1, "duration_ms": 10, "duration_api_ms": 4]])

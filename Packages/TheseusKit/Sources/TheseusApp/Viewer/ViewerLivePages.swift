@@ -128,7 +128,7 @@ final class ViewerLivePages: ViewerPageFactory {
   func pageMetadataChanged(_ page: LivePage) {
     guard viewer.pages.contains(page), remember(page) else { return }
 
-    viewer.refreshPageMetadata(for: page.itemId)
+    viewer.refreshPageMetadata()
   }
 
   func pageLoaded(_ page: LivePage, isFailure: Bool) {
@@ -172,7 +172,7 @@ final class ViewerLivePages: ViewerPageFactory {
     if moved {
       viewer.refresh()
     } else if metadataChanged {
-      viewer.refreshPageMetadata(for: page.itemId)
+      viewer.refreshPageMetadata()
     }
   }
 }

@@ -1,7 +1,6 @@
 import ClaudeWorkspace
 import ConversationKit
 import TheseusCore
-import TheseusUI
 
 /// Follows one conversation for its window's Viewer: tells the Viewer when the transcript changed, opens the files a SendUserFile call
 /// sends, lets the Viewer's mod tabs follow the conversation on screen, and frees the pages a turn's tools used when it ends.

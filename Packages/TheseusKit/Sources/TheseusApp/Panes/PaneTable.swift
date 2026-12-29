@@ -397,14 +397,6 @@ final class PaneTable<Row>: NSViewController, NSTableViewDataSource, NSTableView
     }
   }
 
-  /// Shows again the cells of the rows `changes` picks, in the columns with `columnIds`.
-  func reload(rowsWhere changes: (Row) -> Bool, columnIds: [String]) {
-    guard !showsIcons else { return showGrid() }
-
-    let indexes = IndexSet(rows.indices.filter { changes(rows[$0]) })
-    table.reloadData(forRowIndexes: indexes, columnIndexes: IndexSet(columnIds.map { table.column(withIdentifier: NSUserInterfaceItemIdentifier($0)) }.filter { $0 >= 0 }))
-  }
-
   @objc private func toggleClicked(_ sender: NSButton) {
     let row = table.row(for: sender)
 

@@ -34,7 +34,6 @@ extension NSToolbarItem.Identifier {
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .space, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .flexibleSpace, .library, .sidebarSeparator] + contentItems
-  private unowned let window: NSWindow
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar6")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -54,7 +53,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     self.context = context
     self.split = split
     self.host = host
-    self.window = window
     super.init()
     backMenu.delegate = self
     forwardMenu.delegate = self

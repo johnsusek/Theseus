@@ -8,8 +8,6 @@ public struct ClaudeWorktree: Sendable, Hashable {
   public let name: String
   /// The checked-out branch without `refs/heads/`, or nil for a detached HEAD.
   public let branch: String?
-  /// The commit hash the worktree has checked out.
-  public let head: String
   /// Claude locks a worktree with its session pid. The lock outlives the process.
   public let lockReason: String?
 
@@ -32,7 +30,7 @@ public struct ClaudeWorktree: Sendable, Hashable {
       }
 
       guard let path = fields["worktree"], let found = ClaudePaths.worktree(of: URL(filePath: path)) else { return nil }
-      return ClaudeWorktree(path: URL(filePath: path), name: found.name, branch: fields["branch"]?.replacingOccurrences(of: "refs/heads/", with: ""), head: fields["HEAD"] ?? "", lockReason: fields["locked"])
+      return ClaudeWorktree(path: URL(filePath: path), name: found.name, branch: fields["branch"]?.replacingOccurrences(of: "refs/heads/", with: ""), lockReason: fields["locked"])
     }
   }
 

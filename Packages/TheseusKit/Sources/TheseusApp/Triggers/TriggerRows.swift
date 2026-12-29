@@ -41,7 +41,7 @@ enum TriggerListRow: SidebarRow {
 
 /// What a trigger row says under its name: a problem, its approval, or when it next runs.
 @MainActor
-func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> String {
+func triggerStateText(_ item: TriggerItem, agentOn: Bool) -> String {
   if let error = item.registryError { return error }
 
   if let error = item.runLogError { return error }

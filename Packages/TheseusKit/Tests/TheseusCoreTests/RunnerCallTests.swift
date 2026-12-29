@@ -4,11 +4,11 @@ import Testing
 
 @Suite struct RunnerCallTests {
   @Test func everyGrantedCapabilityReachesTheRunnerByName() throws {
-    let granted = Set(AppletCapability.allCases)
-    let post = try RunnerPost(message: RunnerPost.setCapabilities(applet: "a", capabilities: granted.forRunner).message())
-    guard case .setCapabilities(_, let capabilities) = post else { Issue.record("setCapabilities did not round-trip"); return }
+    let load = RunnerLoad(applet: "a", dylib: "a.dylib", symbol: "main", generation: 1, capabilities: Set(AppletCapability.allCases).forRunner, wipe: false, files: Data(), drafts: nil)
+    let call = try RunnerCall(message: RunnerCall.load(load).message())
+    guard case .load(let received) = call else { Issue.record("load did not round-trip"); return }
 
-    #expect(capabilities.map(\.rawValue) == ["ask"])
+    #expect(received.capabilities.map(\.rawValue) == ["ask"])
   }
 
   @Test func eachRequestNeedsTheCapabilityTheAppletChecks() throws {

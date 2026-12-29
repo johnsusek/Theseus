@@ -18,7 +18,7 @@ extension ItemLink {
     case .trigger: SidebarKind.triggers.symbol
     case .page: "globe"
     case .server, .task, .tab: SidebarKind.run.symbol
-    case .command: Skill.symbol
+    case .command: "graduationcap"
     }
   }
 }

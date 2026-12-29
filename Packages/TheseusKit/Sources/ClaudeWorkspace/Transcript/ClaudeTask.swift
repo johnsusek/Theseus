@@ -40,8 +40,6 @@ public struct ClaudeTask: Sendable, Identifiable {
   public struct Usage: Sendable, Hashable {
     public let totalTokens: Int
     public let toolUses: Int
-    /// How long the task has run, in milliseconds.
-    public let durationMs: Int
   }
 
   /// The Agent tool_use id for agents, which their messages carry as `parent_tool_use_id`; the CLI's task id for everything else.
@@ -83,9 +81,6 @@ public struct ClaudeTask: Sendable, Identifiable {
   /// `end_time` from `task_updated` when the CLI sends it, else the date on the frame that ended the task
   /// or the last dated frame before it. Nil while the task is active.
   public internal(set) var endedAt: Date?
-
-  /// The time from `startedAt` to `endedAt`; nil while either is missing.
-  public var duration: Duration? { Duration(from: startedAt, to: endedAt) }
 
   /// A background Bash command that still runs.
   public var isRunningShell: Bool { kind == .bash && isBackground && status.isActive }
@@ -186,6 +181,6 @@ extension Transcript {
 
   private static func taskUsage(_ value: JSONValue?) -> ClaudeTask.Usage? {
     guard let value, let totalTokens = value["total_tokens"]?.int else { return nil }
-    return ClaudeTask.Usage(totalTokens: totalTokens, toolUses: value["tool_uses"]?.int ?? 0, durationMs: value["duration_ms"]?.int ?? 0)
+    return ClaudeTask.Usage(totalTokens: totalTokens, toolUses: value["tool_uses"]?.int ?? 0)
   }
 }

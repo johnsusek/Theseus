@@ -73,8 +73,6 @@ final class SessionSidebar: NSViewController, SidebarList, NSOutlineViewDataSour
   private var shownBookmarks: [ItemLink] = []
 
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
-  /// The sessions with a row on screen, leaving out closed sections, folders and parents.
-  var shownSessions: [Session] { (0..<outline.numberOfRows).compactMap { outline.item(atRow: $0) as? Session } }
 
   var commandSelection: [Session]? {
     let selected = selectedSessions

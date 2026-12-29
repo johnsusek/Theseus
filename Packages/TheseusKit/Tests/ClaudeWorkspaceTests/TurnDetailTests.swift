@@ -3,6 +3,10 @@ import Foundation
 import Testing
 @testable import ClaudeWorkspace
 
+private extension ClaudeTask {
+  var duration: Duration? { Duration(from: startedAt, to: endedAt) }
+}
+
 /// What a transcript view reads from a turn beyond its messages: dates, line counts and items.
 struct TurnDetailTests {
   func transcript(_ frames: [JSONValue]) throws -> Transcript {

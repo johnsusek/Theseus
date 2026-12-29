@@ -247,13 +247,4 @@ extension DoctorChecks {
       return file.removingPercentEncoding ?? file
     }
   }
-
-  static func modified(_ file: URL) -> Date? {
-    do {
-      return try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-    } catch {
-      log.error("Doctor could not read the date of \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
 }

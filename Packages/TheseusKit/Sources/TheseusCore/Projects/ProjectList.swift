@@ -39,8 +39,6 @@ public struct ProjectEntry: Equatable {
   public let marks: [StatusMark]
   /// Sessions that need input.
   public let waiting: Int
-  /// Sessions with replies not yet read.
-  public let unread: Int
   /// When its newest session was last active, `distantPast` for a project with none.
   public let lastActive: Date
   /// Whether a window shows it.
@@ -66,7 +64,7 @@ public func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> Pro
   let status = projectMarks(sessions)
   // A blank conversation the app opened is not activity in the project.
   let active = sessions.filter { $0.live == nil || $0.lastTurnStartedAt != nil }
-  return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, lastActive: active.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
+  return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, lastActive: active.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
 /// Whether a project's folder lists: it exists and sits outside the system's temporary folders, where scratchpads and test runs start
