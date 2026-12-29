@@ -18,12 +18,12 @@ public final class GeneralSettings {
   }
 
   /// The sidebar's lists show in windows of their own, not in each project window.
-  public var sidebarDetached = AppSettings.shared.read(.sidebarDetached) ?? true {
+  public var sidebarDetached = AppSettings.shared.read(.sidebarDetached) ?? false {
     didSet { AppSettings.shared.write(sidebarDetached, .sidebarDetached) }
   }
 
   /// The Viewer shows in a window of its own, not in each project window.
-  public var viewerDetached = AppSettings.shared.read(.viewerDetached) ?? true {
+  public var viewerDetached = AppSettings.shared.read(.viewerDetached) ?? false {
     didSet { AppSettings.shared.write(viewerDetached, .viewerDetached) }
   }
 
