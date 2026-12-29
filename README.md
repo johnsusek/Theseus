@@ -4,15 +4,7 @@
 
 Theseus is the best native Mac app for [Claude Code](https://code.claude.com). If `claude` works in your terminal, Theseus works: it uses your subscription not API tokens.
 
-![A conversation showing the git diff for a new --round flag, with scaler.py open in the Viewer and a sidebar of pinned conversations, folders and nested subagents](docs/screenshots/conversation.png)
-
-The Activity panel lists each turn's prompts, edits and pages, and the Memories sidebar shows CLAUDE.md and the project's memories.
-
-![A conversation waiting on a question about rounding, with the Activity panel listing recent edits and the Memories sidebar](docs/screenshots/activity.png)
-
 Applets written in Swift run as native views in the Viewer, and the Library sidebar lists every applet and web artifact in the project.
-
-![The Library sidebar with Recipe Scaler selected, and its servings stepper and scaled ingredient list in the Viewer](docs/screenshots/artifacts.png)
 
 ## Why
 
