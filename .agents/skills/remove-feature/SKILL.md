@@ -15,7 +15,7 @@ Other sessions edit this checkout at the same time. Remove only what belongs to 
 
 ## 2. Record what is already unused
 
-`.Codex/skills/remove-feature/leftovers.py save <scratchpad>/before.json`
+`.agents/skills/remove-feature/leftovers.py save <scratchpad>/before.json`
 
 It takes under a minute and reads the index of the last build, so run it before the first edit. In a worktree there is usually no index: skip this step and step 4's script, and search by hand.
 
@@ -38,7 +38,7 @@ Leave no stub, hidden flag or "removed" comment.
 
 1. Search the repo and TheseusLab for each type name and for the name shown in the UI, including any name it had before. Doc comments on shared code often still mention a removed feature.
 2. Build without installing: `xcodegen generate --quiet`, then `xcodebuild -workspace build/Dev.xcworkspace -scheme Theseus -configuration Debug -destination 'platform=macOS' -derivedDataPath build/DerivedData -allowProvisioningUpdates build`.
-3. Run `.Codex/skills/remove-feature/leftovers.py compare <scratchpad>/before.json`. It lists strings and declarations that became unused, including code only tests still call.
+3. Run `.agents/skills/remove-feature/leftovers.py compare <scratchpad>/before.json`. It lists strings and declarations that became unused, including code only tests still call.
 4. Check each item before deleting it: another session may have just added it, Periphery can miss uses through selectors and Codable, and a few "assignOnlyProperty" results come and go between runs. Repeat from 2 until only explained items are left.
 
 ## 5. Update memory and notes
